@@ -1,4 +1,7 @@
 # Changelog
+## 1.1.0-r06 — Clock, widget and time tools
+Responsive widget sizing with Android 12+ size mappings, aspect-correct rounded tiles, adaptive labels, 12 palettes, gaps/corners/margins, clean/flip styles, preview sizes, controllable in-app flip animation, clock customization draft, world clock and time tool improvements. Backward-compatible clock options. Home widget retains native live TextClock, not custom flip animation. Tests/build deferred.
+
 ## 1.1.0-r05 — Challenge experience and QR workspace
 Full-screen challenge selection and progressive settings, explicit no-challenge/single/random/combined modes, ordered challenges, QR creation/print/activation/selection from alarm editor, shared QR manager with rename, practice without wake events, improved task progress, larger controls and camera frame/retry/torch. Existing challenge model and QR tokens preserved. Tests/build deferred.
 

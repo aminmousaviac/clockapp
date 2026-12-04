@@ -11,6 +11,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -28,7 +30,8 @@ class WidgetConfigActivity:ComponentActivity(){
         if(id==AppWidgetManager.INVALID_APPWIDGET_ID||id !in FlipWidgetProvider.ids(this)){finish();return}
         enableEdgeToEdge()
         setContent{
-            var o by remember{mutableStateOf(ClockOptionsStore.read(this,FlipWidgetProvider.key(id)))}
+            var o by rememberSaveable(stateSaver=ClockOptionsSaver){mutableStateOf(ClockOptionsStore.read(this,FlipWidgetProvider.key(id)))}
+            var preview by rememberSaveable{mutableIntStateOf(1)}
             var error by remember{mutableStateOf(false)}
             ClockTheme(AppTheme.SYSTEM){
                 CompositionLocalProvider(LocalLayoutDirection provides if(o.fa)LayoutDirection.Rtl else LayoutDirection.Ltr){
@@ -36,9 +39,17 @@ class WidgetConfigActivity:ComponentActivity(){
                         Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
                             verticalArrangement=Arrangement.spacedBy(10.dp)){
                             Text(cl(o.fa,"Widget settings","تنظیمات ویجت"),style=MaterialTheme.typography.headlineMedium)
-                            FlipFace(o,showNext=false)
-                            Text(cl(o.fa,"Preview is animated in the app; the home widget is a static split-flap style with live time.","پیش‌نمایش داخل برنامه متحرک است؛ ویجت ظاهر ورقه‌ای ثابت و ساعت زنده دارد."))
+                            Text(cl(o.fa,"Preview size","اندازه پیش‌نمایش"),style=MaterialTheme.typography.titleMedium)
+                            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                                listOf("2×2","3×2","4×2").forEachIndexed{i,label->FilterChip(preview==i,{preview=i},label={Text(label)})}
+                            }
+                            BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
+                                val width=minOf(maxWidth,listOf(150.dp,240.dp,320.dp)[preview])
+                                FlipFace(o.copy(animationMs=0,dateStyle=if(preview==0)DateStyle.SHORT else o.dateStyle),modifier=Modifier.width(width),showNext=false)
+                            }
+                            Text(cl(o.fa,"Illustrative preview. The launcher controls actual size and live digits. Compact layouts shorten the date or hide the next-alarm label. Flip animation is available in the app, not on the home screen.","پیش‌نمایش تقریبی است؛ اندازه واقعی و اعداد زنده تابع لانچر هستند. در ابعاد کوچک تاریخ کوتاه یا برچسب زنگ بعدی پنهان می‌شود. انیمیشن ورقه‌ای داخل برنامه است، نه صفحه اصلی."),style=MaterialTheme.typography.bodySmall)
                             ClockControls(o.fa,o,{o=it},widget=true)
+                            OutlinedButton(onClick={o=ClockOptions(fa=o.fa)},modifier=Modifier.fillMaxWidth()){Text(cl(o.fa,"Restore defaults","بازنشانی پیش‌فرض"))}
                             if(error)Text(cl(o.fa,"Unable to save widget","ذخیره ویجت ناموفق"),color=MaterialTheme.colorScheme.error)
                             Button(onClick={
                                 runCatching{
@@ -48,7 +59,7 @@ class WidgetConfigActivity:ComponentActivity(){
                                 }.onSuccess{
                                     setResult(RESULT_OK,Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id));finish()
                                 }.onFailure{error=true}
-                            },modifier=Modifier.fillMaxWidth()){Text(cl(o.fa,"Save widget","ذخیره ویجت"))}
+                            },modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(cl(o.fa,"Save widget","ذخیره ویجت"))}
                             TextButton(onClick={finish()}){Text(cl(o.fa,"Cancel","انصراف"))}
                         }
                     }

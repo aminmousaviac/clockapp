@@ -12,6 +12,10 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Bundle
+import android.os.Build
+import android.util.SizeF
+import android.util.TypedValue
+import kotlin.math.roundToInt
 import android.os.UserManager
 import android.view.View
 import android.widget.RemoteViews
@@ -52,46 +56,69 @@ class FlipWidgetProvider:AppWidgetProvider(){
             val next=LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
             runCatching{c.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next,dateIntent(c))}
         }
-        private fun rounded(color:Int,radius:Float):Bitmap=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888).also{b->
-            Canvas(b).drawRoundRect(RectF(0f,0f,64f,64f),radius,radius,Paint(Paint.ANTI_ALIAS_FLAG).apply{this.color=color})
+        private fun rounded(color:Int,radius:Float,w:Float,h:Float):Bitmap{
+            val scale=min(1f,256f/maxOf(w,h,1f))
+            val bw=(w*scale).roundToInt().coerceAtLeast(1);val bh=(h*scale).roundToInt().coerceAtLeast(1)
+            return Bitmap.createBitmap(bw,bh,Bitmap.Config.ARGB_8888).also{b->
+                Canvas(b).drawRoundRect(RectF(0f,0f,bw.toFloat(),bh.toFloat()),radius*scale,radius*scale,Paint(Paint.ANTI_ALIAS_FLAG).apply{this.color=color})
+            }
         }
         fun update(c:Context,id:Int){
             val m=AppWidgetManager.getInstance(c)
-            if(id !in ids(c))return
+            if(id !in ids(c)||!c.getSystemService(UserManager::class.java).isUserUnlocked)return
             val o=ClockOptionsStore.read(c,key(id))
-            val v=RemoteViews(c.packageName,R.layout.flip_widget)
             val bounds=m.getAppWidgetOptions(id)
             val width=bounds.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,180).coerceAtLeast(90)
             val height=bounds.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,110).coerceAtLeast(70)
-            val extra=24f+(if(o.date)28f else 0f)+(if(o.twelve)14f else 0f)
-            val size=min((width-18f)/(if(o.seconds)3 else 2)*.75f,(height-extra)*.8f).coerceIn(14f,96f)
+            val next=if(o.nextAlarm)nextVisibleAlarm(c)else null
+            @Suppress("DEPRECATION")
+            val sizes=if(Build.VERSION.SDK_INT>=31)bounds.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES).orEmpty().filter{it.width>0&&it.height>0}.distinct().take(6)else emptyList()
+            val v=if(Build.VERSION.SDK_INT>=31&&sizes.isNotEmpty()){
+                RemoteViews(sizes.associateWith{size->render(c,id,o,size.width,size.height,next)})
+            }else render(c,id,o,width.toFloat(),height.toFloat(),next)
+            m.updateAppWidget(id,v)
+        }
+        private fun render(c:Context,id:Int,o:ClockOptions,width:Float,height:Float,next:Long?):RemoteViews{
+            val v=RemoteViews(c.packageName,R.layout.flip_widget)
+            val metrics=c.resources.displayMetrics
+            fun px(dp:Int)=(dp*metrics.density).roundToInt()
+            val g=WidgetSizing.calculate(width,height,o,c.resources.configuration.fontScale)
+            v.setViewPadding(R.id.widget_content,px(g.padding),px(g.padding),px(g.padding),px(g.padding))
             val bg=(o.background and 0xffffff) or ((o.opacity*255/100) shl 24)
-            v.setImageViewBitmap(R.id.widget_bg,rounded(bg,8f))
-            val panel=rounded(o.panel,7f)
+            v.setImageViewBitmap(R.id.widget_bg,rounded(bg,(o.corner+4).toFloat(),width,height))
+            val panel=rounded(o.panel,o.corner.toFloat(),g.tileWidth,g.tileHeight)
             val clockIds=listOf(R.id.widget_hour,R.id.widget_minute,R.id.widget_second)
             listOf(R.id.widget_hour_bg,R.id.widget_minute_bg,R.id.widget_second_bg).forEach{v.setImageViewBitmap(it,panel)}
-            listOf(R.id.widget_hour_seam,R.id.widget_minute_seam,R.id.widget_second_seam).forEach{v.setInt(it,"setBackgroundColor",o.background)}
-            clockIds.zip(listOf(if(o.twelve)"hh" else "HH","mm",if(o.seconds)"ss"else "mm")).forEach{(view,format)->
+            listOf(R.id.widget_hour_panel,R.id.widget_minute_panel,R.id.widget_second_panel).forEachIndexed{i,p->
+                val last=if(o.seconds)2 else 1
+                v.setViewPadding(p,if(i==0)0 else px(g.gap/2),0,if(i==last)0 else px(g.gap-g.gap/2),0)
+            }
+            listOf(R.id.widget_hour_seam,R.id.widget_minute_seam,R.id.widget_second_seam).forEach{
+                v.setInt(it,"setBackgroundColor",o.background)
+                v.setViewVisibility(it,if(o.face==ClockFaceStyle.FLIP)View.VISIBLE else View.GONE)
+            }
+            clockIds.zip(listOf(if(o.twelve)"hh" else "HH","mm","ss")).forEach{(view,format)->
                 v.setCharSequence(view,"setFormat12Hour",format);v.setCharSequence(view,"setFormat24Hour",format)
-                v.setTextColor(view,o.foreground);v.setTextViewTextSize(view,android.util.TypedValue.COMPLEX_UNIT_SP,size)
+                v.setTextColor(view,ClockColors.safe(o.foreground,o.panel));v.setTextViewTextSize(view,TypedValue.COMPLEX_UNIT_SP,g.digitSp)
             }
             v.setViewVisibility(R.id.widget_second_panel,if(o.seconds)View.VISIBLE else View.GONE)
             v.setViewVisibility(R.id.widget_ampm,if(o.twelve)View.VISIBLE else View.GONE)
-            v.setTextColor(R.id.widget_ampm,o.foreground)
-            v.setTextColor(R.id.widget_settings,o.foreground)
-            v.setTextColor(R.id.widget_date,o.foreground)
-            v.setTextColor(R.id.widget_next,o.foreground)
-            val date=runCatching{ClockFormat.date(LocalDate.now(),o.calendar,o.dateStyle,o.digits,o.fa)}.getOrDefault(LocalDate.now().toString())
+            val fg=ClockColors.safe(o.foreground,o.background)
+            listOf(R.id.widget_ampm,R.id.widget_settings,R.id.widget_date,R.id.widget_next).forEach{v.setTextColor(it,fg)}
+            listOf(R.id.widget_ampm,R.id.widget_date,R.id.widget_next).forEach{v.setTextViewTextSize(it,TypedValue.COMPLEX_UNIT_SP,g.footerSp)}
+            val style=if(g.shortDate)DateStyle.SHORT else o.dateStyle
+            val calendar=if(g.shortDate&&o.calendar==CalendarMode.BOTH)CalendarMode.PERSIAN else o.calendar
+            val date=runCatching{ClockFormat.date(LocalDate.now(),calendar,style,o.digits,o.fa)}.getOrDefault(LocalDate.now().toString())
             v.setTextViewText(R.id.widget_date,date)
+            v.setInt(R.id.widget_date,"setMaxLines",g.dateLines.coerceAtLeast(1))
             v.setViewVisibility(R.id.widget_date,if(o.date)View.VISIBLE else View.GONE)
-            val next=if(o.nextAlarm)nextVisibleAlarm(c)else null
-            v.setViewVisibility(R.id.widget_next,if(next!=null)View.VISIBLE else View.INVISIBLE)
-            if(next!=null)v.setTextViewText(R.id.widget_next,(if(o.fa)"زنگ بعدی: "else "Next: ")+ClockFormat.digits(Instant.ofEpochMilli(next).atZone(ZoneId.systemDefault()).let{z->ir.clockapp.engine.calendar.WeekdayOrder.full(z.dayOfWeek.value-1,o.fa)+" "+z.format(DateTimeFormatter.ofPattern("HH:mm"))},o.digits))
+            v.setViewVisibility(R.id.widget_next,if(next!=null&&g.showNext)View.VISIBLE else View.GONE)
+            if(next!=null&&g.showNext)v.setTextViewText(R.id.widget_next,(if(o.fa)"زنگ بعدی: "else "Next: ")+ClockFormat.digits(Instant.ofEpochMilli(next).atZone(ZoneId.systemDefault()).let{z->WeekdayOrder.full(z.dayOfWeek.value-1,o.fa)+" "+z.format(DateTimeFormatter.ofPattern(if(o.twelve)"hh:mm a"else "HH:mm"))},o.digits))
             val config=PendingIntent.getActivity(c,id,Intent(c,WidgetConfigActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             v.setOnClickPendingIntent(R.id.widget_settings,config);v.setOnClickPendingIntent(R.id.widget_date,config)
             v.setOnClickPendingIntent(R.id.widget_time,PendingIntent.getActivity(c,0,Intent(c,MainActivity::class.java).putExtra("open_clock",true),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-            m.updateAppWidget(id,v)
+            return v
         }
     }
 }

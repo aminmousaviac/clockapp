@@ -7,7 +7,7 @@ Develop on redesign/v1.1.0, preserving the installed 1.0.0 release and main. Use
 | R03 | Independent ring appearance incl gallery image, positioning, dimming; wake confirmation and reliable silent wake-check escalation, safe emergency exit with explicit friction | Source implementation; validation deferred |
 | R04 | Full-screen track selection and waveform editing; Persian weekday order | Source implementation; validation deferred |
 | R05 | Progressive challenge setup; inline QR creation, PDF, activation, selection, practice | Source implementation; validation deferred |
-| R06 | Responsive widget margins, palettes, localized next alarm, flip animation feasibility, clock tools | Pending |
+| R06 | Responsive widget margins, palettes, localized next alarm, in-app flip animation, clock tools | Source implementation; validation deferred |
 | R07 | Insights, accessibility, backup migration, custom app theme | Pending |
 | R08 | Integrated verification, permanent signing, public APK-only release repo/private source repo, device acceptance | Pending |
 Constraints: preserve existing features, no new network permission; validate migrations and alarm reliability; do not make an alarm impossible to escape. Emergency stop stays reachable and logged; does not confirm wakefulness. Normal skip/snooze consumes a persisted session-level shared allowance; last alarm requires challenge if configured. Wake-check prompt on lock screen with response timeout and audible escalation; test permissions and OEM restrictions. Creator credit exactly "Created ByJavad" on quiet secondary surfaces. 

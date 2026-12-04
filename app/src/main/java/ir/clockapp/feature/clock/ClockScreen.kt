@@ -8,11 +8,18 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import org.json.JSONObject
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +41,8 @@ import java.time.*
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
+val ClockOptionsSaver=Saver<ClockOptions,String>(save={ClockOptionsStore.encode(it).toString()},restore={ClockOptionsStore.decode(JSONObject(it))})
+
 internal fun cl(fa:Boolean,en:String,ps:String)=if(fa)ps else en
 
 @Composable fun clockNow(seconds:Boolean):Long {
@@ -54,23 +63,24 @@ internal fun cl(fa:Boolean,en:String,ps:String)=if(fa)ps else en
     val hour=ClockFormat.two(ClockFormat.hour(z.hour,o.twelve),o.digits)
     val minute=ClockFormat.two(z.minute,o.digits)
     val alpha=o.opacity/100f
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(o.background).copy(alpha=alpha)).padding(12.dp),
+    val ink=ClockColors.safe(o.foreground,o.background)
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape((o.corner+4).dp)).background(Color(o.background).copy(alpha=alpha)).padding(o.margin.dp),
         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)){
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr){
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(o.gap.dp)){
                 FlipTile(hour,o,Modifier.weight(1f))
                 FlipTile(minute,o,Modifier.weight(1f))
                 if(o.seconds)FlipTile(ClockFormat.two(z.second,o.digits),o,Modifier.weight(1f))
             }
         }
-        if(o.twelve)Text(if(z.hour<12)cl(o.fa,"AM","قبل‌ازظهر")else cl(o.fa,"PM","بعدازظهر"),color=Color(o.foreground))
-        if(o.date)Text(ClockFormat.date(z.toLocalDate(),o.calendar,o.dateStyle,o.digits,o.fa),color=Color(o.foreground),
+        if(o.twelve)Text(if(z.hour<12)cl(o.fa,"AM","قبل‌ازظهر")else cl(o.fa,"PM","بعدازظهر"),color=Color(ink))
+        if(o.date)Text(ClockFormat.date(z.toLocalDate(),o.calendar,o.dateStyle,o.digits,o.fa),color=Color(ink),
             style=MaterialTheme.typography.titleMedium,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
         if(o.nextAlarm&&showNext){
             val rev by ir.clockapp.engine.alarm.AlarmEngine.revision.collectAsState()
             val next=remember(rev,now/60_000){nextVisibleAlarm(c)}
             if(next!=null)Text(cl(o.fa,"Next alarm: ","زنگ بعدی: ")+ClockFormat.digits(Instant.ofEpochMilli(next).atZone(ZoneId.systemDefault())
-                .let{z->ir.clockapp.engine.calendar.WeekdayOrder.full(z.dayOfWeek.value-1,o.fa)+" "+z.format(DateTimeFormatter.ofPattern("HH:mm"))},o.digits),color=Color(o.foreground))
+                .let{z->ir.clockapp.engine.calendar.WeekdayOrder.full(z.dayOfWeek.value-1,o.fa)+" "+z.format(DateTimeFormatter.ofPattern("HH:mm"))},o.digits),color=Color(ink))
         }
     }
 }
@@ -84,36 +94,37 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     var old by remember{mutableStateOf(value)}
     var shown by remember{mutableStateOf(value)}
     val p=remember{Animatable(1f)}
-    LaunchedEffect(value){
-        if(value!=shown){old=shown;shown=value;p.snapTo(0f);p.animateTo(1f,tween(440))}
+    LaunchedEffect(value,o.animationMs,o.face){
+        if(value!=shown){old=shown;shown=value;if(o.animationMs==0||o.face==ClockFaceStyle.CLEAN)p.snapTo(1f)else{p.snapTo(0f);p.animateTo(1f,tween(o.animationMs))}}
     }
     val progress=p.value
-    BoxWithConstraints(modifier.aspectRatio(1.02f).clip(RoundedCornerShape(12.dp)).background(Color(o.panel)).semantics{contentDescription=value},
+    BoxWithConstraints(modifier.aspectRatio(1.15f).clip(RoundedCornerShape(o.corner.dp)).background(Color(o.panel)).semantics{contentDescription=value},
         contentAlignment=Alignment.Center){
         val half=maxHeight/2
         Column(Modifier.fillMaxSize()){
             Half(shown,true,o,Modifier.fillMaxWidth().height(half))
             Half(if(progress<.5f)old else shown,false,o,Modifier.fillMaxWidth().height(half))
         }
-        if(progress<.5f){
+        if(o.face==ClockFaceStyle.FLIP&&progress<.5f){
             Half(old,true,o,Modifier.align(Alignment.TopCenter).fillMaxWidth().height(half).graphicsLayer{
                 rotationX=-progress*180f;transformOrigin=TransformOrigin(.5f,1f);cameraDistance=12*density;clip=true
             })
-        }else if(progress<1f){
+        }else if(o.face==ClockFaceStyle.FLIP&&progress<1f){
             Half(shown,false,o,Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(half).graphicsLayer{
                 rotationX=(1f-progress)*180f;transformOrigin=TransformOrigin(.5f,0f);cameraDistance=12*density;clip=true
             })
         }
-        Box(Modifier.fillMaxWidth().height(1.5.dp).background(Color(o.background)))
+        if(o.face==ClockFaceStyle.FLIP)Box(Modifier.fillMaxWidth().height(1.dp).background(Color(o.background)))
     }
 }
 @Composable private fun Half(value:String,upper:Boolean,o:ClockOptions,modifier:Modifier){
     Canvas(modifier){
         val nc=drawContext.canvas.nativeCanvas
         val paint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{
-            color=o.foreground;textAlign=android.graphics.Paint.Align.CENTER
+            color=ClockColors.safe(o.foreground,o.panel);textAlign=android.graphics.Paint.Align.CENTER
             typeface=android.graphics.Typeface.create("sans-serif-condensed",android.graphics.Typeface.BOLD)
-            textSize=size.height*1.52f
+            textSize=size.height*1.62f
+            val measured=measureText(value);if(measured>size.width*.90f)textSize*=size.width*.90f/measured
         }
         nc.save()
         nc.clipRect(0f,0f,size.width,size.height)
@@ -135,13 +146,20 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     ToggleClock(cl(fa,"Show seconds","نمایش ثانیه"),o.seconds){change(o.copy(seconds=it))}
     ToggleClock(cl(fa,"Show date","نمایش تاریخ"),o.date){change(o.copy(date=it))}
     ToggleClock(cl(fa,"Show next alarm","نمایش زنگ بعدی"),o.nextAlarm){change(o.copy(nextAlarm=it))}
-    Text(cl(fa,"Color presets","رنگ‌بندی"))
-    val presets=listOf(Triple(0xFFFFFFFF,0xFF25252A,0xFF15151A),Triple(0xFF222222,0xFFF5F5EF,0xFFE0E0D9),
-        Triple(0xFFE3F2FF,0xFF1C354E,0xFF10243A),Triple(0xFFD6F4DF,0xFF203D32,0xFF142B23),Triple(0xFFFFFFFF,0xFF101010,0xFF000000))
-    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-        presets.forEach{(fg,p,b)->FilterChip(o.panel==p.toInt(),{change(o.copy(foreground=fg.toInt(),panel=p.toInt(),background=b.toInt()))},
-            label={Box(Modifier.size(18.dp).background(Color(p.toInt()),RoundedCornerShape(4.dp)))})}
-    }
+    HorizontalDivider()
+    Text(cl(fa,"Face and colors","ظاهر و رنگ‌ها"),style=MaterialTheme.typography.titleLarge)
+    ChoiceMenu(o.face,ClockFaceStyle.entries,{if(it==ClockFaceStyle.FLIP)cl(fa,"Split-flap","ورقه‌ای")else cl(fa,"Clean tiles","ساده")}){change(o.copy(face=it))}
+    ClockColors.presets.chunked(3).forEach{group->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        group.forEach{p->OutlinedCard(onClick={change(o.copy(foreground=p.onSurface.toInt(),panel=p.surface.toInt(),background=p.background.toInt()))},modifier=Modifier.weight(1f)){
+            Column(Modifier.padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                Box(Modifier.fillMaxWidth().height(36.dp).background(Color(p.background),RoundedCornerShape(6.dp)),contentAlignment=Alignment.Center){
+                    Text("07:20",color=Color(p.onSurface),style=MaterialTheme.typography.titleMedium)
+                }
+                Text(if(fa)p.faTitle else p.title,style=MaterialTheme.typography.labelSmall)
+            }
+        }}
+        repeat(3-group.size){Spacer(Modifier.weight(1f))}
+    }}
     var fg by remember(o.foreground){mutableStateOf(String.format(java.util.Locale.ROOT,"%06X",o.foreground and 0xffffff))}
     var panel by remember(o.panel){mutableStateOf(String.format(java.util.Locale.ROOT,"%06X",o.panel and 0xffffff))}
     var bg by remember(o.background){mutableStateOf(String.format(java.util.Locale.ROOT,"%06X",o.background and 0xffffff))}
@@ -152,22 +170,34 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     TextButton(enabled=parse(fg)!=null&&parse(panel)!=null&&parse(bg)!=null,onClick={change(o.copy(foreground=parse(fg)!!,panel=parse(panel)!!,background=parse(bg)!!))}){Text(cl(fa,"Apply colors","اعمال رنگ‌ها"))}
     Text(cl(fa,"Background opacity: ","شفافیت پس‌زمینه: ")+o.opacity+"%")
     Slider(o.opacity.toFloat(),{change(o.copy(opacity=it.roundToInt()))},valueRange=0f..100f)
+    Text(cl(fa,"Tile gap: ","فاصله پنل‌ها: ")+o.gap)
+    Slider(o.gap.toFloat(),{change(o.copy(gap=it.roundToInt()))},valueRange=2f..12f)
+    Text(cl(fa,"Corner radius: ","گردی گوشه‌ها: ")+o.corner)
+    Slider(o.corner.toFloat(),{change(o.copy(corner=it.roundToInt()))},valueRange=0f..24f)
+    Text(cl(fa,"Inner margin: ","حاشیه داخلی: ")+o.margin)
+    Slider(o.margin.toFloat(),{change(o.copy(margin=it.roundToInt()))},valueRange=2f..12f)
+    if(!widget)ChoiceMenu(o.animationMs,listOf(0,250,440,700),{when(it){0->cl(fa,"Animation off","بدون انیمیشن");250->cl(fa,"Fast flip","ورق سریع");440->cl(fa,"Normal flip","ورق معمولی");else->cl(fa,"Slow flip","ورق آهسته")}}){change(o.copy(animationMs=it))}
+    Text(cl(fa,"Low contrast digit colors are adjusted automatically. Transparent backgrounds depend on the wallpaper.","رنگ کم‌کنتراست اعداد خودکار اصلاح می‌شود؛ خوانایی پس‌زمینه شفاف به تصویر زمینه گوشی بستگی دارد."),style=MaterialTheme.typography.bodySmall)
 }
 @Composable private fun ToggleClock(label:String,on:Boolean,change:(Boolean)->Unit){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(label,Modifier.weight(1f));Switch(on,change)}
 }
 @Composable fun ClockScreen(fa:Boolean){
     val c=LocalContext.current
-    var o by remember{mutableStateOf(ClockOptionsStore.read(c))}
-    var settings by remember{mutableStateOf(false)}
-    var worlds by remember{mutableStateOf(false)}
+    var o by rememberSaveable(stateSaver=ClockOptionsSaver){mutableStateOf(ClockOptionsStore.read(c))}
+    var draft by rememberSaveable(stateSaver=ClockOptionsSaver){mutableStateOf(o)}
+    var saveError by remember{mutableStateOf(false)}
+    var settings by rememberSaveable{mutableStateOf(false)}
+    var worlds by rememberSaveable{mutableStateOf(false)}
     Text(cl(fa,"Flip clock","ساعت ورقه‌ای"),style=MaterialTheme.typography.headlineMedium)
     FlipFace(o)
     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
         OutlinedButton(onClick={c.startActivity(Intent(c,DeskClockActivity::class.java))}){Text(cl(fa,"Desk clock","ساعت رومیزی"))}
-        OutlinedButton(onClick={settings=!settings}){Text(cl(fa,"Customize","شخصی‌سازی"))}
+        OutlinedButton(onClick={draft=o;settings=true}){Text(cl(fa,"Customize","شخصی‌سازی"))}
     }
-    if(settings)ClockControls(fa,o,{o=it;ClockOptionsStore.save(c,it)})
+    if(settings)ClockCustomization(fa,draft,{draft=it},onClose={settings=false},onSave={
+        runCatching{ClockOptionsStore.save(c,draft)}.onSuccess{o=draft;settings=false;saveError=false}.onFailure{saveError=true}
+    },error=saveError)
     HorizontalDivider()
     Text(cl(fa,"Home-screen widget","ویجت صفحه اصلی"),style=MaterialTheme.typography.titleLarge)
     Text(cl(fa,"Add a resizable flip-style widget. Tap its date/settings to edit independently. The launcher controls live time updates; animation is in the app.","ویجت ورقه‌ای قابل تغییر اندازه را اضافه کن. برای تنظیم مستقل روی بخش تاریخ/تنظیمات بزن. ساعت زنده توسط لانچر و انیمیشن داخل برنامه اجرا می‌شود."))
@@ -178,7 +208,9 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     else Text(cl(fa,"Long-press home screen → Widgets → Clock App.","صفحه اصلی را نگه دار ← ویجت‌ها ← Clock App"))
     HorizontalDivider()
     OutlinedButton(onClick={worlds=!worlds},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"World clock","ساعت جهانی"))}
-    if(worlds)WorldClock(fa,o)
+    if(worlds)ir.clockapp.feature.challenges.ChallengeFullPage(cl(fa,"World clock","ساعت جهانی"),fa,{worlds=false}){
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){WorldClock(fa,o)}
+    }
 }
 @Composable private fun WorldClock(fa:Boolean,o:ClockOptions){
     val c=LocalContext.current
@@ -186,13 +218,18 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     var zones by remember{mutableStateOf(prefs.getString("zones","Asia/Tehran,Europe/Berlin,America/New_York,Asia/Tokyo")!!.split(',').filter{it in ZoneId.getAvailableZoneIds()})}
     var add by remember{mutableStateOf(false)}
     val now=clockNow(false)
+    val localTime=Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
+    Text(cl(fa,"Local time","زمان محلی")+" · "+localTime.format(DateTimeFormatter.ofPattern("HH:mm")),style=MaterialTheme.typography.titleLarge)
     fun save(v:List<String>){zones=v;prefs.edit().putString("zones",v.joinToString(",")).apply()}
     zones.forEach{id->
         val z=Instant.ofEpochMilli(now).atZone(ZoneId.of(id))
         OutlinedCard(Modifier.fillMaxWidth()){Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){
-                Text(id.replace('_',' '))
+                Text(zoneTitle(id,fa),style=MaterialTheme.typography.titleMedium)
                 Text(ClockFormat.date(z.toLocalDate(),o.calendar,DateStyle.SHORT,o.digits,o.fa)+" · UTC"+z.offset.id.removePrefix("Z").ifBlank{"+00:00"},style=MaterialTheme.typography.bodySmall)
+                val dayDiff=z.toLocalDate().toEpochDay()-localTime.toLocalDate().toEpochDay()
+                val offsetDiff=(z.offset.totalSeconds-localTime.offset.totalSeconds)/60
+                Text(cl(fa,"Relative to local: ","اختلاف با محلی: ")+(if(offsetDiff<0)"−"else "+")+kotlin.math.abs(offsetDiff)/60+":"+String.format(java.util.Locale.ROOT,"%02d",kotlin.math.abs(offsetDiff)%60)+(when{dayDiff<0->cl(fa," · Yesterday"," · دیروز");dayDiff>0->cl(fa," · Tomorrow"," · فردا");else->""}),style=MaterialTheme.typography.bodySmall)
             }
             Text(ClockFormat.two(ClockFormat.hour(z.hour,o.twelve),o.digits)+":"+ClockFormat.two(z.minute,o.digits)+(if(o.twelve)if(z.hour<12)" AM" else " PM" else ""),style=MaterialTheme.typography.titleLarge)
             TextButton(onClick={save(zones-id)}){Text("×")}
@@ -205,10 +242,15 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
         AlertDialog(onDismissRequest={add=false},title={Text(cl(fa,"Time zone","منطقه زمانی"))},text={
             Column{
                 OutlinedTextField(query,{query=it},label={Text(cl(fa,"Search city / zone","جست‌وجوی شهر / منطقه"))},singleLine=true)
-                LazyColumn(Modifier.height(300.dp)){items(all.filter{it !in zones&&it.replace('_',' ').contains(query,true)}){id->
-                    TextButton(onClick={save(zones+id);add=false}){Text(id.replace('_',' '))}
+                LazyColumn(Modifier.height(300.dp)){items(all.filter{it !in zones&&(it.replace('_',' ').contains(query,true)||zoneTitle(it,fa).contains(query,true))}){id->
+                    TextButton(onClick={save(zones+id);add=false}){Text(zoneTitle(id,fa))}
                 }}
             }
         },confirmButton={TextButton(onClick={add=false}){Text(cl(fa,"Close","بستن"))}})
     }
+}
+
+private fun zoneTitle(id:String,fa:Boolean):String=if(!fa)id.replace('_',' ')else when(id){
+    "Asia/Tehran"->"تهران";"Europe/Berlin"->"برلین";"America/New_York"->"نیویورک";"Asia/Tokyo"->"توکیو";
+    "Europe/London"->"لندن";"Europe/Paris"->"پاریس";"Asia/Dubai"->"دبی";"Asia/Istanbul"->"استانبول";"Asia/Kabul"->"کابل";"Asia/Kolkata"->"کلکته";"Asia/Shanghai"->"شانگهای";"America/Los_Angeles"->"لس‌آنجلس";else->id.replace('_',' ')
 }

@@ -1,0 +1,33 @@
+package ir.clockapp.engine.calendar
+import org.junit.Assert.*
+import org.junit.Test
+import org.json.JSONObject
+import java.time.LocalDate
+class WidgetSizingTest{
+    @Test fun compact(){
+        val g=WidgetSizing.calculate(110f,90f,ClockOptions(seconds=true,nextAlarm=true,calendar=CalendarMode.BOTH))
+        assertTrue(g.shortDate);assertFalse(g.showNext);assertEquals(1,g.dateLines);assertTrue(g.digitSp>0)
+    }
+    @Test fun roomy(){
+        val g=WidgetSizing.calculate(300f,180f,ClockOptions(nextAlarm=true,calendar=CalendarMode.BOTH))
+        assertFalse(g.shortDate);assertTrue(g.showNext);assertEquals(2,g.dateLines)
+    }
+    @Test fun fontAndTiles(){
+        val a=WidgetSizing.calculate(240f,150f,ClockOptions())
+        val b=WidgetSizing.calculate(240f,150f,ClockOptions(seconds=true),1.5f)
+        assertTrue(b.digitSp<=a.digitSp);assertTrue(b.tileWidth<a.tileWidth)
+    }
+    @Test fun settingsRoundTrip(){
+        val o=ClockOptions(face=ClockFaceStyle.CLEAN,gap=10,corner=2,margin=9,animationMs=700)
+        assertEquals(o,ClockOptionsStore.decode(ClockOptionsStore.encode(o)))
+        assertEquals(ClockOptions(),ClockOptionsStore.decode(JSONObject("{}")))
+    }
+    @Test fun fiftyYearsOfCalendarBoundaries(){
+        for(y in 1405..1455){
+            val start=PersianCalendar.newYear(y)
+            assertEquals(PersianDate(y,1,1),PersianCalendar.fromGregorian(start))
+            val last=PersianDate(y,12,PersianCalendar.monthLength(y,12))
+            assertEquals(PersianCalendar.newYear(y+1).minusDays(1),PersianCalendar.toGregorian(last))
+        }
+    }
+}
