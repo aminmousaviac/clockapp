@@ -11,6 +11,9 @@ import ir.clockapp.engine.music.MusicStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.time.ZoneId
+import java.time.LocalDate
+import java.time.Instant
+import ir.clockapp.engine.smartwake.*
 
 /** The only writer of scheduling state. Receivers, activities and service share one process. */
 object AlarmEngine {
@@ -18,7 +21,13 @@ object AlarmEngine {
     val revision = revisionMutable.asStateFlow()
     private fun storage(c: Context) = AlarmStorage(c)
     @Synchronized fun state(c: Context): AlarmState = storage(c).read()
-    @Synchronized fun label(c: Context, id: Long): String = storage(c).label(id)
+    @Synchronized fun label(c: Context, id: Long): String {
+        val profile = state(c).alarms.firstOrNull { it.id == id }?.profileId
+        return if (profile == null) storage(c).label(id) else WakeStore.profiles(c).firstOrNull { it.id == profile }?.title ?: "Wake-up"
+    }
+    @Synchronized fun playlist(c: Context, a: AlarmSpec): String? =
+        if (a.profileId == null) MusicStore.alarmPlaylist(c, a.id) else WakeStore.profiles(c).firstOrNull { it.id == a.profileId }?.playlistId
+    @Synchronized fun profiles(c: Context) = WakeStore.profiles(c)
     @Synchronized fun events(c: Context): List<AlarmEvent> = storage(c).events()
     fun canSchedule(c: Context): Boolean = Build.VERSION.SDK_INT < 31 ||
         c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
@@ -59,7 +68,7 @@ object AlarmEngine {
         playlistId: String? = MusicStore.alarmPlaylist(c, spec.id)): Boolean {
         val s = state(c)
         val old = s.alarms.firstOrNull { it.id == spec.id }
-        require(spec.id == 0L || old != null)
+        require(spec.profileId == null && (spec.id == 0L || old?.profileId == null && old != null))
         val id = old?.id ?: s.nextId
         val now = System.currentTimeMillis()
         val next = if (spec.enabled) AlarmTimes.next(spec, now, ZoneId.systemDefault()) else 0
@@ -75,6 +84,7 @@ object AlarmEngine {
     @Synchronized fun delete(c: Context, id: Long) {
         val s = state(c)
         val old = s.alarms.firstOrNull { it.id == id } ?: return
+        require(old.profileId == null)
         commit(c, s.copy(alarms = s.alarms.filterNot { it.id == id }, active = s.active.filterNot { it.id == id }))
         cancelSlots(c, old)
         storage(c).deleteLabel(id)
@@ -117,22 +127,35 @@ object AlarmEngine {
                 st.event(Occurrence(a.id, AlarmKind.SNOOZE, snooze), AlarmOutcome.MISSED, now)
                 snooze = 0
             }
+            if (a.profileId != null) {
+                if (a.checkIndex == 0 && clockChanged && regular > now) {
+                    val profile = WakeStore.profiles(c).firstOrNull { it.id == a.profileId }
+                    val date = LocalDate.parse(requireNotNull(a.session).substringAfterLast('/'))
+                    val plan = profile?.let { WakePlanner.occurrences(it,date,zone) }.orEmpty()
+                    regular = plan.firstOrNull { it.offset == a.offsetMinutes }?.at?.takeIf { it > now } ?: 0L
+                    enabled = regular > 0
+                }
+                // A consumed profile slot must never turn into a standalone repeating alarm.
+                if (regular == 0L) enabled = false
+                return@mapNotNull a.copy(enabled=enabled,nextAt=regular,snoozeAt=snooze)
+            }
             if (!enabled) regular = 0
             else if (regular == 0L || (clockChanged && a.days != 0 && regular > now))
                 regular = AlarmTimes.next(a, now, zone)
             a.copy(enabled = enabled, nextAt = regular, snoozeAt = snooze)
         }
-        val result = s.copy(alarms = updated, active = active.filter { o -> updated.any { it.id == o.id } })
+        val planned = fillProfiles(c,s.copy(alarms=updated,active=active.filter { o -> updated.any { it.id==o.id } }),now,zone)
+        val result = planned
         if (result != s) commit(c, result)
         s.alarms.forEach { old ->
-            val new = updated.firstOrNull { it.id == old.id }
+            val new = result.alarms.firstOrNull { it.id == old.id }
             for (kind in AlarmKind.entries) {
                 val before = occurrence(old, kind)
                 if (before != null && before != new?.let { occurrence(it, kind) }) cancel(c, before)
             }
         }
         var ok = true
-        updated.forEach { if (!scheduleSlots(c, it)) ok = false }
+        result.alarms.forEach { if (!scheduleSlots(c, it)) ok = false }
         return ok
     }
     /** Duplicate, stale and cancelled PendingIntents cannot ring. */
@@ -148,11 +171,16 @@ object AlarmEngine {
                 nextAt = if (a.days != 0 && a.enabled) AlarmTimes.next(a, now, ZoneId.systemDefault()) else 0)
             AlarmKind.SNOOZE -> a.copy(snoozeAt = 0)
         }
-        val active = if (late || s.active.any { it.id == o.id }) s.active else s.active + o.copy(claimedAt = now)
+        val coalesced = s.active.any { current ->
+            current.id == o.id || (a.session != null && a.checkIndex == 0 &&
+                s.alarms.any { it.id == current.id && it.session == a.session })
+        }
+        val active = if (late || coalesced) s.active else s.active + o.copy(claimedAt = now)
         commit(c, s.copy(alarms = s.alarms.map { if (it.id == a.id) next else it }, active = active))
         if (o.kind == AlarmKind.REGULAR) occurrence(next, AlarmKind.REGULAR)?.let { schedule(c, it) }
-        storage(c).event(o, if (late) AlarmOutcome.MISSED else AlarmOutcome.FIRED, now)
-        return !late
+        storage(c).event(o, if (late) AlarmOutcome.MISSED else if (coalesced) AlarmOutcome.COALESCED else AlarmOutcome.FIRED, now)
+        if (a.profileId != null) reconcile(c)
+        return !late && !coalesced
     }
     @Synchronized fun finish(c: Context, token: String, outcome: AlarmOutcome): Boolean {
         val s = state(c)
@@ -165,7 +193,7 @@ object AlarmEngine {
         val snoozed = occurrence(next, AlarmKind.SNOOZE)
         // Do not silence the currently ringing alarm if snooze cannot be registered.
         if (snoozed != null && !schedule(c, snoozed)) return false
-        val remove = a.test
+        val remove = a.test || (a.checkIndex > 0 && outcome != AlarmOutcome.SNOOZED)
         try {
             commit(c, s.copy(alarms = if (remove) s.alarms.filterNot { it.id == a.id } else s.alarms.map { if (it.id == a.id) next else it },
                 active = s.active.drop(1)))
@@ -175,7 +203,100 @@ object AlarmEngine {
         }
         occurrence(a, AlarmKind.SNOOZE)?.takeIf { it != snoozed }?.let { cancel(c, it) }
         storage(c).event(o, outcome, now)
+        if (a.profileId != null) reconcile(c)
         return true
+    }
+    /**
+     * Materialize at most two eligible target dates per profile (plus an active old date).
+     * Consumed slots remain until their target date has passed; deterministic offsets survive reboot.
+     */
+    private fun fillProfiles(c:Context,s:AlarmState,now:Long,zone:ZoneId):AlarmState {
+        val today=Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val profiles=WakeStore.profiles(c).associateBy { it.id }
+        val activeIds=s.active.map { it.id }.toSet()
+        val keep=s.alarms.filter { a ->
+            if(a.profileId==null) true
+            else {
+                val p=profiles[a.profileId]
+                val date=LocalDate.parse(requireNotNull(a.session).substringAfterLast('/'))
+                p!=null && p.alarm.enabled && (a.id in activeIds || a.nextAt>0 || a.snoozeAt>0 || (a.checkIndex==0 && date>=today.minusDays(1))) &&
+                    (a.checkIndex>0 || !WakeStore.closed(c,requireNotNull(a.session)))
+            }
+        }.toMutableList()
+        var id=s.nextId
+        for(p in profiles.values) {
+            if(!p.alarm.enabled)continue
+            val start=maxOf(today.minusDays(1),p.pausedUntil?.plusDays(1)?:today.minusDays(1))
+            var found=0
+            for(i in 0..370) {
+                val date=start.plusDays(i.toLong())
+                val session=p.id+"/"+date
+                if(WakeStore.closed(c,session))continue
+                val slots=WakePlanner.occurrences(p,date,zone)
+                if(slots.isEmpty()||slots.none{it.at>now})continue
+                found++
+                if(keep.none{it.session==session&&it.checkIndex==0}){
+                    for(slot in slots) {
+                        val local=Instant.ofEpochMilli(slot.at).atZone(zone)
+                        val future=slot.at>now
+                        keep+=p.alarm.copy(id=id++,hour=local.hour,minute=local.minute,days=0,
+                            enabled=future,nextAt=if(future)slot.at else 0,snoozeAt=0,test=false,
+                            profileId=p.id,session=session,offsetMinutes=slot.offset,checkIndex=0,checkResponseSeconds=0)
+                    }
+                }
+                if(found>=2)break
+            }
+        }
+        return s.copy(nextId=id,alarms=keep,active=s.active.filter { o -> keep.any { it.id==o.id } })
+    }
+    @Synchronized fun saveProfile(c:Context,p:WakeProfile):Boolean {
+        WakeStore.save(c,p)
+        clearProfileSlots(c,p.id)
+        return reconcile(c)
+    }
+    @Synchronized fun deleteProfile(c:Context,id:String){
+        WakeStore.delete(c,id)
+        clearProfileSlots(c,id)
+        reconcile(c)
+    }
+    private fun clearProfileSlots(c:Context,id:String){
+        val s=state(c);val removed=s.alarms.filter { it.profileId==id }
+        val ids=removed.map { it.id }.toSet()
+        commit(c,s.copy(alarms=s.alarms.filterNot { it.id in ids },active=s.active.filterNot { it.id in ids }))
+        removed.forEach { cancelSlots(c,it) }
+    }
+    @Synchronized fun confirmAwake(c:Context,token:String):Boolean {
+        val s=state(c);val o=s.active.firstOrNull()?:return false
+        if(o.token!=token)return false
+        val a=s.alarms.firstOrNull{it.id==o.id}?:return false
+        val session=a.session?:return false
+        val p=WakeStore.profiles(c).firstOrNull{it.id==a.profileId}?:return false
+        val now=System.currentTimeMillis()
+        val removed=s.alarms.filter{it.session==session};val ids=removed.map{it.id}.toSet()
+        val nextIndex=a.checkIndex+1
+        val check=if(nextIndex<=p.checks.count) {
+            val at=now+p.checks.delayMinutes*60_000L
+            val local=Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())
+            p.alarm.copy(id=s.nextId,hour=local.hour,minute=local.minute,days=0,enabled=true,nextAt=at,snoozeAt=0,
+                profileId=p.id,session=session,offsetMinutes=null,checkIndex=nextIndex,checkResponseSeconds=p.checks.responseSeconds)
+        }else null
+        // Do not silence the current alarm if its requested wake-check cannot be scheduled.
+        if(check!=null&&!scheduleSlots(c,check))return false
+        try{
+            WakeStore.close(c,session)
+            commit(c,s.copy(nextId=s.nextId+if(check!=null)1 else 0,
+                alarms=s.alarms.filterNot{it.id in ids}+listOfNotNull(check),active=s.active.filterNot{it.id in ids}))
+        }catch(e:Exception){check?.let{cancelSlots(c,it)};throw e}
+        removed.forEach{cancelSlots(c,it)}
+        storage(c).event(o,AlarmOutcome.AWAKE_CONFIRMED,now)
+        WakeStore.record(c,p,session,a.checkIndex,"CONFIRMED",now)
+        reconcile(c)
+        return true
+    }
+    @Synchronized fun checkMissed(c:Context,o:Occurrence){
+        val a=state(c).alarms.firstOrNull{it.id==o.id}?:return
+        val p=WakeStore.profiles(c).firstOrNull{it.id==a.profileId}?:return
+        if(a.checkIndex>0)WakeStore.record(c,p,requireNotNull(a.session),a.checkIndex,"NO_RESPONSE",System.currentTimeMillis())
     }
     fun parse(uri: Uri?): Occurrence? = runCatching {
         val data = requireNotNull(uri)

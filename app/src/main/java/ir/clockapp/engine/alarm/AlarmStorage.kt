@@ -24,7 +24,9 @@ internal class AlarmStorage(context: Context) {
                 AlarmSpec(j.getLong("id"), j.getInt("hour"), j.getInt("minute"), j.getInt("days"),
                     j.getBoolean("enabled"), j.getInt("volume"), j.getInt("ramp"), j.getBoolean("vibrate"),
                     j.getInt("snooze"), j.getInt("timeout"), j.getBoolean("builtIn"),
-                    j.getLong("next"), j.getLong("snoozeAt"), j.optBoolean("test"))
+                    j.getLong("next"), j.getLong("snoozeAt"), j.optBoolean("test"),
+                    j.optString("profile").takeIf { it.isNotBlank() }, j.optString("session").takeIf { it.isNotBlank() },
+                    if (j.isNull("offset")) null else j.getInt("offset"), j.optInt("checkIndex"), j.optInt("checkResponse"))
             } },
             List(active.length()) { i -> active.getJSONObject(i).let { j ->
                 Occurrence(j.getLong("id"), AlarmKind.valueOf(j.getString("kind")), j.getLong("at"), j.getLong("claimed"))
@@ -35,7 +37,9 @@ internal class AlarmStorage(context: Context) {
         state.alarms.forEach { a -> alarms.put(JSONObject().put("id", a.id).put("hour", a.hour).put("minute", a.minute)
             .put("days", a.days).put("enabled", a.enabled).put("volume", a.volume).put("ramp", a.rampSeconds)
             .put("vibrate", a.vibrate).put("snooze", a.snoozeMinutes).put("timeout", a.timeoutMinutes)
-            .put("builtIn", a.builtInTone).put("next", a.nextAt).put("snoozeAt", a.snoozeAt).put("test", a.test)) }
+            .put("builtIn", a.builtInTone).put("next", a.nextAt).put("snoozeAt", a.snoozeAt).put("test", a.test)
+            .put("profile", a.profileId ?: "").put("session", a.session ?: "").put("offset", a.offsetMinutes ?: JSONObject.NULL)
+            .put("checkIndex", a.checkIndex).put("checkResponse", a.checkResponseSeconds)) }
         val active = JSONArray()
         state.active.forEach { o -> active.put(JSONObject().put("id", o.id).put("kind", o.kind.name).put("at", o.at).put("claimed", o.claimedAt)) }
         check(dp.edit().putString("state", JSONObject().put("nextId", state.nextId).put("alarms", alarms).put("active", active).toString()).commit()) {

@@ -37,14 +37,15 @@ private fun repeatText(days: Int, fa: Boolean): String = when (days) {
 }
 
 @Composable
-fun AlarmScreen(fa: Boolean, exact: Boolean, notificationReady: Boolean, fullScreenReady: Boolean, onPermissions: () -> Unit) {
+fun AlarmScreen(fa: Boolean, exact: Boolean, notificationReady: Boolean, fullScreenReady: Boolean, onProfiles: () -> Unit, onPermissions: () -> Unit) {
     val context = LocalContext.current
     val revision by AlarmEngine.revision.collectAsState()
     val state = remember(revision) { AlarmEngine.state(context) }
     val musicRev by MusicStore.revision.collectAsState()
     val playlistNames = remember(musicRev) { runCatching { MusicStore.playlists(context).associate { it.id to it.name } }.getOrDefault(emptyMap()) }
-    val alarms = state.alarms.filterNot { it.test }.sortedWith(compareBy<AlarmSpec> { it.hour }.thenBy { it.minute })
-    val next = state.alarms.flatMap { listOf(it.nextAt, it.snoozeAt) }.filter { it > 0 }.minOrNull()
+    val alarms = state.alarms.filterNot { it.test || it.profileId != null }.sortedWith(compareBy<AlarmSpec> { it.hour }.thenBy { it.minute })
+    val hidden = AlarmEngine.profiles(context).filter { it.window.hideSecondary }.map { it.id }.toSet()
+    val next = state.alarms.filter { it.profileId !in hidden || it.offsetMinutes == 0 || it.checkIndex > 0 }.flatMap { listOf(it.nextAt, it.snoozeAt) }.filter { it > 0 }.minOrNull()
     var editor by remember { mutableStateOf<AlarmSpec?>(null) }
     var delete by remember { mutableStateOf<AlarmSpec?>(null) }
     var feedback by remember { mutableStateOf("") }
@@ -68,6 +69,7 @@ fun AlarmScreen(fa: Boolean, exact: Boolean, notificationReady: Boolean, fullScr
             }
         }
     }
+    OutlinedButton(onClick = onProfiles, modifier = Modifier.fillMaxWidth()) { Text(t(fa, "Smart wake-up & profiles", "بیدارباش هوشمند و پروفایل‌ها")) }
     Button(onClick = { editor = AlarmSpec() }, modifier = Modifier.fillMaxWidth()) { Text(t(fa, "+ Add alarm", "+ افزودن زنگ")) }
     if (feedback.isNotBlank()) Text(feedback, color = MaterialTheme.colorScheme.primary)
     if (alarms.isEmpty()) Text(t(fa, "No alarms yet.", "هنوز زنگی تنظیم نشده است."))

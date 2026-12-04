@@ -51,7 +51,7 @@ internal class AlarmAudio(private val context: Context) {
         val unlocked = context.getSystemService(UserManager::class.java).isUserUnlocked
         if (unlocked && !value.test && LocalMusic.allowed(context)) {
             playlist = runCatching {
-                val id = MusicStore.alarmPlaylist(context, value.id)
+                val id = AlarmEngine.playlist(context, value)
                 MusicStore.playlists(context).firstOrNull { it.id == id && it.entries.isNotEmpty() }
             }.getOrNull()
             if (playlist != null) {
