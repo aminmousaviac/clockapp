@@ -22,6 +22,7 @@ import ir.clockapp.engine.challenge.*
 import ir.clockapp.engine.smartwake.*
 import ir.clockapp.engine.music.MusicStore
 import ir.clockapp.feature.challenges.ChallengeSettings
+import ir.clockapp.feature.challenges.ChallengeConfigSaver
 import ir.clockapp.feature.ring.RingAppearanceEditor
 import ir.clockapp.engine.ring.RingAppearanceStore
 import ir.clockapp.feature.music.ChoiceMenu
@@ -180,8 +181,8 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
     var timeout by rememberSaveable(initial.id){mutableIntStateOf(initial.alarm.timeoutMinutes)}
     var builtIn by rememberSaveable(initial.id){mutableStateOf(initial.alarm.builtInTone)}
     var playlist by rememberSaveable(initial.id){mutableStateOf(initial.playlistId)}
-    var challenge by remember(initial.id){mutableStateOf(initialChallenge)}
-    var checkChallenge by remember(initial.id){mutableStateOf(initialCheck)}
+    var challenge by rememberSaveable(initial.id,stateSaver=ChallengeConfigSaver){mutableStateOf(initialChallenge)}
+    var checkChallenge by rememberSaveable(initial.id,stateSaver=ChallengeConfigSaver){mutableStateOf(initialCheck)}
     var pause by remember(initial.id){mutableStateOf(initial.pausedUntil)}
     var exceptions by remember(initial.id){mutableStateOf(initial.exceptions)}
     var exceptionDate by remember{mutableStateOf<LocalDate?>(null)}

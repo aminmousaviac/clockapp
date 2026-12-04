@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.Camera
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -13,6 +14,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -34,6 +41,9 @@ fun QrScanner(fa:Boolean,onScan:(String)->Unit,onUnavailable:()->Unit){
     val fail by rememberUpdatedState(onUnavailable)
     var granted by remember{mutableStateOf(ContextCompat.checkSelfPermission(c,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)}
     var error by remember{mutableStateOf(false)}
+    var retry by remember{mutableIntStateOf(0)}
+    var camera by remember{mutableStateOf<Camera?>(null)}
+    var torch by remember{mutableStateOf(false)}
     val launcher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted=it;if(!it)error=true}
     if(!granted){
         Text(ct(fa,"Camera permission is needed for QR scanning.","برای اسکن QR مجوز دوربین لازم است."))
@@ -42,9 +52,16 @@ fun QrScanner(fa:Boolean,onScan:(String)->Unit,onUnavailable:()->Unit){
         return
     }
     val view=remember{PreviewView(c)}
-    AndroidView(factory={view},modifier=Modifier.fillMaxWidth().height(220.dp))
-    if(error){Text(ct(fa,"Camera unavailable.","دوربین در دسترس نیست."));TextButton(onClick=fail){Text(ct(fa,"Alternative / close","جایگزین / بستن"))}}
-    DisposableEffect(owner,view){
+    Box(Modifier.fillMaxWidth().height(260.dp),contentAlignment=Alignment.Center){
+        AndroidView(factory={view},modifier=Modifier.fillMaxSize())
+        Canvas(Modifier.size(180.dp)){drawRect(Color.White,style=Stroke(width=2.dp.toPx()))}
+    }
+    Row(verticalAlignment=Alignment.CenterVertically){
+        Text(ct(fa,"Align the QR inside the frame","QR را درون کادر قرار بده"),Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
+        TextButton(enabled=camera?.cameraInfo?.hasFlashUnit()==true,onClick={val next=!torch;camera?.cameraControl?.enableTorch(next);torch=next}){Text(if(torch)ct(fa,"Light off","خاموش کردن نور")else ct(fa,"Light on","چراغ"))}
+    }
+    if(error){Text(ct(fa,"Camera unavailable.","دوربین در دسترس نیست."),color=MaterialTheme.colorScheme.error);Row{TextButton(onClick={error=false;retry++}){Text(ct(fa,"Retry camera","تلاش مجدد"))};TextButton(onClick=fail){Text(ct(fa,"Alternative / close","جایگزین / بستن"))}}}
+    DisposableEffect(owner,view,retry){
         val executor=Executors.newSingleThreadExecutor()
         val main=ContextCompat.getMainExecutor(c)
         val future=ProcessCameraProvider.getInstance(c)
@@ -73,11 +90,14 @@ fun QrScanner(fa:Boolean,onScan:(String)->Unit,onUnavailable:()->Unit){
                         }
                     }catch(_:Exception){}finally{reader.reset();image.close()}
                 }
-                p.bindToLifecycle(owner,CameraSelector.DEFAULT_BACK_CAMERA,pr,a)
+                camera=p.bindToLifecycle(owner,CameraSelector.DEFAULT_BACK_CAMERA,pr,a)
+                torch=false
             }catch(_:Exception){error=true}
         },main)
         onDispose{
             disposed=true
+            runCatching{camera?.cameraControl?.enableTorch(false)}
+            camera=null;torch=false
             analysis?.clearAnalyzer()
             val uses=listOfNotNull<androidx.camera.core.UseCase>(preview,analysis).toTypedArray()
             if(uses.isNotEmpty())runCatching{provider?.unbind(*uses)}

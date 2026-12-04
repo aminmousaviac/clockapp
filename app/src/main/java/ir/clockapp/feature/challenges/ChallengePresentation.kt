@@ -1,0 +1,66 @@
+package ir.clockapp.feature.challenges
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import ir.clockapp.engine.challenge.*
+
+internal val ChallengeConfigSaver:Saver<ChallengeConfig,Any> = listSaver(
+    save={listOf(it.kinds.joinToString(","){k->k.name},it.mode.name,it.difficulty,it.rounds,it.steps,it.qrIds.joinToString(","),it.qrMode.name)},
+    restore={a->ChallengeConfig((a[0] as String).split(",").filter{it.isNotBlank()}.map{ChallengeKind.valueOf(it)},ChallengeMode.valueOf(a[1] as String),
+        a[2] as Int,a[3] as Int,a[4] as Int,(a[5] as String).split(",").filter{it.isNotBlank()},QrMode.valueOf(a[6] as String))}
+)
+internal fun kindSymbol(k:ChallengeKind)=when(k){ChallengeKind.MATH->"123";ChallengeKind.MEMORY->"▦";ChallengeKind.PUZZLE->"▧";ChallengeKind.STEPS->"↗";ChallengeKind.TYPING->"Aa";ChallengeKind.QR->"▩"}
+internal fun kindHint(k:ChallengeKind,fa:Boolean)=when(k){
+    ChallengeKind.MATH->ct(fa,"Solve an arithmetic problem","یک عبارت ریاضی حل کن")
+    ChallengeKind.MEMORY->ct(fa,"Remember a pattern","الگوی خانه‌ها را به خاطر بسپار")
+    ChallengeKind.PUZZLE->ct(fa,"Arrange numbered tiles","خانه‌های شماره‌دار را مرتب کن")
+    ChallengeKind.STEPS->ct(fa,"Walk a set number of steps","تعداد مشخصی قدم بزن")
+    ChallengeKind.TYPING->ct(fa,"Type the displayed phrase","عبارت نمایش‌داده‌شده را تایپ کن")
+    ChallengeKind.QR->ct(fa,"Scan your activated code","کد فعال‌شده خودت را اسکن کن")
+}
+internal fun modeTitle(m:ChallengeMode,fa:Boolean)=when(m){ChallengeMode.SINGLE->ct(fa,"One challenge","یک چالش");ChallengeMode.RANDOM->ct(fa,"Random","تصادفی");ChallengeMode.COMBINED->ct(fa,"Combined","ترکیبی")}
+internal fun qrModeTitle(m:QrMode,fa:Boolean)=when(m){QrMode.ONE->ct(fa,"One code","یک کد");QrMode.RANDOM->ct(fa,"Random code","کد تصادفی");QrMode.ALL->ct(fa,"All in order","همه به ترتیب")}
+internal fun difficultyTitle(level:Int,fa:Boolean)=when(level){1->ct(fa,"Easy","آسان");2->ct(fa,"Medium","متوسط");3->ct(fa,"Hard","سخت");else->ct(fa,"Very hard","خیلی سخت")}
+@Composable internal fun ChallengeFullPage(title:String,fa:Boolean,onBack:()->Unit,content:@Composable ColumnScope.()->Unit){
+    Dialog(onDismissRequest=onBack,properties=DialogProperties(usePlatformDefaultWidth=false,dismissOnClickOutside=false)){
+        Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
+            Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                Row(verticalAlignment=Alignment.CenterVertically){
+                    TextButton(onClick=onBack,modifier=Modifier.heightIn(min=48.dp)){Text(ct(fa,"Back","بازگشت"))}
+                    Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
+                }
+                content()
+            }
+        }
+    }
+}
+@Composable internal fun ChallengeSummary(fa:Boolean,config:ChallengeConfig){
+    if(!config.enabled){Text(ct(fa,"No challenge required","بدون چالش"),style=MaterialTheme.typography.bodyMedium);return}
+    val c=ChallengeEditing.normalized(config)
+    Text(c.kinds.joinToString(" · "){kindName(it,fa)},style=MaterialTheme.typography.titleMedium)
+    Text(modeTitle(c.mode,fa)+" · "+ct(fa,"${c.rounds} rounds","${c.rounds} دور"),style=MaterialTheme.typography.bodySmall)
+}
+@Composable internal fun PracticeContent(fa:Boolean,config:ChallengeConfig,onBack:()->Unit){
+    var completed by remember{mutableStateOf(false)}
+    var attempt by remember{mutableIntStateOf(0)}
+    Column(Modifier.weightlessScroll(),verticalArrangement=Arrangement.spacedBy(12.dp)){
+        Text(ct(fa,"Practice only — no alarm is scheduled or stopped and no wake-up statistics are recorded.","فقط تمرین؛ هیچ زنگی تنظیم یا قطع نمی‌شود و آمار بیداری ثبت نمی‌شود."),style=MaterialTheme.typography.bodySmall)
+        if(completed){
+            Text("✓",style=MaterialTheme.typography.displayMedium,color=MaterialTheme.colorScheme.primary)
+            Text(ct(fa,"Practice completed","تمرین با موفقیت انجام شد"),style=MaterialTheme.typography.headlineSmall)
+            Button(onClick={attempt++;completed=false},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Try again","تمرین دوباره"))}
+        }else key(attempt){ChallengeRunner(fa,config,onComplete={completed=true})}
+        OutlinedButton(onClick=onBack,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(ct(fa,"Return","بازگشت"))}
+    }
+}
+@Composable private fun Modifier.weightlessScroll()=this.fillMaxWidth().verticalScroll(rememberScrollState())

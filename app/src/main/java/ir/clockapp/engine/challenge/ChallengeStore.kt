@@ -61,6 +61,10 @@ object ChallengeStore {
         if(scanned!=target.token)return false
         writeTargets(c,list.map{if(it.id==id)it.copy(active=true)else it});return true
     }
+    @Synchronized fun rename(c:Context,id:String,name:String){
+        require(name.isNotBlank());val old=targets(c);require(old.any{it.id==id})
+        writeTargets(c,old.map{if(it.id==id)it.copy(name=name.trim().take(100))else it})
+    }
     @Synchronized fun delete(c:Context,id:String){writeTargets(c,targets(c).filterNot{it.id==id})}
     @Synchronized fun record(c:Context,event:ChallengeEvent){
         if(!MusicStore.unlocked(c))return

@@ -1,4 +1,7 @@
 # Changelog
+## 1.1.0-r05 — Challenge experience and QR workspace
+Full-screen challenge selection and progressive settings, explicit no-challenge/single/random/combined modes, ordered challenges, QR creation/print/activation/selection from alarm editor, shared QR manager with rename, practice without wake events, improved task progress, larger controls and camera frame/retry/torch. Existing challenge model and QR tokens preserved. Tests/build deferred.
+
 ## 1.1.0-r04 — Music experience and weekday order
 Dedicated full-screen track picker, playback settings, review and clip editor; lazy searchable lists, filters, batch editing, actual waveform drag handles and zoom, precise time entry, preview playhead, rotation-retained playlist draft. Persian Saturday-first repeat presentation and localized next-alarm weekday. Existing scheduling masks and playback engine retained. Tests/build deferred.
 

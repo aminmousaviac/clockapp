@@ -13,6 +13,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.style.TextAlign
+import kotlin.random.Random
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -34,24 +42,36 @@ fun kindName(k:ChallengeKind,fa:Boolean)=when(k){
 
 @Composable
 fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStage:(ChallengeKind,String,Long)->Unit={ _, _, _ -> }){
-    val sequence=remember(config){config.sequence()}
-    var index by remember(config){mutableIntStateOf(0)}
-    var fallback by remember(index){mutableStateOf(false)}
-    var done by remember{mutableStateOf(false)}
+    val seed=rememberSaveable(config){Random.nextInt()}
+    val sequence=remember(config,seed){config.sequence(Random(seed))}
+    var index by rememberSaveable(config){mutableIntStateOf(0)}
+    var fallback by rememberSaveable(index){mutableStateOf(false)}
+    var askFallback by remember{mutableStateOf(false)}
+    var done by rememberSaveable(config){mutableStateOf(false)}
     if(sequence.isEmpty()){Button(onClick=onComplete){Text(ct(fa,"Continue","ادامه"))};return}
     if(index>=sequence.size||done)return
+    val stageIndex=index
     val original=sequence[index]
     val kind=if(fallback)ChallengeKind.MATH else original
-    val started=remember(index,fallback){android.os.SystemClock.elapsedRealtime()}
+    val started=rememberSaveable(index,fallback){android.os.SystemClock.elapsedRealtime()}
     fun success(){
-        if(done||index>=sequence.size)return
-        onStage(kind,if(fallback)"FALLBACK_SOLVED" else "SOLVED",android.os.SystemClock.elapsedRealtime()-started)
+        if(done||index!=stageIndex||index>=sequence.size)return
+        onStage(kind,if(fallback)"FALLBACK_SOLVED" else "SOLVED",(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0))
         if(index+1>=sequence.size){done=true;onComplete()}else index++
     }
-    fun alternative(){
-        if(!fallback){onStage(original,"UNAVAILABLE",android.os.SystemClock.elapsedRealtime()-started);fallback=true}
-    }
-    Text(ct(fa,"Challenge","چالش")+" ${index+1}/${sequence.size} · "+kindName(kind,fa),style=MaterialTheme.typography.titleLarge)
+    fun alternative(){if(!fallback)askFallback=true}
+    if(askFallback)AlertDialog(onDismissRequest={askFallback=false},
+        title={Text(ct(fa,"Use a math alternative?","از چالش ریاضی جایگزین استفاده شود؟"))},
+        text={Text(ct(fa,"If the camera, printed code or step sensor is unavailable, you may solve a math problem instead. This does not skip the challenge.","اگر دوربین، کد چاپ‌شده یا حسگر قدم‌شمار در دسترس نیست، می‌توانی به‌جای آن مسئله ریاضی حل کنی. چالش حذف نمی‌شود."))},
+        confirmButton={TextButton(onClick={
+            askFallback=false
+            if(!fallback&&index==stageIndex){onStage(original,"UNAVAILABLE",(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0));fallback=true}
+        }){Text(ct(fa,"Use math","چالش ریاضی"))}},dismissButton={TextButton(onClick={askFallback=false}){Text(ct(fa,"Cancel","انصراف"))}})
+    Text(ct(fa,"Challenge ${index+1} of ${sequence.size}","چالش ${index+1} از ${sequence.size}"),style=MaterialTheme.typography.labelLarge)
+    LinearProgressIndicator(progress={index.toFloat()/sequence.size},modifier=Modifier.fillMaxWidth())
+    Text(kindName(kind,fa),style=MaterialTheme.typography.headlineSmall)
+    Text(kindHint(kind,fa),style=MaterialTheme.typography.bodyMedium)
+    if(fallback)Text(ct(fa,"Math alternative","جایگزین ریاضی"),color=MaterialTheme.colorScheme.primary)
     key(index,fallback){
         when(kind){
             ChallengeKind.MATH->MathStage(fa,config.difficulty,::success)
@@ -64,49 +84,60 @@ fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStag
     }
 }
 @Composable private fun MathStage(fa:Boolean,level:Int,done:()->Unit){
-    val q=remember{Challenges.math(level)}
-    var answer by remember{mutableStateOf("")};var wrong by remember{mutableStateOf(false)}
-    Text(q.prompt,style=MaterialTheme.typography.headlineMedium)
+    val seed=rememberSaveable{Random.nextInt()}
+    val q=remember(seed,level){Challenges.math(level,Random(seed))}
+    var answer by rememberSaveable{mutableStateOf("")};var wrong by rememberSaveable{mutableStateOf(false)}
+    ElevatedCard(Modifier.fillMaxWidth()){CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr){Text(q.prompt,Modifier.fillMaxWidth().padding(20.dp),style=MaterialTheme.typography.headlineLarge,textAlign=TextAlign.Center)}}
     OutlinedTextField(answer,{answer=it;wrong=false},label={Text(ct(fa,"Answer","پاسخ"))},singleLine=true,
-        keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Text),isError=wrong,modifier=Modifier.fillMaxWidth())
-    Button(onClick={if(Challenges.number(answer)==q.answer)done()else wrong=true}){Text(ct(fa,"Check","بررسی"))}
+        keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),isError=wrong,modifier=Modifier.fillMaxWidth())
+    TextButton(onClick={answer=if(answer.startsWith("-"))answer.drop(1)else "-"+answer;wrong=false}){Text(ct(fa,"Change sign (+ / −)","تغییر علامت (+ / −)"))}
+    Button(onClick={if(Challenges.number(answer)==q.answer)done()else wrong=true},enabled=answer.isNotBlank(),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Check","بررسی"))}
     if(wrong)Text(ct(fa,"Try again","دوباره تلاش کن"),color=MaterialTheme.colorScheme.error)
 }
 @Composable private fun MemoryStage(fa:Boolean,level:Int,done:()->Unit){
-    var attempt by remember{mutableIntStateOf(0)}
-    val pattern=remember(attempt){Challenges.memory(level).toSet()}
+    var attempt by rememberSaveable{mutableIntStateOf(0)}
+    val seed=rememberSaveable{Random.nextInt()}
+    val pattern=remember(attempt,seed){Challenges.memory(level,Random(seed xor attempt)).toSet()}
     var showing by remember(attempt){mutableStateOf(true)}
-    var selected by remember(attempt){mutableStateOf(emptySet<Int>())}
+    var chosen by rememberSaveable(attempt){mutableStateOf(intArrayOf())}
+    val selected=chosen.toSet()
     var wrong by remember{mutableStateOf(false)}
     LaunchedEffect(attempt){delay((5-level)*1000L+1000);showing=false}
     Text(if(showing)ct(fa,"Memorize the highlighted cells","خانه‌های روشن را به خاطر بسپار")else ct(fa,"Reproduce the pattern","الگو را بازسازی کن"))
     repeat(3){row->Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
         repeat(3){col->val i=row*3+col;val lit=if(showing)i in pattern else i in selected
-            FilledTonalButton(onClick={selected=if(i in selected)selected-i else selected+i},enabled=!showing,
-                modifier=Modifier.weight(1f).height(48.dp),colors=ButtonDefaults.filledTonalButtonColors(
+            FilledTonalButton(onClick={chosen=(if(i in selected)selected-i else selected+i).toIntArray()},enabled=!showing,
+                modifier=Modifier.weight(1f).heightIn(min=64.dp).semantics{contentDescription=ct(fa,"Cell ${i+1}","خانه ${i+1}")+if(lit)ct(fa,", highlighted", "، روشن")else "";this.selected=lit},colors=ButtonDefaults.filledTonalButtonColors(
                     containerColor=if(lit)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                    disabledContainerColor=if(lit)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)){Text(" ")}
+                    disabledContainerColor=if(lit)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)){Text(if(lit)"●"else "·",color=if(lit)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)}
         }
     }}
-    Button(enabled=!showing,onClick={if(selected==pattern)done()else{wrong=true;attempt++}}){Text(ct(fa,"Check pattern","بررسی الگو"))}
+    Button(enabled=!showing,onClick={if(selected==pattern)done()else{wrong=true;attempt++}},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Check pattern","بررسی الگو"))}
     if(wrong)Text(ct(fa,"Incorrect, new pattern","اشتباه؛ الگوی جدید"))
 }
 @Composable private fun PuzzleStage(fa:Boolean,level:Int,done:()->Unit){
-    var board by remember{mutableStateOf(Challenges.puzzle(level))}
+    val seed=rememberSaveable{Random.nextInt()}
+    var savedBoard by rememberSaveable{mutableStateOf(Challenges.puzzle(level,Random(seed)).toIntArray())}
+    val board=savedBoard.toList()
+    var moves by rememberSaveable{mutableIntStateOf(0)}
     Text(ct(fa,"Arrange 1–8 with the blank at the end.","اعداد ۱ تا ۸ را مرتب کن؛ خانه خالی در انتها."))
+    Text(ct(fa,"Moves: $moves","حرکت‌ها: $moves"),style=MaterialTheme.typography.labelLarge)
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr){
     repeat(3){row->Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
         repeat(3){col->val i=row*3+col;val n=board[i]
-            FilledTonalButton(onClick={board=Challenges.move(board,i);if(board==Challenges.solved)done()},
-                enabled=n!=0,modifier=Modifier.weight(1f).height(48.dp)){Text(if(n==0)"" else n.toString())}
+            FilledTonalButton(onClick={val next=Challenges.move(board,i);if(next!=board){moves++;savedBoard=next.toIntArray();if(next==Challenges.solved)done()}},
+                enabled=n!=0,modifier=Modifier.weight(1f).heightIn(min=64.dp).semantics{contentDescription=if(n==0)ct(fa,"Empty tile","خانه خالی")else n.toString()}){Text(if(n==0)"" else n.toString(),style=MaterialTheme.typography.titleLarge)}
         }
     }}
+    }
 }
 @Composable private fun TypingStage(fa:Boolean,level:Int,done:()->Unit){
-    val phrase=remember{Challenges.phrase(fa,level)}
-    var typed by remember{mutableStateOf("")};var wrong by remember{mutableStateOf(false)}
+    val phrase=rememberSaveable{Challenges.phrase(fa,level)}
+    var typed by rememberSaveable{mutableStateOf("")};var wrong by rememberSaveable{mutableStateOf(false)}
     Text(phrase,style=MaterialTheme.typography.titleMedium)
     OutlinedTextField(typed,{typed=it;wrong=false},label={Text(ct(fa,"Type the phrase","عبارت را تایپ کن"))},isError=wrong,modifier=Modifier.fillMaxWidth())
-    Button(onClick={if(Challenges.normalize(typed)==Challenges.normalize(phrase))done()else wrong=true}){Text(ct(fa,"Check","بررسی"))}
+    Button(onClick={if(Challenges.normalize(typed)==Challenges.normalize(phrase))done()else wrong=true},enabled=typed.isNotBlank(),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Check","بررسی"))}
+    if(wrong)Text(ct(fa,"The phrase does not match. Try again.","عبارت یکسان نیست؛ دوباره تلاش کن."),color=MaterialTheme.colorScheme.error)
 }
 @Composable private fun StepsStage(fa:Boolean,target:Int,done:()->Unit,alternative:()->Unit){
     val c=LocalContext.current
@@ -143,8 +174,9 @@ fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStag
 @Composable private fun QrStage(fa:Boolean,config:ChallengeConfig,done:()->Unit,alternative:()->Unit){
     val c=LocalContext.current
     val targets=remember{val available=ChallengeStore.targets(c).filter{it.active}.associateBy{it.id};config.qrIds.mapNotNull{available[it]}}
-    val chosen=remember(targets){when(config.qrMode){QrMode.ONE->targets.takeIf{it.firstOrNull()?.id==config.qrIds.firstOrNull()}?.take(1).orEmpty();QrMode.RANDOM->listOfNotNull(targets.randomOrNull());QrMode.ALL->targets.takeIf{it.size==config.qrIds.size}.orEmpty()}}
-    var index by remember{mutableIntStateOf(0)}
+    val seed=rememberSaveable{Random.nextInt()}
+    val chosen=remember(targets,seed){when(config.qrMode){QrMode.ONE->targets.takeIf{it.firstOrNull()?.id==config.qrIds.firstOrNull()}?.take(1).orEmpty();QrMode.RANDOM->listOfNotNull(targets.randomOrNull(Random(seed)));QrMode.ALL->targets.takeIf{it.size==config.qrIds.size}.orEmpty()}}
+    var index by rememberSaveable{mutableIntStateOf(0)}
     var wrong by remember{mutableStateOf(false)}
     if(chosen.isEmpty()){
         Text(ct(fa,"No active QR target is available.","کد QR فعال در دسترس نیست."))
@@ -153,7 +185,8 @@ fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStag
     }
     if(index>=chosen.size)return
     val target=chosen[index]
-    Text(ct(fa,"Scan: ","اسکن کن: ")+target.name+" · ${index+1}/${chosen.size}")
+    ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(target.name,style=MaterialTheme.typography.titleLarge);Text(ct(fa,"Scan code ${index+1} of ${chosen.size}","اسکن کد ${index+1} از ${chosen.size}"))}}
+    LinearProgressIndicator(progress={index.toFloat()/chosen.size},modifier=Modifier.fillMaxWidth())
     QrScanner(fa,onScan={value->
         if(index<chosen.size&&value==chosen[index].token){wrong=false;index++;if(index==chosen.size)done()}else wrong=true
     },onUnavailable=alternative)

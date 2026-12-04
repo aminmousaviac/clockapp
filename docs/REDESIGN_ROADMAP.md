@@ -6,7 +6,7 @@ Develop on redesign/v1.1.0, preserving the installed 1.0.0 release and main. Use
 | R02 | Unified regular/smart alarm editor incl one-shot; multi-schedule profiles; direct editing, data migration, shared skip/snooze budget (default 3), last alarm challenge | Source implementation; validation deferred |
 | R03 | Independent ring appearance incl gallery image, positioning, dimming; wake confirmation and reliable silent wake-check escalation, safe emergency exit with explicit friction | Source implementation; validation deferred |
 | R04 | Full-screen track selection and waveform editing; Persian weekday order | Source implementation; validation deferred |
-| R05 | Progressive challenge setup; inline QR creation, PDF, activation, selection, practice | Pending |
+| R05 | Progressive challenge setup; inline QR creation, PDF, activation, selection, practice | Source implementation; validation deferred |
 | R06 | Responsive widget margins, palettes, localized next alarm, flip animation feasibility, clock tools | Pending |
 | R07 | Insights, accessibility, backup migration, custom app theme | Pending |
 | R08 | Integrated verification, permanent signing, public APK-only release repo/private source repo, device acceptance | Pending |

@@ -190,7 +190,7 @@ class MainActivity : ComponentActivity() {
                                         ClockRoute.PERMISSIONS->Permissions(fa,health,requestNotification)
                                         ClockRoute.BACKUP->BackupScreen(fa)
                                         ClockRoute.ABOUT->{
-                                            SectionHeading("Clock App","1.1.0 · R04")
+                                            SectionHeading("Clock App","1.1.0 · R05")
                                             Text(local(fa,"An offline clock and smart alarm.","ساعت و بیدارباش هوشمند آفلاین."))
                                             Text(local(fa,"Typeface: Vazirmatn (SIL Open Font License 1.1).","فونت: وزیرمتن، با مجوز SIL Open Font License 1.1."))
                                             CreatorCredit()
