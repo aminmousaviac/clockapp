@@ -63,7 +63,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
     MusicSort.DURATION->mt(fa,"Duration","مدت");MusicSort.PLAYLIST->mt(fa,"Original order","ترتیب اصلی")
 }
 
-@Composable fun ColumnScope.MusicScreen(fa:Boolean,vm:MusicDraftModel){
+@Composable fun ColumnScope.MusicScreen(fa:Boolean,vm:MusicDraftModel,onSaved:((Playlist)->Unit)?=null,singleTrack:Boolean=false){
     val c=LocalContext.current;val scope=rememberCoroutineScope()
     val revision by MusicStore.revision.collectAsState()
     var playlists by remember{mutableStateOf<List<Playlist>>(emptyList())}
@@ -115,7 +115,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
         val p=vm.build()?:return
         saving=true;feedback=""
         scope.launch{
-            try{withContext(Dispatchers.IO){MusicStore.save(c,p)};close();feedback=mt(fa,"Playlist saved","پلی‌لیست ذخیره شد")}
+            try{withContext(Dispatchers.IO){MusicStore.save(c,p)};close();feedback=mt(fa,"Playlist saved","پلی‌لیست ذخیره شد");onSaved?.invoke(p)}
             catch(e:CancellationException){throw e}catch(_:Exception){feedback=mt(fa,"Save failed; your draft is kept","ذخیره ناموفق؛ پیش‌نویس حفظ شد")}
             finally{saving=false}
         }
@@ -153,6 +153,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
         holder.SaveableStateProvider(stateKey(vm.page)){
             when(vm.page){
                 MusicPage.SELECT->SelectTracks(fa,vm,library,available,availabilityKnown,granted,loading,error,
+                    singleTrack=singleTrack,onQuickSave=if(singleTrack){{vm.entries.firstOrNull()?.let{vm.name=it.track.title.ifBlank{mt(fa,"Alarm song","آهنگ بیدارباش")}.take(100);save()}}}else null,
                     onPermission={launcher.launch(LocalMusic.permission())},onRefresh={granted=LocalMusic.allowed(c);refresh++},
                     onSettings={runCatching{c.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+c.packageName)))}})
                 MusicPage.SETTINGS->PlaybackSettings(fa,vm)
@@ -184,7 +185,8 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
 }
 
 @Composable private fun ColumnScope.SelectTracks(fa:Boolean,vm:MusicDraftModel,library:List<Track>,available:Set<String>,known:Boolean,
-    granted:Boolean,loading:Boolean,error:Boolean,onPermission:()->Unit,onRefresh:()->Unit,onSettings:()->Unit){
+    granted:Boolean,loading:Boolean,error:Boolean,singleTrack:Boolean=false,onQuickSave:(()->Unit)?=null,onPermission:()->Unit,onRefresh:()->Unit,onSettings:()->Unit){
+    fun toggleTrack(t:Track){if(singleTrack)vm.entries=if(vm.entries.any{it.track.uri==t.uri})emptyList()else listOf(PlaylistEntry(t)) else vm.toggle(t)}
     var filters by rememberSaveable{mutableStateOf(false)}
     var confirmClear by remember{mutableStateOf(false)}
     val selected=remember(vm.entries){vm.entries.associateBy{it.track.uri}}
@@ -207,7 +209,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
         Row{TextButton(onClick=onPermission){Text(mt(fa,"Allow","مجوز"))};TextButton(onClick=onSettings){Text(mt(fa,"Settings","تنظیمات"))};TextButton(onClick=onRefresh){Text(mt(fa,"Recheck","بررسی"))}}
     }else if(loading)LinearProgressIndicator(Modifier.fillMaxWidth())
     else if(error)Text(mt(fa,"Library could not be read. Use Refresh in filters.","خواندن کتابخانه ناموفق بود؛ از فیلترها تازه‌سازی کن."),color=MaterialTheme.colorScheme.error)
-    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+    if(!singleTrack)Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
         TextButton(onClick={vm.entries=PlaylistEditing.select(vm.entries,filtered)},enabled=filtered.isNotEmpty()){Text(mt(fa,"Select results","انتخاب همه نتایج"))}
         TextButton(onClick={confirmClear=true},enabled=filtered.any{it.uri in selected}){Text(mt(fa,"Clear results","لغو نتایج"))}
     }
@@ -215,9 +217,9 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
     LazyColumn(Modifier.weight(1f),state=state){
         items(filtered,key={it.uri}){t->
             val entry=selected[t.uri]
-            Row(Modifier.fillMaxWidth().heightIn(min=66.dp).clickable{vm.toggle(t)}.padding(vertical=8.dp),
+            Row(Modifier.fillMaxWidth().heightIn(min=66.dp).clickable{toggleTrack(t)}.padding(vertical=8.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                Checkbox(entry!=null,onCheckedChange={vm.toggle(t)})
+                if(singleTrack)RadioButton(entry!=null,{toggleTrack(t)})else Checkbox(entry!=null,onCheckedChange={toggleTrack(t)})
                 Column(Modifier.weight(1f)){
                     Text(t.title.ifBlank{mt(fa,"Untitled","بدون نام")},maxLines=2,overflow=TextOverflow.Ellipsis)
                     Text(t.artist.ifBlank{mt(fa,"Unknown artist","خواننده نامشخص")}+" · "+duration(t.durationMs),style=MaterialTheme.typography.bodySmall,maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -228,7 +230,10 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
         }
         if(filtered.isEmpty()&&!loading)item{Text(mt(fa,"No matching audio files.","آهنگ مطابق جست‌وجو پیدا نشد."),Modifier.padding(12.dp))}
     }
-    Button(onClick={vm.page=MusicPage.SETTINGS},enabled=vm.entries.isNotEmpty(),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){
+    if(singleTrack&&onQuickSave!=null){
+        Button(onClick=onQuickSave,enabled=vm.entries.size==1,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Use selected song","انتخاب این آهنگ برای زنگ"))}
+        OutlinedButton(onClick={vm.entries.firstOrNull()?.let{vm.name=it.track.title.ifBlank{mt(fa,"Alarm song","آهنگ بیدارباش")}.take(100);vm.edit(it.track.uri)}},enabled=vm.entries.size==1,modifier=Modifier.fillMaxWidth()){Text(mt(fa,"Choose section & preview","انتخاب بخش آهنگ و پیش‌نمایش"))}
+    }else Button(onClick={vm.page=MusicPage.SETTINGS},enabled=vm.entries.isNotEmpty(),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){
         Text(mt(fa,"Continue with ${vm.entries.size} tracks","ادامه با ${vm.entries.size} آهنگ"))
     }
     if(filters)AlertDialog(onDismissRequest={filters=false},title={Text(mt(fa,"Filter library","فیلتر کتابخانه"))},text={
