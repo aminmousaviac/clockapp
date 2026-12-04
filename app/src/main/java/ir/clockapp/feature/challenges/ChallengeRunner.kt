@@ -33,7 +33,7 @@ fun kindName(k:ChallengeKind,fa:Boolean)=when(k){
 }
 
 @Composable
-fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStage:(ChallengeKind,String,Long)->Unit={}){
+fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStage:(ChallengeKind,String,Long)->Unit={ _, _, _ -> }){
     val sequence=remember(config){config.sequence()}
     var index by remember(config){mutableIntStateOf(0)}
     var fallback by remember(index){mutableStateOf(false)}
