@@ -50,13 +50,13 @@ object AlarmEngine {
             Intent(c, AlarmReceiver::class.java).setAction(AlarmReceiver.FIRE)
                 .setData(Uri.parse("clockapp://alarm/" + o.token)),
             flags or PendingIntent.FLAG_IMMUTABLE)
-    private fun schedule(c: Context, o: Occurrence): Boolean {
+    private fun schedule(c: Context, o: Occurrence, spec:AlarmSpec?=null): Boolean {
         if (!canSchedule(c)) return false
         return runCatching {
             val show = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val actual = maxOf(o.at, System.currentTimeMillis() + 1000)
             val am=c.getSystemService(AlarmManager::class.java)
-            val timer=state(c).alarms.firstOrNull{it.id==o.id&&it.timerDurationMs>0&&it.nextAt==o.at}
+            val timer=spec?.takeIf{it.id==o.id&&it.timerDurationMs>0&&it.nextAt==o.at}
             val pi=pending(c,o,PendingIntent.FLAG_UPDATE_CURRENT)!!
             if(timer!=null&&timer.timerEndElapsed>0)
                 am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,maxOf(timer.timerEndElapsed,SystemClock.elapsedRealtime()+100),pi)
@@ -71,7 +71,7 @@ object AlarmEngine {
     private fun cancelSlots(c: Context, a: AlarmSpec) = AlarmKind.entries.forEach { k -> occurrence(a, k)?.let { cancel(c, it) } }
     private fun scheduleSlots(c: Context, a: AlarmSpec): Boolean {
         var ok = true
-        for (kind in AlarmKind.entries) occurrence(a, kind)?.let { if (!schedule(c, it)) ok = false }
+        for (kind in AlarmKind.entries) occurrence(a, kind)?.let { if (!schedule(c, it,a)) ok = false }
         return ok
     }
     @Synchronized fun save(c: Context, spec: AlarmSpec, label: String,
@@ -130,7 +130,7 @@ object AlarmEngine {
                 }
                 val same=!reboot&&(a.timerBoot==-1||a.timerBoot==TimerMath.boot(c))
                 val elapsed=SystemClock.elapsedRealtime()
-                val remaining=if(same)a.timerEndElapsed-elapsed else a.nextAt-now
+                val remaining=if(same)a.timerEndElapsed-elapsed else (a.nextAt-now).coerceAtMost(a.timerDurationMs)
                 if(remaining < -AlarmTimes.GRACE_MS){
                     st.event(Occurrence(a.id,AlarmKind.REGULAR,a.nextAt),AlarmOutcome.MISSED,now,a)
                     return@mapNotNull a.copy(enabled=false,nextAt=0,timerRemainingMs=0,timerEndElapsed=0)
@@ -195,7 +195,7 @@ object AlarmEngine {
         val now = System.currentTimeMillis()
         val timer=a.timerDurationMs>0
         val elapsed=SystemClock.elapsedRealtime()
-        if (if(timer) a.timerEndElapsed>elapsed+100 else o.at > now + 2000) { schedule(c, o); return false }
+        if (if(timer) a.timerEndElapsed>elapsed+100 else o.at > now + 2000) { schedule(c, o,a); return false }
         val late = if(timer)elapsed-a.timerEndElapsed>AlarmTimes.GRACE_MS else AlarmTimes.isMissed(o.at, now)
         val next = when (o.kind) {
             AlarmKind.REGULAR -> a.copy(enabled = a.days != 0 && a.enabled,

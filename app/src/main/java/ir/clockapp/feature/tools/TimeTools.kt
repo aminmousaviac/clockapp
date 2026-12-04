@@ -37,7 +37,7 @@ import kotlinx.coroutines.delay
     var error by remember{mutableStateOf("")}
     val running=a!=null&&a.nextAt>0
     LaunchedEffect(running,a?.id){while(running){now=SystemClock.elapsedRealtime();delay(100)}}
-    val remaining=if(running)TimerMath.remaining(a!!.timerEndElapsed,now)else a?.timerRemainingMs?:0L
+    val remaining=if(running)TimerMath.remaining(a!!.timerEndElapsed,now).coerceAtMost(a.timerDurationMs)else a?.timerRemainingMs?:0L
     val duration=runCatching{TimerMath.millis(h.toInt(),m.toInt(),s.toInt())}.getOrNull()
     fun begin(total:Long,left:Long=total){
         error=if(runCatching{AlarmEngine.startTimer(c,total,left)}.getOrDefault(false))""else cl(fa,"Timer could not be scheduled. Check exact alarm permission.","زمان‌بندی تایمر ناموفق بود؛ مجوز زنگ دقیق را بررسی کن.")
@@ -45,7 +45,7 @@ import kotlinx.coroutines.delay
     ElevatedCard(Modifier.fillMaxWidth()){
         Column(Modifier.padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
             Text(TimerMath.format(if(a==null)duration?:0 else remaining),style=MaterialTheme.typography.displaySmall)
-            if(running)LinearProgressIndicator(progress={1f-remaining.toFloat()/a!!.timerDurationMs},modifier=Modifier.fillMaxWidth())
+            if(running)LinearProgressIndicator(progress={(1f-remaining.toFloat()/a!!.timerDurationMs).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth())
             if(a!=null)Text(when{ringing->cl(fa,"Time is up","زمان تمام شد");running->cl(fa,"Running","در حال شمارش");remaining>0->cl(fa,"Paused","متوقف موقت");else->cl(fa,"Completed","پایان یافته")})
             if(a==null||(!running&&remaining==0L&&!ringing)){
                 Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){

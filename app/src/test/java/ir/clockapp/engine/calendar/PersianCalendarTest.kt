@@ -18,5 +18,5 @@ class PersianCalendarTest{
         for(y in 1405..1456){assertEquals(if(PersianCalendar.leap(y))366 else 365,(1..12).sumOf{PersianCalendar.monthLength(y,it)})
             assertEquals(PersianDate(y+1,1,1),PersianCalendar.fromGregorian(PersianCalendar.newYear(y+1)))}
     }
-    @Test fun formats(){assertEquals("۰۶",ClockFormat.two(6,ClockDigits.PERSIAN));assertEquals(12,ClockFormat.hour(0,true));assertEquals(12,ClockFormat.hour(12,true));assertEquals(6,ClockFormat.hour(18,true))}
+    @Test fun formats(){assertEquals("۰۶",ClockFormat.two(6,ClockDigits.PERSIAN));assertEquals("123",ClockFormat.digits("۱٢۳",ClockDigits.LATIN));assertEquals("Friday, 13 Azar 1405",ClockFormat.date(LocalDate.of(2026,12,4),CalendarMode.PERSIAN,DateStyle.FULL,ClockDigits.LATIN,false));assertEquals(12,ClockFormat.hour(0,true));assertEquals(12,ClockFormat.hour(12,true));assertEquals(6,ClockFormat.hour(18,true))}
 }

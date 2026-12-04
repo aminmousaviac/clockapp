@@ -63,14 +63,15 @@ class FlipWidgetProvider:AppWidgetProvider(){
             val bounds=m.getAppWidgetOptions(id)
             val width=bounds.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,180).coerceAtLeast(90)
             val height=bounds.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,110).coerceAtLeast(70)
-            val size=min((width-18f)/(if(o.seconds)3 else 2)*.75f,(height-45f)*.8f).coerceIn(18f,96f)
+            val extra=24f+(if(o.date)28f else 0f)+(if(o.twelve)14f else 0f)
+            val size=min((width-18f)/(if(o.seconds)3 else 2)*.75f,(height-extra)*.8f).coerceIn(14f,96f)
             val bg=(o.background and 0xffffff) or ((o.opacity*255/100) shl 24)
             v.setImageViewBitmap(R.id.widget_bg,rounded(bg,8f))
             val panel=rounded(o.panel,7f)
             val clockIds=listOf(R.id.widget_hour,R.id.widget_minute,R.id.widget_second)
             listOf(R.id.widget_hour_bg,R.id.widget_minute_bg,R.id.widget_second_bg).forEach{v.setImageViewBitmap(it,panel)}
             listOf(R.id.widget_hour_seam,R.id.widget_minute_seam,R.id.widget_second_seam).forEach{v.setInt(it,"setBackgroundColor",o.background)}
-            clockIds.zip(listOf(if(o.twelve)"hh" else "HH","mm","ss")).forEach{(view,format)->
+            clockIds.zip(listOf(if(o.twelve)"hh" else "HH","mm",if(o.seconds)"ss"else "mm")).forEach{(view,format)->
                 v.setCharSequence(view,"setFormat12Hour",format);v.setCharSequence(view,"setFormat24Hour",format)
                 v.setTextColor(view,o.foreground);v.setTextViewTextSize(view,android.util.TypedValue.COMPLEX_UNIT_SP,size)
             }

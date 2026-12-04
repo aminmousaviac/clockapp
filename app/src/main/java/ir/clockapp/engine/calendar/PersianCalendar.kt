@@ -48,18 +48,21 @@ enum class ClockDigits { LATIN, PERSIAN }
 enum class DateStyle { FULL, SHORT }
 object ClockFormat {
     private val months=listOf("فروردین","اردیبهشت","خرداد","تیر","مرداد","شهریور","مهر","آبان","آذر","دی","بهمن","اسفند")
+    private val latinMonths=listOf("Farvardin","Ordibehesht","Khordad","Tir","Mordad","Shahrivar","Mehr","Aban","Azar","Dey","Bahman","Esfand")
     private val weekdays=listOf("دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه","شنبه","یکشنبه")
     fun digits(text:String,mode:ClockDigits)=text.map{c->
-        if(c in '0'..'9' && mode==ClockDigits.PERSIAN)"۰۱۲۳۴۵۶۷۸۹"[c-'0'] else c
+        val n=when(c){in '0'..'9'->c-'0';in '۰'..'۹'->c-'۰';in '٠'..'٩'->c-'٠';else->-1}
+        if(n<0)c else if(mode==ClockDigits.PERSIAN)"۰۱۲۳۴۵۶۷۸۹"[n]else "0123456789"[n]
     }.joinToString("")
     fun date(date:LocalDate,calendar:CalendarMode,style:DateStyle,digits:ClockDigits,fa:Boolean):String {
         val p=if(calendar!=CalendarMode.GREGORIAN)PersianCalendar.fromGregorian(date)else null
         val persian=p?.let{if(style==DateStyle.SHORT)"%04d/%02d/%02d".format(java.util.Locale.ROOT,it.year,it.month,it.day)
-            else "${weekdays[date.dayOfWeek.value-1]}، ${it.day} ${months[it.month-1]} ${it.year}"}
+            else if(fa) "${weekdays[date.dayOfWeek.value-1]}، ${it.day} ${months[it.month-1]} ${it.year}"
+            else "${date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL,java.util.Locale.ENGLISH)}, ${it.day} ${latinMonths[it.month-1]} ${it.year}"}
         val gregorian=date.format(java.time.format.DateTimeFormatter.ofPattern(
             if(style==DateStyle.SHORT)"yyyy/MM/dd" else "EEEE, d MMMM yyyy",
             if(fa)java.util.Locale.forLanguageTag("fa")else java.util.Locale.ENGLISH))
-        return digits(when(calendar){CalendarMode.PERSIAN->persian!!;CalendarMode.GREGORIAN->gregorian;CalendarMode.BOTH->persian+" · "+gregorian},digits)
+        return this.digits(when(calendar){CalendarMode.PERSIAN->persian!!;CalendarMode.GREGORIAN->gregorian;CalendarMode.BOTH->persian+" · "+gregorian},digits)
     }
     fun hour(h:Int,twelve:Boolean)=if(twelve)(h%12).let{if(it==0)12 else it}else h
     fun two(n:Int,d:ClockDigits)=digits(n.toString().padStart(2,'0'),d)

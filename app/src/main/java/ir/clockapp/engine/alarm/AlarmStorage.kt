@@ -62,13 +62,13 @@ internal class AlarmStorage(context: Context) {
             val old = JSONArray(prefs.getString("events", "[]"))
             val result = JSONArray()
             for (i in maxOf(0, old.length() - 1999) until old.length()) result.put(old.getJSONObject(i))
-            result.put(JSONObject().put("id", o.id).put("scheduledAt", o.at).put("recordedAt", now).put("outcome", outcome.name).put("profile",spec?.profileId?:"").put("session",spec?.session?:"").put("checkIndex",spec?.checkIndex?:0).put("timer",(spec?.timerDurationMs?:0)>0))
+            result.put(JSONObject().put("id", o.id).put("scheduledAt", o.at).put("recordedAt", now).put("outcome", outcome.name).put("profile",spec?.profileId?:"").put("session",spec?.session?:"").put("checkIndex",spec?.checkIndex?:0).put("timer",(spec?.timerDurationMs?:0)>0).put("test",spec?.test?:false))
             prefs.edit().putString("events", result.toString()).apply()
         }
     }
     fun events(): List<AlarmEvent> {
         if (!unlocked()) return emptyList()
         val a = JSONArray(privatePrefs().getString("events", "[]"))
-        return List(a.length()) { i -> a.getJSONObject(i).let { j -> AlarmEvent(j.getLong("id"), j.getLong("scheduledAt"), j.getLong("recordedAt"), AlarmOutcome.valueOf(j.getString("outcome")),j.optString("profile").takeIf{it.isNotBlank()},j.optString("session").takeIf{it.isNotBlank()},j.optInt("checkIndex"),j.optBoolean("timer")) } }
+        return List(a.length()) { i -> a.getJSONObject(i).let { j -> AlarmEvent(j.getLong("id"), j.getLong("scheduledAt"), j.getLong("recordedAt"), AlarmOutcome.valueOf(j.getString("outcome")),j.optString("profile").takeIf{it.isNotBlank()},j.optString("session").takeIf{it.isNotBlank()},j.optInt("checkIndex"),j.optBoolean("timer"),j.optBoolean("test")) } }
     }
 }
