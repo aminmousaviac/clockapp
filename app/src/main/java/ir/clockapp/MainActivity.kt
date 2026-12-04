@@ -5,7 +5,9 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
+import android.media.AudioManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.enableEdgeToEdge
@@ -18,11 +20,15 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import ir.clockapp.core.designsystem.ClockTheme
+import ir.clockapp.core.designsystem.*
+import ir.clockapp.core.navigation.ClockRoute
 import ir.clockapp.core.model.*
 import ir.clockapp.core.permissions.*
 import ir.clockapp.engine.alarm.AlarmEngine
@@ -33,156 +39,148 @@ import ir.clockapp.feature.clock.ClockScreen
 import ir.clockapp.feature.tools.TimeTools
 import ir.clockapp.feature.insights.InsightsScreen
 import ir.clockapp.feature.backup.BackupScreen
-import ir.clockapp.feature.widget.FlipWidgetProvider
 import ir.clockapp.feature.music.MusicScreen
 import ir.clockapp.engine.music.MusicPreviewGate
-import android.media.AudioManager
+import ir.clockapp.feature.settings.AppearanceScreen
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-    private var health by mutableStateOf(AlarmHealth(false, false, false, false))
-
-    override fun onResume() {
+    private var health by mutableStateOf(AlarmHealth(false,false,false,false))
+    private var clockRequest by mutableIntStateOf(0)
+    override fun onResume(){
         super.onResume()
-        health = AlarmHealthCheck.read(this)
+        refreshHealth()
+    }
+    private fun refreshHealth(){
+        health=AlarmHealthCheck.read(this)
         runCatching { AlarmEngine.reconcile(this) }
     }
-
-    override fun onStop() {
-        MusicPreviewGate.stop()
-        super.onStop()
+    override fun onStop(){MusicPreviewGate.stop();super.onStop()}
+    override fun onNewIntent(intent:Intent){
+        super.onNewIntent(intent);setIntent(intent)
+        if(intent.getBooleanExtra("open_clock",false))clockRequest++
     }
-
-    private fun openSetting(intent: Intent) {
-        try { startActivity(intent) }
-        catch (_: Exception) {
-            try { startActivity(AlarmHealthCheck.appIntent(this)) }
-            catch (_: Exception) { Toast.makeText(this, "Open Android Settings manually", Toast.LENGTH_LONG).show() }
+    private fun openSetting(intent:Intent){
+        try{startActivity(intent)}catch(_:Exception){
+            try{startActivity(AlarmHealthCheck.appIntent(this))}
+            catch(_:Exception){Toast.makeText(this,"Open Android Settings manually",Toast.LENGTH_LONG).show()}
         }
     }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
+    override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val store = (application as ClockApplication).settings
-        setContent {
-            val settings by store.values.collectAsState(initial = AppSettings())
-            val scope = rememberCoroutineScope()
-            val fa = settings.language == AppLanguage.FA
-            var page by rememberSaveable { mutableStateOf(if(intent.getBooleanExtra("open_clock",false))1 else 0) }
-            val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-                health = AlarmHealthCheck.read(this@MainActivity)
+        val store=(application as ClockApplication).settings
+        setContent{
+            val settings by store.values.collectAsState(initial=AppSettings())
+            val scope=rememberCoroutineScope()
+            val fa=settings.language==AppLanguage.FA
+            var routeName by rememberSaveable{mutableStateOf(if(intent.getBooleanExtra("open_clock",false))ClockRoute.CLOCK.name else ClockRoute.ALARMS.name)}
+            var permissionOrigin by rememberSaveable{mutableStateOf(ClockRoute.SETTINGS.name)}
+            val route=runCatching{ClockRoute.valueOf(routeName)}.getOrDefault(ClockRoute.ALARMS)
+            fun go(r:ClockRoute){routeName=r.name}
+            fun back(){
+                go(if(route==ClockRoute.PERMISSIONS)runCatching{ClockRoute.valueOf(permissionOrigin)}.getOrDefault(ClockRoute.SETTINGS)
+                    else route.parent?:ClockRoute.ALARMS)
             }
-            val requestNotification = {
-                if (Build.VERSION.SDK_INT >= 33 && !health.notifications &&
-                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            fun permissions(from:ClockRoute){permissionOrigin=from.name;go(ClockRoute.PERMISSIONS)}
+            LaunchedEffect(clockRequest){if(clockRequest>0)go(ClockRoute.CLOCK)}
+            val notifications=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){refreshHealth()}
+            val requestNotification={
+                if(Build.VERSION.SDK_INT>=33&&!health.notifications&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
                     notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                } else openSetting(AlarmHealthCheck.notificationIntent(this@MainActivity))
+                else openSetting(AlarmHealthCheck.notificationIntent(this@MainActivity))
             }
-            ClockTheme(settings.theme) {
-                CompositionLocalProvider(LocalLayoutDirection provides if (fa) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-                    val tabs = listOf(
-                        Triple("Alarms", "زنگ‌ها", Icons.Default.Notifications),
-                        Triple("Clock", "ساعت", Icons.Default.DateRange),
-                        Triple("Music", "موسیقی", Icons.Default.PlayArrow),
-                        Triple("Tools", "ابزارها", Icons.Default.Build),
-                        Triple("Insights", "آمار", Icons.Default.Info)
-                    )
+            ClockTheme(settings.theme){
+                CompositionLocalProvider(LocalLayoutDirection provides if(fa)LayoutDirection.Rtl else LayoutDirection.Ltr){
+                    val setup=!settings.setupSeen
+                    val holder=rememberSaveableStateHolder()
+                    BackHandler(enabled=!setup&&route!=ClockRoute.ALARMS){back()}
                     Scaffold(
-                        topBar = {
-                            Surface(tonalElevation = 2.dp) {
-                                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(16.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                    Text("Clock App", style = MaterialTheme.typography.headlineSmall)
-                                    IconButton(onClick = { page = 5 }) {
-                                        Icon(Icons.Default.Settings, contentDescription = tr(fa, "Settings", "تنظیمات"))
+                        containerColor=MaterialTheme.colorScheme.background,
+                        topBar={
+                            Surface(color=MaterialTheme.colorScheme.background){
+                                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal=16.dp,vertical=8.dp),
+                                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                    if(!setup&&route.parent!=null)IconButton(onClick={back()}){
+                                        Icon(Icons.Default.ArrowBack,contentDescription=local(fa,"Back","بازگشت"),
+                                            modifier=if(fa)Modifier.rtlMirror()else Modifier)
+                                    }
+                                    Column(Modifier.weight(1f)){
+                                        Text(if(setup)"Clock App" else routeTitle(route,fa),style=MaterialTheme.typography.titleLarge)
+                                        if(!setup&&route in ClockRoute.tabs)Text("Clock App",style=MaterialTheme.typography.labelSmall,
+                                            color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if(!setup&&route in ClockRoute.tabs)IconButton(onClick={go(ClockRoute.SETTINGS)}){
+                                        Icon(Icons.Default.Settings,contentDescription=local(fa,"Settings","تنظیمات"))
                                     }
                                 }
                             }
                         },
-                        bottomBar = {
-                            NavigationBar {
-                                tabs.forEachIndexed { index, tab ->
-                                    NavigationBarItem(selected = page == index, onClick = { page = index },
-                                        icon = { Icon(tab.third, contentDescription = null) },
-                                        label = { Text(tr(fa, tab.first, tab.second), maxLines = 1) })
+                        bottomBar={
+                            if(!setup)NavigationBar(containerColor=MaterialTheme.colorScheme.surface){
+                                ClockRoute.tabs.forEach{tab->
+                                    NavigationBarItem(selected=route.tab==tab,onClick={go(tab)},
+                                        icon={Icon(when(tab){ClockRoute.ALARMS->Icons.Default.Notifications;ClockRoute.CLOCK->Icons.Default.DateRange;ClockRoute.MUSIC->Icons.Default.PlayArrow;else->Icons.Default.MoreVert},contentDescription=null)},
+                                        label={Text(routeTitle(tab,fa),maxLines=1)})
                                 }
                             }
                         }
-                    ) { padding ->
-                        val scroll = rememberScrollState()
-                        val base = Modifier.fillMaxSize().padding(padding)
-                        Column((if (settings.setupSeen && page == 2) base else base.verticalScroll(scroll)).padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            if (!settings.setupSeen || page == 5) {
-                                Text(tr(fa, "Setup & settings", "راه‌اندازی و تنظیمات"), style = MaterialTheme.typography.headlineMedium)
-                                Text(tr(fa, "Language", "زبان"))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FilterChip(selected = !fa, onClick = { scope.launch { store.language(AppLanguage.EN) } }, label = { Text("English") })
-                                    FilterChip(selected = fa, onClick = { scope.launch { store.language(AppLanguage.FA) } }, label = { Text("فارسی") })
-                                }
-                                Text(tr(fa, "Theme", "پوسته"))
-                                AppTheme.entries.chunked(2).forEach { group ->
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        group.forEach { theme ->
-                                            val label = when(theme) {
-                                                AppTheme.SYSTEM -> tr(fa, "System", "سیستم")
-                                                AppTheme.DARK -> tr(fa, "Dark", "تاریک")
-                                                AppTheme.LIGHT -> tr(fa, "Light", "روشن")
-                                                AppTheme.AMOLED -> "AMOLED"
-                                                AppTheme.BLUE -> tr(fa, "Blue", "آبی")
-                                                AppTheme.GREEN -> tr(fa, "Green", "سبز")
-                                            }
-                                            FilterChip(selected = settings.theme == theme,
-                                                onClick = { scope.launch { store.theme(theme) } }, label = { Text(label) })
+                    ){padding->
+                        Box(Modifier.fillMaxSize().padding(padding),contentAlignment=Alignment.TopCenter){
+                            holder.SaveableStateProvider(if(setup)"setup" else route.name){
+                                val scroll=rememberScrollState()
+                                val base=Modifier.widthIn(max=ClockSpacing.contentMax).fillMaxWidth().fillMaxHeight()
+                                Column((if(!setup&&route==ClockRoute.MUSIC)base else base.verticalScroll(scroll)).padding(horizontal=16.dp,vertical=12.dp),
+                                    verticalArrangement=Arrangement.spacedBy(16.dp)){
+                                    if(setup){
+                                        SectionHeading(local(fa,"Make mornings yours","صبح را به سبک خودت شروع کن"),
+                                            local(fa,"Choose your language and enable essential alarm permissions.","زبان را انتخاب کن و مجوزهای ضروری زنگ را فعال کن."))
+                                        LanguageOptions(fa){scope.launch{store.language(it)}}
+                                        Permissions(fa,health,requestNotification)
+                                        Button(onClick={scope.launch{store.finishSetup();go(ClockRoute.ALARMS)}},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+                                            Text(local(fa,"Continue to app","ورود به برنامه"))
+                                        }
+                                        CreatorCredit()
+                                    }else when(route){
+                                        ClockRoute.ALARMS->AlarmScreen(fa,health.exact,health.notifications,health.fullscreen,
+                                            onProfiles={go(ClockRoute.PROFILES)},onPermissions={permissions(ClockRoute.ALARMS)})
+                                        ClockRoute.PROFILES->ProfileScreen(fa){go(ClockRoute.ALARMS)}
+                                        ClockRoute.CLOCK->{
+                                            DestinationCard(local(fa,"Timer & stopwatch","تایمر و کرنومتر"),
+                                                local(fa,"Countdown, laps and elapsed time","شمارش معکوس، دورها و زمان سپری‌شده"),Icons.Default.DateRange){go(ClockRoute.TIME_TOOLS)}
+                                            ClockScreen(fa)
+                                            CreatorCredit()
+                                        }
+                                        ClockRoute.TIME_TOOLS->TimeTools(fa)
+                                        ClockRoute.MUSIC->MusicScreen(fa)
+                                        ClockRoute.MORE->{
+                                            SectionHeading(local(fa,"Make it yours","بیشتر"),local(fa,"Tools, insights and preferences","ابزارها، آمار و تنظیمات"))
+                                            DestinationCard(local(fa,"Challenges & QR","چالش‌ها و QR"),local(fa,"Practice, create and activate codes","تمرین چالش، ساخت و فعال‌سازی کد"),Icons.Default.Build){go(ClockRoute.CHALLENGES)}
+                                            DestinationCard(local(fa,"Wake-up insights","آمار بیدارباش"),local(fa,"Review your recorded wake-up history","بررسی تاریخچه بیدارباش"),Icons.Default.Info){go(ClockRoute.INSIGHTS)}
+                                            DestinationCard(local(fa,"Settings","تنظیمات"),local(fa,"Appearance, permissions and backup","ظاهر، مجوزها و پشتیبان‌گیری"),Icons.Default.Settings){go(ClockRoute.SETTINGS)}
+                                            CreatorCredit()
+                                        }
+                                        ClockRoute.CHALLENGES->ChallengeTools(fa)
+                                        ClockRoute.INSIGHTS->InsightsScreen(fa)
+                                        ClockRoute.SETTINGS->{
+                                            SectionHeading(local(fa,"Preferences","تنظیمات برنامه"))
+                                            DestinationCard(local(fa,"Appearance & language","ظاهر و زبان"),local(fa,"Themes and interface language","پوسته‌ها و زبان رابط"),Icons.Default.Settings){go(ClockRoute.APPEARANCE)}
+                                            DestinationCard(local(fa,"Alarm health","سلامت زنگ"),local(fa,"Permissions and test alarm","مجوزها و زنگ آزمایشی"),Icons.Default.Notifications){permissions(ClockRoute.SETTINGS)}
+                                            DestinationCard(local(fa,"Backup & restore","پشتیبان‌گیری و بازیابی"),local(fa,"Save or import your configuration","ذخیره یا بازیابی تنظیمات"),Icons.Default.Build){go(ClockRoute.BACKUP)}
+                                            DestinationCard(local(fa,"About Clock App","درباره Clock App"),local(fa,"Version and credits","نسخه و سازنده"),Icons.Default.Info){go(ClockRoute.ABOUT)}
+                                            CreatorCredit()
+                                        }
+                                        ClockRoute.APPEARANCE->AppearanceScreen(fa,settings.theme,{scope.launch{store.theme(it)}},{scope.launch{store.language(it)}})
+                                        ClockRoute.PERMISSIONS->Permissions(fa,health,requestNotification)
+                                        ClockRoute.BACKUP->BackupScreen(fa)
+                                        ClockRoute.ABOUT->{
+                                            SectionHeading("Clock App","1.1.0 · R01")
+                                            Text(local(fa,"An offline clock and smart alarm.","ساعت و بیدارباش هوشمند آفلاین."))
+                                            Text(local(fa,"Typeface: Vazirmatn (SIL Open Font License 1.1).","فونت: وزیرمتن، با مجوز SIL Open Font License 1.1."))
+                                            CreatorCredit()
                                         }
                                     }
                                 }
-                                HorizontalDivider()
-                                Text(tr(fa, "Alarm permission health", "بررسی مجوزهای زنگ"), style = MaterialTheme.typography.titleLarge)
-                                Text(tr(fa, "Permissions are checked on return from Settings. Device reliability is not yet verified.", "مجوزها پس از بازگشت از تنظیمات بررسی می‌شوند. پایداری روی گوشی هنوز آزمایش نشده است."))
-                                PermissionRow(fa, tr(fa, "Exact alarms", "زنگ دقیق"), health.exact) { openSetting(AlarmHealthCheck.exactIntent(this@MainActivity)) }
-                                PermissionRow(fa, tr(fa, "Notifications", "اعلان‌ها"), health.notifications, requestNotification)
-                                PermissionRow(fa, tr(fa, "Full-screen alarm", "نمایش تمام‌صفحه"), health.fullscreen) { openSetting(AlarmHealthCheck.fullScreenIntent(this@MainActivity)) }
-                                PermissionRow(fa, tr(fa, "Battery exemption (optional)", "معافیت باتری (اختیاری)"), health.batteryUnrestricted) { openSetting(AlarmHealthCheck.batteryIntent()) }
-                                Text(tr(fa, "On Samsung also review Settings > Battery > Background usage limits; remove Clock App from Deep sleeping apps.", "در سامسونگ محدودیت فعالیت پس‌زمینه را نیز بررسی کن و Clock App را از فهرست برنامه‌های خواب عمیق خارج کن."))
-                                OutlinedButton(onClick = {
-                                    health = AlarmHealthCheck.read(this@MainActivity)
-                                    runCatching { AlarmEngine.reconcile(this@MainActivity) }
-                                }) { Text(tr(fa, "Recheck", "بررسی دوباره")) }
-                                val alarmVolume = getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_ALARM)
-                                if (alarmVolume == 0) Text(tr(fa, "Device alarm volume is zero. Raise it in system sound settings.", "حجم صدای زنگ گوشی صفر است؛ در تنظیمات صدای سیستم افزایش بده."), color = MaterialTheme.colorScheme.error)
-                                var testMessage by remember { mutableStateOf("") }
-                                Button(enabled = health.exact, onClick = {
-                                    testMessage = if (runCatching { AlarmEngine.test(this@MainActivity) }.getOrDefault(false))
-                                        tr(fa, "Test alarm scheduled in 15 seconds. You can lock your phone.", "زنگ آزمایشی برای ۱۵ ثانیه دیگر تنظیم شد؛ می‌توانی گوشی را قفل کنی.")
-                                    else tr(fa, "Could not schedule test alarm.", "تنظیم زنگ آزمایشی ناموفق بود.")
-                                }) { Text(tr(fa, "Test alarm (15 s)", "زنگ آزمایشی (۱۵ ثانیه)")) }
-                                if (testMessage.isNotBlank()) Text(testMessage)
-                                if(settings.setupSeen){
-                                    HorizontalDivider()
-                                    BackupScreen(fa)
-                                }
-                                if (!settings.setupSeen) Button(onClick = { scope.launch { store.finishSetup(); page = 0 } }) {
-                                    Text(tr(fa, "Continue to app", "ورود به برنامه"))
-                                }
-                            } else if (page == 0) {
-                                AlarmScreen(fa, health.exact, health.notifications, health.fullscreen, onProfiles = { page = 6 }, onPermissions = { page = 5 })
-                            } else if (page == 6) {
-                                ProfileScreen(fa) { page = 0 }
-                            } else if (page == 1) {
-                                ClockScreen(fa)
-                            } else if (page == 3) {
-                                TimeTools(fa)
-                                HorizontalDivider()
-                                ChallengeTools(fa)
-                            } else if (page == 2) {
-                                MusicScreen(fa)
-                            } else if (page == 4) {
-                                InsightsScreen(fa)
-                            } else {
-                                Text(tr(fa,"Select a tab","یک بخش انتخاب کن"))
                             }
                         }
                     }
@@ -190,21 +188,56 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+    @Composable private fun Permissions(fa:Boolean,health:AlarmHealth,requestNotification:()->Unit){
+        SectionHeading(local(fa,"Alarm health","سلامت زنگ"),local(fa,"Check your device permissions before relying on an alarm.","قبل از اتکا به زنگ، مجوزهای گوشی را بررسی کن."))
+        PermissionRow(fa,local(fa,"Exact alarms","زنگ دقیق"),health.exact){openSetting(AlarmHealthCheck.exactIntent(this))}
+        PermissionRow(fa,local(fa,"Notifications","اعلان‌ها"),health.notifications,requestNotification)
+        PermissionRow(fa,local(fa,"Full-screen alarm","نمایش تمام‌صفحه"),health.fullscreen){openSetting(AlarmHealthCheck.fullScreenIntent(this))}
+        PermissionRow(fa,local(fa,"Battery exemption (optional)","معافیت باتری (اختیاری)"),health.batteryUnrestricted){openSetting(AlarmHealthCheck.batteryIntent())}
+        Text(local(fa,"Samsung: review Battery > Background usage limits and remove Clock App from Deep sleeping apps.","سامسونگ: در تنظیمات باتری، Clock App را از فهرست خواب عمیق خارج کن."),style=MaterialTheme.typography.bodyMedium)
+        OutlinedButton(onClick={refreshHealth()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"Recheck","بررسی دوباره"))}
+        if(getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_ALARM)==0)
+            Text(local(fa,"Device alarm volume is zero.","حجم صدای زنگ گوشی صفر است."),color=MaterialTheme.colorScheme.error)
+        var message by rememberSaveable{mutableStateOf("")}
+        Button(enabled=health.exact,onClick={
+            message=if(runCatching{AlarmEngine.test(this)}.getOrDefault(false))
+                local(fa,"Test alarm scheduled in 15 seconds. You can lock your phone.","زنگ آزمایشی برای ۱۵ ثانیه دیگر تنظیم شد؛ می‌توانی گوشی را قفل کنی.")
+            else local(fa,"Could not schedule test alarm.","تنظیم زنگ آزمایشی ناموفق بود.")
+        },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"Test alarm (15 s)","زنگ آزمایشی (۱۵ ثانیه)"))}
+        if(message.isNotBlank())Text(message)
+    }
 }
-
-private fun tr(fa: Boolean, en: String, persian: String) = if (fa) persian else en
-
-@Composable
-private fun PermissionRow(fa: Boolean, label: String, granted: Boolean, onClick: () -> Unit) {
-    OutlinedCard(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(label, style = MaterialTheme.typography.titleSmall)
-                Text(if (granted) tr(fa, "Granted", "فعال") else tr(fa, "Not granted", "غیرفعال"),
-                    color = if (granted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+private fun Modifier.rtlMirror():Modifier=this.then(Modifier.graphicsLayer{scaleX=-1f})
+private fun routeTitle(r:ClockRoute,fa:Boolean)=when(r){
+    ClockRoute.ALARMS->local(fa,"Alarms","زنگ‌ها")
+    ClockRoute.CLOCK->local(fa,"Clock","ساعت")
+    ClockRoute.MUSIC->local(fa,"Music","موسیقی")
+    ClockRoute.MORE->local(fa,"More","بیشتر")
+    ClockRoute.PROFILES->local(fa,"Profiles","پروفایل‌ها")
+    ClockRoute.TIME_TOOLS->local(fa,"Time tools","ابزارهای زمان")
+    ClockRoute.CHALLENGES->local(fa,"Challenges","چالش‌ها")
+    ClockRoute.INSIGHTS->local(fa,"Insights","آمار")
+    ClockRoute.SETTINGS->local(fa,"Settings","تنظیمات")
+    ClockRoute.APPEARANCE->local(fa,"Appearance","ظاهر")
+    ClockRoute.PERMISSIONS->local(fa,"Alarm health","سلامت زنگ")
+    ClockRoute.BACKUP->local(fa,"Backup","پشتیبان‌گیری")
+    ClockRoute.ABOUT->local(fa,"About","درباره برنامه")
+}
+@Composable fun LanguageOptions(fa:Boolean,onChange:(AppLanguage)->Unit){
+    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        FilterChip(selected=!fa,onClick={onChange(AppLanguage.EN)},label={Text("English")})
+        FilterChip(selected=fa,onClick={onChange(AppLanguage.FA)},label={Text("فارسی")})
+    }
+}
+@Composable private fun PermissionRow(fa:Boolean,label:String,granted:Boolean,onClick:()->Unit){
+    OutlinedCard(onClick=onClick,modifier=Modifier.fillMaxWidth().heightIn(min=64.dp)){
+        Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Column(Modifier.weight(1f)){
+                Text(label,style=MaterialTheme.typography.titleMedium)
+                Text(if(granted)local(fa,"Granted","فعال")else local(fa,"Not granted","غیرفعال"),
+                    color=if(granted)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
             }
-            TextButton(onClick = onClick) { Text(tr(fa, "Settings", "تنظیمات")) }
+            Icon(Icons.Default.Settings,contentDescription=local(fa,"Open settings","باز کردن تنظیمات"))
         }
     }
 }

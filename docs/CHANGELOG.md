@@ -1,4 +1,7 @@
 # Changelog
+## 1.1.0-r01 — design system and navigation
+Twelve semantic themes, system mapping and legacy compatibility, local Vazirmatn typography, four-tab navigation, independent settings destinations, onboarding, reusable cards, creator credit. No alarm engine changes; legacy editors remain until their milestones. CI branch only, no interim public release.
+
 ## 1.0.0 — P08 device-test candidate
 Enable automated compilation, JVM unit tests, Android lint, signature verification, APK artifact and GitHub test prerelease. Device acceptance remains pending. Debug signed; not a production release.
 
