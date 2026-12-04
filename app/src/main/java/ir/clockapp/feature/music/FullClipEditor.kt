@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import ir.clockapp.core.designsystem.ScrollActionPage
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -91,7 +92,9 @@ import kotlin.random.Random
         val r=PlaylistEditing.range(x,y,maxMs)
         startText=PlaylistEditing.timeText(r.startMs);endText=PlaylistEditing.timeText(r.endMs);mode=SegmentMode.CUSTOM.name
     }
-    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
+    ScrollActionPage(Modifier.weight(1f),actions={
+    Button(enabled=rule!=null,onClick={stop();onSave(rule!!)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Save section","ذخیره بازه"))}
+    }){
         Text(track?.title?:mt(fa,"Shared playback section","بازه مشترک پخش"),style=MaterialTheme.typography.headlineSmall)
         if(track!=null)Text(track.artist+" · "+duration(maxMs),style=MaterialTheme.typography.bodyMedium)
         else Text(mt(fa,"This rule is applied to each track separately. Short songs are clipped to their actual duration.","این قاعده برای هر آهنگ جداگانه اعمال می‌شود؛ بازه آهنگ کوتاه با مدت واقعی آن محدود می‌شود."),style=MaterialTheme.typography.bodySmall)
@@ -195,7 +198,7 @@ import kotlin.random.Random
         TextButton(onClick={stop();onClose()},modifier=Modifier.fillMaxWidth()){Text(mt(fa,"Cancel changes","لغو تغییرات بازه"))}
         if(onReset!=null)OutlinedButton(onClick={stop();onReset()},modifier=Modifier.fillMaxWidth()){Text(mt(fa,"Use playlist default","استفاده از پیش‌فرض پلی‌لیست"))}
     }
-    Button(enabled=rule!=null,onClick={stop();onSave(rule!!)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Save section","ذخیره بازه"))}
+
 }
 @Composable private fun TimeField(fa:Boolean,label:String,value:String,error:Boolean,onChange:(String)->Unit){
     OutlinedTextField(value,{onChange(it.take(20))},label={Text(label)},singleLine=true,isError=error,modifier=Modifier.fillMaxWidth(),

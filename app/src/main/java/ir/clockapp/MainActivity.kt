@@ -115,9 +115,10 @@ class MainActivity : ComponentActivity() {
                     BackHandler(enabled=!setup&&route!=ClockRoute.ALARMS){back()}
                     Scaffold(
                         containerColor=MaterialTheme.colorScheme.background,
+                        contentWindowInsets=WindowInsets.safeDrawing,
                         topBar={
                             if(musicEditing)Spacer(Modifier.statusBarsPadding())else Surface(color=MaterialTheme.colorScheme.background){
-                                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal=16.dp,vertical=8.dp),
+                                Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal)).padding(horizontal=16.dp,vertical=8.dp),
                                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                                     if(!setup&&route.parent!=null)IconButton(onClick={back()}){
                                         Icon(Icons.Default.ArrowBack,contentDescription=local(fa,"Back","بازگشت"),
@@ -145,7 +146,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     ){padding->
-                        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).navigationBarsPadding().imePadding(),contentAlignment=Alignment.TopCenter){
+                        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).sepidehSafeContent(),contentAlignment=Alignment.TopCenter){
                             holder.SaveableStateProvider(if(setup)"setup" else route.name){
                                 val scroll=rememberScrollState()
                                 val base=Modifier.widthIn(max=ClockSpacing.contentMax).fillMaxWidth().fillMaxHeight()
@@ -202,6 +203,7 @@ class MainActivity : ComponentActivity() {
                                             CreatorCredit()
                                         }
                                     }
+                                    if(setup||route!=ClockRoute.MUSIC)Spacer(Modifier.height(16.dp))
                                 }
                             }
                         }

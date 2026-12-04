@@ -12,6 +12,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import ir.clockapp.core.designsystem.sepidehSafeContent
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -113,9 +114,9 @@ class RingActivity : ComponentActivity() {
                                     else {requested=true;solved=false}
                                 }
                                 fun complete(action:String){ChallengeGate.grant(current.token,action);command(current,action)}
-                                BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()){
-                                    val headerHeight=(maxHeight*.36f).coerceIn(160.dp,310.dp)
-                                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                                BoxWithConstraints(Modifier.fillMaxSize().sepidehSafeContent()){
+                                    val headerHeight=if(requested&&!prompting)(maxHeight*.12f).coerceIn(48.dp,100.dp)else (maxHeight*.36f).coerceIn(100.dp,310.dp)
+                                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start=16.dp,end=16.dp,top=12.dp,bottom=28.dp),
                                         verticalArrangement=Arrangement.spacedBy(12.dp)){
                                         Box(Modifier.fillMaxWidth().heightIn(min=headerHeight),contentAlignment=when(o.position){
                                             RingClockPosition.TOP->Alignment.TopCenter;RingClockPosition.CENTER->Alignment.Center;RingClockPosition.BOTTOM->Alignment.BottomCenter

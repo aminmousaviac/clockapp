@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import ir.clockapp.core.designsystem.ClockTheme
+import ir.clockapp.core.designsystem.sepidehSafeContent
 import ir.clockapp.core.model.AppTheme
 import ir.clockapp.engine.calendar.*
 import ir.clockapp.feature.clock.*
@@ -36,7 +37,7 @@ class WidgetConfigActivity:ComponentActivity(){
             ClockTheme(AppTheme.SYSTEM){
                 CompositionLocalProvider(LocalLayoutDirection provides if(o.fa)LayoutDirection.Rtl else LayoutDirection.Ltr){
                     Surface(Modifier.fillMaxSize()){
-                        Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+                        Column(Modifier.fillMaxSize().sepidehSafeContent().verticalScroll(rememberScrollState()).padding(start=16.dp,end=16.dp,top=16.dp,bottom=32.dp),
                             verticalArrangement=Arrangement.spacedBy(10.dp)){
                             Text(cl(o.fa,"Widget settings","تنظیمات ویجت"),style=MaterialTheme.typography.headlineMedium)
                             Text(cl(o.fa,"Preview size","اندازه پیش‌نمایش"),style=MaterialTheme.typography.titleMedium)

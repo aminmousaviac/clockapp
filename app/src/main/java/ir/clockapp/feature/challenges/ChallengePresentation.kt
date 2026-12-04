@@ -12,6 +12,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.platform.LocalView
+import android.view.WindowManager
+import ir.clockapp.core.designsystem.sepidehSafeContent
 import ir.clockapp.engine.challenge.*
 
 internal val ChallengeConfigSaver:Saver<ChallengeConfig,Any> = listSaver(
@@ -34,11 +38,13 @@ internal fun qrModeTitle(m:QrMode,fa:Boolean)=when(m){QrMode.ONE->ct(fa,"One cod
 internal fun difficultyTitle(level:Int,fa:Boolean)=when(level){1->ct(fa,"Easy","آسان");2->ct(fa,"Medium","متوسط");3->ct(fa,"Hard","سخت");else->ct(fa,"Very hard","خیلی سخت")}
 @Composable internal fun ChallengeFullPage(title:String,fa:Boolean,onBack:()->Unit,content:@Composable ColumnScope.()->Unit){
     Dialog(onDismissRequest=onBack,properties=DialogProperties(usePlatformDefaultWidth=false,dismissOnClickOutside=false,decorFitsSystemWindows=true)){
+        val window=(LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect{window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)}
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
-            Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(start=16.dp,end=16.dp,top=12.dp,bottom=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+            Column(Modifier.fillMaxSize().sepidehSafeContent().padding(start=16.dp,end=16.dp,top=8.dp,bottom=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Row(verticalAlignment=Alignment.CenterVertically){
                     TextButton(onClick=onBack,modifier=Modifier.heightIn(min=48.dp)){Text(ct(fa,"Back","بازگشت"))}
-                    Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
+                    Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
                 content()
             }
@@ -64,7 +70,7 @@ internal fun difficultyTitle(level:Int,fa:Boolean)=when(level){1->ct(fa,"Easy","
 @Composable internal fun PracticeContent(fa:Boolean,config:ChallengeConfig,onBack:()->Unit){
     var completed by remember{mutableStateOf(false)}
     var attempt by remember{mutableIntStateOf(0)}
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         Text(ct(fa,"Practice only — no alarm is scheduled or stopped and no wake-up statistics are recorded.","فقط تمرین؛ هیچ زنگی تنظیم یا قطع نمی‌شود و آمار بیداری ثبت نمی‌شود."),style=MaterialTheme.typography.bodySmall)
         if(completed){
             Text("✓",style=MaterialTheme.typography.displayMedium,color=MaterialTheme.colorScheme.primary)

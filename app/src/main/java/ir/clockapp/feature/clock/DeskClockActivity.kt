@@ -6,6 +6,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -36,7 +38,7 @@ class DeskClockActivity:ComponentActivity(){
             ClockTheme(AppTheme.DARK){
                 BoxWithConstraints(Modifier.fillMaxSize().background(Color(o.background)).safeDrawingPadding().padding(12.dp),contentAlignment=Alignment.Center){
                     val width=if(o.face==ir.clockapp.engine.calendar.ClockFaceStyle.ANALOG)minOf(maxWidth,(maxHeight-112.dp).coerceAtLeast(80.dp))else minOf(maxWidth,maxHeight*(if(o.seconds)2.1f else 1.65f))
-                    Column(Modifier.width(width),horizontalAlignment=Alignment.CenterHorizontally){
+                    Column(Modifier.width(width).heightIn(max=maxHeight).verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally){
                         FlipFace(o.copy(opacity=100))
                         Row{
                             TextButton(onClick={dim=!dim}){Text(cl(o.fa,if(dim)"Normal brightness" else "Dim",if(dim)"روشنایی معمول" else "کم‌نور"))}

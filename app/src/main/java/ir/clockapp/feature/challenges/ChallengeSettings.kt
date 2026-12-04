@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import ir.clockapp.engine.challenge.*
+import ir.clockapp.core.designsystem.ScrollActionPage
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
@@ -52,7 +53,9 @@ import kotlin.random.Random
                 Spacer(Modifier.height(32.dp))
             }
             "practice"->Box(Modifier.weight(1f).fillMaxWidth()){PracticeContent(fa,ChallengeEditing.normalized(cfg)){page="select"}}
-            else->Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(12.dp)){
+            else->ScrollActionPage(Modifier.weight(1f),scroll=scroll,actions={
+                Button(enabled=valid,onClick={onSave(ChallengeEditing.normalized(cfg))},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(if(cfg.enabled)ct(fa,"Save challenge settings","ذخیره تنظیمات چالش")else ct(fa,"Save without challenge","ذخیره بدون چالش"))}
+            }){
                 Text(ct(fa,"Choose your wake-up tasks and adjust each one here.","چالش‌ها را انتخاب کن و سختی و تعداد آن‌ها را همین‌جا تنظیم کن."),style=MaterialTheme.typography.bodyMedium)
                 OutlinedCard(onClick={cfg=cfg.copy(kinds=emptyList())},modifier=Modifier.fillMaxWidth()){
                     Row(Modifier.padding(8.dp),verticalAlignment=Alignment.CenterVertically){RadioButton(!cfg.enabled,{cfg=cfg.copy(kinds=emptyList())});Text(ct(fa,"No challenge","بدون چالش"))}
@@ -150,8 +153,7 @@ import kotlin.random.Random
                     }
                 }
                 OutlinedButton(onClick={page="practice"},enabled=valid&&cfg.enabled,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Practice these settings","تمرین با همین تنظیمات"))}
-                Button(enabled=valid,onClick={onSave(ChallengeEditing.normalized(cfg))},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(if(cfg.enabled)ct(fa,"Save challenge settings","ذخیره تنظیمات چالش")else ct(fa,"Save without challenge","ذخیره بدون چالش"))}
-                Spacer(Modifier.height(32.dp))
+
             }
         }
     }
