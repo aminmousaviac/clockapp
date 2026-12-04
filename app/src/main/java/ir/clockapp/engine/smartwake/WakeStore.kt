@@ -29,7 +29,8 @@ object WakeStore {
                 meta.optString("playlist").takeIf{it.isNotBlank()},date(p.optString("paused")),
                 List(e.length()){j->e.getJSONObject(j).let{v->WakeOverride(LocalDate.parse(v.getString("date")),v.getBoolean("skip"),
                     if(v.isNull("hour"))null else v.getInt("hour"),if(v.isNull("minute"))null else v.getInt("minute"))}},
-                p.getInt("seed"))
+                p.getInt("seed"),if(p.has("groupId"))p.optString("groupId").takeIf{it.isNotBlank()}else id,
+                meta.optString("groupName",meta.optString("title","Wake-up")),date(p.optString("onceDate")),p.optString("generation"),p.optInt("skipLimit",3),p.optLong("legacyId").takeIf{it>0})
         }
     }
     private fun write(c:Context,profiles:List<WakeProfile>){
@@ -41,6 +42,7 @@ object WakeStore {
             a.put(JSONObject().put("id",p.id).put("hour",v.hour).put("minute",v.minute).put("days",v.days)
                 .put("enabled",v.enabled).put("volume",v.volume).put("ramp",v.rampSeconds).put("vibrate",v.vibrate)
                 .put("snooze",v.snoozeMinutes).put("timeout",v.timeoutMinutes).put("builtIn",v.builtInTone)
+                .put("groupId",p.groupId?:"").put("onceDate",p.onceDate?.toString()?:"").put("generation",p.generation).put("skipLimit",p.skipLimit).put("legacyId",p.legacyAlarmId?:0L)
                 .put("seed",p.seed).put("paused",p.pausedUntil?.toString()?:"").put("exceptions",e)
                 .put("window",JSONObject().put("before",w.before).put("after",w.after).put("count",w.count)
                     .put("min",w.minGap).put("max",w.maxGap).put("split",w.manualBefore?:JSONObject.NULL)
@@ -53,7 +55,7 @@ object WakeStore {
         check(MusicStore.unlocked(c));require(WakePlanner.offsets(p,LocalDate.now())!=null)
         val old=profiles(c)
         check(cp(c).edit().putString("p_${p.id}",JSONObject().put("title",p.title).put("icon",p.icon)
-            .put("color",p.color).put("playlist",p.playlistId?:"").toString()).commit())
+            .put("color",p.color).put("groupName",p.groupName).put("playlist",p.playlistId?:"").toString()).commit())
         write(c,old.filterNot{it.id==p.id}+p)
     }
     @Synchronized fun delete(c:Context,id:String){

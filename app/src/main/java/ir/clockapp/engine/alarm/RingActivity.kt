@@ -89,17 +89,17 @@ class RingActivity : ComponentActivity() {
                                     else Button(onClick={complete(action)}){Text(if(fa)"تلاش مجدد برای ثبت نتیجه" else "Retry completion")}
                                     TextButton(onClick={requested=null}){Text(if(fa)"بازگشت" else "Back")}
                                 }else{
-                                if (spec.profileId != null) Button(onClick = { request(RingService.CONFIRM) },modifier=Modifier.fillMaxWidth()) {
-                                    Text(if(fa) "بیدارم؛ پایان این گروه زنگ" else "I am awake — end this group")
+                                if (!spec.test && spec.timerDurationMs==0L) Button(onClick = { request(RingService.CONFIRM) },modifier=Modifier.fillMaxWidth()) {
+                                    Text(if(fa) "بیدار شدم" else "I am awake")
                                 }
-                                if (!spec.test && spec.checkIndex==0 && spec.timerDurationMs==0L) OutlinedButton(onClick = { command(current, RingService.SNOOZE) }, modifier = Modifier.fillMaxWidth()) {
+                                if (AlarmEngine.canSkip(this@RingActivity,spec,current,true)) OutlinedButton(onClick = { command(current, RingService.SNOOZE) }, modifier = Modifier.fillMaxWidth()) {
                                     Text(if (fa) "تعویق ${spec.snoozeMinutes} دقیقه" else "Snooze ${spec.snoozeMinutes} min")
                                 }
-                                Button(onClick = { request(RingService.DISMISS) }, modifier = Modifier.fillMaxWidth()) {
-                                    Text(if(spec.profileId!=null) (if(fa) "قطع فقط همین زنگ" else "Stop this alarm only") else if (fa) "قطع زنگ" else "Stop alarm")
+                                if(spec.test||spec.timerDurationMs>0||AlarmEngine.canSkip(this@RingActivity,spec,current)) OutlinedButton(onClick = { command(current,RingService.DISMISS) }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(if(spec.test||spec.timerDurationMs>0) (if(fa) "قطع زنگ" else "Stop alarm") else (if(fa) "قطع همین زنگ · ${AlarmEngine.remainingSkips(this@RingActivity,spec,current)} فرصت" else "Skip this alarm · ${AlarmEngine.remainingSkips(this@RingActivity,spec,current)} left"))
                                 }
                                 }
-                                if(cfg.enabled) TextButton(onClick={emergency=true}){Text(if(fa)"توقف اضطراری" else "Emergency stop",color=MaterialTheme.colorScheme.error)}
+                                if(!spec.test&&spec.timerDurationMs==0L) TextButton(onClick={emergency=true}){Text(if(fa)"توقف اضطراری بدون چالش" else "Emergency stop without challenge",color=MaterialTheme.colorScheme.error)}
                                 if(emergency) AlertDialog(onDismissRequest={emergency=false},title={Text(if(fa)"توقف اضطراری زنگ؟" else "Emergency stop?")},
                                     text={Text(if(fa)"فقط همین زنگ قطع می‌شود؛ بیداری تأیید نمی‌شود." else "Stops this alarm only. Does not confirm wakefulness.")},
                                     confirmButton={TextButton(onClick={emergency=false;complete(RingService.EMERGENCY)}){Text(if(fa)"توقف" else "Stop")}},

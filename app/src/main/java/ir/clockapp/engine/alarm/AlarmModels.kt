@@ -41,8 +41,8 @@ enum class AlarmKind { REGULAR, SNOOZE }
 data class Occurrence(val id: Long, val kind: AlarmKind, val at: Long, val claimedAt: Long = 0, val promptAt: Long = 0) {
     val token get() = "$id/${kind.name}/$at"
 }
-data class AlarmState(val nextId: Long = 1, val alarms: List<AlarmSpec> = emptyList(), val active: List<Occurrence> = emptyList())
-enum class AlarmOutcome { FIRED, DISMISSED, SNOOZED, MISSED, TIMED_OUT, CANCELLED, COALESCED, AWAKE_CONFIRMED, CHECK_MISSED }
+data class AlarmState(val nextId: Long = 1, val alarms: List<AlarmSpec> = emptyList(), val active: List<Occurrence> = emptyList(), val skips:Map<String,Int> = emptyMap())
+enum class AlarmOutcome { FIRED, DISMISSED, SNOOZED, MISSED, TIMED_OUT, CANCELLED, COALESCED, AWAKE_CONFIRMED, CHECK_MISSED, SKIPPED }
 data class AlarmEvent(val id: Long, val scheduledAt: Long, val recordedAt: Long, val outcome: AlarmOutcome,
     val profileId:String?=null,val session:String?=null,val checkIndex:Int=0,val timer:Boolean=false,val test:Boolean=false,val kind:AlarmKind?=null)
 object AlarmTimes {

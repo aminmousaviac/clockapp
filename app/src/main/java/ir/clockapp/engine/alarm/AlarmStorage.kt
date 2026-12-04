@@ -30,7 +30,7 @@ internal class AlarmStorage(context: Context) {
             } },
             List(active.length()) { i -> active.getJSONObject(i).let { j ->
                 Occurrence(j.getLong("id"), AlarmKind.valueOf(j.getString("kind")), j.getLong("at"), j.getLong("claimed"),j.optLong("promptAt"))
-            } })
+            } },obj.optJSONObject("skips")?.let{j->j.keys().asSequence().associateWith{j.getInt(it)}}?:emptyMap())
     }
     fun write(state: AlarmState) {
         val alarms = JSONArray()
@@ -43,7 +43,7 @@ internal class AlarmStorage(context: Context) {
             .put("timerDuration",a.timerDurationMs).put("timerRemaining",a.timerRemainingMs).put("timerEndElapsed",a.timerEndElapsed).put("timerBoot",a.timerBoot)) }
         val active = JSONArray()
         state.active.forEach { o -> active.put(JSONObject().put("id", o.id).put("kind", o.kind.name).put("at", o.at).put("claimed", o.claimedAt).put("promptAt",o.promptAt)) }
-        check(dp.edit().putString("state", JSONObject().put("nextId", state.nextId).put("alarms", alarms).put("active", active).toString()).commit()) {
+        check(dp.edit().putString("state", JSONObject().put("nextId", state.nextId).put("alarms", alarms).put("active", active).put("skips",JSONObject(state.skips)).toString()).commit()) {
             "Alarm schedule could not be saved"
         }
     }

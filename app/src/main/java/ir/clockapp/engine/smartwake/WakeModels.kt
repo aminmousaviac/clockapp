@@ -28,17 +28,21 @@ data class WakeProfile(val id: String, val title: String, val icon: String = "wo
     val alarm: AlarmSpec = AlarmSpec(days = 31), val window: WakeWindow = WakeWindow(),
     val checks: WakeCheckConfig = WakeCheckConfig(), val playlistId: String? = null,
     val pausedUntil: LocalDate? = null, val exceptions: List<WakeOverride> = emptyList(),
-    val seed: Int = Random.nextInt()) {
+    val seed: Int = Random.nextInt(), val groupId:String?=id, val groupName:String=title,
+    val onceDate:LocalDate?=null, val generation:String="", val skipLimit:Int=3, val legacyAlarmId:Long?=null) {
     init {
         require(id.isNotBlank() && title.isNotBlank())
-        require(alarm.days in 1..127)
+        require(alarm.days in 0..127 && skipLimit in 0..10)
+        require(groupId==null || groupId.isNotBlank())
         require(exceptions.map { it.date }.distinct().size == exceptions.size)
     }
+    fun session(date:LocalDate)=if(alarm.days==0) "$id/$generation/$date" else "$id/$date"
     fun target(date: LocalDate): LocalTime? {
+        if (alarm.days==0 && date!=onceDate) return null
         if (!alarm.enabled || pausedUntil?.let { date <= it } == true) return null
         val override = exceptions.firstOrNull { it.date == date }
         if (override?.skip == true) return null
-        if (override == null && (alarm.days and (1 shl (date.dayOfWeek.value - 1))) == 0) return null
+        if (alarm.days!=0 && override == null && (alarm.days and (1 shl (date.dayOfWeek.value - 1))) == 0) return null
         return LocalTime.of(override?.hour ?: alarm.hour, override?.minute ?: alarm.minute)
     }
 }

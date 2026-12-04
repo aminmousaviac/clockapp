@@ -61,7 +61,14 @@ class RingService : Service() {
                 DISMISS, SNOOZE -> intent.data?.let { uri ->
                     AlarmEngine.parse(uri)?.let { o ->
                         val command = if(intent.action==SNOOZE) SNOOZE else DISMISS
-                        val done = (command==SNOOZE || authorized(o,command)) && AlarmEngine.finish(this, o.token, if (command == SNOOZE) AlarmOutcome.SNOOZED else AlarmOutcome.DISMISSED)
+                        val state=AlarmEngine.state(this)
+                        val spec=state.alarms.firstOrNull{it.id==o.id}
+                        val done=when {
+                            spec==null->false
+                            command==SNOOZE->AlarmEngine.skip(this,o.token,true)
+                            spec.test||spec.timerDurationMs>0->AlarmEngine.finish(this,o.token,AlarmOutcome.DISMISSED)
+                            else->AlarmEngine.skip(this,o.token,false)
+                        }
                         if (!done && intent.action == SNOOZE && AlarmEngine.state(this).active.firstOrNull()?.token == o.token) {
                             android.widget.Toast.makeText(this, "Snooze could not be scheduled. Stop or check exact alarm permission.", android.widget.Toast.LENGTH_LONG).show()
                         }
@@ -160,9 +167,9 @@ class RingService : Service() {
             b.setContentIntent(screen).setFullScreenIntent(screen, true)
             val gated=spec!=null&&ChallengeStore.forAlarm(this,spec).enabled
             if(gated) b.addAction(Notification.Action.Builder(R.drawable.ic_clock,"Open challenge",screen).build())
-            if (!gated && spec?.profileId != null) b.addAction(Notification.Action.Builder(R.drawable.ic_clock, "I am awake", action(o, CONFIRM)).build())
-            if (spec != null && !spec.test && spec.checkIndex == 0 && spec.timerDurationMs==0L) b.addAction(Notification.Action.Builder(R.drawable.ic_clock, "Snooze", action(o, SNOOZE)).build())
-            if(!gated) b.addAction(Notification.Action.Builder(R.drawable.ic_clock, "Stop", action(o, DISMISS)).build())
+            if (!gated && spec!=null && !spec.test && spec.timerDurationMs==0L) b.addAction(Notification.Action.Builder(R.drawable.ic_clock, "I am awake", action(o, CONFIRM)).build())
+            if (spec != null && AlarmEngine.canSkip(this,spec,o,true)) b.addAction(Notification.Action.Builder(R.drawable.ic_clock, "Snooze", action(o, SNOOZE)).build())
+            if(spec!=null&&(spec.test||spec.timerDurationMs>0||AlarmEngine.canSkip(this,spec,o))) b.addAction(Notification.Action.Builder(R.drawable.ic_clock, "Stop this alarm", action(o, DISMISS)).build())
         }
         return b.build()
     }

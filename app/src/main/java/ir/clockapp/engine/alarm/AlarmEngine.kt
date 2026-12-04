@@ -173,7 +173,9 @@ object AlarmEngine {
                 regular = AlarmTimes.next(a, now, zone)
             a.copy(enabled = enabled, nextAt = regular, snoozeAt = snooze)
         }
-        val planned = fillProfiles(c,s.copy(alarms=updated,active=active.filter { o -> updated.any { it.id==o.id } }),now,zone)
+        val migrated=WakeStore.profiles(c).mapNotNull{it.legacyAlarmId}.toSet()
+        val retained=updated.filterNot{it.id in migrated && it.profileId==null}
+        val planned = fillProfiles(c,s.copy(alarms=retained,active=active.filter { o -> retained.any { it.id==o.id } }),now,zone)
         val result = planned
         if (result != s) commit(c, result)
         s.alarms.forEach { old ->
@@ -214,7 +216,7 @@ object AlarmEngine {
         if (a.profileId != null) reconcile(c)
         return !late && !coalesced
     }
-    @Synchronized fun finish(c: Context, token: String, outcome: AlarmOutcome): Boolean {
+    @Synchronized fun finish(c: Context, token: String, outcome: AlarmOutcome,consumeSkip:Boolean=false): Boolean {
         val s = state(c)
         val o = s.active.firstOrNull() ?: return false
         if (o.token != token) return false
@@ -228,7 +230,7 @@ object AlarmEngine {
         val remove = a.test || (a.checkIndex > 0 && outcome != AlarmOutcome.SNOOZED)
         try {
             commit(c, s.copy(alarms = if (remove) s.alarms.filterNot { it.id == a.id } else s.alarms.map { if (it.id == a.id) next else it },
-                active = s.active.drop(1)))
+                active = s.active.drop(1),skips=if(consumeSkip)s.skips+(budgetKey(a,o) to ((s.skips[budgetKey(a,o)]?:0)+1))else s.skips))
         } catch (e: Exception) {
             snoozed?.let { cancel(c, it) }
             throw e
@@ -258,11 +260,11 @@ object AlarmEngine {
         var id=s.nextId
         for(p in profiles.values) {
             if(!p.alarm.enabled)continue
-            val start=maxOf(today.minusDays(1),p.pausedUntil?.plusDays(1)?:today.minusDays(1))
+            val start=if(p.alarm.days==0)(p.onceDate?:continue) else maxOf(today.minusDays(1),p.pausedUntil?.plusDays(1)?:today.minusDays(1))
             var found=0
-            for(i in 0..370) {
+            for(i in 0..(if(p.alarm.days==0)0 else 370)) {
                 val date=start.plusDays(i.toLong())
-                val session=p.id+"/"+date
+                val session=p.session(date)
                 if(WakeStore.closed(c,session))continue
                 val slots=WakePlanner.occurrences(p,date,zone)
                 if(slots.isEmpty()||slots.none{it.at>now})continue
@@ -276,18 +278,52 @@ object AlarmEngine {
                             profileId=p.id,session=session,offsetMinutes=slot.offset,checkIndex=0,checkResponseSeconds=0)
                     }
                 }
-                if(found>=2)break
+                if(found>=2||p.alarm.days==0)break
             }
         }
-        return s.copy(nextId=id,alarms=keep,active=s.active.filter { o -> keep.any { it.id==o.id } })
+        return s.copy(nextId=id,alarms=keep,active=s.active.filter { o -> keep.any { it.id==o.id } },skips=s.skips.filterKeys{k->runCatching{LocalDate.parse(k.substringAfterLast('/'))>=today.minusDays(14)}.getOrDefault(false)})
     }
     @Synchronized fun saveProfile(c:Context,p:WakeProfile,challenge:ChallengeConfig=ChallengeStore.config(c,"p_${p.id}"),
         checkChallenge:ChallengeConfig=ChallengeStore.config(c,"check_p_${p.id}")):Boolean {
-        WakeStore.save(c,p)
+        val state=state(c)
+        require(state.active.none{o->state.alarms.any{it.id==o.id&&(it.profileId==p.id||it.id==p.legacyAlarmId)}}){"Alarm is currently ringing"}
+        val old=WakeStore.profiles(c).firstOrNull{it.id==p.id}
+        val prepared=if(p.alarm.days==0 && p.alarm.enabled && (old==null||!old.alarm.enabled||p.onceDate==null||old.alarm.days!=0||old.alarm.hour!=p.alarm.hour||old.alarm.minute!=p.alarm.minute||!isDefinitionEnabled(c,old))){
+            val zone=ZoneId.systemDefault()
+            val date=Instant.ofEpochMilli(AlarmTimes.next(p.alarm,System.currentTimeMillis(),zone)).atZone(zone).toLocalDate()
+            p.copy(onceDate=date,generation=java.util.UUID.randomUUID().toString())
+        }else p
         ChallengeStore.save(c,"p_${p.id}",challenge)
         ChallengeStore.save(c,"check_p_${p.id}",checkChallenge)
+        WakeStore.save(c,prepared)
         clearProfileSlots(c,p.id)
         return reconcile(c)
+    }
+    @Synchronized fun isDefinitionEnabled(c:Context,p:WakeProfile):Boolean{
+        if(!p.alarm.enabled)return false
+        if(p.alarm.days!=0)return true
+        val date=p.onceDate?:return false
+        val s=state(c)
+        return !WakeStore.closed(c,p.session(date)) && s.alarms.any{it.session==p.session(date)&&(it.nextAt>0||it.snoozeAt>0||s.active.any{o->o.id==it.id})}
+    }
+    private fun budgetKey(a:AlarmSpec,o:Occurrence)=a.session?:"legacy/${a.id}/"+Instant.ofEpochMilli(o.at).atZone(ZoneId.systemDefault()).toLocalDate()
+    @Synchronized fun remainingSkips(c:Context,a:AlarmSpec,o:Occurrence):Int{
+        val p=WakeStore.profiles(c).firstOrNull{it.id==a.profileId}
+        return ((p?.skipLimit?:3)-(state(c).skips[budgetKey(a,o)]?:0)).coerceAtLeast(0)
+    }
+    @Synchronized fun canSkip(c:Context,a:AlarmSpec,o:Occurrence,snooze:Boolean=false):Boolean{
+        if(a.test||a.timerDurationMs>0)return false
+        val s=state(c)
+        val later=a.session!=null&&s.alarms.any{it.session==a.session&&it.id!=a.id&&it.checkIndex==0&&it.nextAt>0}
+        val cfg=ChallengeStore.forAlarm(c,a)
+        return (later||snooze)&&SkipPolicy.allowed(remainingSkips(c,a,o),0,later,cfg.enabled,a.checkIndex>0)
+    }
+    @Synchronized fun skip(c:Context,token:String,snooze:Boolean):Boolean{
+        val s=state(c);val o=s.active.firstOrNull()?:return false
+        if(o.token!=token)return false
+        val a=s.alarms.firstOrNull{it.id==o.id}?:return false
+        if(!canSkip(c,a,o,snooze))return false
+        return finish(c,token,if(snooze)AlarmOutcome.SNOOZED else AlarmOutcome.SKIPPED,consumeSkip=true)
     }
     @Synchronized fun deleteProfile(c:Context,id:String){
         WakeStore.delete(c,id)
@@ -305,7 +341,7 @@ object AlarmEngine {
         val s=state(c);val o=s.active.firstOrNull()?:return false
         if(o.token!=token)return false
         val a=s.alarms.firstOrNull{it.id==o.id}?:return false
-        val session=a.session?:return false
+        val session=a.session?:return finish(c,token,AlarmOutcome.AWAKE_CONFIRMED)
         val p=WakeStore.profiles(c).firstOrNull{it.id==a.profileId}?:return false
         val now=System.currentTimeMillis()
         val removed=s.alarms.filter{it.session==session};val ids=removed.map{it.id}.toSet()
