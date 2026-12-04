@@ -125,8 +125,8 @@ class MainActivity : ComponentActivity() {
                                     }
                                     if(setup||route in ClockRoute.tabs)Image(painterResource(R.drawable.sepideh_logo),contentDescription=null,modifier=Modifier.size(42.dp).clip(MaterialTheme.shapes.medium))
                                     Column(Modifier.weight(1f)){
-                                        Text(if(setup)local(fa,"Sepideh","سپیده") else routeTitle(route,fa),style=MaterialTheme.typography.titleLarge)
-                                        if(!setup&&route in ClockRoute.tabs)Text(local(fa,"Sepideh","سپیده"),style=MaterialTheme.typography.labelSmall,
+                                        Text(if(setup)"سپیده | Sepideh" else routeTitle(route,fa),style=MaterialTheme.typography.titleLarge)
+                                        if(!setup&&route in ClockRoute.tabs)Text("سپیده | Sepideh",style=MaterialTheme.typography.labelSmall,
                                             color=MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     if(!setup&&route in ClockRoute.tabs)IconButton(onClick={openPreferences(route)}){
@@ -196,7 +196,7 @@ class MainActivity : ComponentActivity() {
                                         ClockRoute.BACKUP->BackupScreen(fa)
                                         ClockRoute.ABOUT->{
                                             Image(painterResource(R.drawable.sepideh_logo),contentDescription=null,modifier=Modifier.size(96.dp).clip(MaterialTheme.shapes.large))
-                                            SectionHeading(local(fa,"Sepideh","سپیده"),"1.1.1")
+                                            SectionHeading("سپیده | Sepideh","1.1.2")
                                             Text(local(fa,"An offline clock and smart alarm.","ساعت و بیدارباش هوشمند آفلاین."))
                                             Text(local(fa,"Typeface: Vazirmatn (SIL Open Font License 1.1).","فونت: وزیرمتن، با مجوز SIL Open Font License 1.1."))
                                             CreatorCredit()

@@ -35,7 +35,7 @@ class DeskClockActivity:ComponentActivity(){
             SideEffect{window.attributes=window.attributes.apply{screenBrightness=if(dim).12f else -1f}}
             ClockTheme(AppTheme.DARK){
                 BoxWithConstraints(Modifier.fillMaxSize().background(Color(o.background)).safeDrawingPadding().padding(12.dp),contentAlignment=Alignment.Center){
-                    val width=minOf(maxWidth,maxHeight*(if(o.seconds)2.1f else 1.65f))
+                    val width=if(o.face==ir.clockapp.engine.calendar.ClockFaceStyle.ANALOG)minOf(maxWidth,(maxHeight-112.dp).coerceAtLeast(80.dp))else minOf(maxWidth,maxHeight*(if(o.seconds)2.1f else 1.65f))
                     Column(Modifier.width(width),horizontalAlignment=Alignment.CenterHorizontally){
                         FlipFace(o.copy(opacity=100))
                         Row{

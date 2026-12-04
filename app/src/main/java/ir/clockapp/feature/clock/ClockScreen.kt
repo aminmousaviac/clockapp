@@ -27,6 +27,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.Image
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import kotlin.math.sin
+import kotlin.math.cos
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
@@ -66,7 +72,8 @@ internal fun cl(fa:Boolean,en:String,ps:String)=if(fa)ps else en
     val ink=ClockColors.safe(o.foreground,o.background)
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape((o.corner+4).dp)).background(Color(o.background).copy(alpha=alpha)).padding(o.margin.dp),
         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)){
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr){
+        if(o.face==ClockFaceStyle.ANALOG)AnalogFace(o,z,Modifier.widthIn(max=360.dp).fillMaxWidth().aspectRatio(1f))
+        else CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr){
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(o.gap.dp)){
                 FlipTile(hour,o,Modifier.weight(1f))
                 FlipTile(minute,o,Modifier.weight(1f))
@@ -81,6 +88,26 @@ internal fun cl(fa:Boolean,en:String,ps:String)=if(fa)ps else en
             val next=remember(rev,now/60_000){nextVisibleAlarm(c)}
             if(next!=null)Text(cl(o.fa,"Next alarm: ","زنگ بعدی: ")+ClockFormat.digits(Instant.ofEpochMilli(next).atZone(ZoneId.systemDefault())
                 .let{z->ir.clockapp.engine.calendar.WeekdayOrder.full(z.dayOfWeek.value-1,o.fa)+" "+z.format(DateTimeFormatter.ofPattern(if(o.twelve)"hh:mm a"else "HH:mm"))},o.digits),color=Color(ink))
+        }
+    }
+}
+@Composable private fun AnalogFace(o:ClockOptions,z:ZonedDateTime,modifier:Modifier){
+    val dial=remember(o){AnalogDial.bitmap(o).asImageBitmap()}
+    val ink=Color(ClockColors.safe(o.foreground,o.panel))
+    val accent=Color(AnalogDial.accent(o))
+    Box(modifier.semantics{contentDescription=z.format(DateTimeFormatter.ofPattern("HH:mm"))},contentAlignment=Alignment.Center){
+        Image(dial,contentDescription=null,modifier=Modifier.fillMaxSize())
+        Canvas(Modifier.fillMaxSize()){
+            val r=minOf(size.width,size.height)/2f
+            val c=center
+            fun hand(deg:Double,length:Float,width:Float,color:Color){
+                val a=deg*Math.PI/180
+                drawLine(color,c,Offset(c.x+(r*length*sin(a)).toFloat(),c.y-(r*length*cos(a)).toFloat()),r*width,cap=StrokeCap.Round)
+            }
+            hand((z.hour%12)*30.0+z.minute*.5,.53f,.065f,ink)
+            hand(z.minute*6.0+z.second*.1,.74f,.042f,ink)
+            if(o.seconds)hand(z.second*6.0,.84f,.018f,accent)
+            drawCircle(accent,r*.055f,c)
         }
     }
 }
@@ -148,7 +175,15 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     ToggleClock(cl(fa,"Show next alarm","نمایش زنگ بعدی"),o.nextAlarm){change(o.copy(nextAlarm=it))}
     HorizontalDivider()
     Text(cl(fa,"Face and colors","ظاهر و رنگ‌ها"),style=MaterialTheme.typography.titleLarge)
-    if(!widget)ChoiceMenu(o.face,ClockFaceStyle.entries,{if(it==ClockFaceStyle.FLIP)cl(fa,"Split-flap","ورقه‌ای")else cl(fa,"Clean tiles","ساده")}){change(o.copy(face=it))}
+    val faces=if(widget)listOf(ClockFaceStyle.CLEAN,ClockFaceStyle.ANALOG)else ClockFaceStyle.entries
+    val current=if(widget&&o.face==ClockFaceStyle.FLIP)ClockFaceStyle.CLEAN else o.face
+    Text(cl(fa,"Clock type","نوع ساعت"),style=MaterialTheme.typography.titleMedium)
+    ChoiceMenu(current,faces,{when(it){ClockFaceStyle.FLIP->cl(fa,"Split-flap","ورقه‌ای");ClockFaceStyle.CLEAN->cl(fa,"Digital","دیجیتال");ClockFaceStyle.ANALOG->cl(fa,"Analog","عقربه‌ای")}}){change(if(it==ClockFaceStyle.ANALOG&&o.face!=it)AnalogDial.preset(o.copy(face=it),o.analogStyle)else o.copy(face=it))}
+    if(o.face==ClockFaceStyle.ANALOG){
+        Text(cl(fa,"Analog dial style","سبک صفحه عقربه‌ای"),style=MaterialTheme.typography.titleMedium)
+        ChoiceMenu(o.analogStyle,AnalogStyle.entries,{when(it){AnalogStyle.SEPIDEH->cl(fa,"Sepideh","سپیده");AnalogStyle.MINIMAL->cl(fa,"Minimal","مینیمال");AnalogStyle.CLASSIC->cl(fa,"Classic","کلاسیک");AnalogStyle.AMOLED->"AMOLED"}}){change(AnalogDial.preset(o,it))}
+        if(widget&&android.os.Build.VERSION.SDK_INT<31)Text(cl(fa,"Older Android versions use the default analog dial without seconds.","در اندروید قدیمی، صفحه عقربه‌ای پیش‌فرض و بدون ثانیه‌شمار نمایش داده می‌شود."),style=MaterialTheme.typography.bodySmall)
+    }
     ClockColors.presets.chunked(3).forEach{group->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
         group.forEach{p->OutlinedCard(onClick={change(o.copy(foreground=p.onSurface.toInt(),panel=p.surface.toInt(),background=p.background.toInt()))},modifier=Modifier.weight(1f)){
             Column(Modifier.padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
@@ -176,7 +211,7 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     Slider(o.corner.toFloat(),{change(o.copy(corner=it.roundToInt()))},valueRange=0f..24f)
     Text(cl(fa,"Inner margin: ","حاشیه داخلی: ")+o.margin)
     Slider(o.margin.toFloat(),{change(o.copy(margin=it.roundToInt()))},valueRange=2f..12f)
-    if(!widget)ChoiceMenu(o.animationMs,listOf(0,250,440,700),{when(it){0->cl(fa,"Animation off","بدون انیمیشن");250->cl(fa,"Fast flip","ورق سریع");440->cl(fa,"Normal flip","ورق معمولی");else->cl(fa,"Slow flip","ورق آهسته")}}){change(o.copy(animationMs=it))}
+    if(!widget&&o.face==ClockFaceStyle.FLIP)ChoiceMenu(o.animationMs,listOf(0,250,440,700),{when(it){0->cl(fa,"Animation off","بدون انیمیشن");250->cl(fa,"Fast flip","ورق سریع");440->cl(fa,"Normal flip","ورق معمولی");else->cl(fa,"Slow flip","ورق آهسته")}}){change(o.copy(animationMs=it))}
     Text(cl(fa,"Low contrast digit colors are adjusted automatically. Transparent backgrounds depend on the wallpaper.","رنگ کم‌کنتراست اعداد خودکار اصلاح می‌شود؛ خوانایی پس‌زمینه شفاف به تصویر زمینه گوشی بستگی دارد."),style=MaterialTheme.typography.bodySmall)
 }
 @Composable private fun ToggleClock(label:String,on:Boolean,change:(Boolean)->Unit){
@@ -189,7 +224,7 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     var saveError by remember{mutableStateOf(false)}
     var settings by rememberSaveable{mutableStateOf(false)}
     var worlds by rememberSaveable{mutableStateOf(false)}
-    Text(cl(fa,"Flip clock","ساعت ورقه‌ای"),style=MaterialTheme.typography.headlineMedium)
+    Text(cl(fa,"Clock","ساعت"),style=MaterialTheme.typography.headlineMedium)
     FlipFace(o)
     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
         OutlinedButton(onClick={c.startActivity(Intent(c,DeskClockActivity::class.java))}){Text(cl(fa,"Desk clock","ساعت رومیزی"))}
@@ -200,12 +235,12 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     },error=saveError)
     HorizontalDivider()
     Text(cl(fa,"Home-screen widget","ویجت صفحه اصلی"),style=MaterialTheme.typography.titleLarge)
-    Text(cl(fa,"Add a resizable flip-style widget. Tap its date/settings to edit independently. The launcher controls live time updates; animation is in the app.","ویجت ورقه‌ای قابل تغییر اندازه را اضافه کن. برای تنظیم مستقل روی بخش تاریخ/تنظیمات بزن. ساعت زنده توسط لانچر و انیمیشن داخل برنامه اجرا می‌شود."))
+    Text(cl(fa,"Add a resizable digital or analog widget. Tap its date/settings to choose the face independently.","ویجت دیجیتال یا عقربه‌ای قابل تغییر اندازه را اضافه کن. برای انتخاب مستقل نوع ساعت روی تاریخ یا تنظیمات بزن."))
     val manager=AppWidgetManager.getInstance(c)
     if(manager.isRequestPinAppWidgetSupported)Button(onClick={
         manager.requestPinAppWidget(ComponentName(c,FlipWidgetProvider::class.java),null,null)
     }){Text(cl(fa,"Add widget","افزودن ویجت"))}
-    else Text(cl(fa,"Long-press home screen → Widgets → Clock App.","صفحه اصلی را نگه دار ← ویجت‌ها ← Clock App"))
+    else Text(cl(fa,"Long-press home screen → Widgets → Sepideh.","صفحه اصلی را نگه دار ← ویجت‌ها ← سپیده"))
     HorizontalDivider()
     OutlinedButton(onClick={worlds=!worlds},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"World clock","ساعت جهانی"))}
     if(worlds)ir.clockapp.feature.challenges.ChallengeFullPage(cl(fa,"World clock","ساعت جهانی"),fa,{worlds=false}){

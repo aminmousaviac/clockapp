@@ -45,9 +45,9 @@ class WidgetConfigActivity:ComponentActivity(){
                             }
                             BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
                                 val width=minOf(maxWidth,listOf(150.dp,240.dp,320.dp)[preview])
-                                FlipFace(o.copy(face=ClockFaceStyle.CLEAN,animationMs=0,dateStyle=if(preview==0)DateStyle.SHORT else o.dateStyle),modifier=Modifier.width(width),showNext=false)
+                                FlipFace(o.copy(face=if(o.face==ClockFaceStyle.ANALOG)ClockFaceStyle.ANALOG else ClockFaceStyle.CLEAN,animationMs=0,dateStyle=if(preview==0)DateStyle.SHORT else o.dateStyle),modifier=Modifier.width(width),showNext=true)
                             }
-                            Text(cl(o.fa,"Illustrative preview. The launcher controls actual size and live digits. Both calendars appear without a repeated weekday; compact layouts use shorter dates. Live widget tiles are seam-free; flip animation is available in the app.","پیش‌نمایش تقریبی است؛ اندازه واقعی و اعداد زنده تابع لانچر هستند. در ابعاد کوچک تاریخ کوتاه می‌شود. ویجت زنده بدون خط وسط است؛ انیمیشن ورقه‌ای داخل برنامه فعال است."),style=MaterialTheme.typography.bodySmall)
+                            Text(cl(o.fa,"Illustrative preview. The launcher controls actual size and live digits. Both calendars appear without a repeated weekday; compact layouts use shorter dates. Digital and analog faces are live; seconds and custom analog styles require Android 12+.","پیش‌نمایش تقریبی است؛ اندازه واقعی و اعداد زنده تابع لانچر هستند. در ابعاد کوچک تاریخ کوتاه می‌شود. ساعت دیجیتال و عقربه‌ای زنده‌اند؛ ثانیه‌شمار و شخصی‌سازی ساعت عقربه‌ای به اندروید ۱۲ به بعد نیاز دارند."),style=MaterialTheme.typography.bodySmall)
                             val templates=remember{ClockOptionsStore.widgetTemplates(this@WidgetConfigActivity)}
                             if(templates.isNotEmpty()){
                                 Text(cl(o.fa,"Imported widget styles","ظاهرهای بازیابی‌شده ویجت"),style=MaterialTheme.typography.titleMedium)
