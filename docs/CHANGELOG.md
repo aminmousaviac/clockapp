@@ -1,4 +1,7 @@
 # Changelog
+## 0.7.0 — P07 source implementation
+Wake-up statistics and delay chart, music and challenge observations, local rule-based suggestions, CSV export, validated versioned JSON configuration backup and disabled-copy restore. Build/tests deferred to P08.
+
 ## 0.6.0 — P06 source implementation
 Animated split-flap clock and desk mode, home-screen resizable widgets, independent settings and colors, Persian/Gregorian calendars, world time zones, timer and stopwatch/laps. Build and tests deferred.
 

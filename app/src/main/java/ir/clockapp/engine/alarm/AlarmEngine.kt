@@ -153,7 +153,7 @@ object AlarmEngine {
                 if (a.days == 0) enabled = false
             }
             if (AlarmTimes.isMissed(snooze, now)) {
-                st.event(Occurrence(a.id, AlarmKind.SNOOZE, snooze), AlarmOutcome.MISSED, now)
+                st.event(Occurrence(a.id, AlarmKind.SNOOZE, snooze), AlarmOutcome.MISSED, now, a)
                 snooze = 0
             }
             if (a.profileId != null) {

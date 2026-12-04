@@ -75,6 +75,7 @@ object WakeStore {
             next.put(JSONObject().put("profile",p.id).put("title",p.title).put("session",session)
                 .put("check",index).put("outcome",outcome).put("at",at).put("target",target?:0L))
             prefs.edit().putString("events",next.toString()).apply()
+            ir.clockapp.engine.insights.InsightUpdates.changed()
         }
     }
     @Synchronized fun events(c:Context):List<WakeEvent>{

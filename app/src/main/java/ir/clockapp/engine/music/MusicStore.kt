@@ -73,6 +73,7 @@ object MusicStore {
             .put("uri", track.uri).put("title", track.title).put("start", clip.startMs).put("end", clip.endMs)
             .put("readyAt", System.currentTimeMillis()))
         prefs(c).edit().putString("played", next.toString()).apply()
+        ir.clockapp.engine.insights.InsightUpdates.changed()
     }
     @Synchronized fun playbackHistory(c: Context): List<MusicPlaybackEvent> {
         if (!unlocked(c)) return emptyList()

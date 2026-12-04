@@ -42,6 +42,11 @@ object ChallengeStore {
         list.forEach{a.put(JSONObject().put("id",it.id).put("name",it.name).put("token",it.token).put("active",it.active))}
         check(cp(c).edit().putString("qr",a.toString()).commit())
     }
+    @Synchronized fun importTarget(c:Context,target:QrTarget){
+        require(MusicStore.unlocked(c)&&!target.active&&target.name.isNotBlank())
+        val old=targets(c);require(old.none{it.id==target.id})
+        writeTargets(c,old+target)
+    }
     @Synchronized fun create(c:Context,name:String):QrTarget{
         require(name.isNotBlank())
         val target=QrTarget(UUID.randomUUID().toString(),name.trim().take(100),"clockapp:qr:v1:"+UUID.randomUUID())
@@ -61,6 +66,7 @@ object ChallengeStore {
             next.put(JSONObject().put("occurrence",event.occurrence).put("profile",event.profileId?:"").put("kind",event.kind?.name?:"")
                 .put("outcome",event.outcome).put("duration",event.durationMs).put("at",event.at))
             p.edit().putString("events",next.toString()).apply()
+            ir.clockapp.engine.insights.InsightUpdates.changed()
         }
     }
     @Synchronized fun events(c:Context):List<ChallengeEvent>{

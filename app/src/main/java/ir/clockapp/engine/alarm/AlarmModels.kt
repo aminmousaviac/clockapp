@@ -44,7 +44,7 @@ data class Occurrence(val id: Long, val kind: AlarmKind, val at: Long, val claim
 data class AlarmState(val nextId: Long = 1, val alarms: List<AlarmSpec> = emptyList(), val active: List<Occurrence> = emptyList())
 enum class AlarmOutcome { FIRED, DISMISSED, SNOOZED, MISSED, TIMED_OUT, CANCELLED, COALESCED, AWAKE_CONFIRMED, CHECK_MISSED }
 data class AlarmEvent(val id: Long, val scheduledAt: Long, val recordedAt: Long, val outcome: AlarmOutcome,
-    val profileId:String?=null,val session:String?=null,val checkIndex:Int=0,val timer:Boolean=false,val test:Boolean=false)
+    val profileId:String?=null,val session:String?=null,val checkIndex:Int=0,val timer:Boolean=false,val test:Boolean=false,val kind:AlarmKind?=null)
 object AlarmTimes {
     const val GRACE_MS = 10 * 60 * 1000L
     fun next(spec: AlarmSpec, now: Long, zone: ZoneId): Long {

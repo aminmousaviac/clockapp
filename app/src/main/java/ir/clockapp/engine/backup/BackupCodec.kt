@@ -1,0 +1,99 @@
+package ir.clockapp.engine.backup
+
+import ir.clockapp.engine.alarm.AlarmSpec
+import ir.clockapp.engine.smartwake.*
+import ir.clockapp.engine.music.*
+import ir.clockapp.engine.challenge.*
+import ir.clockapp.engine.calendar.*
+import ir.clockapp.core.model.*
+import org.json.*
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.random.Random
+
+data class SavedAlarm(val spec:AlarmSpec,val label:String,val playlist:String?,val challenge:ChallengeConfig)
+data class SavedProfile(val profile:WakeProfile,val challenge:ChallengeConfig,val check:ChallengeConfig)
+data class BackupData(val settings:AppSettings,val clock:ClockOptions,val zones:List<String>,val alarms:List<SavedAlarm>,
+    val profiles:List<SavedProfile>,val playlists:List<Playlist>,val qr:List<QrTarget>)
+object BackupCodec{
+    const val MAX_BYTES=10*1024*1024
+    private fun array(items:Iterable<Any?>)=JSONArray().apply{items.forEach{put(it?:JSONObject.NULL)}}
+    private fun <T> read(a:JSONArray,max:Int,decode:(Int)->T):List<T>{require(a.length()<=max);return List(a.length(),decode)}
+    private fun text(j:JSONObject,key:String,max:Int=200)=j.getString(key).also{require(it.length<=max)}
+    private fun nullable(j:JSONObject,key:String)=if(j.isNull(key))null else text(j,key)
+    private fun optInt(j:JSONObject,key:String)=if(j.isNull(key))null else j.getInt(key)
+    private fun alarm(a:AlarmSpec)=JSONObject().put("hour",a.hour).put("minute",a.minute).put("days",a.days).put("enabled",a.enabled)
+        .put("volume",a.volume).put("ramp",a.rampSeconds).put("vibrate",a.vibrate).put("snooze",a.snoozeMinutes)
+        .put("timeout",a.timeoutMinutes).put("builtIn",a.builtInTone)
+    private fun alarm(j:JSONObject)=AlarmSpec(hour=j.getInt("hour"),minute=j.getInt("minute"),days=j.getInt("days"),enabled=j.getBoolean("enabled"),
+        volume=j.getInt("volume"),rampSeconds=j.getInt("ramp"),vibrate=j.getBoolean("vibrate"),snoozeMinutes=j.getInt("snooze"),
+        timeoutMinutes=j.getInt("timeout"),builtInTone=j.getBoolean("builtIn"))
+    private fun cfg(c:ChallengeConfig)=JSONObject().put("kinds",array(c.kinds.map{it.name})).put("mode",c.mode.name)
+        .put("difficulty",c.difficulty).put("rounds",c.rounds).put("steps",c.steps).put("qrIds",array(c.qrIds)).put("qrMode",c.qrMode.name)
+    private fun cfg(j:JSONObject)=ChallengeConfig(read(j.getJSONArray("kinds"),6){ChallengeKind.valueOf(j.getJSONArray("kinds").getString(it))},
+        ChallengeMode.valueOf(j.getString("mode")),j.getInt("difficulty"),j.getInt("rounds"),j.getInt("steps"),
+        read(j.getJSONArray("qrIds"),100){j.getJSONArray("qrIds").getString(it).also{x->require(x.length<=200)}},QrMode.valueOf(j.getString("qrMode")))
+    private fun clip(c:ClipRule)=JSONObject().put("mode",c.mode.name).put("length",c.lengthMs).put("start",c.startMs).put("end",c.endMs)
+    private fun clip(j:JSONObject)=ClipRule(SegmentMode.valueOf(j.getString("mode")),j.getLong("length"),j.getLong("start"),j.getLong("end"))
+        .also{require(it.lengthMs<=604800000&&it.endMs<=604800000)}
+    private fun playlist(p:Playlist)=JSONObject().put("id",p.id).put("name",p.name).put("default",clip(p.defaultRule)).put("order",p.order.name).put("end",p.endBehavior.name)
+        .put("entries",array(p.entries.map{e->val t=e.track;JSONObject().put("title",t.title).put("artist",t.artist).put("album",t.album)
+            .put("folder",t.folder).put("duration",t.durationMs).put("rule",e.rule?.let(::clip)?:JSONObject.NULL)}))
+    private fun playlist(j:JSONObject):Playlist{
+        val entries=j.getJSONArray("entries")
+        return Playlist(text(j,"id"),text(j,"name"),read(entries,20000){i->val e=entries.getJSONObject(i)
+            // A backup contains metadata only. Never trust a source-device MediaStore URI.
+            PlaylistEntry(Track("unlinked:$i",text(e,"title",4096),text(e,"artist",4096),text(e,"album",4096),text(e,"folder",4096),
+                e.getLong("duration").also{require(it>0)}),e.optJSONObject("rule")?.let(::clip))},
+            clip(j.getJSONObject("default")),PlayOrder.valueOf(j.getString("order")),EndBehavior.valueOf(j.getString("end")))
+    }
+    private fun profile(s:SavedProfile):JSONObject{
+        val p=s.profile;val w=p.window;val k=p.checks
+        return JSONObject().put("id",p.id).put("title",p.title).put("icon",p.icon).put("color",p.color).put("alarm",alarm(p.alarm))
+            .put("window",JSONObject().put("before",w.before).put("after",w.after).put("count",w.count).put("min",w.minGap).put("max",w.maxGap)
+                .put("split",w.manualBefore?:JSONObject.NULL).put("vary",w.varyDaily).put("hide",w.hideSecondary))
+            .put("checks",JSONObject().put("count",k.count).put("delay",k.delayMinutes).put("response",k.responseSeconds))
+            .put("playlist",p.playlistId?:JSONObject.NULL).put("paused",p.pausedUntil?.toString()?:JSONObject.NULL).put("seed",p.seed)
+            .put("exceptions",array(p.exceptions.map{JSONObject().put("date",it.date.toString()).put("skip",it.skip)
+                .put("hour",it.hour?:JSONObject.NULL).put("minute",it.minute?:JSONObject.NULL)}))
+            .put("challenge",cfg(s.challenge)).put("checkChallenge",cfg(s.check))
+    }
+    private fun profile(j:JSONObject):SavedProfile{
+        val w=j.getJSONObject("window");val k=j.getJSONObject("checks");val e=j.getJSONArray("exceptions")
+        val p=WakeProfile(text(j,"id"),text(j,"title"),text(j,"icon"),j.getInt("color"),alarm(j.getJSONObject("alarm")),
+            WakeWindow(w.getInt("before"),w.getInt("after"),w.getInt("count"),w.getInt("min"),w.getInt("max"),optInt(w,"split"),w.getBoolean("vary"),w.getBoolean("hide")),
+            WakeCheckConfig(k.getInt("count"),k.getInt("delay"),k.getInt("response")),nullable(j,"playlist"),nullable(j,"paused")?.let(LocalDate::parse),
+            read(e,1000){i->e.getJSONObject(i).let{WakeOverride(LocalDate.parse(text(it,"date")),it.getBoolean("skip"),optInt(it,"hour"),optInt(it,"minute"))}},j.getInt("seed"))
+        require(WakePlanner.plan(p.window,Random(1))!=null)
+        return SavedProfile(p,cfg(j.getJSONObject("challenge")),cfg(j.getJSONObject("checkChallenge")))
+    }
+    private fun clock(o:ClockOptions)=JSONObject().put("calendar",o.calendar.name).put("digits",o.digits.name).put("style",o.dateStyle.name)
+        .put("twelve",o.twelve).put("seconds",o.seconds).put("date",o.date).put("nextAlarm",o.nextAlarm).put("fa",o.fa)
+        .put("fg",o.foreground).put("panel",o.panel).put("bg",o.background).put("opacity",o.opacity)
+    private fun clock(j:JSONObject)=ClockOptions(CalendarMode.valueOf(j.getString("calendar")),ClockDigits.valueOf(j.getString("digits")),
+        DateStyle.valueOf(j.getString("style")),j.getBoolean("twelve"),j.getBoolean("seconds"),j.getBoolean("date"),j.getBoolean("nextAlarm"),
+        j.getBoolean("fa"),j.getInt("fg"),j.getInt("panel"),j.getInt("bg"),j.getInt("opacity"))
+    fun encode(d:BackupData)=JSONObject().put("format","clockapp-backup").put("version",1)
+        .put("settings",JSONObject().put("language",d.settings.language.name).put("theme",d.settings.theme.name))
+        .put("clock",clock(d.clock)).put("zones",array(d.zones))
+        .put("alarms",array(d.alarms.map{JSONObject().put("alarm",alarm(it.spec)).put("label",it.label)
+            .put("playlist",it.playlist?:JSONObject.NULL).put("challenge",cfg(it.challenge))}))
+        .put("profiles",array(d.profiles.map(::profile))).put("playlists",array(d.playlists.map(::playlist)))
+        .put("qr",array(d.qr.map{JSONObject().put("id",it.id).put("name",it.name).put("token",it.token)})).toString()
+    fun decode(raw:String):BackupData{
+        require(raw.toByteArray(Charsets.UTF_8).size<=MAX_BYTES)
+        val j=JSONObject(raw);require(j.getString("format")=="clockapp-backup"&&j.getInt("version")==1)
+        val s=j.getJSONObject("settings")
+        val a=j.getJSONArray("alarms");val p=j.getJSONArray("profiles");val m=j.getJSONArray("playlists");val q=j.getJSONArray("qr");val z=j.getJSONArray("zones")
+        val data=BackupData(AppSettings(AppLanguage.valueOf(s.getString("language")),AppTheme.valueOf(s.getString("theme")),true),
+            clock(j.getJSONObject("clock")),read(z,300){z.getString(it).also{id->require(id in ZoneId.getAvailableZoneIds())}}.distinct(),
+            read(a,500){i->a.getJSONObject(i).let{SavedAlarm(alarm(it.getJSONObject("alarm")),text(it,"label"),nullable(it,"playlist"),cfg(it.getJSONObject("challenge")))}},
+            read(p,100){profile(p.getJSONObject(it))},read(m,200){playlist(m.getJSONObject(it))},
+            read(q,100){i->q.getJSONObject(i).let{v->QrTarget(text(v,"id"),text(v,"name"),text(v,"token").also{t->require(t.startsWith("clockapp:qr:v1:"));java.util.UUID.fromString(t.substringAfterLast(':'))},false)}})
+        require(data.profiles.map{it.profile.id}.distinct().size==data.profiles.size)
+        require(data.playlists.map{it.id}.distinct().size==data.playlists.size)
+        require(data.qr.map{it.id}.distinct().size==data.qr.size)
+        require(data.qr.all{it.id.isNotBlank()&&it.name.isNotBlank()})
+        return data
+    }
+}

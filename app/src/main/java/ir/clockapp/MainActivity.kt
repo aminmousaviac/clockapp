@@ -31,6 +31,8 @@ import ir.clockapp.feature.profiles.ProfileScreen
 import ir.clockapp.feature.challenges.ChallengeTools
 import ir.clockapp.feature.clock.ClockScreen
 import ir.clockapp.feature.tools.TimeTools
+import ir.clockapp.feature.insights.InsightsScreen
+import ir.clockapp.feature.backup.BackupScreen
 import ir.clockapp.feature.widget.FlipWidgetProvider
 import ir.clockapp.feature.music.MusicScreen
 import ir.clockapp.engine.music.MusicPreviewGate
@@ -158,6 +160,10 @@ class MainActivity : ComponentActivity() {
                                     else tr(fa, "Could not schedule test alarm.", "تنظیم زنگ آزمایشی ناموفق بود.")
                                 }) { Text(tr(fa, "Test alarm (15 s)", "زنگ آزمایشی (۱۵ ثانیه)")) }
                                 if (testMessage.isNotBlank()) Text(testMessage)
+                                if(settings.setupSeen){
+                                    HorizontalDivider()
+                                    BackupScreen(fa)
+                                }
                                 if (!settings.setupSeen) Button(onClick = { scope.launch { store.finishSetup(); page = 0 } }) {
                                     Text(tr(fa, "Continue to app", "ورود به برنامه"))
                                 }
@@ -173,17 +179,10 @@ class MainActivity : ComponentActivity() {
                                 ChallengeTools(fa)
                             } else if (page == 2) {
                                 MusicScreen(fa)
+                            } else if (page == 4) {
+                                InsightsScreen(fa)
                             } else {
-                                val tab = tabs[page]
-                                Text(tr(fa, tab.first, tab.second), style = MaterialTheme.typography.headlineMedium)
-                                ElevatedCard(Modifier.fillMaxWidth()) {
-                                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text(tr(fa, "Planned · 0.6.0", "در برنامه توسعه · ۰.۶.۰"), style = MaterialTheme.typography.titleMedium)
-                                        Text(when(page) {
-                                            else -> tr(fa, "Real wake-up insights arrive in Part 07.", "آمار واقعی بیدارباش در پارت هفتم اضافه می‌شود.")
-                                        })
-                                    }
-                                }
+                                Text(tr(fa,"Select a tab","یک بخش انتخاب کن"))
                             }
                         }
                     }

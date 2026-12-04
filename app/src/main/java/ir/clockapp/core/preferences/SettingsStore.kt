@@ -25,5 +25,6 @@ class SettingsStore(context: Context) {
     }
     suspend fun language(value: AppLanguage) { store.edit { it[language] = value.name } }
     suspend fun theme(value: AppTheme) { store.edit { it[theme] = value.name } }
+    suspend fun restoreAppearance(l:AppLanguage,t:AppTheme) { store.edit { it[language]=l.name;it[theme]=t.name } }
     suspend fun finishSetup() { store.edit { it[setup] = true } }
 }
