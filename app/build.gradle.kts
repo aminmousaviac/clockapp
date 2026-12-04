@@ -4,6 +4,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
 }
+// The production key is owned by the publisher. Never commit it or its passwords.
+val signingEnv = listOf("SEPIDEH_KEYSTORE_PATH", "SEPIDEH_STORE_PASSWORD", "SEPIDEH_KEY_ALIAS", "SEPIDEH_KEY_PASSWORD").associateWith { System.getenv(it)?.takeIf { value -> value.isNotBlank() } }
+val releaseSigningReady = signingEnv.values.all { it != null }
+require(signingEnv.values.none { it != null } || releaseSigningReady) { "Supply all four Sepideh signing environment variables or none." }
 android {
     namespace = "ir.clockapp"
     compileSdk = 35
@@ -12,9 +16,23 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 19
-        versionName = "1.2.0-dev"
+        versionName = "1.2.0"
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
+    signingConfigs {
+        if (releaseSigningReady) create("sepidehRelease") {
+            storeFile = file(requireNotNull(signingEnv["SEPIDEH_KEYSTORE_PATH"]))
+            storePassword = signingEnv["SEPIDEH_STORE_PASSWORD"]
+            keyAlias = signingEnv["SEPIDEH_KEY_ALIAS"]
+            keyPassword = signingEnv["SEPIDEH_KEY_PASSWORD"]
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            isDebuggable = false
+            if (releaseSigningReady) signingConfig = signingConfigs.getByName("sepidehRelease")
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

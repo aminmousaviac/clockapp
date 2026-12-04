@@ -170,6 +170,9 @@ class MainActivity : ComponentActivity() {
                                                 local(fa,"Countdown, laps and elapsed time","شمارش معکوس، دورها و زمان سپری‌شده"),Icons.Default.DateRange){go(ClockRoute.TIME_TOOLS)}
                                             ClockScreen(fa)
                                             CreatorCredit()
+                                            HorizontalDivider()
+                                            Text(local(fa,"Privacy policy","سیاست حریم خصوصی"),style=MaterialTheme.typography.titleLarge)
+                                            Text(androidx.compose.ui.res.stringResource(if(fa)R.string.privacy_policy_fa else R.string.privacy_policy_en),style=MaterialTheme.typography.bodyMedium)
                                         }
                                         ClockRoute.TIME_TOOLS->TimeTools(fa)
                                         ClockRoute.MUSIC->MusicScreen(fa,musicDraft)
@@ -197,7 +200,7 @@ class MainActivity : ComponentActivity() {
                                         ClockRoute.BACKUP->BackupScreen(fa)
                                         ClockRoute.ABOUT->{
                                             Image(painterResource(R.drawable.sepideh_logo),contentDescription=null,modifier=Modifier.size(96.dp).clip(MaterialTheme.shapes.large))
-                                            SectionHeading("سپیده | Sepideh","1.1.2")
+                                            SectionHeading("سپیده | Sepideh",BuildConfig.VERSION_NAME)
                                             Text(local(fa,"An offline clock and smart alarm.","ساعت و بیدارباش هوشمند آفلاین."))
                                             Text(local(fa,"Typeface: Vazirmatn (SIL Open Font License 1.1).","فونت: وزیرمتن، با مجوز SIL Open Font License 1.1."))
                                             CreatorCredit()

@@ -38,7 +38,7 @@ jobs:
             keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
       - name: Verify and build
-        run: gradle --no-daemon --continue :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+        run: gradle --no-daemon --continue :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -51,12 +51,22 @@ jobs:
       - name: Verify APK signature and name
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/Sepideh-1.2.0-dev-test.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/Sepideh-1.2.0-dev-test.apk
-          (cd dist && sha256sum Sepideh-1.2.0-dev-test.apk > SHA256SUMS.txt)
+          cp app/build/outputs/apk/debug/app-debug.apk dist/Sepideh-1.2.0-test.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/Sepideh-1.2.0-test.apk
+          (cd dist && sha256sum Sepideh-1.2.0-test.apk > SHA256SUMS.txt)
+      - name: Check release package and network permissions
+        run: |
+          RELEASE=app/build/outputs/apk/release/app-release-unsigned.apk
+          test -f "$RELEASE"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          "$AAPT" dump badging "$RELEASE" | head -n 1
+          "$AAPT" dump permissions "$RELEASE"
+          if "$AAPT" dump permissions "$RELEASE" | grep -q "android.permission.INTERNET"; then echo "Unexpected INTERNET permission"; exit 1; fi
+          "$AAPT" dump badging "$RELEASE" | grep -q "package: name='ir.clockapp' versionCode='19' versionName='1.2.0'"
+          if "$AAPT" dump badging "$RELEASE" | grep -q "application-debuggable"; then echo "Release is debuggable"; exit 1; fi
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Sepideh-1.2.0-dev-test
+          name: Sepideh-1.2.0-test
           path: dist/
           if-no-files-found: error
