@@ -52,6 +52,7 @@ fun ProfileScreen(fa:Boolean,onBack:()->Unit){
     val profiles=remember(revision){AlarmEngine.profiles(c)}
     val alarms=remember(revision){AlarmEngine.state(c).alarms}
     var editing by remember{mutableStateOf<WakeProfile?>(null)}
+    var copySource by remember{mutableStateOf<String?>(null)}
     var deleting by remember{mutableStateOf<WakeProfile?>(null)}
     var message by remember{mutableStateOf("")}
     fun save(p:WakeProfile,challenge:ChallengeConfig=ChallengeStore.config(c,"p_${p.id}"),checks:ChallengeConfig=ChallengeStore.config(c,"check_p_${p.id}")):Boolean{
@@ -62,7 +63,7 @@ fun ProfileScreen(fa:Boolean,onBack:()->Unit){
         return result.isSuccess
     }
     if(editing!=null){
-        ProfileEditor(fa,editing!!,onBack={editing=null},onSave={p,challenge,checks->if(save(p,challenge,checks))editing=null})
+        ProfileEditor(fa,editing!!,copySource?:editing!!.id,onBack={editing=null;copySource=null},onSave={p,challenge,checks->if(save(p,challenge,checks)){editing=null;copySource=null}})
         if(message.isNotBlank())Text(message)
         return
     }
@@ -70,7 +71,7 @@ fun ProfileScreen(fa:Boolean,onBack:()->Unit){
     Text(t(fa,"Smart wake-up","بیدارباش هوشمند"),style=MaterialTheme.typography.headlineMedium)
     Text(t(fa,"Create a group around a target time. Confirming wakefulness cancels only that session.","چند زنگ پیرامون ساعت هدف بساز. تأیید بیداری فقط همان جلسه را لغو می‌کند."))
     Button(onClick={
-        editing=WakeProfile(UUID.randomUUID().toString(),t(fa,"Morning profile","پروفایل صبح"),alarm=AlarmSpec(days=127))
+        copySource=null;editing=WakeProfile(UUID.randomUUID().toString(),t(fa,"Morning profile","پروفایل صبح"),alarm=AlarmSpec(days=127))
     },modifier=Modifier.fillMaxWidth()){Text(t(fa,"+ New profile","+ پروفایل جدید"))}
     if(message.isNotBlank())Text(message)
     if(profiles.isEmpty())Text(t(fa,"No profiles yet.","هنوز پروفایلی نداری."))
@@ -93,8 +94,8 @@ fun ProfileScreen(fa:Boolean,onBack:()->Unit){
                 val future=alarms.filter{it.profileId==p.id&&it.nextAt>System.currentTimeMillis()&&(!p.window.hideSecondary||it.offsetMinutes==0||it.checkIndex>0)}.minByOrNull{it.nextAt}
                 future?.let{Text(t(fa,"Next visible alarm: ","زنگ قابل نمایش بعدی: ")+Instant.ofEpochMilli(it.nextAt).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("EEE HH:mm",if(fa)Locale.forLanguageTag("fa")else Locale.ENGLISH)))}
                 Row{
-                    TextButton(onClick={editing=p}){Text(t(fa,"Edit","ویرایش"))}
-                    TextButton(onClick={editing=p.copy(id=UUID.randomUUID().toString(),title=p.title+t(fa," copy"," کپی"),alarm=p.alarm.copy(enabled=false),seed=Random.nextInt())}){Text(t(fa,"Copy","کپی"))}
+                    TextButton(onClick={copySource=null;editing=p}){Text(t(fa,"Edit","ویرایش"))}
+                    TextButton(onClick={copySource=p.id;editing=p.copy(id=UUID.randomUUID().toString(),title=p.title+t(fa," copy"," کپی"),alarm=p.alarm.copy(enabled=false),seed=Random.nextInt())}){Text(t(fa,"Copy","کپی"))}
                     TextButton(onClick={deleting=p}){Text(t(fa,"Delete","حذف"))}
                 }
             }
@@ -106,10 +107,10 @@ fun ProfileScreen(fa:Boolean,onBack:()->Unit){
 }
 
 @Composable
-private fun ProfileEditor(fa:Boolean,initial:WakeProfile,onBack:()->Unit,onSave:(WakeProfile,ChallengeConfig,ChallengeConfig)->Unit){
+private fun ProfileEditor(fa:Boolean,initial:WakeProfile,challengeSource:String,onBack:()->Unit,onSave:(WakeProfile,ChallengeConfig,ChallengeConfig)->Unit){
     val c=LocalContext.current
-    var challenge by remember(initial.id){mutableStateOf(ChallengeStore.config(c,"p_${initial.id}"))}
-    var checkChallenge by remember(initial.id){mutableStateOf(ChallengeStore.config(c,"check_p_${initial.id}"))}
+    var challenge by remember(initial.id){mutableStateOf(ChallengeStore.config(c,"p_$challengeSource"))}
+    var checkChallenge by remember(initial.id){mutableStateOf(ChallengeStore.config(c,"check_p_$challengeSource"))}
     var name by remember(initial.id){mutableStateOf(initial.title)}
     var icon by remember{mutableStateOf(initial.icon)}
     var color by remember{mutableStateOf(initial.color)}

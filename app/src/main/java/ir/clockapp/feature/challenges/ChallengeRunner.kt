@@ -68,7 +68,7 @@ fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStag
     var answer by remember{mutableStateOf("")};var wrong by remember{mutableStateOf(false)}
     Text(q.prompt,style=MaterialTheme.typography.headlineMedium)
     OutlinedTextField(answer,{answer=it;wrong=false},label={Text(ct(fa,"Answer","پاسخ"))},singleLine=true,
-        keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),isError=wrong,modifier=Modifier.fillMaxWidth())
+        keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Text),isError=wrong,modifier=Modifier.fillMaxWidth())
     Button(onClick={if(Challenges.number(answer)==q.answer)done()else wrong=true}){Text(ct(fa,"Check","بررسی"))}
     if(wrong)Text(ct(fa,"Try again","دوباره تلاش کن"),color=MaterialTheme.colorScheme.error)
 }
@@ -142,8 +142,8 @@ fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStag
 }
 @Composable private fun QrStage(fa:Boolean,config:ChallengeConfig,done:()->Unit,alternative:()->Unit){
     val c=LocalContext.current
-    val targets=remember{ChallengeStore.targets(c).filter{it.active&&it.id in config.qrIds}}
-    val chosen=remember(targets){when(config.qrMode){QrMode.ONE->targets.take(1);QrMode.RANDOM->listOfNotNull(targets.randomOrNull());QrMode.ALL->targets}}
+    val targets=remember{val available=ChallengeStore.targets(c).filter{it.active}.associateBy{it.id};config.qrIds.mapNotNull{available[it]}}
+    val chosen=remember(targets){when(config.qrMode){QrMode.ONE->targets.takeIf{it.firstOrNull()?.id==config.qrIds.firstOrNull()}?.take(1).orEmpty();QrMode.RANDOM->listOfNotNull(targets.randomOrNull());QrMode.ALL->targets.takeIf{it.size==config.qrIds.size}.orEmpty()}}
     var index by remember{mutableIntStateOf(0)}
     var wrong by remember{mutableStateOf(false)}
     if(chosen.isEmpty()){

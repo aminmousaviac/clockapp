@@ -79,7 +79,7 @@ fun QrScanner(fa:Boolean,onScan:(String)->Unit,onUnavailable:()->Unit){
         onDispose{
             disposed=true
             analysis?.clearAnalyzer()
-            val uses=listOfNotNull(preview,analysis).toTypedArray()
+            val uses=listOfNotNull<androidx.camera.core.UseCase>(preview,analysis).toTypedArray()
             if(uses.isNotEmpty())runCatching{provider?.unbind(*uses)}
             executor.shutdown()
         }

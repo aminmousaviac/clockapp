@@ -10,7 +10,7 @@ import java.util.UUID
 object ChallengeStore {
     private fun cp(c:Context)=c.applicationContext.getSharedPreferences("challenges_v1",Context.MODE_PRIVATE)
     private fun dp(c:Context)=c.applicationContext.createDeviceProtectedStorageContext().getSharedPreferences("challenge_flags_v1",Context.MODE_PRIVATE)
-    private fun key(a:AlarmSpec)=a.profileId?.let{"p_$it"}?:"a_${a.id}"
+    private fun key(a:AlarmSpec)=a.profileId?.let{if(a.checkIndex>0)"check_p_$it" else "p_$it"}?:"a_${a.id}"
     private fun strings(a:JSONArray)=List(a.length()){a.getString(it)}
     private fun array(s:List<String>)=JSONArray().apply{s.forEach{put(it)}}
     private fun encode(v:ChallengeConfig)=JSONObject().put("kinds",array(v.kinds.map{it.name})).put("mode",v.mode.name)
@@ -19,7 +19,7 @@ object ChallengeStore {
         j.getInt("difficulty"),j.getInt("rounds"),j.getInt("steps"),strings(j.getJSONArray("qrIds")),QrMode.valueOf(j.getString("qrMode")))
     @Synchronized fun config(c:Context,key:String):ChallengeConfig {
         if(!MusicStore.unlocked(c))return if(dp(c).getBoolean(key,false))ChallengeConfig(listOf(ChallengeKind.MATH))else ChallengeConfig()
-        return runCatching { cp(c).getString(key,null)?.let{decode(JSONObject(it))}?:ChallengeConfig() }
+        return runCatching { cp(c).getString(key,null)?.let{decode(JSONObject(it))}?:if(dp(c).getBoolean(key,false))ChallengeConfig(listOf(ChallengeKind.MATH))else ChallengeConfig() }
             .getOrElse { if(dp(c).getBoolean(key,false))ChallengeConfig(listOf(ChallengeKind.MATH))else ChallengeConfig() }
     }
     fun forAlarm(c:Context,a:AlarmSpec)=if(a.test)ChallengeConfig()else config(c,key(a))
