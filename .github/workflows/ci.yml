@@ -1,5 +1,7 @@
 name: Android CI
 on:
+  push:
+    branches: ['redesign/v1.1.0']
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,6 +25,18 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+      - name: Restore test signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: clockapp-test-signing-v1
+      - name: Prepare test signing key
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
       - name: Verify and build
         run: gradle --no-daemon --continue :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
       - name: Upload reports
@@ -37,12 +51,12 @@ jobs:
       - name: Verify APK signature and name
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/ClockApp-1.1.0-r01.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/ClockApp-1.1.0-r01.apk
-          (cd dist && sha256sum ClockApp-1.1.0-r01.apk > SHA256SUMS.txt)
+          cp app/build/outputs/apk/debug/app-debug.apk dist/ClockApp-1.1.0-test.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/ClockApp-1.1.0-test.apk
+          (cd dist && sha256sum ClockApp-1.1.0-test.apk > SHA256SUMS.txt)
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: ClockApp-1.1.0-r01
+          name: ClockApp-1.1.0-test
           path: dist/
           if-no-files-found: error
