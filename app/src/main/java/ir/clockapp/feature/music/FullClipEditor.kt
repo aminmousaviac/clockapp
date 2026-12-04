@@ -133,11 +133,12 @@ import kotlin.random.Random
             TimeField(fa,mt(fa,"Start","شروع"),startText,a==null||a>=maxMs){stop();startText=it}
             TimeField(fa,mt(fa,"End","پایان"),endText,!validRange){stop();endText=it}
             if(track!=null&&validRange){
+                val start=requireNotNull(a);val end=requireNotNull(b)
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr){
                     Text(mt(fa,"Fine start adjustment","تنظیم دقیق شروع"))
-                    Slider(a!!.toFloat()/maxMs,{v->setRange((v*maxMs).roundToLong().coerceIn(0,b!!-1),b)},valueRange=0f..1f)
+                    Slider(start.toFloat()/maxMs,{v->setRange((v*maxMs).roundToLong().coerceIn(0,end-1),end)},valueRange=0f..1f)
                     Text(mt(fa,"Fine end adjustment","تنظیم دقیق پایان"))
-                    Slider(b!!.toFloat()/maxMs,{v->setRange(a,(v*maxMs).roundToLong().coerceIn(a+1,maxMs))},valueRange=0f..1f)
+                    Slider(end.toFloat()/maxMs,{v->setRange(start,(v*maxMs).roundToLong().coerceIn(start+1,maxMs))},valueRange=0f..1f)
                 }
             }
             if(!validRange)Text(mt(fa,"End must be after start and within the track.","پایان باید بعد از شروع و در محدوده آهنگ باشد."),color=MaterialTheme.colorScheme.error)
@@ -164,6 +165,7 @@ import kotlin.random.Random
             if(playError)Text(mt(fa,"Unable to play this file.","پخش این فایل ممکن نیست."),color=MaterialTheme.colorScheme.error)
             if(alarmActive)Text(mt(fa,"Preview paused while an alarm is active.","هنگام زنگ خوردن، پیش‌نمایش غیرفعال است."))
         }
+        TextButton(onClick={stop();onClose()},modifier=Modifier.fillMaxWidth()){Text(mt(fa,"Cancel changes","لغو تغییرات بازه"))}
         if(onReset!=null)OutlinedButton(onClick={stop();onReset()},modifier=Modifier.fillMaxWidth()){Text(mt(fa,"Use playlist default","استفاده از پیش‌فرض پلی‌لیست"))}
     }
     Button(enabled=rule!=null,onClick={stop();onSave(rule!!)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Save section","ذخیره بازه"))}

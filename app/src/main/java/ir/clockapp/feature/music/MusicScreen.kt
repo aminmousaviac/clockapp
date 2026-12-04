@@ -71,6 +71,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
     var granted by remember{mutableStateOf(LocalMusic.allowed(c))}
     var refresh by remember{mutableIntStateOf(0)}
     var loading by remember{mutableStateOf(false)}
+    var scanned by remember{mutableStateOf(false)}
     var error by remember{mutableStateOf(false)}
     var loadingLists by remember{mutableStateOf(true)}
     var feedback by rememberSaveable{mutableStateOf("")}
@@ -90,22 +91,25 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
         finally{loadingLists=false}
     }
     LaunchedEffect(granted,refresh,vm.editing){
-        if(!granted){library=emptyList();return@LaunchedEffect}
+        if(!granted){library=emptyList();scanned=false;return@LaunchedEffect}
         if(!vm.editing)return@LaunchedEffect
-        loading=true;error=false
-        try{library=LocalMusic.scan(c)}catch(e:CancellationException){throw e}catch(_:Exception){error=true}
+        loading=true;error=false;scanned=false
+        try{library=LocalMusic.scan(c);scanned=true}catch(e:CancellationException){throw e}catch(_:Exception){error=true}
         finally{loading=false}
     }
     val available=remember(library){library.mapTo(hashSetOf()){it.uri}}
-    val availabilityKnown=granted&&!loading&&!error
+    val availabilityKnown=granted&&scanned&&!loading&&!error
     val holder=rememberSaveableStateHolder()
-    fun close(){MusicPreviewGate.stop();vm.close();feedback=""}
+    fun stateKey(page:MusicPage)=vm.session.toString()+":"+page.name
+    fun clearClipState(){if(vm.page in listOf(MusicPage.CLIP,MusicPage.DEFAULT_CLIP,MusicPage.BULK_CLIP))holder.removeState(stateKey(vm.page))}
+    fun leaveClip(){clearClipState();vm.back()}
+    fun close(){MusicPreviewGate.stop();MusicPage.entries.forEach{holder.removeState(stateKey(it))};vm.close();feedback=""}
     fun back(){
         if(saving)return
         MusicPreviewGate.stop()
         if(vm.page==MusicPage.TRACKS){if(vm.dirty)discard=true else close()}
         else if(vm.page==MusicPage.SELECT&&vm.original?.entries?.isEmpty()==true&&vm.entries.isEmpty()&&!vm.dirty)close()
-        else vm.back()
+        else leaveClip()
     }
     fun save(){
         val p=vm.build()?:return
@@ -146,7 +150,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
                 Text("${vm.entries.size} "+mt(fa,"tracks selected","آهنگ انتخاب شده"),style=MaterialTheme.typography.labelSmall)
             }
         }
-        holder.SaveableStateProvider(vm.page.name){
+        holder.SaveableStateProvider(stateKey(vm.page)){
             when(vm.page){
                 MusicPage.SELECT->SelectTracks(fa,vm,library,available,availabilityKnown,granted,loading,error,
                     onPermission={launcher.launch(LocalMusic.permission())},onRefresh={granted=LocalMusic.allowed(c);refresh++},
@@ -155,13 +159,13 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
                 MusicPage.TRACKS->TrackReview(fa,vm,available,availabilityKnown,saving,onSave={save()})
                 MusicPage.CLIP->{
                     val entry=vm.entries.firstOrNull{it.track.uri==vm.editingUri}
-                    if(entry==null){LaunchedEffect(Unit){vm.page=MusicPage.TRACKS}}
-                    else key(entry.track.uri){FullClipEditor(fa,entry.track,entry.rule?:vm.defaultRule,onClose={vm.back()},
-                        onReset=if(entry.rule!=null){{vm.entries=PlaylistEditing.apply(vm.entries,setOf(entry.track.uri),null);vm.back()}}else null,
-                        onSave={vm.entries=PlaylistEditing.apply(vm.entries,setOf(entry.track.uri),it);vm.back()})}
+                    if(entry==null){LaunchedEffect(Unit){leaveClip()}}
+                    else key(entry.track.uri){FullClipEditor(fa,entry.track,entry.rule?:vm.defaultRule,onClose={leaveClip()},
+                        onReset=if(entry.rule!=null){{vm.entries=PlaylistEditing.apply(vm.entries,setOf(entry.track.uri),null);leaveClip()}}else null,
+                        onSave={vm.entries=PlaylistEditing.apply(vm.entries,setOf(entry.track.uri),it);leaveClip()})}
                 }
-                MusicPage.DEFAULT_CLIP->FullClipEditor(fa,null,vm.defaultRule,onClose={vm.back()},onSave={vm.defaultRule=it;vm.back()})
-                MusicPage.BULK_CLIP->FullClipEditor(fa,null,vm.defaultRule,onClose={vm.back()},onSave={vm.entries=PlaylistEditing.apply(vm.entries,vm.bulkIds,it);vm.bulkIds=emptySet();vm.back()})
+                MusicPage.DEFAULT_CLIP->FullClipEditor(fa,null,vm.defaultRule,onClose={leaveClip()},onSave={vm.defaultRule=it;leaveClip()})
+                MusicPage.BULK_CLIP->FullClipEditor(fa,null,vm.defaultRule,onClose={leaveClip()},onSave={vm.entries=PlaylistEditing.apply(vm.entries,vm.bulkIds,it);vm.bulkIds=emptySet();leaveClip()})
                 else->Unit
             }
         }
@@ -335,7 +339,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
         }
         if(tracks.isEmpty())item{Text(mt(fa,"No tracks to show. Add tracks first.","آهنگی برای نمایش نیست؛ ابتدا آهنگ اضافه کن."))}
     }
-    Button(onClick=onSave,enabled=vm.build()!=null&&!saving,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Save playlist","ذخیره پلی‌لیست"))}
+    Button(onClick=onSave,enabled=vm.name.isNotBlank()&&vm.entries.isNotEmpty()&&!saving,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Save playlist","ذخیره پلی‌لیست"))}
     if(askReset)AlertDialog(onDismissRequest={askReset=false},title={Text(mt(fa,"Reset selected clip settings?","بازه اختصاصی انتخاب‌ها پاک شود؟"))},text={Text(mt(fa,"Selected tracks will use the playlist default.","آهنگ‌های منتخب از پیش‌فرض پلی‌لیست استفاده می‌کنند."))},confirmButton={TextButton(onClick={vm.entries=PlaylistEditing.apply(vm.entries,vm.bulkIds,null);askReset=false;vm.bulkIds=emptySet()}){Text(mt(fa,"Apply","اعمال"))}},dismissButton={TextButton(onClick={askReset=false}){Text(mt(fa,"Cancel","انصراف"))}})
     if(askRemove)AlertDialog(onDismissRequest={askRemove=false},title={Text(mt(fa,"Remove selected tracks?","آهنگ‌های منتخب حذف شوند؟"))},text={Text(mt(fa,"Audio files on your phone are not deleted.","فایل‌های صوتی گوشی حذف نمی‌شوند."))},confirmButton={TextButton(onClick={vm.entries=PlaylistEditing.clear(vm.entries,vm.bulkIds);vm.bulkIds=emptySet();askRemove=false}){Text(mt(fa,"Remove","حذف"))}},dismissButton={TextButton(onClick={askRemove=false}){Text(mt(fa,"Cancel","انصراف"))}})
 }

@@ -9,7 +9,7 @@ object PlaylistEditing{
     fun group(t:Track,g:MusicGroup)=when(g){MusicGroup.ALL->"";MusicGroup.FOLDER->t.folder;MusicGroup.ARTIST->t.artist;MusicGroup.ALBUM->t.album}
     fun filter(tracks:List<Track>,query:String,group:MusicGroup=MusicGroup.ALL,value:String?=null,sort:MusicSort=MusicSort.TITLE):List<Track>{
         val q=query.trim().split(Regex("\\s+")).filter{it.isNotBlank()}
-        val result=tracks.filter{t->(value==null||group(t,group)==value)&&q.all{word->listOf(t.title,t.artist,t.album,t.folder).any{it.contains(word,true)}}}
+        val result=tracks.filter{t->(value==null||PlaylistEditing.group(t,group)==value)&&q.all{word->listOf(t.title,t.artist,t.album,t.folder).any{it.contains(word,true)}}}
         return when(sort){MusicSort.PLAYLIST->result;MusicSort.TITLE->result.sortedBy{it.title.lowercase(Locale.ROOT)}
             MusicSort.ARTIST->result.sortedWith(compareBy({it.artist.lowercase(Locale.ROOT)},{it.title.lowercase(Locale.ROOT)}))
             MusicSort.DURATION->result.sortedBy{it.durationMs}}

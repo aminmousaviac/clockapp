@@ -7,6 +7,8 @@ import ir.clockapp.engine.music.*
 enum class MusicPage { LIBRARY,SELECT,SETTINGS,TRACKS,CLIP,DEFAULT_CLIP,BULK_CLIP }
 /** Activity-scoped draft survives rotation, never saves a half-edited playlist to the real store. */
 class MusicDraftModel:ViewModel(){
+    var session by mutableIntStateOf(0)
+        private set
     var original by mutableStateOf<Playlist?>(null)
         private set
     var name by mutableStateOf("")
@@ -25,6 +27,7 @@ class MusicDraftModel:ViewModel(){
     var trackQuery by mutableStateOf("")
     val editing get()=original!=null
     fun open(p:Playlist,new:Boolean){
+        session++
         original=p;name=p.name;entries=p.entries;defaultRule=p.defaultRule;order=p.order;end=p.endBehavior
         query="";group=MusicGroup.ALL;groupValue=null;sort=MusicSort.TITLE;selectedOnly=false;trackQuery="";bulkIds=emptySet();editingUri=null
         page=if(new)MusicPage.SELECT else MusicPage.TRACKS
