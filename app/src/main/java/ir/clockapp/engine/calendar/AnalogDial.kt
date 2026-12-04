@@ -22,6 +22,7 @@ object AnalogDial {
         AnalogStyle.AMOLED->o.copy(analogStyle=s,foreground=0xFFFFFFFF.toInt(),panel=0xFF101010.toInt(),background=0xFF000000.toInt())
     }
     fun bitmap(o:ClockOptions):Bitmap=Bitmap.createBitmap(192,192,Bitmap.Config.ARGB_8888).also{b->
+        b.density=android.util.DisplayMetrics.DENSITY_DEFAULT // match 192dp vector hand bounds at every display density
         val c=Canvas(b);val p=Paint(Paint.ANTI_ALIAS_FLAG)
         p.color=o.panel;c.drawCircle(96f,96f,94f,p)
         val ink=ClockColors.safe(o.foreground,o.panel)

@@ -45,7 +45,7 @@ class WidgetConfigActivity:ComponentActivity(){
                             }
                             BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
                                 val width=minOf(maxWidth,listOf(150.dp,240.dp,320.dp)[preview])
-                                FlipFace(o.copy(face=if(o.face==ClockFaceStyle.ANALOG)ClockFaceStyle.ANALOG else ClockFaceStyle.CLEAN,animationMs=0,dateStyle=if(preview==0)DateStyle.SHORT else o.dateStyle),modifier=Modifier.width(width),showNext=true)
+                                FlipFace(o.copy(face=if(o.face==ClockFaceStyle.ANALOG)ClockFaceStyle.ANALOG else ClockFaceStyle.CLEAN,animationMs=0,dateStyle=if(preview==0)DateStyle.SHORT else o.dateStyle),modifier=Modifier.width(width),showNext=true,widgetPreview=true)
                             }
                             Text(cl(o.fa,"Illustrative preview. The launcher controls actual size and live digits. Both calendars appear without a repeated weekday; compact layouts use shorter dates. Digital and analog faces are live; seconds and custom analog styles require Android 12+.","پیش‌نمایش تقریبی است؛ اندازه واقعی و اعداد زنده تابع لانچر هستند. در ابعاد کوچک تاریخ کوتاه می‌شود. ساعت دیجیتال و عقربه‌ای زنده‌اند؛ ثانیه‌شمار و شخصی‌سازی ساعت عقربه‌ای به اندروید ۱۲ به بعد نیاز دارند."),style=MaterialTheme.typography.bodySmall)
                             val templates=remember{ClockOptionsStore.widgetTemplates(this@WidgetConfigActivity)}

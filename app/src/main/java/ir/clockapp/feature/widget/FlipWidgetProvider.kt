@@ -106,7 +106,7 @@ class FlipWidgetProvider:AppWidgetProvider(){
             }
             val panel=rounded(o.panel,o.corner.toFloat(),g.tileWidth,g.tileHeight)
             val clockIds=listOf(R.id.widget_hour,R.id.widget_minute,R.id.widget_second)
-            listOf(R.id.widget_hour_bg,R.id.widget_minute_bg,R.id.widget_second_bg).forEach{v.setImageViewBitmap(it,panel)}
+            if(!analog)listOf(R.id.widget_hour_bg,R.id.widget_minute_bg,R.id.widget_second_bg).forEach{v.setImageViewBitmap(it,panel)}
             listOf(R.id.widget_hour_panel,R.id.widget_minute_panel,R.id.widget_second_panel).forEachIndexed{i,p->
                 val last=if(o.seconds)2 else 1
                 v.setViewPadding(p,if(i==0)0 else px(g.gap/2),0,if(i==last)0 else px(g.gap-g.gap/2),0)

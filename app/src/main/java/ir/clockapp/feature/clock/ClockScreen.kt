@@ -62,7 +62,7 @@ internal fun cl(fa:Boolean,en:String,ps:String)=if(fa)ps else en
     }
     return now
 }
-@Composable fun FlipFace(o:ClockOptions,modifier:Modifier=Modifier,showNext:Boolean=true){
+@Composable fun FlipFace(o:ClockOptions,modifier:Modifier=Modifier,showNext:Boolean=true,widgetPreview:Boolean=false){
     val c=LocalContext.current
     val now=clockNow(o.seconds)
     val z=Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
@@ -81,7 +81,7 @@ internal fun cl(fa:Boolean,en:String,ps:String)=if(fa)ps else en
             }
         }
         if(o.twelve)Text(if(z.hour<12)cl(o.fa,"AM","قبل‌ازظهر")else cl(o.fa,"PM","بعدازظهر"),color=Color(ink))
-        if(o.date)Text(ClockFormat.date(z.toLocalDate(),o.calendar,o.dateStyle,o.digits,o.fa),color=Color(ink),
+        if(o.date)Text(if(widgetPreview)ClockFormat.widgetDate(z.toLocalDate(),o,if(o.calendar==CalendarMode.BOTH)2 else 1,o.dateStyle==DateStyle.SHORT)else ClockFormat.date(z.toLocalDate(),o.calendar,o.dateStyle,o.digits,o.fa),color=Color(ink),
             style=MaterialTheme.typography.titleMedium,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
         if(o.nextAlarm&&showNext){
             val rev by ir.clockapp.engine.alarm.AlarmEngine.revision.collectAsState()
