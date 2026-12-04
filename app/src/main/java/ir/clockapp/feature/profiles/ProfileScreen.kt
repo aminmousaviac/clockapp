@@ -42,8 +42,8 @@ import ir.clockapp.feature.music.ChoiceMenu
         else WakeProfile(id,local(fa,"Morning alarm","زنگ صبح"),icon,color,AlarmSpec(days=127),plainWindow(),groupId=groupId,groupName=groupName)
     }
     fun closeEditor(){editing=null;newId=null;copyId=null}
-    fun save(p:WakeProfile,ch:ChallengeConfig=ChallengeStore.config(c,"p_${p.id}"),ck:ChallengeConfig=ChallengeStore.config(c,"check_p_${p.id}")):Boolean{
-        val r=runCatching{AlarmEngine.saveProfile(c,p,ch,ck)}
+    fun save(p:WakeProfile,ch:ChallengeConfig=ChallengeStore.config(c,"p_${p.id}"),ck:ChallengeConfig=ChallengeStore.config(c,"check_p_${p.id}"),rearmOnce:Boolean=false):Boolean{
+        val r=runCatching{AlarmEngine.saveProfile(c,p,ch,ck,rearmOnce)}
         feedback=if(r.isFailure)local(fa,"Unable to save","ذخیره ناموفق")else if(r.getOrThrow())local(fa,"Saved","ذخیره شد")else local(fa,"Saved; scheduling needs attention","ذخیره شد؛ مجوز زمان‌بندی را بررسی کن")
         return r.isSuccess
     }
@@ -51,7 +51,7 @@ import ir.clockapp.feature.music.ChoiceMenu
     if(draft!=null){
         val configId=if(newId!=null)source?.id?:draft.id else draft.id
         key(draft.id){DefinitionEditor(fa,draft,ChallengeStore.config(c,"p_$configId"),ChallengeStore.config(c,"check_p_$configId"),
-            onCancel={closeEditor();if(members.isEmpty())groupId=null},onSave={p,ch,ck->if(save(p,ch,ck)){closeEditor()}})}
+            onCancel={closeEditor();if(members.isEmpty())groupId=null},onSave={p,ch,ck->if(save(p,ch,ck,rearmOnce=p.alarm.enabled&&draft.alarm.days==0&&draft.onceDate!=null&&!AlarmEngine.isDefinitionEnabled(c,draft))){closeEditor()}})}
         if(feedback.isNotBlank())Text(feedback)
         return
     }
@@ -77,7 +77,7 @@ import ir.clockapp.feature.music.ChoiceMenu
             TextButton(onClick={deleteGroup=true}){Text(local(fa,"Delete profile","حذف پروفایل"))}}
         Button(onClick={newId=freshId();copyId=null},modifier=Modifier.fillMaxWidth()){Text(local(fa,"+ Add schedule","+ افزودن ساعت"))}
         if(members.isNotEmpty()){
-            Row{TextButton(onClick={members.forEach{save(it.copy(alarm=it.alarm.copy(enabled=true)))}}){Text(local(fa,"Enable all","فعال‌سازی همه"))}
+            Row{TextButton(onClick={members.forEach{save(it.copy(alarm=it.alarm.copy(enabled=true)),rearmOnce=true)}}){Text(local(fa,"Enable all","فعال‌سازی همه"))}
                 TextButton(onClick={members.forEach{save(it.copy(alarm=it.alarm.copy(enabled=false)))}}){Text(local(fa,"Disable all","غیرفعال‌سازی همه"))}}
             if(members.size>1)OutlinedButton(onClick={share=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Apply common settings from a schedule","اعمال تنظیمات مشترک از یک زنگ"))}
             OutlinedButton(onClick={
@@ -87,7 +87,7 @@ import ir.clockapp.feature.music.ChoiceMenu
             },modifier=Modifier.fillMaxWidth()){Text(local(fa,"Duplicate profile (disabled)","کپی پروفایل (غیرفعال)"))}
         }
         members.sortedBy{it.alarm.hour*60+it.alarm.minute}.forEach{p->
-            AlarmDefinitionCard(fa,p,AlarmEngine.isDefinitionEnabled(c,p),{editing=p.id},{save(p.copy(alarm=p.alarm.copy(enabled=it)))},{deleting=p})
+            AlarmDefinitionCard(fa,p,AlarmEngine.isDefinitionEnabled(c,p),{editing=p.id},{save(p.copy(alarm=p.alarm.copy(enabled=it)),rearmOnce=it)},{deleting=p})
             TextButton(onClick={copyId=p.id;newId=freshId()}){Text(local(fa,"Copy schedule","کپی ساعت"))}
         }
     }

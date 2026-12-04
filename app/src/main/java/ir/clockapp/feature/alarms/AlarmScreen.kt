@@ -4,6 +4,8 @@ import android.app.TimePickerDialog
 import android.app.DatePickerDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -59,7 +61,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
         key(draft.id){
             DefinitionEditor(fa,draft,challengeFor(c,draft),ChallengeStore.config(c,"check_p_${draft.id}"),
                 onCancel={editId=null;newId=null},onSave={p,ch,ck->
-                    runCatching{AlarmEngine.saveProfile(c,p,ch,ck)}.onSuccess{
+                    runCatching{AlarmEngine.saveProfile(c,p,ch,ck,rearmOnce=p.alarm.enabled&&draft.alarm.days==0&&draft.onceDate!=null&&!AlarmEngine.isDefinitionEnabled(c,draft))}.onSuccess{
                         feedback=if(it)local(fa,"Saved","ذخیره شد")else local(fa,"Saved; scheduling needs attention","ذخیره شد؛ مجوز زمان‌بندی را بررسی کن")
                         editId=null;newId=null
                     }.onFailure{feedback=local(fa,"Could not save. Stop any active alarm first.","ذخیره ناموفق؛ ابتدا زنگ در حال پخش را قطع کن.")}
@@ -95,7 +97,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
         AlarmDefinitionCard(fa,p,enabled,{editId=p.id},{value->
             runCatching{
                 if(old!=null)AlarmEngine.save(c,old.copy(enabled=value),AlarmEngine.label(c,old.id))
-                else AlarmEngine.saveProfile(c,p.copy(alarm=p.alarm.copy(enabled=value)))
+                else AlarmEngine.saveProfile(c,p.copy(alarm=p.alarm.copy(enabled=value)),rearmOnce=value)
             }.onSuccess{feedback=if(it)local(fa,"Saved","ذخیره شد")else local(fa,"Scheduling failed","زمان‌بندی ناموفق")}.onFailure{feedback=local(fa,"Could not change alarm","تغییر زنگ ناموفق")}
         },{delete=p})
     }
@@ -180,7 +182,8 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
     val musicRev by MusicStore.revision.collectAsState()
     val lists=remember(musicRev){MusicStore.playlists(c)}
     val window=if(!smart)plainWindow()else runCatching{WakeWindow(before,after,count,min,max,if(manual)split else null,vary,hide)}.getOrNull()
-    val plan=window?.let{WakePlanner.plan(it,Random(seed))}
+    val previewDate=runCatching{Instant.ofEpochMilli(AlarmTimes.next(initial.alarm.copy(hour=hour,minute=minute,days=days),System.currentTimeMillis(),ZoneId.systemDefault())).atZone(ZoneId.systemDefault()).toLocalDate()}.getOrDefault(LocalDate.now())
+    val plan=window?.let{WakePlanner.plan(it,Random(seed.toLong() xor if(vary)previewDate.toEpochDay()else 0L))}
     val valid=name.isNotBlank()&&plan!=null
     fun save(){
         if(!valid)return
@@ -230,7 +233,17 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
             if(plan==null)Text(local(fa,"These alarms do not fit. Increase the window or decrease the count/gap.","این تعداد در بازه جا نمی‌شود؛ بازه را بیشتر یا تعداد و فاصله را کمتر کن."),color=MaterialTheme.colorScheme.error)
             else{
                 Text(local(fa,"${plan.beforeCount} before + 1 target + ${plan.afterCount} after","${plan.beforeCount} قبل + ۱ هدف + ${plan.afterCount} بعد"))
+                val accent=MaterialTheme.colorScheme.primary
+                val muted=MaterialTheme.colorScheme.outline
+                Canvas(Modifier.fillMaxWidth().height(38.dp)){
+                    val padding=12.dp.toPx()
+                    val span=(before+after).coerceAtLeast(1)
+                    fun x(offset:Int)=padding+(size.width-2*padding).coerceAtLeast(0f)*(offset+before).toFloat()/span
+                    drawLine(muted,Offset(padding,size.height/2),Offset(size.width-padding,size.height/2),strokeWidth=2.dp.toPx())
+                    plan.offsets.forEach{offset->drawCircle(if(offset==0)accent else muted,if(offset==0)7.dp.toPx()else 4.dp.toPx(),Offset(x(offset),size.height/2))}
+                }
                 Text(plan.offsets.joinToString(" · "){LocalTime.of(hour,minute).plusMinutes(it.toLong()).toString()},style=MaterialTheme.typography.titleMedium)
+                Text(local(fa,"Preview for $previewDate; future daily patterns may differ.","پیش‌نمایش $previewDate؛ الگوی روزهای بعد ممکن است متفاوت باشد."),style=MaterialTheme.typography.bodySmall)
                 TextButton(onClick={seed=Random.nextInt()}){Text(local(fa,"Refresh preview","تولید مجدد پیش‌نمایش"))}
             }
         }}
