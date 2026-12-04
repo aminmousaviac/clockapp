@@ -76,12 +76,15 @@ class MainActivity : ComponentActivity() {
             val fa=settings.language==AppLanguage.FA
             var routeName by rememberSaveable{mutableStateOf(if(intent.getBooleanExtra("open_clock",false))ClockRoute.CLOCK.name else ClockRoute.ALARMS.name)}
             var permissionOrigin by rememberSaveable{mutableStateOf(ClockRoute.SETTINGS.name)}
+            var settingsOrigin by rememberSaveable{mutableStateOf(ClockRoute.MORE.name)}
             val route=runCatching{ClockRoute.valueOf(routeName)}.getOrDefault(ClockRoute.ALARMS)
             fun go(r:ClockRoute){routeName=r.name}
             fun back(){
                 go(if(route==ClockRoute.PERMISSIONS)runCatching{ClockRoute.valueOf(permissionOrigin)}.getOrDefault(ClockRoute.SETTINGS)
+                    else if(route==ClockRoute.SETTINGS)runCatching{ClockRoute.valueOf(settingsOrigin)}.getOrDefault(ClockRoute.MORE)
                     else route.parent?:ClockRoute.ALARMS)
             }
+            fun openPreferences(from:ClockRoute){settingsOrigin=from.name;go(ClockRoute.SETTINGS)}
             fun permissions(from:ClockRoute){permissionOrigin=from.name;go(ClockRoute.PERMISSIONS)}
             LaunchedEffect(clockRequest){if(clockRequest>0)go(ClockRoute.CLOCK)}
             val notifications=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){refreshHealth()}
@@ -110,7 +113,7 @@ class MainActivity : ComponentActivity() {
                                         if(!setup&&route in ClockRoute.tabs)Text("Clock App",style=MaterialTheme.typography.labelSmall,
                                             color=MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    if(!setup&&route in ClockRoute.tabs)IconButton(onClick={go(ClockRoute.SETTINGS)}){
+                                    if(!setup&&route in ClockRoute.tabs)IconButton(onClick={openPreferences(route)}){
                                         Icon(Icons.Default.Settings,contentDescription=local(fa,"Settings","تنظیمات"))
                                     }
                                 }
@@ -157,7 +160,7 @@ class MainActivity : ComponentActivity() {
                                             SectionHeading(local(fa,"Make it yours","بیشتر"),local(fa,"Tools, insights and preferences","ابزارها، آمار و تنظیمات"))
                                             DestinationCard(local(fa,"Challenges & QR","چالش‌ها و QR"),local(fa,"Practice, create and activate codes","تمرین چالش، ساخت و فعال‌سازی کد"),Icons.Default.Build){go(ClockRoute.CHALLENGES)}
                                             DestinationCard(local(fa,"Wake-up insights","آمار بیدارباش"),local(fa,"Review your recorded wake-up history","بررسی تاریخچه بیدارباش"),Icons.Default.Info){go(ClockRoute.INSIGHTS)}
-                                            DestinationCard(local(fa,"Settings","تنظیمات"),local(fa,"Appearance, permissions and backup","ظاهر، مجوزها و پشتیبان‌گیری"),Icons.Default.Settings){go(ClockRoute.SETTINGS)}
+                                            DestinationCard(local(fa,"Settings","تنظیمات"),local(fa,"Appearance, permissions and backup","ظاهر، مجوزها و پشتیبان‌گیری"),Icons.Default.Settings){openPreferences(ClockRoute.MORE)}
                                             CreatorCredit()
                                         }
                                         ClockRoute.CHALLENGES->ChallengeTools(fa)
