@@ -14,7 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.ViewModelStoreOwner
+import android.content.Context
+import android.content.ContextWrapper
 import ir.clockapp.core.designsystem.local
 import ir.clockapp.engine.alarm.AlarmEngine
 import ir.clockapp.engine.alarm.AlarmToneFile
@@ -82,7 +84,8 @@ import java.util.UUID
     if(open)AlarmSoundPicker(fa,alarmId,playlistId,builtIn,lists,onClose={open=false},onChoose={id,internal->onChange(id,internal);open=false})
 }
 @Composable private fun AlarmSoundPicker(fa:Boolean,alarmId:String,playlistId:String?,builtIn:Boolean,lists:List<Playlist>,onClose:()->Unit,onChoose:(String?,Boolean)->Unit){
-    val owner=checkNotNull(LocalViewModelStoreOwner.current)
+    val context=LocalContext.current
+    val owner=remember(context){findSoundOwner(context)}
     val vm=remember(owner,alarmId){ViewModelProvider(owner).get("alarm-sound-$alarmId",MusicDraftModel::class.java)}
     var page by rememberSaveable(alarmId){mutableStateOf("sources")}
     var discard by remember{mutableStateOf(false)}
@@ -129,4 +132,15 @@ import java.util.UUID
             Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.titleMedium);Text(hint,style=MaterialTheme.typography.bodySmall)}
         }
     }
+}
+
+private fun findSoundOwner(context:Context):ViewModelStoreOwner {
+    var c=context
+    while(c is ContextWrapper){
+        if(c is ViewModelStoreOwner)return c
+        val base=c.baseContext
+        if(base===c)break
+        c=base
+    }
+    return c as? ViewModelStoreOwner ?: error("Alarm editor needs an activity ViewModelStore")
 }
