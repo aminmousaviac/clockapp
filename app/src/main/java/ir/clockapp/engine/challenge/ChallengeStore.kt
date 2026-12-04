@@ -1,0 +1,81 @@
+package ir.clockapp.engine.challenge
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import ir.clockapp.engine.alarm.AlarmSpec
+import ir.clockapp.engine.music.MusicStore
+import java.util.UUID
+
+object ChallengeStore {
+    private fun cp(c:Context)=c.applicationContext.getSharedPreferences("challenges_v1",Context.MODE_PRIVATE)
+    private fun dp(c:Context)=c.applicationContext.createDeviceProtectedStorageContext().getSharedPreferences("challenge_flags_v1",Context.MODE_PRIVATE)
+    private fun key(a:AlarmSpec)=a.profileId?.let{"p_$it"}?:"a_${a.id}"
+    private fun strings(a:JSONArray)=List(a.length()){a.getString(it)}
+    private fun array(s:List<String>)=JSONArray().apply{s.forEach{put(it)}}
+    private fun encode(v:ChallengeConfig)=JSONObject().put("kinds",array(v.kinds.map{it.name})).put("mode",v.mode.name)
+        .put("difficulty",v.difficulty).put("rounds",v.rounds).put("steps",v.steps).put("qrIds",array(v.qrIds)).put("qrMode",v.qrMode.name)
+    private fun decode(j:JSONObject)=ChallengeConfig(strings(j.getJSONArray("kinds")).map{ChallengeKind.valueOf(it)},ChallengeMode.valueOf(j.getString("mode")),
+        j.getInt("difficulty"),j.getInt("rounds"),j.getInt("steps"),strings(j.getJSONArray("qrIds")),QrMode.valueOf(j.getString("qrMode")))
+    @Synchronized fun config(c:Context,key:String):ChallengeConfig {
+        if(!MusicStore.unlocked(c))return if(dp(c).getBoolean(key,false))ChallengeConfig(listOf(ChallengeKind.MATH))else ChallengeConfig()
+        return runCatching { cp(c).getString(key,null)?.let{decode(JSONObject(it))}?:ChallengeConfig() }
+            .getOrElse { if(dp(c).getBoolean(key,false))ChallengeConfig(listOf(ChallengeKind.MATH))else ChallengeConfig() }
+    }
+    fun forAlarm(c:Context,a:AlarmSpec)=if(a.test)ChallengeConfig()else config(c,key(a))
+    @Synchronized fun save(c:Context,key:String,v:ChallengeConfig){
+        check(MusicStore.unlocked(c))
+        check(cp(c).edit().putString(key,encode(v).toString()).commit())
+        check(dp(c).edit().putBoolean(key,v.enabled).commit())
+    }
+    @Synchronized fun remove(c:Context,key:String){
+        if(MusicStore.unlocked(c))cp(c).edit().remove(key).apply()
+        dp(c).edit().remove(key).apply()
+    }
+    @Synchronized fun targets(c:Context):List<QrTarget>{
+        if(!MusicStore.unlocked(c))return emptyList()
+        val a=JSONArray(cp(c).getString("qr","[]"))
+        return List(a.length()){i->a.getJSONObject(i).let{QrTarget(it.getString("id"),it.getString("name"),it.getString("token"),it.getBoolean("active"))}}
+    }
+    private fun writeTargets(c:Context,list:List<QrTarget>){
+        val a=JSONArray()
+        list.forEach{a.put(JSONObject().put("id",it.id).put("name",it.name).put("token",it.token).put("active",it.active))}
+        check(cp(c).edit().putString("qr",a.toString()).commit())
+    }
+    @Synchronized fun create(c:Context,name:String):QrTarget{
+        require(name.isNotBlank())
+        val target=QrTarget(UUID.randomUUID().toString(),name.trim().take(100),"clockapp:qr:v1:"+UUID.randomUUID())
+        writeTargets(c,targets(c)+target);return target
+    }
+    @Synchronized fun activate(c:Context,id:String,scanned:String):Boolean{
+        val list=targets(c);val target=list.firstOrNull{it.id==id}?:return false
+        if(scanned!=target.token)return false
+        writeTargets(c,list.map{if(it.id==id)it.copy(active=true)else it});return true
+    }
+    @Synchronized fun delete(c:Context,id:String){writeTargets(c,targets(c).filterNot{it.id==id})}
+    @Synchronized fun record(c:Context,event:ChallengeEvent){
+        if(!MusicStore.unlocked(c))return
+        runCatching{
+            val p=cp(c);val old=JSONArray(p.getString("events","[]"));val next=JSONArray()
+            for(i in maxOf(0,old.length()-1999) until old.length())next.put(old.getJSONObject(i))
+            next.put(JSONObject().put("occurrence",event.occurrence).put("profile",event.profileId?:"").put("kind",event.kind?.name?:"")
+                .put("outcome",event.outcome).put("duration",event.durationMs).put("at",event.at))
+            p.edit().putString("events",next.toString()).apply()
+        }
+    }
+    @Synchronized fun events(c:Context):List<ChallengeEvent>{
+        if(!MusicStore.unlocked(c))return emptyList()
+        val a=JSONArray(cp(c).getString("events","[]"))
+        return List(a.length()){i->a.getJSONObject(i).let{j->ChallengeEvent(j.getString("occurrence"),j.optString("profile").takeIf{it.isNotBlank()},
+            j.optString("kind").takeIf{it.isNotBlank()}?.let{ChallengeKind.valueOf(it)},j.getString("outcome"),j.getLong("duration"),j.getLong("at"))}}
+    }
+}
+/** In-process one-shot authorization, scoped to the current occurrence and requested action. */
+object ChallengeGate {
+    private var permit:Pair<String,String>?=null
+    @Synchronized fun grant(token:String,action:String){permit=token to action}
+    @Synchronized fun consume(token:String,action:String):Boolean{
+        if(permit!=(token to action))return false
+        permit=null;return true
+    }
+}

@@ -1,4 +1,7 @@
 # Changelog
+## 0.5.0 — P05 source implementation
+Six challenge types, configurable difficulty/rounds, random and combined sequencing, QR creation/PDF/first scan activation, per-alarm/profile/check settings, ring service gating, emergency stop and local stage history. Build/test execution deferred.
+
 ## 0.4.0 — P04 source implementation
 Smart wake window planner, custom gaps and counts, daily deterministic randomization, profiles with independent sound/settings/weekday and temporary date overrides, session confirmation/cancellation, timed wake checks and logging. Source only; CI manual.
 

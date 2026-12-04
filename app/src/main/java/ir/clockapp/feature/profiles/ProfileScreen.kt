@@ -17,6 +17,8 @@ import androidx.compose.ui.window.Dialog
 import ir.clockapp.engine.alarm.*
 import ir.clockapp.engine.music.MusicStore
 import ir.clockapp.engine.smartwake.*
+import ir.clockapp.engine.challenge.*
+import ir.clockapp.feature.challenges.ChallengeSettings
 import ir.clockapp.feature.music.ChoiceMenu
 import java.time.*
 import java.time.format.DateTimeFormatter
@@ -52,15 +54,15 @@ fun ProfileScreen(fa:Boolean,onBack:()->Unit){
     var editing by remember{mutableStateOf<WakeProfile?>(null)}
     var deleting by remember{mutableStateOf<WakeProfile?>(null)}
     var message by remember{mutableStateOf("")}
-    fun save(p:WakeProfile):Boolean{
-        val result=runCatching{AlarmEngine.saveProfile(c,p)}
+    fun save(p:WakeProfile,challenge:ChallengeConfig=ChallengeStore.config(c,"p_${p.id}"),checks:ChallengeConfig=ChallengeStore.config(c,"check_p_${p.id}")):Boolean{
+        val result=runCatching{AlarmEngine.saveProfile(c,p,challenge,checks)}
         message=if(result.isFailure)t(fa,"Could not save profile","ذخیره پروفایل ناموفق بود")
             else if(result.getOrThrow())t(fa,"Profile saved","پروفایل ذخیره شد")
             else t(fa,"Saved, but some alarms could not be scheduled. Check exact alarm permission.","ذخیره شد؛ بعضی زنگ‌ها زمان‌بندی نشدند. مجوز زنگ دقیق را بررسی کن.")
         return result.isSuccess
     }
     if(editing!=null){
-        ProfileEditor(fa,editing!!,onBack={editing=null},onSave={if(save(it))editing=null})
+        ProfileEditor(fa,editing!!,onBack={editing=null},onSave={p,challenge,checks->if(save(p,challenge,checks))editing=null})
         if(message.isNotBlank())Text(message)
         return
     }
@@ -104,8 +106,10 @@ fun ProfileScreen(fa:Boolean,onBack:()->Unit){
 }
 
 @Composable
-private fun ProfileEditor(fa:Boolean,initial:WakeProfile,onBack:()->Unit,onSave:(WakeProfile)->Unit){
+private fun ProfileEditor(fa:Boolean,initial:WakeProfile,onBack:()->Unit,onSave:(WakeProfile,ChallengeConfig,ChallengeConfig)->Unit){
     val c=LocalContext.current
+    var challenge by remember(initial.id){mutableStateOf(ChallengeStore.config(c,"p_${initial.id}"))}
+    var checkChallenge by remember(initial.id){mutableStateOf(ChallengeStore.config(c,"check_p_${initial.id}"))}
     var name by remember(initial.id){mutableStateOf(initial.title)}
     var icon by remember{mutableStateOf(initial.icon)}
     var color by remember{mutableStateOf(initial.color)}
@@ -137,7 +141,7 @@ private fun ProfileEditor(fa:Boolean,initial:WakeProfile,onBack:()->Unit,onSave:
         TextButton(onClick=onBack){Text(t(fa,"Cancel","انصراف"))}
         Spacer(Modifier.weight(1f))
         Button(enabled=valid,onClick={onSave(initial.copy(title=name.trim(),icon=icon,color=color,alarm=alarm,window=window!!,checks=checks!!,
-            playlistId=playlistId,pausedUntil=pause,exceptions=exceptions,seed=seed))}){Text(t(fa,"Save","ذخیره"))}
+            playlistId=playlistId,pausedUntil=pause,exceptions=exceptions,seed=seed),challenge,checkChallenge)}){Text(t(fa,"Save","ذخیره"))}
     }
     Text(t(fa,"Profile settings","تنظیمات پروفایل"),style=MaterialTheme.typography.headlineMedium)
     OutlinedTextField(name,{name=it.take(100)},label={Text(t(fa,"Name","نام"))},modifier=Modifier.fillMaxWidth(),singleLine=true)
@@ -194,10 +198,12 @@ private fun ProfileEditor(fa:Boolean,initial:WakeProfile,onBack:()->Unit,onSave:
     Text(t(fa,"Auto stop: ","توقف خودکار: ")+"${alarm.timeoutMinutes} "+t(fa,"min","دقیقه"))
     Slider(alarm.timeoutMinutes.toFloat(),{alarm=alarm.copy(timeoutMinutes=it.roundToInt())},valueRange=1f..120f)
     HorizontalDivider()
+    ChallengeSettings(fa,challenge,{challenge=it})
     Text(t(fa,"Wake-up checks","بررسی مجدد بیداری"),style=MaterialTheme.typography.titleLarge)
     NumberField(checkCount,{checkCount=it},t(fa,"Number of checks (0–5)","تعداد بررسی (۰ تا ۵)"))
     NumberField(checkDelay,{checkDelay=it},t(fa,"Delay after confirmation (1–60 min)","فاصله پس از تأیید (۱ تا ۶۰ دقیقه)"))
     NumberField(checkResponse,{checkResponse=it},t(fa,"Response window (15–300 sec)","فرصت پاسخ (۱۵ تا ۳۰۰ ثانیه)"))
+    ChallengeSettings(fa,checkChallenge,{checkChallenge=it},t(fa,"Wake-check challenge","چالش بررسی بیداری"))
     if(checks==null)Text(t(fa,"Invalid check settings","تنظیمات بررسی نامعتبر"),color=MaterialTheme.colorScheme.error)
     HorizontalDivider()
     Text(t(fa,"Calendar exceptions","استثناهای تقویمی"),style=MaterialTheme.typography.titleLarge)
@@ -223,7 +229,7 @@ private fun ProfileEditor(fa:Boolean,initial:WakeProfile,onBack:()->Unit,onSave:
         }){Text(t(fa,"Save","ذخیره"))}},dismissButton={TextButton(onClick={exceptionDate=null}){Text(t(fa,"Cancel","انصراف"))}})
     }
     Button(enabled=valid,onClick={onSave(initial.copy(title=name.trim(),icon=icon,color=color,alarm=alarm,window=window!!,checks=checks!!,
-        playlistId=playlistId,pausedUntil=pause,exceptions=exceptions,seed=seed))},modifier=Modifier.fillMaxWidth()){Text(t(fa,"Save profile","ذخیره پروفایل"))}
+        playlistId=playlistId,pausedUntil=pause,exceptions=exceptions,seed=seed),challenge,checkChallenge)},modifier=Modifier.fillMaxWidth()){Text(t(fa,"Save profile","ذخیره پروفایل"))}
 }
 @Composable private fun NumberField(value:String,onChange:(String)->Unit,label:String){
     OutlinedTextField(value,{onChange(it.filter(Char::isDigit).take(3))},label={Text(label)},singleLine=true,modifier=Modifier.fillMaxWidth(),

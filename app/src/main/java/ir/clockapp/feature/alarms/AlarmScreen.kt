@@ -15,6 +15,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import ir.clockapp.engine.alarm.*
+import ir.clockapp.engine.challenge.*
+import ir.clockapp.feature.challenges.ChallengeSettings
 import ir.clockapp.engine.music.MusicStore
 import ir.clockapp.feature.music.ChoiceMenu
 import java.time.Instant
@@ -104,8 +106,8 @@ fun AlarmScreen(fa: Boolean, exact: Boolean, notificationReady: Boolean, fullScr
     }
     editor?.let { a ->
         AlarmEditor(fa, a, if (a.id == 0L) "" else AlarmEngine.label(context, a.id),
-            onClose = { editor = null }, onSave = { updated, label, playlistId ->
-                val result = runCatching { AlarmEngine.save(context, updated, label, playlistId) }
+            onClose = { editor = null }, onSave = { updated, label, playlistId, challenge ->
+                val result = runCatching { AlarmEngine.save(context, updated, label, playlistId,challenge) }
                 if (result.isSuccess) {
                     feedback = if (result.getOrThrow()) t(fa, "Alarm saved", "زنگ ذخیره شد")
                         else t(fa, "Saved, but not scheduled. Check exact alarm permission.", "ذخیره شد ولی زمان‌بندی نشد؛ مجوز زنگ دقیق را بررسی کن.")
@@ -125,7 +127,7 @@ fun AlarmScreen(fa: Boolean, exact: Boolean, notificationReady: Boolean, fullScr
 }
 
 @Composable
-private fun AlarmEditor(fa: Boolean, a: AlarmSpec, initialLabel: String, onClose: () -> Unit, onSave: (AlarmSpec, String, String?) -> Unit) {
+private fun AlarmEditor(fa: Boolean, a: AlarmSpec, initialLabel: String, onClose: () -> Unit, onSave: (AlarmSpec, String, String?,ChallengeConfig) -> Unit) {
     val context = LocalContext.current
     var hour by remember(a.id) { mutableStateOf(a.hour) }
     var minute by remember(a.id) { mutableStateOf(a.minute) }
@@ -141,6 +143,7 @@ private fun AlarmEditor(fa: Boolean, a: AlarmSpec, initialLabel: String, onClose
     val musicRevision by MusicStore.revision.collectAsState()
     val playlists = remember(musicRevision) { runCatching { MusicStore.playlists(context) }.getOrDefault(emptyList()) }
     var playlistId by remember(a.id) { mutableStateOf(MusicStore.alarmPlaylist(context, a.id)) }
+    var challenge by remember(a.id){mutableStateOf(ChallengeStore.config(context,"a_${a.id}"))}
     val snoozeValue = snooze.toIntOrNull()
     val timeoutValue = timeout.toIntOrNull()
     val valid = snoozeValue != null && snoozeValue in 1..30 && timeoutValue != null && timeoutValue in 1..120
@@ -198,11 +201,12 @@ private fun AlarmEditor(fa: Boolean, a: AlarmSpec, initialLabel: String, onClose
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), isError = snoozeValue == null || snoozeValue !in 1..30, singleLine = true)
                 OutlinedTextField(timeout, { timeout = it.filter(Char::isDigit).take(3) }, label = { Text(t(fa, "Auto-stop (1–120 min)", "توقف خودکار (۱ تا ۱۲۰ دقیقه)")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), isError = timeoutValue == null || timeoutValue !in 1..120, singleLine = true)
+                ChallengeSettings(fa,challenge,{challenge=it})
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = onClose) { Text(t(fa, "Cancel", "انصراف")) }
                     Button(enabled = valid, onClick = { onSave(a.copy(hour = hour, minute = minute, days = days, enabled = enabled,
                         volume = volume, rampSeconds = ramp, vibrate = vibrate, snoozeMinutes = snoozeValue!!,
-                        timeoutMinutes = timeoutValue!!, builtInTone = builtIn), label, playlistId) }) { Text(t(fa, "Save", "ذخیره")) }
+                        timeoutMinutes = timeoutValue!!, builtInTone = builtIn), label, playlistId,challenge) }) { Text(t(fa, "Save", "ذخیره")) }
                 }
             }
         }

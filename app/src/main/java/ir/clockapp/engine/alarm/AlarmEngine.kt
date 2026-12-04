@@ -14,6 +14,7 @@ import java.time.ZoneId
 import java.time.LocalDate
 import java.time.Instant
 import ir.clockapp.engine.smartwake.*
+import ir.clockapp.engine.challenge.*
 
 /** The only writer of scheduling state. Receivers, activities and service share one process. */
 object AlarmEngine {
@@ -65,7 +66,8 @@ object AlarmEngine {
         return ok
     }
     @Synchronized fun save(c: Context, spec: AlarmSpec, label: String,
-        playlistId: String? = MusicStore.alarmPlaylist(c, spec.id)): Boolean {
+        playlistId: String? = MusicStore.alarmPlaylist(c, spec.id),
+        challenge:ChallengeConfig = ChallengeStore.config(c,"a_${spec.id}")): Boolean {
         val s = state(c)
         val old = s.alarms.firstOrNull { it.id == spec.id }
         require(spec.profileId == null && (spec.id == 0L || old?.profileId == null && old != null))
@@ -75,7 +77,7 @@ object AlarmEngine {
         val a = spec.copy(id = id, nextAt = next, snoozeAt = 0, test = false)
         val st = storage(c)
         st.setLabel(id, label)
-        if (MusicStore.unlocked(c)) MusicStore.bind(c, id, playlistId)
+        if (MusicStore.unlocked(c)) { MusicStore.bind(c, id, playlistId); ChallengeStore.save(c,"a_$id",challenge) }
         commit(c, s.copy(nextId = if (old == null) id + 1 else s.nextId,
             alarms = s.alarms.filterNot { it.id == id } + a, active = s.active.filterNot { it.id == id }))
         old?.let { cancelSlots(c, it) }
@@ -88,6 +90,7 @@ object AlarmEngine {
         commit(c, s.copy(alarms = s.alarms.filterNot { it.id == id }, active = s.active.filterNot { it.id == id }))
         cancelSlots(c, old)
         storage(c).deleteLabel(id)
+        ChallengeStore.remove(c,"a_$id")
         if (MusicStore.unlocked(c)) runCatching { MusicStore.bind(c, id, null) }
     }
     @Synchronized fun test(c: Context): Boolean {
@@ -249,13 +252,17 @@ object AlarmEngine {
         }
         return s.copy(nextId=id,alarms=keep,active=s.active.filter { o -> keep.any { it.id==o.id } })
     }
-    @Synchronized fun saveProfile(c:Context,p:WakeProfile):Boolean {
+    @Synchronized fun saveProfile(c:Context,p:WakeProfile,challenge:ChallengeConfig=ChallengeStore.config(c,"p_${p.id}"),
+        checkChallenge:ChallengeConfig=ChallengeStore.config(c,"check_p_${p.id}")):Boolean {
         WakeStore.save(c,p)
+        ChallengeStore.save(c,"p_${p.id}",challenge)
+        ChallengeStore.save(c,"check_p_${p.id}",checkChallenge)
         clearProfileSlots(c,p.id)
         return reconcile(c)
     }
     @Synchronized fun deleteProfile(c:Context,id:String){
         WakeStore.delete(c,id)
+        ChallengeStore.remove(c,"p_$id"); ChallengeStore.remove(c,"check_p_$id")
         clearProfileSlots(c,id)
         reconcile(c)
     }

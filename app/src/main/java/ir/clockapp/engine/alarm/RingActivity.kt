@@ -9,6 +9,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import ir.clockapp.engine.challenge.*
+import ir.clockapp.feature.challenges.ChallengeRunner
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -52,7 +56,7 @@ class RingActivity : ComponentActivity() {
             ClockTheme(settings.theme) {
                 CompositionLocalProvider(LocalLayoutDirection provides if (fa) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                     Surface(Modifier.fillMaxSize()) {
-                        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+                        Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
                             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                             if (current != null && spec != null) {
                                 var remaining by remember(current.token) { mutableStateOf(0L) }
@@ -70,16 +74,36 @@ class RingActivity : ComponentActivity() {
                                 val label = AlarmEngine.label(this@RingActivity, current.id)
                                 Text(if (spec.test) (if (fa) "زنگ آزمایشی" else "Test alarm") else label.ifBlank { if (fa) "زنگ بیدارباش" else "Alarm" })
                                 if (state.active.size > 1) Text(if (fa) "زنگ‌های دیگر در صف: ${state.active.size - 1}" else "${state.active.size - 1} more alarms queued")
-                                Spacer(Modifier.height(32.dp))
-                                if (spec.profileId != null) Button(onClick = { command(current,RingService.CONFIRM) },modifier=Modifier.fillMaxWidth()) {
+                                Spacer(Modifier.height(20.dp))
+                                val cfg=remember(current.token){ChallengeStore.forAlarm(this@RingActivity,spec)}
+                                var requested by remember(current.token){mutableStateOf<String?>(null)}
+                                var solved by remember(current.token,requested){mutableStateOf(false)}
+                                var emergency by remember(current.token){mutableStateOf(false)}
+                                fun request(action:String){if(cfg.enabled)requested=action else command(current,action)}
+                                fun complete(action:String){ChallengeGate.grant(current.token,action);command(current,action)}
+                                if(requested!=null){
+                                    val action=requested!!
+                                    if(!solved)ChallengeRunner(fa,cfg,onComplete={solved=true;complete(action)},onStage={kind,result,elapsed->
+                                        ChallengeStore.record(this@RingActivity,ChallengeEvent(current.token,spec.profileId,kind,result,elapsed,System.currentTimeMillis()))
+                                    })
+                                    else Button(onClick={complete(action)}){Text(if(fa)"تلاش مجدد برای ثبت نتیجه" else "Retry completion")}
+                                    TextButton(onClick={requested=null}){Text(if(fa)"بازگشت" else "Back")}
+                                }else{
+                                if (spec.profileId != null) Button(onClick = { request(RingService.CONFIRM) },modifier=Modifier.fillMaxWidth()) {
                                     Text(if(fa) "بیدارم؛ پایان این گروه زنگ" else "I am awake — end this group")
                                 }
                                 if (!spec.test && spec.checkIndex==0) OutlinedButton(onClick = { command(current, RingService.SNOOZE) }, modifier = Modifier.fillMaxWidth()) {
                                     Text(if (fa) "تعویق ${spec.snoozeMinutes} دقیقه" else "Snooze ${spec.snoozeMinutes} min")
                                 }
-                                Button(onClick = { command(current, RingService.DISMISS) }, modifier = Modifier.fillMaxWidth()) {
+                                Button(onClick = { request(RingService.DISMISS) }, modifier = Modifier.fillMaxWidth()) {
                                     Text(if(spec.profileId!=null) (if(fa) "قطع فقط همین زنگ" else "Stop this alarm only") else if (fa) "قطع زنگ" else "Stop alarm")
                                 }
+                                }
+                                if(cfg.enabled) TextButton(onClick={emergency=true}){Text(if(fa)"توقف اضطراری" else "Emergency stop",color=MaterialTheme.colorScheme.error)}
+                                if(emergency) AlertDialog(onDismissRequest={emergency=false},title={Text(if(fa)"توقف اضطراری زنگ؟" else "Emergency stop?")},
+                                    text={Text(if(fa)"فقط همین زنگ قطع می‌شود؛ بیداری تأیید نمی‌شود." else "Stops this alarm only. Does not confirm wakefulness.")},
+                                    confirmButton={TextButton(onClick={emergency=false;complete(RingService.EMERGENCY)}){Text(if(fa)"توقف" else "Stop")}},
+                                    dismissButton={TextButton(onClick={emergency=false}){Text(if(fa)"انصراف" else "Cancel")}})
                             }
                         }
                     }

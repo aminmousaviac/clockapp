@@ -1,0 +1,87 @@
+package ir.clockapp.feature.challenges
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.MultiFormatReader
+import com.google.zxing.PlanarYUVLuminanceSource
+import com.google.zxing.common.HybridBinarizer
+import java.util.concurrent.Executors
+
+internal fun ct(fa:Boolean,en:String,ps:String)=if(fa)ps else en
+
+@Composable
+fun QrScanner(fa:Boolean,onScan:(String)->Unit,onUnavailable:()->Unit){
+    val c=LocalContext.current
+    val owner=LocalLifecycleOwner.current
+    val scan by rememberUpdatedState(onScan)
+    val fail by rememberUpdatedState(onUnavailable)
+    var granted by remember{mutableStateOf(ContextCompat.checkSelfPermission(c,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)}
+    var error by remember{mutableStateOf(false)}
+    val launcher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted=it;if(!it)error=true}
+    if(!granted){
+        Text(ct(fa,"Camera permission is needed for QR scanning.","برای اسکن QR مجوز دوربین لازم است."))
+        Button(onClick={launcher.launch(Manifest.permission.CAMERA)}){Text(ct(fa,"Allow camera","مجوز دوربین"))}
+        if(error)TextButton(onClick=fail){Text(ct(fa,"Use alternative / close","جایگزین / بستن"))}
+        return
+    }
+    val view=remember{PreviewView(c)}
+    AndroidView(factory={view},modifier=Modifier.fillMaxWidth().height(220.dp))
+    if(error){Text(ct(fa,"Camera unavailable.","دوربین در دسترس نیست."));TextButton(onClick=fail){Text(ct(fa,"Alternative / close","جایگزین / بستن"))}}
+    DisposableEffect(owner,view){
+        val executor=Executors.newSingleThreadExecutor()
+        val main=ContextCompat.getMainExecutor(c)
+        val future=ProcessCameraProvider.getInstance(c)
+        var disposed=false
+        var provider:ProcessCameraProvider?=null
+        var preview:Preview?=null
+        var analysis:ImageAnalysis?=null
+        val reader=MultiFormatReader().apply{setHints(mapOf(com.google.zxing.DecodeHintType.POSSIBLE_FORMATS to listOf(com.google.zxing.BarcodeFormat.QR_CODE)))}
+        var lastText="";var lastAt=0L
+        future.addListener({
+            if(!disposed)try{
+                val p=future.get();provider=p
+                val pr=Preview.Builder().build();preview=pr;pr.setSurfaceProvider(view.surfaceProvider)
+                val a=ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build();analysis=a
+                a.setAnalyzer(executor){image->
+                    try{
+                        val plane=image.planes[0];val buffer=plane.buffer
+                        val w=image.width;val h=image.height;val data=ByteArray(w*h)
+                        val base=buffer.position()
+                        for(y in 0 until h)for(x in 0 until w)data[y*w+x]=buffer.get(base+y*plane.rowStride+x*plane.pixelStride)
+                        val source=PlanarYUVLuminanceSource(data,w,h,0,0,w,h,false)
+                        val result=reader.decodeWithState(BinaryBitmap(HybridBinarizer(source))).text
+                        val now=android.os.SystemClock.elapsedRealtime()
+                        if(result!=lastText||now-lastAt>1200){
+                            lastText=result;lastAt=now;main.execute{if(!disposed)scan(result)}
+                        }
+                    }catch(_:Exception){}finally{reader.reset();image.close()}
+                }
+                p.bindToLifecycle(owner,CameraSelector.DEFAULT_BACK_CAMERA,pr,a)
+            }catch(_:Exception){error=true}
+        },main)
+        onDispose{
+            disposed=true
+            analysis?.clearAnalyzer()
+            val uses=listOfNotNull(preview,analysis).toTypedArray()
+            if(uses.isNotEmpty())runCatching{provider?.unbind(*uses)}
+            executor.shutdown()
+        }
+    }
+}

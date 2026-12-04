@@ -12,4 +12,4 @@ User decision: code and test definitions are committed per part; compilation, au
 | P08 | 1.0.0 | Automated integration, APK release, physical acceptance, feedback and fixes |
 No milestone may be marked verified solely because source code was committed. Device-dependent behavior remains unverified until tested.
 
-P01 source committed; verification deferred. P02 source implemented; verification deferred. P03 source implemented; verification deferred. P04 source implemented; verification deferred. P05–P08 pending.
+P01 source committed; verification deferred. P02 source implemented; verification deferred. P03 source implemented; verification deferred. P04 source implemented; verification deferred. P05 source implemented; verification deferred. P06–P08 pending.
