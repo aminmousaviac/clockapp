@@ -51,7 +51,7 @@ fun QrScanner(fa:Boolean,onScan:(String)->Unit,onUnavailable:()->Unit){
         if(error)TextButton(onClick=fail){Text(ct(fa,"Use alternative / close","جایگزین / بستن"))}
         return
     }
-    val view=remember{PreviewView(c)}
+    val view=remember{PreviewView(c).apply{implementationMode=PreviewView.ImplementationMode.COMPATIBLE}}
     Box(Modifier.fillMaxWidth().height(260.dp),contentAlignment=Alignment.Center){
         AndroidView(factory={view},modifier=Modifier.fillMaxSize())
         Canvas(Modifier.size(180.dp)){drawRect(Color.White,style=Stroke(width=2.dp.toPx()))}

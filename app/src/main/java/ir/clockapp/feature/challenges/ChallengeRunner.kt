@@ -46,7 +46,7 @@ fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStag
     val sequence=remember(config,seed){config.sequence(Random(seed))}
     var index by rememberSaveable(config){mutableIntStateOf(0)}
     var fallback by rememberSaveable(index){mutableStateOf(false)}
-    var askFallback by remember{mutableStateOf(false)}
+    var askFallback by remember(index,fallback){mutableStateOf(false)}
     var done by rememberSaveable(config){mutableStateOf(false)}
     if(sequence.isEmpty()){Button(onClick=onComplete){Text(ct(fa,"Continue","ادامه"))};return}
     if(index>=sequence.size||done)return
@@ -59,13 +59,13 @@ fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStag
         onStage(kind,if(fallback)"FALLBACK_SOLVED" else "SOLVED",(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0))
         if(index+1>=sequence.size){done=true;onComplete()}else index++
     }
-    fun alternative(){if(!fallback)askFallback=true}
+    fun alternative(){if(!fallback&&!done&&index==stageIndex)askFallback=true}
     if(askFallback)AlertDialog(onDismissRequest={askFallback=false},
         title={Text(ct(fa,"Use a math alternative?","از چالش ریاضی جایگزین استفاده شود؟"))},
         text={Text(ct(fa,"If the camera, printed code or step sensor is unavailable, you may solve a math problem instead. This does not skip the challenge.","اگر دوربین، کد چاپ‌شده یا حسگر قدم‌شمار در دسترس نیست، می‌توانی به‌جای آن مسئله ریاضی حل کنی. چالش حذف نمی‌شود."))},
         confirmButton={TextButton(onClick={
             askFallback=false
-            if(!fallback&&index==stageIndex){onStage(original,"UNAVAILABLE",(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0));fallback=true}
+            if(!fallback&&!done&&index==stageIndex){onStage(original,"UNAVAILABLE",(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0));fallback=true}
         }){Text(ct(fa,"Use math","چالش ریاضی"))}},dismissButton={TextButton(onClick={askFallback=false}){Text(ct(fa,"Cancel","انصراف"))}})
     Text(ct(fa,"Challenge ${index+1} of ${sequence.size}","چالش ${index+1} از ${sequence.size}"),style=MaterialTheme.typography.labelLarge)
     LinearProgressIndicator(progress={index.toFloat()/sequence.size},modifier=Modifier.fillMaxWidth())

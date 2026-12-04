@@ -53,7 +53,7 @@ internal fun difficultyTitle(level:Int,fa:Boolean)=when(level){1->ct(fa,"Easy","
 @Composable internal fun PracticeContent(fa:Boolean,config:ChallengeConfig,onBack:()->Unit){
     var completed by remember{mutableStateOf(false)}
     var attempt by remember{mutableIntStateOf(0)}
-    Column(Modifier.weightlessScroll(),verticalArrangement=Arrangement.spacedBy(12.dp)){
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
         Text(ct(fa,"Practice only — no alarm is scheduled or stopped and no wake-up statistics are recorded.","فقط تمرین؛ هیچ زنگی تنظیم یا قطع نمی‌شود و آمار بیداری ثبت نمی‌شود."),style=MaterialTheme.typography.bodySmall)
         if(completed){
             Text("✓",style=MaterialTheme.typography.displayMedium,color=MaterialTheme.colorScheme.primary)
@@ -63,4 +63,3 @@ internal fun difficultyTitle(level:Int,fa:Boolean)=when(level){1->ct(fa,"Easy","
         OutlinedButton(onClick=onBack,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(ct(fa,"Return","بازگشت"))}
     }
 }
-@Composable private fun Modifier.weightlessScroll()=this.fillMaxWidth().verticalScroll(rememberScrollState())
