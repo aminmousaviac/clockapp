@@ -13,10 +13,10 @@ object ChallengeStore {
     private fun key(a:AlarmSpec)=a.profileId?.let{if(a.checkIndex>0)"check_p_$it" else "p_$it"}?:"a_${a.id}"
     private fun strings(a:JSONArray)=List(a.length()){a.getString(it)}
     private fun array(s:List<String>)=JSONArray().apply{s.forEach{put(it)}}
-    private fun encode(v:ChallengeConfig)=JSONObject().put("kinds",array(v.kinds.map{it.name})).put("mode",v.mode.name)
-        .put("difficulty",v.difficulty).put("rounds",v.rounds).put("steps",v.steps).put("qrIds",array(v.qrIds)).put("qrMode",v.qrMode.name)
-    private fun decode(j:JSONObject)=ChallengeConfig(strings(j.getJSONArray("kinds")).map{ChallengeKind.valueOf(it)},ChallengeMode.valueOf(j.getString("mode")),
-        j.getInt("difficulty"),j.getInt("rounds"),j.getInt("steps"),strings(j.getJSONArray("qrIds")),QrMode.valueOf(j.getString("qrMode")))
+    private fun encode(v:ChallengeConfig)=ChallengeOverrides.write(JSONObject().put("kinds",array(v.kinds.map{it.name})).put("mode",v.mode.name)
+        .put("difficulty",v.difficulty).put("rounds",v.rounds).put("steps",v.steps).put("qrIds",array(v.qrIds)).put("qrMode",v.qrMode.name),v)
+    private fun decode(j:JSONObject)=ChallengeOverrides.read(j,ChallengeConfig(strings(j.getJSONArray("kinds")).map{ChallengeKind.valueOf(it)},ChallengeMode.valueOf(j.getString("mode")),
+        j.getInt("difficulty"),j.getInt("rounds"),j.getInt("steps"),strings(j.getJSONArray("qrIds")),QrMode.valueOf(j.getString("qrMode"))))
     @Synchronized fun config(c:Context,key:String):ChallengeConfig {
         if(!MusicStore.unlocked(c))return if(dp(c).getBoolean(key,false))ChallengeConfig(listOf(ChallengeKind.MATH))else ChallengeConfig()
         return runCatching { cp(c).getString(key,null)?.let{decode(JSONObject(it))}?:if(dp(c).getBoolean(key,false))ChallengeConfig(listOf(ChallengeKind.MATH))else ChallengeConfig() }

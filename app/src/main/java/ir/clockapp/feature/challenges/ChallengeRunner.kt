@@ -74,10 +74,10 @@ fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStag
     if(fallback)Text(ct(fa,"Math alternative","جایگزین ریاضی"),color=MaterialTheme.colorScheme.primary)
     key(index,fallback){
         when(kind){
-            ChallengeKind.MATH->MathStage(fa,config.difficulty,::success)
-            ChallengeKind.MEMORY->MemoryStage(fa,config.difficulty,::success)
-            ChallengeKind.PUZZLE->PuzzleStage(fa,config.difficulty,::success)
-            ChallengeKind.TYPING->TypingStage(fa,config.difficulty,::success)
+            ChallengeKind.MATH->MathStage(fa,config.difficultyFor(kind),::success)
+            ChallengeKind.MEMORY->MemoryStage(fa,config.difficultyFor(kind),::success)
+            ChallengeKind.PUZZLE->PuzzleStage(fa,config.difficultyFor(kind),::success)
+            ChallengeKind.TYPING->TypingStage(fa,config.difficultyFor(kind),::success)
             ChallengeKind.STEPS->StepsStage(fa,config.steps,::success,::alternative)
             ChallengeKind.QR->QrStage(fa,config,::success,::alternative)
         }

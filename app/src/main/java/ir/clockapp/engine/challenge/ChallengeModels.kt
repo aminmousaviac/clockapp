@@ -12,19 +12,30 @@ data class ChallengeConfig(
     val rounds: Int = 1,
     val steps: Int = 30,
     val qrIds: List<String> = emptyList(),
-    val qrMode: QrMode = QrMode.ONE
+    val qrMode: QrMode = QrMode.ONE,
+    val difficultyByKind: Map<ChallengeKind,Int> = emptyMap(),
+    val roundsByKind: Map<ChallengeKind,Int> = emptyMap()
 ) {
     init {
         require(kinds.distinct().size == kinds.size && difficulty in 1..4 && rounds in 1..5 && steps in 5..200)
         require(qrIds.distinct().size == qrIds.size)
+        require(difficultyByKind.values.all{it in 1..4} && roundsByKind.values.all{it in 1..5})
     }
     val enabled get() = kinds.isNotEmpty()
+    fun difficultyFor(kind:ChallengeKind):Int=difficultyByKind[kind]?:difficulty
+    fun roundsFor(kind:ChallengeKind):Int=roundsByKind[kind]?:rounds
+    val taskCount:Int get()=if(!enabled)0 else when(mode){
+        ChallengeMode.SINGLE->roundsFor(kinds.first())
+        ChallengeMode.RANDOM->rounds
+        ChallengeMode.COMBINED->kinds.sumOf{roundsFor(it)}
+    }
     fun sequence(random: Random = Random.Default): List<ChallengeKind> {
         if (!enabled) return emptyList()
         return when(mode) {
-            ChallengeMode.SINGLE -> List(rounds) { kinds.first() }
+            ChallengeMode.SINGLE -> List(roundsFor(kinds.first())) { kinds.first() }
             ChallengeMode.RANDOM -> List(rounds) { kinds.random(random) }
-            ChallengeMode.COMBINED -> List(rounds) { kinds }.flatten()
+            ChallengeMode.COMBINED -> if(roundsByKind.isEmpty()) List(rounds) { kinds }.flatten()
+                else kinds.flatMap{kind->List(roundsFor(kind)){kind}}
         }
     }
 }

@@ -15,9 +15,10 @@ import androidx.compose.ui.window.DialogProperties
 import ir.clockapp.engine.challenge.*
 
 internal val ChallengeConfigSaver:Saver<ChallengeConfig,Any> = listSaver(
-    save={listOf(it.kinds.joinToString(","){k->k.name},it.mode.name,it.difficulty,it.rounds,it.steps,it.qrIds.joinToString(","),it.qrMode.name)},
+    save={listOf(it.kinds.joinToString(","){k->k.name},it.mode.name,it.difficulty,it.rounds,it.steps,it.qrIds.joinToString(","),it.qrMode.name,ChallengeOverrides.encode(it.difficultyByKind),ChallengeOverrides.encode(it.roundsByKind))},
     restore={a->ChallengeConfig((a[0] as String).split(",").filter{it.isNotBlank()}.map{ChallengeKind.valueOf(it)},ChallengeMode.valueOf(a[1] as String),
-        a[2] as Int,a[3] as Int,a[4] as Int,(a[5] as String).split(",").filter{it.isNotBlank()},QrMode.valueOf(a[6] as String))}
+        a[2] as Int,a[3] as Int,a[4] as Int,(a[5] as String).split(",").filter{it.isNotBlank()},QrMode.valueOf(a[6] as String),
+        ChallengeOverrides.decode(a.getOrNull(7) as? String?:"",1..4),ChallengeOverrides.decode(a.getOrNull(8) as? String?:"",1..5))}
 )
 internal fun kindSymbol(k:ChallengeKind)=when(k){ChallengeKind.MATH->"123";ChallengeKind.MEMORY->"▦";ChallengeKind.PUZZLE->"▧";ChallengeKind.STEPS->"↗";ChallengeKind.TYPING->"Aa";ChallengeKind.QR->"▩"}
 internal fun kindHint(k:ChallengeKind,fa:Boolean)=when(k){
@@ -32,9 +33,9 @@ internal fun modeTitle(m:ChallengeMode,fa:Boolean)=when(m){ChallengeMode.SINGLE-
 internal fun qrModeTitle(m:QrMode,fa:Boolean)=when(m){QrMode.ONE->ct(fa,"One code","یک کد");QrMode.RANDOM->ct(fa,"Random code","کد تصادفی");QrMode.ALL->ct(fa,"All in order","همه به ترتیب")}
 internal fun difficultyTitle(level:Int,fa:Boolean)=when(level){1->ct(fa,"Easy","آسان");2->ct(fa,"Medium","متوسط");3->ct(fa,"Hard","سخت");else->ct(fa,"Very hard","خیلی سخت")}
 @Composable internal fun ChallengeFullPage(title:String,fa:Boolean,onBack:()->Unit,content:@Composable ColumnScope.()->Unit){
-    Dialog(onDismissRequest=onBack,properties=DialogProperties(usePlatformDefaultWidth=false,dismissOnClickOutside=false,decorFitsSystemWindows=false)){
+    Dialog(onDismissRequest=onBack,properties=DialogProperties(usePlatformDefaultWidth=false,dismissOnClickOutside=false,decorFitsSystemWindows=true)){
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
-            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets.navigationBars).union(WindowInsets.ime)).padding(start=16.dp,end=16.dp,top=16.dp,bottom=20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+            Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(start=16.dp,end=16.dp,top=12.dp,bottom=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Row(verticalAlignment=Alignment.CenterVertically){
                     TextButton(onClick=onBack,modifier=Modifier.heightIn(min=48.dp)){Text(ct(fa,"Back","بازگشت"))}
                     Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
@@ -48,7 +49,16 @@ internal fun difficultyTitle(level:Int,fa:Boolean)=when(level){1->ct(fa,"Easy","
     if(!config.enabled){Text(ct(fa,"No challenge required","بدون چالش"),style=MaterialTheme.typography.bodyMedium);return}
     val c=ChallengeEditing.normalized(config)
     Text(c.kinds.joinToString(" · "){kindName(it,fa)},style=MaterialTheme.typography.titleMedium)
-    Text(modeTitle(c.mode,fa)+" · "+ct(fa,"${c.rounds} rounds","${c.rounds} دور"),style=MaterialTheme.typography.bodySmall)
+    Text(modeTitle(c.mode,fa)+" · "+ct(fa,"${c.taskCount} stages","${c.taskCount} مرحله"),style=MaterialTheme.typography.bodySmall)
+    c.kinds.forEach{k->
+        val details=buildList{
+            if(k in listOf(ChallengeKind.MATH,ChallengeKind.MEMORY,ChallengeKind.PUZZLE,ChallengeKind.TYPING))add(difficultyTitle(c.difficultyFor(k),fa))
+            if(c.mode!=ChallengeMode.RANDOM)add(ct(fa,"${c.roundsFor(k)} rounds","${c.roundsFor(k)} دور"))
+            if(k==ChallengeKind.STEPS)add(ct(fa,"${c.steps} steps","${c.steps} قدم"))
+            if(k==ChallengeKind.QR)add(ct(fa,"${c.qrIds.size} codes","${c.qrIds.size} کد"))
+        }
+        if(details.isNotEmpty())Text(kindName(k,fa)+": "+details.joinToString(" · "),style=MaterialTheme.typography.bodySmall)
+    }
 }
 @Composable internal fun PracticeContent(fa:Boolean,config:ChallengeConfig,onBack:()->Unit){
     var completed by remember{mutableStateOf(false)}

@@ -32,11 +32,11 @@ object BackupCodec{
     private fun alarm(j:JSONObject)=AlarmSpec(hour=j.getInt("hour"),minute=j.getInt("minute"),days=j.getInt("days"),enabled=j.getBoolean("enabled"),
         volume=j.getInt("volume"),rampSeconds=j.getInt("ramp"),vibrate=j.getBoolean("vibrate"),snoozeMinutes=j.getInt("snooze"),
         timeoutMinutes=j.getInt("timeout"),builtInTone=j.getBoolean("builtIn"))
-    private fun cfg(c:ChallengeConfig)=JSONObject().put("kinds",array(c.kinds.map{it.name})).put("mode",c.mode.name)
-        .put("difficulty",c.difficulty).put("rounds",c.rounds).put("steps",c.steps).put("qrIds",array(c.qrIds)).put("qrMode",c.qrMode.name)
-    private fun cfg(j:JSONObject)=ChallengeConfig(read(j.getJSONArray("kinds"),6){ChallengeKind.valueOf(j.getJSONArray("kinds").getString(it))},
+    private fun cfg(c:ChallengeConfig)=ChallengeOverrides.write(JSONObject().put("kinds",array(c.kinds.map{it.name})).put("mode",c.mode.name)
+        .put("difficulty",c.difficulty).put("rounds",c.rounds).put("steps",c.steps).put("qrIds",array(c.qrIds)).put("qrMode",c.qrMode.name),c)
+    private fun cfg(j:JSONObject)=ChallengeOverrides.read(j,ChallengeConfig(read(j.getJSONArray("kinds"),6){ChallengeKind.valueOf(j.getJSONArray("kinds").getString(it))},
         ChallengeMode.valueOf(j.getString("mode")),j.getInt("difficulty"),j.getInt("rounds"),j.getInt("steps"),
-        read(j.getJSONArray("qrIds"),100){j.getJSONArray("qrIds").getString(it).also{x->require(x.length<=200)}},QrMode.valueOf(j.getString("qrMode")))
+        read(j.getJSONArray("qrIds"),100){j.getJSONArray("qrIds").getString(it).also{x->require(x.length<=200)}},QrMode.valueOf(j.getString("qrMode"))))
     private fun clip(c:ClipRule)=JSONObject().put("mode",c.mode.name).put("length",c.lengthMs).put("start",c.startMs).put("end",c.endMs)
     private fun clip(j:JSONObject)=ClipRule(SegmentMode.valueOf(j.getString("mode")),j.getLong("length"),j.getLong("start"),j.getLong("end"))
         .also{require(it.lengthMs<=604800000&&it.endMs<=604800000)}
