@@ -1,339 +1,350 @@
 package ir.clockapp.feature.music
 
-import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import ir.clockapp.core.designsystem.SectionHeading
 import ir.clockapp.engine.music.*
-import ir.clockapp.engine.alarm.AlarmEngine
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
-import java.util.Locale
-import kotlin.math.roundToLong
 
-internal fun mt(fa: Boolean, en: String, persian: String) = if (fa) persian else en
-internal fun duration(ms: Long): String {
-    val s = ms / 1000
-    return if (s >= 3600) String.format(Locale.ROOT, "%d:%02d:%02d", s/3600, s/60%60, s%60)
-    else String.format(Locale.ROOT, "%d:%02d", s/60, s%60)
+internal fun mt(fa:Boolean,en:String,persian:String)=if(fa)persian else en
+internal fun duration(ms:Long)=PlaylistEditing.timeText(ms.coerceAtLeast(0)/1000*1000)
+internal fun modeName(mode:SegmentMode,fa:Boolean)=when(mode){
+    SegmentMode.FULL->mt(fa,"Full song","کل آهنگ")
+    SegmentMode.FIRST->mt(fa,"First section","بخش ابتدایی")
+    SegmentMode.MIDDLE->mt(fa,"Middle section","بخش میانی")
+    SegmentMode.RANDOM->mt(fa,"Random section","بخش تصادفی")
+    SegmentMode.CUSTOM->mt(fa,"Custom section","بخش دلخواه")
 }
-internal fun modeName(mode: SegmentMode, fa: Boolean) = when(mode) {
-    SegmentMode.FULL -> mt(fa,"Full song","کل آهنگ")
-    SegmentMode.FIRST -> mt(fa,"First section","بخش ابتدایی")
-    SegmentMode.MIDDLE -> mt(fa,"Middle section","بخش میانی")
-    SegmentMode.RANDOM -> mt(fa,"Random section","بخش تصادفی")
-    SegmentMode.CUSTOM -> mt(fa,"Custom section","بخش دلخواه")
+private fun orderName(order:PlayOrder,fa:Boolean)=when(order){
+    PlayOrder.SEQUENTIAL->mt(fa,"In order","ترتیبی")
+    PlayOrder.SHUFFLE->mt(fa,"Random","تصادفی")
+    PlayOrder.SHUFFLE_NO_REPEAT->mt(fa,"Random without repeats","تصادفی بدون تکرار")
 }
-private fun orderName(order: PlayOrder, fa: Boolean) = when(order) {
-    PlayOrder.SEQUENTIAL -> mt(fa,"In order","ترتیبی")
-    PlayOrder.SHUFFLE -> mt(fa,"Random","تصادفی")
-    PlayOrder.SHUFFLE_NO_REPEAT -> mt(fa,"Random without repeats","تصادفی بدون تکرار")
+private fun ruleLabel(r:ClipRule,fa:Boolean)=modeName(r.mode,fa)+when(r.mode){
+    SegmentMode.FULL->""
+    SegmentMode.CUSTOM->" · "+duration(r.startMs)+" – "+duration(r.endMs)
+    else->" · "+duration(r.lengthMs)
 }
-private enum class Group { ALL, FOLDER, ARTIST, ALBUM }
+private fun groupName(g:MusicGroup,fa:Boolean)=when(g){
+    MusicGroup.ALL->mt(fa,"All audio","همه آهنگ‌ها");MusicGroup.FOLDER->mt(fa,"Folder","پوشه")
+    MusicGroup.ARTIST->mt(fa,"Artist","خواننده");MusicGroup.ALBUM->mt(fa,"Album","آلبوم")
+}
+private fun sortName(g:MusicSort,fa:Boolean)=when(g){
+    MusicSort.TITLE->mt(fa,"Title","نام آهنگ");MusicSort.ARTIST->mt(fa,"Artist","خواننده")
+    MusicSort.DURATION->mt(fa,"Duration","مدت");MusicSort.PLAYLIST->mt(fa,"Original order","ترتیب اصلی")
+}
 
-@Composable
-fun ColumnScope.MusicScreen(fa: Boolean) {
-    val context = LocalContext.current
+@Composable fun ColumnScope.MusicScreen(fa:Boolean,vm:MusicDraftModel){
+    val c=LocalContext.current;val scope=rememberCoroutineScope()
     val revision by MusicStore.revision.collectAsState()
-    val playlists = remember(revision) { runCatching { MusicStore.playlists(context) }.getOrDefault(emptyList()) }
-    var edit by remember { mutableStateOf<Playlist?>(null) }
-    var delete by remember { mutableStateOf<Playlist?>(null) }
-    var feedback by remember { mutableStateOf("") }
-    if (edit != null) {
-        PlaylistEditor(fa, edit!!, onBack = { edit = null }, onSave = {
-            runCatching { MusicStore.save(context,it) }.onSuccess { edit = null; feedback = mt(fa,"Playlist saved","پلی‌لیست ذخیره شد") }
-                .onFailure { feedback = mt(fa,"Save failed","ذخیره ناموفق بود") }
-        })
-        if (feedback.isNotBlank()) Text(feedback)
-        return
-    }
-    Text(mt(fa,"Music & playlists","موسیقی و پلی‌لیست‌ها"), style = MaterialTheme.typography.headlineMedium)
-    Text(mt(fa,"Choose local audio and a different wake-up sound every time.","آهنگ‌های گوشی را انتخاب کن و هر بار با صدای متفاوت بیدار شو."))
-    Button(onClick = { edit = Playlist(UUID.randomUUID().toString(),mt(fa,"New playlist","پلی‌لیست جدید"),emptyList()) },
-        modifier = Modifier.fillMaxWidth()) { Text(mt(fa,"+ New playlist","+ پلی‌لیست جدید")) }
-    if (feedback.isNotBlank()) Text(feedback)
-    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(playlists,key = {it.id}) { p ->
-            ElevatedCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                    Text(p.name,style=MaterialTheme.typography.titleLarge)
-                    Text("${p.entries.size} " + mt(fa,"tracks","آهنگ") + " · " + orderName(p.order,fa))
-                    Text(modeName(p.defaultRule.mode,fa) + " · " + mt(fa,"Overrides: ","تنظیم اختصاصی: ") + p.entries.count {it.rule!=null})
-                    Row {
-                        TextButton(onClick={edit=p}) { Text(mt(fa,"Edit","ویرایش")) }
-                        TextButton(onClick={delete=p}) { Text(mt(fa,"Delete","حذف")) }
-                    }
-                }
-            }
-        }
-        if(playlists.isEmpty()) item { Text(mt(fa,"No playlists yet.","هنوز پلی‌لیستی وجود ندارد.")) }
-    }
-    delete?.let { p ->
-        AlertDialog(onDismissRequest={delete=null},title={Text(mt(fa,"Delete playlist?","پلی‌لیست حذف شود؟"))},
-            text={Text(mt(fa,"Alarms using it will use the fallback sound.","زنگ‌های متصل از صدای جایگزین استفاده می‌کنند."))},
-            confirmButton={TextButton(onClick={
-                runCatching{MusicStore.delete(context,p.id)}.onFailure{feedback=mt(fa,"Delete failed","حذف ناموفق بود")}
-                delete=null
-            }){Text(mt(fa,"Delete","حذف"))}},dismissButton={TextButton(onClick={delete=null}){Text(mt(fa,"Cancel","انصراف"))}})
-    }
-}
-
-@Composable
-private fun ColumnScope.PlaylistEditor(fa: Boolean, initial: Playlist, onBack: ()->Unit,onSave:(Playlist)->Unit) {
-    val context=LocalContext.current
-    var granted by remember{mutableStateOf(LocalMusic.allowed(context))}
-    var refresh by remember{mutableIntStateOf(0)}
-    val launcher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted=it;refresh++}
+    var playlists by remember{mutableStateOf<List<Playlist>>(emptyList())}
     var library by remember{mutableStateOf<List<Track>>(emptyList())}
+    var granted by remember{mutableStateOf(LocalMusic.allowed(c))}
+    var refresh by remember{mutableIntStateOf(0)}
     var loading by remember{mutableStateOf(false)}
     var error by remember{mutableStateOf(false)}
-    LaunchedEffect(granted,refresh){
+    var loadingLists by remember{mutableStateOf(true)}
+    var feedback by rememberSaveable{mutableStateOf("")}
+    var saving by remember{mutableStateOf(false)}
+    var discard by remember{mutableStateOf(false)}
+    var delete by remember{mutableStateOf<Playlist?>(null)}
+    val launcher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted=it;refresh++}
+    val owner=LocalLifecycleOwner.current
+    DisposableEffect(owner,c){
+        val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_RESUME){val next=LocalMusic.allowed(c);if(next!=granted){granted=next;refresh++}}}
+        owner.lifecycle.addObserver(observer);onDispose{owner.lifecycle.removeObserver(observer)}
+    }
+    LaunchedEffect(revision){
+        loadingLists=true
+        try{playlists=withContext(Dispatchers.IO){MusicStore.playlists(c)}}
+        catch(e:CancellationException){throw e}catch(_:Exception){feedback=mt(fa,"Unable to load playlists","خواندن پلی‌لیست‌ها ناموفق بود")}
+        finally{loadingLists=false}
+    }
+    LaunchedEffect(granted,refresh,vm.editing){
         if(!granted){library=emptyList();return@LaunchedEffect}
+        if(!vm.editing)return@LaunchedEffect
         loading=true;error=false
-        try{library=LocalMusic.scan(context)}catch(e:CancellationException){throw e}catch(_:Exception){error=true}
+        try{library=LocalMusic.scan(c)}catch(e:CancellationException){throw e}catch(_:Exception){error=true}
         finally{loading=false}
     }
-    var name by remember(initial.id){mutableStateOf(initial.name)}
-    var selected by remember(initial.id){mutableStateOf(initial.entries.associateBy {it.track.uri})}
-    var defaultRule by remember(initial.id){mutableStateOf(initial.defaultRule)}
-    var order by remember(initial.id){mutableStateOf(initial.order)}
-    var end by remember(initial.id){mutableStateOf(initial.endBehavior)}
-    var query by remember{mutableStateOf("")}
-    var group by remember{mutableStateOf(Group.ALL)}
-    var groupValue by remember{mutableStateOf<String?>(null)}
-    var selectedOnly by remember{mutableStateOf(false)}
-    var editRule by remember{mutableStateOf(false)}
-    var segment by remember{mutableStateOf<Track?>(null)}
-    var settings by remember{mutableStateOf(false)}
-    var reorder by remember{mutableStateOf(false)}
-    var askBulk by remember{mutableStateOf(false)}
-    val catalog=remember(library,selected){(library+selected.values.map{it.track}).distinctBy{it.uri}}
-    fun groupName(track:Track)=when(group){Group.FOLDER->track.folder;Group.ARTIST->track.artist;Group.ALBUM->track.album;Group.ALL->""}
-    val groups=remember(catalog,group){catalog.map{groupName(it)}.distinct().sorted()}
-    val filtered=remember(catalog,query,group,groupValue,selectedOnly,selected){
-        val q=query.trim()
-        val source=if(selectedOnly) selected.values.map { it.track } else catalog
-        source.filter{a->
-            (groupValue==null||groupName(a)==groupValue) &&
-            (q.isEmpty()||listOf(a.title,a.artist,a.album,a.folder).any{it.contains(q,ignoreCase=true)})
+    val available=remember(library){library.mapTo(hashSetOf()){it.uri}}
+    val availabilityKnown=granted&&!loading&&!error
+    val holder=rememberSaveableStateHolder()
+    fun close(){MusicPreviewGate.stop();vm.close();feedback=""}
+    fun back(){
+        if(saving)return
+        MusicPreviewGate.stop()
+        if(vm.page==MusicPage.TRACKS){if(vm.dirty)discard=true else close()}
+        else if(vm.page==MusicPage.SELECT&&vm.original?.entries?.isEmpty()==true&&vm.entries.isEmpty()&&!vm.dirty)close()
+        else vm.back()
+    }
+    fun save(){
+        val p=vm.build()?:return
+        saving=true;feedback=""
+        scope.launch{
+            try{withContext(Dispatchers.IO){MusicStore.save(c,p)};close();feedback=mt(fa,"Playlist saved","پلی‌لیست ذخیره شد")}
+            catch(e:CancellationException){throw e}catch(_:Exception){feedback=mt(fa,"Save failed; your draft is kept","ذخیره ناموفق؛ پیش‌نویس حفظ شد")}
+            finally{saving=false}
         }
     }
-    val available=remember(library){library.map{it.uri}.toSet()}
-    Row(verticalAlignment=Alignment.CenterVertically){
-        TextButton(onClick=onBack){Text(mt(fa,"Back","بازگشت"))}
-        Spacer(Modifier.weight(1f))
-        Button(enabled=name.isNotBlank()&&selected.isNotEmpty(),onClick={
-            onSave(Playlist(initial.id,name.trim(),selected.values.toList(),defaultRule,order,end))
-        }){Text(mt(fa,"Save","ذخیره"))}
-    }
-    OutlinedTextField(name,{name=it.take(100)},label={Text(mt(fa,"Playlist name","نام پلی‌لیست"))},singleLine=true,modifier=Modifier.fillMaxWidth())
-    Row(verticalAlignment=Alignment.CenterVertically){
-        Text("${selected.size} "+mt(fa,"selected","انتخاب شده"),modifier=Modifier.weight(1f))
-        TextButton(onClick={settings=true}){Text(mt(fa,"Playback settings","تنظیم پخش"))}
-    }
-    if(!granted){
-        Text(mt(fa,"Allow access to device audio. Saved selections remain available for editing.","برای خواندن آهنگ‌های گوشی مجوز بده. انتخاب‌های قبلی قابل ویرایش‌اند."))
-        Button(onClick={launcher.launch(LocalMusic.permission())}){Text(mt(fa,"Allow music access","مجوز موسیقی"))}
-        TextButton(onClick={
-            runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                android.net.Uri.parse("package:"+context.packageName))) }
-        }){Text(mt(fa,"Open app settings","تنظیمات برنامه"))}
-        TextButton(onClick={granted=LocalMusic.allowed(context);refresh++}){Text(mt(fa,"Recheck permission","بررسی دوباره مجوز"))}
+    BackHandler(enabled=vm.editing){back()}
+    if(!vm.editing){
+        SectionHeading(mt(fa,"Your playlists","پلی‌لیست‌های من"),mt(fa,"Choose what plays when you wake up.","صدای بیداری‌ات را از آهنگ‌های گوشی انتخاب کن."))
+        Button(onClick={vm.open(Playlist(UUID.randomUUID().toString(),mt(fa,"New playlist","پلی‌لیست جدید"),emptyList()),true);feedback=""},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"+ New playlist","+ پلی‌لیست جدید"))}
+        if(loadingLists)LinearProgressIndicator(Modifier.fillMaxWidth())
+        LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)){
+            items(playlists,key={it.id}){p->
+                ElevatedCard(onClick={vm.open(p,false);feedback=""},modifier=Modifier.fillMaxWidth()){
+                    Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                        Text(p.name,style=MaterialTheme.typography.titleLarge)
+                        Text("${p.entries.size} "+mt(fa,"tracks","آهنگ")+" · "+orderName(p.order,fa))
+                        Text(ruleLabel(p.defaultRule,fa)+" · "+mt(fa,"Custom clips: ","بخش اختصاصی: ")+p.entries.count{it.rule!=null},style=MaterialTheme.typography.bodySmall)
+                        Row{
+                            TextButton(onClick={vm.open(p,false)}){Text(mt(fa,"Edit","ویرایش"))}
+                            TextButton(onClick={vm.open(p.copy(id=UUID.randomUUID().toString(),name=p.name+mt(fa," copy"," کپی")),false)}){Text(mt(fa,"Duplicate","کپی"))}
+                            TextButton(onClick={delete=p}){Text(mt(fa,"Delete","حذف"))}
+                        }
+                    }
+                }
+            }
+            if(!loadingLists&&playlists.isEmpty())item{Text(mt(fa,"No playlists yet. Create one to choose your wake-up music.","هنوز پلی‌لیستی نداری؛ اولین مجموعه آهنگ بیدارباش را بساز."))}
+        }
     }else{
         Row(verticalAlignment=Alignment.CenterVertically){
-            Text(if(loading)mt(fa,"Scanning…","در حال خواندن…")else "${library.size} "+mt(fa,"local audio files","فایل صوتی محلی"),modifier=Modifier.weight(1f))
-            TextButton(onClick={granted=LocalMusic.allowed(context);refresh++}){Text(mt(fa,"Refresh","تازه‌سازی"))}
+            TextButton(onClick={back()},enabled=!saving){Text(mt(fa,"Back","بازگشت"))}
+            Column(Modifier.weight(1f)){
+                Text(when(vm.page){MusicPage.SELECT->mt(fa,"1 · Choose tracks","۱ · انتخاب آهنگ‌ها");MusicPage.SETTINGS->mt(fa,"2 · Playback","۲ · تنظیم پخش");MusicPage.TRACKS->mt(fa,"3 · Review & save","۳ · بررسی و ذخیره");MusicPage.CLIP->mt(fa,"Edit clip","ویرایش بازه");MusicPage.DEFAULT_CLIP->mt(fa,"Default clip","بازه پیش‌فرض");MusicPage.BULK_CLIP->mt(fa,"Edit selected clips","ویرایش گروهی");else->""},style=MaterialTheme.typography.titleMedium)
+                Text("${vm.entries.size} "+mt(fa,"tracks selected","آهنگ انتخاب شده"),style=MaterialTheme.typography.labelSmall)
+            }
         }
-        if(error)Text(mt(fa,"Could not read the library.","خواندن کتابخانه ناموفق بود."),color=MaterialTheme.colorScheme.error)
-    }
-    OutlinedTextField(query,{query=it},label={Text(mt(fa,"Search songs","جست‌وجوی آهنگ‌ها"))},singleLine=true,modifier=Modifier.fillMaxWidth())
-    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-        ChoiceMenu(group,Group.entries,{g->when(g){Group.ALL->mt(fa,"All","همه");Group.FOLDER->mt(fa,"Folder","پوشه");Group.ARTIST->mt(fa,"Artist","خواننده");Group.ALBUM->mt(fa,"Album","آلبوم")}}){group=it;groupValue=null}
-        FilterChip(selectedOnly,{selectedOnly=!selectedOnly},label={Text(mt(fa,"Selected","انتخاب‌شده‌ها"))})
-    }
-    if(group!=Group.ALL){
-        ChoiceMenu(groupValue,listOf<String?>(null)+groups,{it?.ifBlank{mt(fa,"Unknown","نامشخص")}?:mt(fa,"All groups","همه گروه‌ها")}){groupValue=it}
-    }
-    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-        TextButton(onClick={
-            val next=LinkedHashMap(selected)
-            filtered.forEach{next.putIfAbsent(it.uri,PlaylistEntry(it))}
-            selected=next
-        }){Text(mt(fa,"Select shown","انتخاب همه نتایج"))}
-        TextButton(onClick={val ids=filtered.map{it.uri}.toSet();selected=selected.filterKeys{it !in ids}}){Text(mt(fa,"Clear shown","لغو نتایج"))}
-        if(selectedOnly) TextButton(onClick={reorder=!reorder}){Text(mt(fa,"Order","ترتیب"))}
-    }
-    LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
-        items(filtered,key={it.uri}){track->
-            val entry=selected[track.uri]
-            OutlinedCard(Modifier.fillMaxWidth()){
-                Row(Modifier.fillMaxWidth().padding(6.dp),verticalAlignment=Alignment.CenterVertically){
-                    Checkbox(entry!=null,{checked->
-                        val n=LinkedHashMap(selected)
-                        if(checked)n[track.uri]=PlaylistEntry(track)else n.remove(track.uri)
-                        selected=n
-                    })
-                    Column(Modifier.weight(1f).clickable{segment=track}){
-                        Text(track.title.ifBlank{mt(fa,"Untitled","بدون نام")},maxLines=2)
-                        Text(track.artist+" · "+duration(track.durationMs),style=MaterialTheme.typography.bodySmall,maxLines=1)
-                        if(entry!=null)Text(modeName((entry.rule?:defaultRule).mode,fa),style=MaterialTheme.typography.labelSmall)
-                        if(granted&&!loading&&!error&&track.uri !in available) Text(mt(fa,"File unavailable","فایل در دسترس نیست"),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.labelSmall)
-                    }
-                    TextButton(onClick={segment=track}){Text(mt(fa,"Clip","بخش"))}
+        holder.SaveableStateProvider(vm.page.name){
+            when(vm.page){
+                MusicPage.SELECT->SelectTracks(fa,vm,library,available,availabilityKnown,granted,loading,error,
+                    onPermission={launcher.launch(LocalMusic.permission())},onRefresh={granted=LocalMusic.allowed(c);refresh++},
+                    onSettings={runCatching{c.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+c.packageName)))}})
+                MusicPage.SETTINGS->PlaybackSettings(fa,vm)
+                MusicPage.TRACKS->TrackReview(fa,vm,available,availabilityKnown,saving,onSave={save()})
+                MusicPage.CLIP->{
+                    val entry=vm.entries.firstOrNull{it.track.uri==vm.editingUri}
+                    if(entry==null){LaunchedEffect(Unit){vm.page=MusicPage.TRACKS}}
+                    else key(entry.track.uri){FullClipEditor(fa,entry.track,entry.rule?:vm.defaultRule,onClose={vm.back()},
+                        onReset=if(entry.rule!=null){{vm.entries=PlaylistEditing.apply(vm.entries,setOf(entry.track.uri),null);vm.back()}}else null,
+                        onSave={vm.entries=PlaylistEditing.apply(vm.entries,setOf(entry.track.uri),it);vm.back()})}
                 }
-                if(reorder&&selectedOnly&&entry!=null){
-                    Row{
-                        for(delta in listOf(-1,1)){
-                            TextButton(onClick={
-                                val values=selected.values.toMutableList()
-                                val i=values.indexOfFirst{it.track.uri==track.uri}
-                                if(i+delta in values.indices){java.util.Collections.swap(values,i,i+delta);selected=values.associateBy{it.track.uri}}
-                            }){Text(if(delta<0)"↑" else "↓")}
-                        }
+                MusicPage.DEFAULT_CLIP->FullClipEditor(fa,null,vm.defaultRule,onClose={vm.back()},onSave={vm.defaultRule=it;vm.back()})
+                MusicPage.BULK_CLIP->FullClipEditor(fa,null,vm.defaultRule,onClose={vm.back()},onSave={vm.entries=PlaylistEditing.apply(vm.entries,vm.bulkIds,it);vm.bulkIds=emptySet();vm.back()})
+                else->Unit
+            }
+        }
+    }
+    if(feedback.isNotBlank())Text(feedback,style=MaterialTheme.typography.bodySmall)
+    if(saving)LinearProgressIndicator(Modifier.fillMaxWidth())
+    if(discard)AlertDialog(onDismissRequest={discard=false},title={Text(mt(fa,"Discard unsaved changes?","تغییرات ذخیره‌نشده حذف شوند؟"))},
+        text={Text(mt(fa,"The saved playlist will not change.","پلی‌لیست ذخیره‌شده تغییری نمی‌کند."))},
+        confirmButton={TextButton(onClick={discard=false;close()}){Text(mt(fa,"Discard","حذف تغییرات"))}},dismissButton={TextButton(onClick={discard=false}){Text(mt(fa,"Keep editing","ادامه ویرایش"))}})
+    delete?.let{p->AlertDialog(onDismissRequest={delete=null},title={Text(mt(fa,"Delete playlist?","پلی‌لیست حذف شود؟"))},
+        text={Text(p.name+"\n"+mt(fa,"Alarms using it will use fallback sound.","زنگ‌های متصل از صدای جایگزین استفاده می‌کنند."))},
+        confirmButton={TextButton(onClick={delete=null;scope.launch{
+            try{withContext(Dispatchers.IO){MusicStore.delete(c,p.id)};feedback=mt(fa,"Deleted","حذف شد")}
+            catch(e:CancellationException){throw e}catch(_:Exception){feedback=mt(fa,"Delete failed","حذف ناموفق")}
+        }}){Text(mt(fa,"Delete","حذف"))}},dismissButton={TextButton(onClick={delete=null}){Text(mt(fa,"Cancel","انصراف"))}})}
+}
+
+@Composable private fun ColumnScope.SelectTracks(fa:Boolean,vm:MusicDraftModel,library:List<Track>,available:Set<String>,known:Boolean,
+    granted:Boolean,loading:Boolean,error:Boolean,onPermission:()->Unit,onRefresh:()->Unit,onSettings:()->Unit){
+    var filters by rememberSaveable{mutableStateOf(false)}
+    var confirmClear by remember{mutableStateOf(false)}
+    val selected=remember(vm.entries){vm.entries.associateBy{it.track.uri}}
+    val catalog=remember(library,vm.entries){(library+vm.entries.map{it.track}).distinctBy{it.uri}}
+    val groups=remember(catalog,vm.group){catalog.map{PlaylistEditing.group(it,vm.group)}.distinct().sorted()}
+    val filtered=remember(catalog,vm.query,vm.group,vm.groupValue,vm.sort,vm.selectedOnly,vm.entries){
+        PlaylistEditing.filter(if(vm.selectedOnly)vm.entries.map{it.track}else catalog,vm.query,vm.group,vm.groupValue,vm.sort)
+    }
+    OutlinedTextField(vm.query,{vm.query=it},singleLine=true,label={Text(mt(fa,"Search songs, artists, albums","جست‌وجوی آهنگ، خواننده، آلبوم"))},modifier=Modifier.fillMaxWidth(),trailingIcon={
+        if(vm.query.isNotEmpty())IconButton(onClick={vm.query=""}){Icon(Icons.Default.Close,contentDescription=mt(fa,"Clear search","پاک کردن جست‌وجو"))}
+    })
+    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        FilterChip(vm.selectedOnly,{vm.selectedOnly=!vm.selectedOnly},label={Text(mt(fa,"Selected","انتخاب‌شده‌ها"))})
+        OutlinedButton(onClick={filters=true}){Text(mt(fa,"Filters","فیلترها"))}
+        Spacer(Modifier.weight(1f))
+        Text("${filtered.size}",style=MaterialTheme.typography.labelMedium)
+    }
+    if(!granted){
+        Text(mt(fa,"Allow access to local audio. Previous selections are retained.","مجوز آهنگ‌های گوشی را فعال کن؛ انتخاب‌های قبلی حفظ می‌شوند."),style=MaterialTheme.typography.bodySmall)
+        Row{TextButton(onClick=onPermission){Text(mt(fa,"Allow","مجوز"))};TextButton(onClick=onSettings){Text(mt(fa,"Settings","تنظیمات"))};TextButton(onClick=onRefresh){Text(mt(fa,"Recheck","بررسی"))}}
+    }else if(loading)LinearProgressIndicator(Modifier.fillMaxWidth())
+    else if(error)Text(mt(fa,"Library could not be read. Use Refresh in filters.","خواندن کتابخانه ناموفق بود؛ از فیلترها تازه‌سازی کن."),color=MaterialTheme.colorScheme.error)
+    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+        TextButton(onClick={vm.entries=PlaylistEditing.select(vm.entries,filtered)},enabled=filtered.isNotEmpty()){Text(mt(fa,"Select results","انتخاب همه نتایج"))}
+        TextButton(onClick={confirmClear=true},enabled=filtered.any{it.uri in selected}){Text(mt(fa,"Clear results","لغو نتایج"))}
+    }
+    val state=rememberLazyListState()
+    LazyColumn(Modifier.weight(1f),state=state){
+        items(filtered,key={it.uri}){t->
+            val entry=selected[t.uri]
+            Row(Modifier.fillMaxWidth().heightIn(min=66.dp).clickable{vm.toggle(t)}.padding(vertical=8.dp),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                Checkbox(entry!=null,onCheckedChange={vm.toggle(t)})
+                Column(Modifier.weight(1f)){
+                    Text(t.title.ifBlank{mt(fa,"Untitled","بدون نام")},maxLines=2,overflow=TextOverflow.Ellipsis)
+                    Text(t.artist.ifBlank{mt(fa,"Unknown artist","خواننده نامشخص")}+" · "+duration(t.durationMs),style=MaterialTheme.typography.bodySmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    if(known&&t.uri !in available)Text(mt(fa,"File unavailable","فایل ناموجود"),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.labelSmall)
+                }
+            }
+            HorizontalDivider()
+        }
+        if(filtered.isEmpty()&&!loading)item{Text(mt(fa,"No matching audio files.","آهنگ مطابق جست‌وجو پیدا نشد."),Modifier.padding(12.dp))}
+    }
+    Button(onClick={vm.page=MusicPage.SETTINGS},enabled=vm.entries.isNotEmpty(),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){
+        Text(mt(fa,"Continue with ${vm.entries.size} tracks","ادامه با ${vm.entries.size} آهنگ"))
+    }
+    if(filters)AlertDialog(onDismissRequest={filters=false},title={Text(mt(fa,"Filter library","فیلتر کتابخانه"))},text={
+        Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Text(mt(fa,"Group by","دسته‌بندی"))
+            ChoiceMenu(vm.group,MusicGroup.entries,{groupName(it,fa)}){vm.group=it;vm.groupValue=null}
+            if(vm.group!=MusicGroup.ALL){
+                var groupQuery by remember{mutableStateOf("")}
+                OutlinedTextField(groupQuery,{groupQuery=it},singleLine=true,label={Text(mt(fa,"Find group","جست‌وجوی گروه"))})
+                val matches=groups.filter{it.contains(groupQuery,true)}
+                // Bounded lazy group chooser, not thousands of DropdownMenu rows.
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max=180.dp)){
+                    item{TextButton(onClick={vm.groupValue=null}){Text(mt(fa,"All groups","همه گروه‌ها"))}}
+                    items(matches,key={it}){g->Row(Modifier.fillMaxWidth().clickable{vm.groupValue=g}.heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
+                        RadioButton(vm.groupValue==g,{vm.groupValue=g});Text(g.ifBlank{mt(fa,"Unknown","نامشخص")})
+                    }}
+                }
+            }
+            Text(mt(fa,"Sort","مرتب‌سازی"));ChoiceMenu(vm.sort,MusicSort.entries,{sortName(it,fa)}){vm.sort=it}
+            TextButton(onClick={vm.group=MusicGroup.ALL;vm.groupValue=null;vm.sort=MusicSort.TITLE;vm.selectedOnly=false;vm.query=""}){Text(mt(fa,"Reset filters","پاک کردن فیلترها"))}
+            TextButton(onClick={onRefresh();filters=false}){Text(mt(fa,"Refresh library","تازه‌سازی کتابخانه"))}
+        }
+    },confirmButton={TextButton(onClick={filters=false}){Text(mt(fa,"Done","تمام"))}})
+    if(confirmClear)AlertDialog(onDismissRequest={confirmClear=false},title={Text(mt(fa,"Remove matching selections?","انتخاب آهنگ‌های این نتایج لغو شود؟"))},
+        text={Text(mt(fa,"Only matching tracks are removed from the draft.","فقط آهنگ‌های نتایج فعلی از پیش‌نویس حذف می‌شوند."))},
+        confirmButton={TextButton(onClick={vm.entries=PlaylistEditing.clear(vm.entries,filtered.mapTo(hashSetOf()){it.uri});confirmClear=false}){Text(mt(fa,"Remove","حذف"))}},
+        dismissButton={TextButton(onClick={confirmClear=false}){Text(mt(fa,"Cancel","انصراف"))}})
+}
+@Composable private fun ColumnScope.PlaybackSettings(fa:Boolean,vm:MusicDraftModel){
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
+        OutlinedTextField(vm.name,{vm.name=it.take(100)},label={Text(mt(fa,"Playlist name","نام پلی‌لیست"))},singleLine=true,modifier=Modifier.fillMaxWidth())
+        Text(mt(fa,"Choose how songs are picked","روش انتخاب آهنگ"),style=MaterialTheme.typography.titleMedium)
+        PlayOrder.entries.forEach{order->OutlinedCard(onClick={vm.order=order},modifier=Modifier.fillMaxWidth()){
+            Row(Modifier.padding(10.dp),verticalAlignment=Alignment.CenterVertically){
+                RadioButton(vm.order==order,{vm.order=order})
+                Column(Modifier.weight(1f)){Text(orderName(order,fa));Text(when(order){
+                    PlayOrder.SEQUENTIAL->mt(fa,"Follow your playlist order","طبق ترتیب پلی‌لیست")
+                    PlayOrder.SHUFFLE->mt(fa,"May repeat the same song","ممکن است آهنگ تکراری انتخاب شود")
+                    PlayOrder.SHUFFLE_NO_REPEAT->mt(fa,"Use every available song before repeating","پیش از تکرار، همه آهنگ‌های موجود انتخاب می‌شوند")
+                },style=MaterialTheme.typography.bodySmall)}
+            }
+        }}
+        HorizontalDivider()
+        Text(mt(fa,"Default section","بازه پیش‌فرض"),style=MaterialTheme.typography.titleMedium)
+        Text(ruleLabel(vm.defaultRule,fa))
+        Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+            FilterChip(vm.defaultRule.mode==SegmentMode.FULL,{vm.defaultRule=ClipRule()},label={Text(mt(fa,"Full","کامل"))})
+            FilterChip(vm.defaultRule.mode==SegmentMode.FIRST&&vm.defaultRule.lengthMs==60000L,{vm.defaultRule=ClipRule(SegmentMode.FIRST,60000)},label={Text(mt(fa,"First minute","دقیقه اول"))})
+        }
+        OutlinedButton(onClick={vm.page=MusicPage.DEFAULT_CLIP},modifier=Modifier.fillMaxWidth()){Text(mt(fa,"More section options","تنظیم دقیق بازه پیش‌فرض"))}
+        Text(mt(fa,"Individual overrides are preserved. Reset them in Review if needed.","بازه اختصاصی آهنگ‌ها حفظ می‌شود؛ در مرحله بررسی می‌توانی آن‌ها را بازنشانی کنی."),style=MaterialTheme.typography.bodySmall)
+        Text(mt(fa,"When a section ends","پس از پایان بازه"),style=MaterialTheme.typography.titleMedium)
+        ChoiceMenu(vm.end,EndBehavior.entries,{if(it==EndBehavior.REPEAT)mt(fa,"Repeat this section","تکرار همین بازه")else mt(fa,"Play next song","آهنگ بعدی")}){vm.end=it}
+    }
+    Button(onClick={vm.page=MusicPage.TRACKS},enabled=vm.name.isNotBlank(),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Review tracks","بررسی آهنگ‌ها"))}
+}
+@Composable private fun ColumnScope.TrackReview(fa:Boolean,vm:MusicDraftModel,available:Set<String>,known:Boolean,saving:Boolean,onSave:()->Unit){
+    var multi by rememberSaveable{mutableStateOf(false)}
+    var reorder by rememberSaveable{mutableStateOf(false)}
+    var askReset by remember{mutableStateOf(false)}
+    var askRemove by remember{mutableStateOf(false)}
+    val tracks=remember(vm.entries,vm.trackQuery){PlaylistEditing.filter(vm.entries.map{it.track},vm.trackQuery,sort=MusicSort.PLAYLIST)}
+    val byId=remember(vm.entries){vm.entries.associateBy{it.track.uri}}
+    Text(vm.name,style=MaterialTheme.typography.titleLarge)
+    Text(ruleLabel(vm.defaultRule,fa)+" · "+orderName(vm.order,fa),style=MaterialTheme.typography.bodySmall)
+    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        OutlinedButton(onClick={vm.page=MusicPage.SELECT},enabled=!saving){Text(mt(fa,"+ Tracks","+ آهنگ"))}
+        OutlinedButton(onClick={vm.page=MusicPage.SETTINGS},enabled=!saving){Text(mt(fa,"Playback","تنظیم پخش"))}
+    }
+    OutlinedTextField(vm.trackQuery,{vm.trackQuery=it},label={Text(mt(fa,"Find in playlist","جست‌وجو در پلی‌لیست"))},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!saving)
+    Row{
+        FilterChip(multi,{multi=!multi;reorder=false;if(!multi)vm.bulkIds=emptySet()},label={Text(mt(fa,"Bulk edit","ویرایش گروهی"))},enabled=!saving)
+        Spacer(Modifier.width(6.dp))
+        FilterChip(reorder,{reorder=!reorder;multi=false;vm.bulkIds=emptySet()},label={Text(mt(fa,"Order","ترتیب"))},enabled=!saving)
+    }
+    if(multi){
+        Row{TextButton(onClick={vm.bulkIds=vm.bulkIds+tracks.map{it.uri}},enabled=!saving){Text(mt(fa,"Select results","انتخاب نتایج"))};TextButton(onClick={vm.bulkIds=emptySet()},enabled=!saving){Text(mt(fa,"Clear","لغو"))}}
+        Text(mt(fa,"${vm.bulkIds.size} selected","${vm.bulkIds.size} آهنگ انتخاب شده"),style=MaterialTheme.typography.labelMedium)
+        Row{
+            TextButton(onClick={vm.page=MusicPage.BULK_CLIP},enabled=vm.bulkIds.isNotEmpty()&&!saving){Text(mt(fa,"Set range","تنظیم بازه"))}
+            TextButton(onClick={askReset=true},enabled=vm.bulkIds.isNotEmpty()&&!saving){Text(mt(fa,"Use default","پیش‌فرض"))}
+            TextButton(onClick={askRemove=true},enabled=vm.bulkIds.isNotEmpty()&&!saving){Text(mt(fa,"Remove","حذف"))}
+        }
+    }
+    LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){
+        items(tracks,key={it.uri}){t->
+            val e=byId.getValue(t.uri)
+            OutlinedCard(Modifier.fillMaxWidth()){
+                Row(Modifier.fillMaxWidth().heightIn(min=72.dp).clickable(enabled=!saving){
+                    if(multi)vm.bulkIds=if(t.uri in vm.bulkIds)vm.bulkIds-t.uri else vm.bulkIds+t.uri
+                    else vm.edit(t.uri)
+                }.padding(8.dp),verticalAlignment=Alignment.CenterVertically){
+                    if(multi)Checkbox(t.uri in vm.bulkIds,{v->vm.bulkIds=if(v)vm.bulkIds+t.uri else vm.bulkIds-t.uri},enabled=!saving)
+                    Column(Modifier.weight(1f).padding(horizontal=6.dp)){
+                        Text(t.title,maxLines=2,overflow=TextOverflow.Ellipsis)
+                        Text(t.artist+" · "+duration(t.durationMs),style=MaterialTheme.typography.bodySmall,maxLines=1)
+                        Text(ruleLabel(e.rule?:vm.defaultRule,fa),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
+                        if(e.rule!=null)Text(mt(fa,"Custom override","بازه اختصاصی"),style=MaterialTheme.typography.labelSmall)
+                        if(known&&t.uri !in available)Text(mt(fa,"File unavailable","فایل ناموجود"),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.labelSmall)
+                    }
+                    if(!multi&&!reorder)TextButton(onClick={vm.edit(t.uri)},enabled=!saving){Text(mt(fa,"Edit","ویرایش"))}
+                    if(reorder)Column{
+                        IconButton(onClick={vm.entries=PlaylistEditing.move(vm.entries,t.uri,-1)},enabled=!saving&&vm.entries.firstOrNull()?.track?.uri!=t.uri){Text("↑")}
+                        IconButton(onClick={vm.entries=PlaylistEditing.move(vm.entries,t.uri,1)},enabled=!saving&&vm.entries.lastOrNull()?.track?.uri!=t.uri){Text("↓")}
                     }
                 }
             }
         }
-        if(filtered.isEmpty())item{Text(mt(fa,"No matching audio files.","فایل مطابق جست‌وجو پیدا نشد."))}
+        if(tracks.isEmpty())item{Text(mt(fa,"No tracks to show. Add tracks first.","آهنگی برای نمایش نیست؛ ابتدا آهنگ اضافه کن."))}
     }
-    if(settings){
-        AlertDialog(onDismissRequest={settings=false},title={Text(mt(fa,"Playback settings","تنظیمات پخش"))},
-            text={
-                Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
-                    Text(mt(fa,"Selection order","ترتیب انتخاب"))
-                    ChoiceMenu(order,PlayOrder.entries,{orderName(it,fa)}){order=it}
-                    Text(mt(fa,"After clip ends","پس از پایان بخش"))
-                    ChoiceMenu(end,EndBehavior.entries,{if(it==EndBehavior.REPEAT)mt(fa,"Repeat this clip","تکرار همین بخش")else mt(fa,"Next song","آهنگ بعدی")}){end=it}
-                    Text(mt(fa,"Default clip for all tracks","بخش پیش‌فرض تمام آهنگ‌ها"))
-                    Text(modeName(defaultRule.mode,fa))
-                    OutlinedButton(onClick={settings=false;editRule=true}){Text(mt(fa,"Edit default clip","ویرایش بخش پیش‌فرض"))}
-                    OutlinedButton(onClick={settings=false;askBulk=true}){Text(mt(fa,"Reset all individual overrides","حذف تنظیمات اختصاصی همه آهنگ‌ها"))}
-                }
-            },confirmButton={TextButton(onClick={settings=false}){Text(mt(fa,"Done","انجام شد"))}})
-    }
-    if(askBulk)AlertDialog(onDismissRequest={askBulk=false},title={Text(mt(fa,"Apply default to all?","پیش‌فرض روی همه اعمال شود؟"))},
-        text={Text(mt(fa,"Individual clip settings will be cleared.","تنظیمات جداگانه آهنگ‌ها پاک می‌شوند."))},
-        confirmButton={TextButton(onClick={selected=selected.mapValues{it.value.copy(rule=null)};askBulk=false}){Text(mt(fa,"Apply","اعمال"))}},
-        dismissButton={TextButton(onClick={askBulk=false}){Text(mt(fa,"Cancel","انصراف"))}})
-    if(editRule) ClipEditor(fa,null,defaultRule,onClose={editRule=false},onSave={defaultRule=it;editRule=false})
-    segment?.let{track->
-        ClipEditor(fa,track,selected[track.uri]?.rule?:defaultRule,onClose={segment=null},
-            onReset=if(selected[track.uri]?.rule!=null){{selected=selected+(track.uri to selected.getValue(track.uri).copy(rule=null));segment=null}}else null,
-            onSave={rule->selected=selected+(track.uri to PlaylistEntry(track,rule));segment=null})
-    }
+    Button(onClick=onSave,enabled=vm.build()!=null&&!saving,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Save playlist","ذخیره پلی‌لیست"))}
+    if(askReset)AlertDialog(onDismissRequest={askReset=false},title={Text(mt(fa,"Reset selected clip settings?","بازه اختصاصی انتخاب‌ها پاک شود؟"))},text={Text(mt(fa,"Selected tracks will use the playlist default.","آهنگ‌های منتخب از پیش‌فرض پلی‌لیست استفاده می‌کنند."))},confirmButton={TextButton(onClick={vm.entries=PlaylistEditing.apply(vm.entries,vm.bulkIds,null);askReset=false;vm.bulkIds=emptySet()}){Text(mt(fa,"Apply","اعمال"))}},dismissButton={TextButton(onClick={askReset=false}){Text(mt(fa,"Cancel","انصراف"))}})
+    if(askRemove)AlertDialog(onDismissRequest={askRemove=false},title={Text(mt(fa,"Remove selected tracks?","آهنگ‌های منتخب حذف شوند؟"))},text={Text(mt(fa,"Audio files on your phone are not deleted.","فایل‌های صوتی گوشی حذف نمی‌شوند."))},confirmButton={TextButton(onClick={vm.entries=PlaylistEditing.clear(vm.entries,vm.bulkIds);vm.bulkIds=emptySet();askRemove=false}){Text(mt(fa,"Remove","حذف"))}},dismissButton={TextButton(onClick={askRemove=false}){Text(mt(fa,"Cancel","انصراف"))}})
 }
-
-@Composable
-internal fun <T> ChoiceMenu(value:T,options:List<T>,label:(T)->String,onSelect:(T)->Unit){
+@Composable internal fun <T> ChoiceMenu(value:T,options:List<T>,label:(T)->String,onSelect:(T)->Unit){
     var open by remember{mutableStateOf(false)}
     Box{
-        OutlinedButton(onClick={open=true}){Text(label(value)+" ▾",maxLines=1)}
+        OutlinedButton(onClick={open=true}){Text(label(value)+" ▾",maxLines=1,overflow=TextOverflow.Ellipsis)}
         DropdownMenu(expanded=open,onDismissRequest={open=false}){
             options.forEach{v->DropdownMenuItem(text={Text(label(v))},onClick={onSelect(v);open=false})}
-        }
-    }
-}
-
-@Composable
-private fun ClipEditor(fa:Boolean,track:Track?,initial:ClipRule,onClose:()->Unit,onReset:(()->Unit)?=null,onSave:(ClipRule)->Unit){
-    val context=LocalContext.current
-    var mode by remember{mutableStateOf(initial.mode)}
-    var length by remember{mutableStateOf((initial.lengthMs/1000).toString())}
-    val maxMs=track?.durationMs?:0L
-    var start by remember{mutableStateOf(if(track!=null)initial.startMs.coerceIn(0,maxMs-1)else initial.startMs)}
-    var end by remember{mutableStateOf(if(track!=null)initial.endMs.coerceIn(start+1,maxMs)else initial.endMs)}
-    var startText by remember{mutableStateOf((start/1000.0).toString())}
-    var endText by remember{mutableStateOf((end/1000.0).toString())}
-    var wave by remember{mutableStateOf<List<Float>?>(null)}
-    var waveError by remember{mutableStateOf(false)}
-    var playing by remember{mutableStateOf(false)}
-    var previewError by remember{mutableStateOf(false)}
-    var preview by remember{mutableStateOf<MusicPlayer?>(null)}
-    val alarmRevision by AlarmEngine.revision.collectAsState()
-    val active=remember(alarmRevision){AlarmEngine.state(context).active.isNotEmpty()}
-    fun stop(){preview?.release();preview=null;playing=false}
-    val stopAction: () -> Unit = remember { { stop() } }
-    DisposableEffect(Unit){onDispose{MusicPreviewGate.unregister(stopAction);preview?.release()}}
-    LaunchedEffect(active){if(active)stop()}
-    LaunchedEffect(track){
-        if(track!=null)try{wave=Waveform.decode(context,track)}catch(e:CancellationException){throw e}catch(_:Exception){waveError=true}
-    }
-    val lengthValue=length.toLongOrNull()?.takeIf{it in 1..604800}
-    val customStart=startText.toDoubleOrNull()?.takeIf{it.isFinite()&&it>=0&&it<=604800}?.let{(it*1000).roundToLong()}
-    val customEnd=endText.toDoubleOrNull()?.takeIf{it.isFinite()&&it>0&&it<=604800}?.let{(it*1000).roundToLong()}
-    val customValid=customStart!=null&&customEnd!=null&&customEnd>customStart&&(track==null||customEnd<=maxMs)
-    val valid=when(mode){SegmentMode.FULL->true;SegmentMode.CUSTOM->customValid;else->lengthValue!=null}
-    val rule=if(valid)ClipRule(mode,(lengthValue?:60)*1000,if(mode==SegmentMode.CUSTOM)customStart!! else 0,
-        if(mode==SegmentMode.CUSTOM)customEnd!! else 60_000)else null
-    val resolved=remember(rule,track){if(track!=null)rule?.resolve(track.durationMs)else null}
-    Dialog(onDismissRequest=onClose){
-        Surface(shape=MaterialTheme.shapes.extraLarge,tonalElevation=6.dp){
-            Column(Modifier.fillMaxWidth().heightIn(max=680.dp).verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                Text(track?.title?:mt(fa,"Default clip","بخش پیش‌فرض"),style=MaterialTheme.typography.titleLarge)
-                if(track!=null)Text(duration(maxMs))
-                ChoiceMenu(mode,SegmentMode.entries,{modeName(it,fa)}){stop();mode=it}
-                if(mode in listOf(SegmentMode.FIRST,SegmentMode.MIDDLE,SegmentMode.RANDOM))
-                    OutlinedTextField(length,{stop();length=it.filter(Char::isDigit).take(6)},label={Text(mt(fa,"Length (seconds)","طول بخش (ثانیه)"))},isError=lengthValue==null,singleLine=true)
-                if(mode==SegmentMode.CUSTOM){
-                    OutlinedTextField(startText,{stop();startText=it},label={Text(mt(fa,"Start (seconds)","شروع (ثانیه)"))},singleLine=true,isError=!customValid)
-                    OutlinedTextField(endText,{stop();endText=it},label={Text(mt(fa,"End (seconds)","پایان (ثانیه)"))},singleLine=true,isError=!customValid)
-                    if(track!=null&&maxMs>1){
-                        val a=(customStart?:0).coerceIn(0,maxMs-1);val b=(customEnd?:maxMs).coerceIn(a+1,maxMs)
-                        Text(mt(fa,"Start","شروع")+" "+duration(a))
-                        Slider(a.toFloat()/maxMs,{v->stop();val x=(v*maxMs).roundToLong().coerceIn(0,b-1);startText=(x/1000.0).toString()},valueRange=0f..1f)
-                        Text(mt(fa,"End","پایان")+" "+duration(b))
-                        Slider(b.toFloat()/maxMs,{v->stop();val x=(v*maxMs).roundToLong().coerceIn(a+1,maxMs);endText=(x/1000.0).toString()},valueRange=0f..1f)
-                    }
-                }
-                if(track!=null){
-                    val values=wave
-                    if(values!=null){
-                        val accent=MaterialTheme.colorScheme.primary;val neutral=MaterialTheme.colorScheme.onSurface.copy(alpha=.28f)
-                        Canvas(Modifier.fillMaxWidth().height(80.dp)){
-                            values.forEachIndexed{i,v->
-                                val position=(i+.5)/values.size*maxMs
-                                val inside=resolved!=null&&position>=resolved.startMs&&position<resolved.endMs
-                                val x=(i+.5f)*size.width/values.size;val h=v.coerceIn(0f,1f)*size.height/2
-                                drawLine(if(inside)accent else neutral,Offset(x,size.height/2-h),Offset(x,size.height/2+h),strokeWidth=(size.width/values.size*.7f).coerceAtLeast(1f))
-                            }
-                        }
-                    }else Text(if(waveError)mt(fa,"Waveform unavailable; time editing still works.","شکل موج در دسترس نیست؛ تنظیم زمان همچنان ممکن است.")else mt(fa,"Decoding actual audio…","در حال تحلیل صدای واقعی…"))
-                    if(resolved!=null)Text(duration(resolved.startMs)+" – "+duration(resolved.endMs))
-                    if(mode==SegmentMode.RANDOM)Text(mt(fa,"A sample segment is shown; the alarm picks a new random start.","یک نمونه نمایش داده شده؛ زنگ شروع تصادفی جدیدی انتخاب می‌کند."))
-                    OutlinedButton(enabled=resolved!=null&&!active,onClick={
-                        if(playing)stop()else{
-                            previewError=false
-                            runCatching{
-                                MusicPreviewGate.register(stopAction)
-                                val p=MusicPlayer(context,false);preview=p;playing=true
-                                p.play(track,resolved!!,false,onEnd={stop()},onError={previewError=true;stop()})
-                            }.onFailure{previewError=true;stop()}
-                        }
-                    }){Text(if(playing)mt(fa,"Stop preview","توقف پیش‌نمایش")else mt(fa,"Preview clip","پیش‌نمایش بخش"))}
-                    if(previewError)Text(mt(fa,"Cannot play this file.","پخش فایل ممکن نیست."),color=MaterialTheme.colorScheme.error)
-                }
-                if(onReset!=null)TextButton(onClick=onReset){Text(mt(fa,"Use playlist default","استفاده از پیش‌فرض"))}
-                Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    TextButton(onClick=onClose){Text(mt(fa,"Cancel","انصراف"))}
-                    Button(enabled=rule!=null,onClick={onSave(rule!!)}){Text(mt(fa,"Save","ذخیره"))}
-                }
-            }
         }
     }
 }

@@ -1,4 +1,7 @@
 # Changelog
+## 1.1.0-r04 — Music experience and weekday order
+Dedicated full-screen track picker, playback settings, review and clip editor; lazy searchable lists, filters, batch editing, actual waveform drag handles and zoom, precise time entry, preview playhead, rotation-retained playlist draft. Persian Saturday-first repeat presentation and localized next-alarm weekday. Existing scheduling masks and playback engine retained. Tests/build deferred.
+
 ## 1.1.0-r03 — Ring screen and wake checks
 Independent ring appearance, gallery images in private storage, global/profile/alarm overrides, preview, safe contrast, three clock styles, wake-check countdown with silent acknowledgment, audible escalation and challenge fallback, next-check confirmation receipt, test wake-check, emergency delay and event logging. Build and tests deferred.
 

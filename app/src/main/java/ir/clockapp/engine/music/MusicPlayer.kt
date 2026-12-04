@@ -45,6 +45,7 @@ internal class MusicPlayer(context: Context, alarm: Boolean) {
         player.prepare()
         player.playWhenReady = true
     }
+    fun positionMs():Long=player.currentPosition.coerceAtLeast(0L)
     fun volume(value: Float) { player.volume = value.coerceIn(0f, 1f) }
     fun release() { listener?.let { player.removeListener(it) }; listener = null; player.release() }
 }

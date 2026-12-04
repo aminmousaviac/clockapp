@@ -43,6 +43,8 @@ import ir.clockapp.feature.tools.TimeTools
 import ir.clockapp.feature.insights.InsightsScreen
 import ir.clockapp.feature.backup.BackupScreen
 import ir.clockapp.feature.music.MusicScreen
+import ir.clockapp.feature.music.MusicDraftModel
+import androidx.lifecycle.ViewModelProvider
 import ir.clockapp.engine.music.MusicPreviewGate
 import ir.clockapp.feature.settings.AppearanceScreen
 import ir.clockapp.feature.ring.RingAppearanceScreen
@@ -77,6 +79,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         RingService.ensureChannels(this)
         val store=(application as ClockApplication).settings
+        val musicDraft=ViewModelProvider(this)[MusicDraftModel::class.java]
         setContent{
             val settings by store.values.collectAsState(initial=AppSettings())
             val scope=rememberCoroutineScope()
@@ -103,12 +106,13 @@ class MainActivity : ComponentActivity() {
             ClockTheme(settings.theme){
                 CompositionLocalProvider(LocalLayoutDirection provides if(fa)LayoutDirection.Rtl else LayoutDirection.Ltr){
                     val setup=!settings.setupSeen
+                    val musicEditing=!setup&&route==ClockRoute.MUSIC&&musicDraft.editing
                     val holder=rememberSaveableStateHolder()
                     BackHandler(enabled=!setup&&route!=ClockRoute.ALARMS){back()}
                     Scaffold(
                         containerColor=MaterialTheme.colorScheme.background,
                         topBar={
-                            Surface(color=MaterialTheme.colorScheme.background){
+                            if(musicEditing)Spacer(Modifier.statusBarsPadding())else Surface(color=MaterialTheme.colorScheme.background){
                                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal=16.dp,vertical=8.dp),
                                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                                     if(!setup&&route.parent!=null)IconButton(onClick={back()}){
@@ -127,7 +131,7 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         bottomBar={
-                            if(!setup)NavigationBar(containerColor=MaterialTheme.colorScheme.surface){
+                            if(!setup&&!musicEditing)NavigationBar(containerColor=MaterialTheme.colorScheme.surface){
                                 ClockRoute.tabs.forEach{tab->
                                     NavigationBarItem(selected=route.tab==tab,onClick={go(tab)},
                                         icon={Icon(when(tab){ClockRoute.ALARMS->Icons.Default.Notifications;ClockRoute.CLOCK->Icons.Default.DateRange;ClockRoute.MUSIC->Icons.Default.PlayArrow;else->Icons.Default.MoreVert},contentDescription=null)},
@@ -136,12 +140,12 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     ){padding->
-                        Box(Modifier.fillMaxSize().padding(padding),contentAlignment=Alignment.TopCenter){
+                        Box(Modifier.fillMaxSize().padding(padding).imePadding().then(if(musicEditing)Modifier.navigationBarsPadding()else Modifier),contentAlignment=Alignment.TopCenter){
                             holder.SaveableStateProvider(if(setup)"setup" else route.name){
                                 val scroll=rememberScrollState()
                                 val base=Modifier.widthIn(max=ClockSpacing.contentMax).fillMaxWidth().fillMaxHeight()
                                 Column((if(!setup&&route==ClockRoute.MUSIC)base else base.verticalScroll(scroll)).padding(horizontal=16.dp,vertical=12.dp),
-                                    verticalArrangement=Arrangement.spacedBy(16.dp)){
+                                    verticalArrangement=Arrangement.spacedBy(if(route==ClockRoute.MUSIC)8.dp else 16.dp)){
                                     if(setup){
                                         SectionHeading(local(fa,"Make mornings yours","صبح را به سبک خودت شروع کن"),
                                             local(fa,"Choose your language and enable essential alarm permissions.","زبان را انتخاب کن و مجوزهای ضروری زنگ را فعال کن."))
@@ -162,7 +166,7 @@ class MainActivity : ComponentActivity() {
                                             CreatorCredit()
                                         }
                                         ClockRoute.TIME_TOOLS->TimeTools(fa)
-                                        ClockRoute.MUSIC->MusicScreen(fa)
+                                        ClockRoute.MUSIC->MusicScreen(fa,musicDraft)
                                         ClockRoute.MORE->{
                                             SectionHeading(local(fa,"Make it yours","بیشتر"),local(fa,"Tools, insights and preferences","ابزارها، آمار و تنظیمات"))
                                             DestinationCard(local(fa,"Challenges & QR","چالش‌ها و QR"),local(fa,"Practice, create and activate codes","تمرین چالش، ساخت و فعال‌سازی کد"),Icons.Default.Build){go(ClockRoute.CHALLENGES)}
@@ -186,7 +190,7 @@ class MainActivity : ComponentActivity() {
                                         ClockRoute.PERMISSIONS->Permissions(fa,health,requestNotification)
                                         ClockRoute.BACKUP->BackupScreen(fa)
                                         ClockRoute.ABOUT->{
-                                            SectionHeading("Clock App","1.1.0 · R03")
+                                            SectionHeading("Clock App","1.1.0 · R04")
                                             Text(local(fa,"An offline clock and smart alarm.","ساعت و بیدارباش هوشمند آفلاین."))
                                             Text(local(fa,"Typeface: Vazirmatn (SIL Open Font License 1.1).","فونت: وزیرمتن، با مجوز SIL Open Font License 1.1."))
                                             CreatorCredit()

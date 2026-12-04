@@ -70,7 +70,7 @@ internal fun cl(fa:Boolean,en:String,ps:String)=if(fa)ps else en
             val rev by ir.clockapp.engine.alarm.AlarmEngine.revision.collectAsState()
             val next=remember(rev,now/60_000){nextVisibleAlarm(c)}
             if(next!=null)Text(cl(o.fa,"Next alarm: ","زنگ بعدی: ")+ClockFormat.digits(Instant.ofEpochMilli(next).atZone(ZoneId.systemDefault())
-                .format(DateTimeFormatter.ofPattern("EEE HH:mm",if(o.fa)java.util.Locale.forLanguageTag("fa")else java.util.Locale.ENGLISH)),o.digits),color=Color(o.foreground))
+                .let{z->ir.clockapp.engine.calendar.WeekdayOrder.full(z.dayOfWeek.value-1,o.fa)+" "+z.format(DateTimeFormatter.ofPattern("HH:mm"))},o.digits),color=Color(o.foreground))
         }
     }
 }

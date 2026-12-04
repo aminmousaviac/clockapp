@@ -86,7 +86,7 @@ class FlipWidgetProvider:AppWidgetProvider(){
             v.setViewVisibility(R.id.widget_date,if(o.date)View.VISIBLE else View.GONE)
             val next=if(o.nextAlarm)nextVisibleAlarm(c)else null
             v.setViewVisibility(R.id.widget_next,if(next!=null)View.VISIBLE else View.INVISIBLE)
-            if(next!=null)v.setTextViewText(R.id.widget_next,(if(o.fa)"زنگ بعدی: "else "Next: ")+ClockFormat.digits(Instant.ofEpochMilli(next).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("EEE HH:mm")),o.digits))
+            if(next!=null)v.setTextViewText(R.id.widget_next,(if(o.fa)"زنگ بعدی: "else "Next: ")+ClockFormat.digits(Instant.ofEpochMilli(next).atZone(ZoneId.systemDefault()).let{z->ir.clockapp.engine.calendar.WeekdayOrder.full(z.dayOfWeek.value-1,o.fa)+" "+z.format(DateTimeFormatter.ofPattern("HH:mm"))},o.digits))
             val config=PendingIntent.getActivity(c,id,Intent(c,WidgetConfigActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             v.setOnClickPendingIntent(R.id.widget_settings,config);v.setOnClickPendingIntent(R.id.widget_date,config)

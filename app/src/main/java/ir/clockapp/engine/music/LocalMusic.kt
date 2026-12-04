@@ -8,6 +8,7 @@ import android.os.Build
 import android.provider.MediaStore
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 object LocalMusic {
@@ -26,6 +27,7 @@ object LocalMusic {
                 MediaStore.Audio.Media.DISPLAY_NAME)
             c.contentResolver.query(uri, columns, "${MediaStore.Audio.Media.DURATION} > 0", null, null)?.use { cursor ->
                 while(cursor.moveToNext()) {
+                    coroutineContext.ensureActive()
                     val raw = cursor.getString(5).orEmpty()
                     val folder = if (Build.VERSION.SDK_INT >= 29) raw.trimEnd('/') else raw.substringBeforeLast('/', "")
                     val duration = cursor.getLong(4)

@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import ir.clockapp.core.designsystem.*
 import ir.clockapp.engine.alarm.*
 import ir.clockapp.engine.challenge.*
@@ -33,9 +35,10 @@ import kotlin.random.Random
 internal fun freshId()=UUID.randomUUID().toString()
 internal fun plainWindow()=WakeWindow(before=0,after=0,count=1)
 internal fun alarmTime(a:AlarmSpec)=String.format(Locale.ROOT,"%02d:%02d",a.hour,a.minute)
-internal fun repeatLabel(days:Int,fa:Boolean):String {
-    val names=if(fa)listOf("دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه","شنبه","یکشنبه")else listOf("Mon","Tue","Wed","Thu","Fri","Sat","Sun")
-    return when(days){0->local(fa,"Once","یک‌بار");127->local(fa,"Every day","هر روز");else->names.filterIndexed{i,_->days and (1 shl i)!=0}.joinToString(" · ")}
+internal fun repeatLabel(days:Int,fa:Boolean):String=when(days){
+    0->local(fa,"Once","یک‌بار")
+    127->local(fa,"Every day","هر روز")
+    else->ir.clockapp.engine.calendar.WeekdayOrder.selected(days,fa).joinToString(" · "){it.full}
 }
 internal fun legacyDefinition(c:android.content.Context,a:AlarmSpec)=WakeProfile("legacy-"+a.id,
     AlarmEngine.label(c,a.id).ifBlank{"Alarm"},alarm=a.copy(id=0,nextAt=0,snoozeAt=0),
@@ -211,8 +214,23 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
         ChoiceMenu(group,listOf<String?>(null)+groups.map{it.groupId},{id->groups.firstOrNull{it.groupId==id}?.groupName?:local(fa,"Independent alarm","زنگ مستقل")}){group=it}
     }
     Text(local(fa,"Repeat · no days means once","تکرار · بدون انتخاب یعنی یک‌بار"),style=MaterialTheme.typography.titleMedium)
-    val dayNames=if(fa)listOf(5 to "ش",6 to "ی",0 to "د",1 to "س",2 to "چ",3 to "پ",4 to "ج")else listOf(0 to "M",1 to "T",2 to "W",3 to "Th",4 to "F",5 to "Sa",6 to "Su")
-    dayNames.chunked(4).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){row.forEach{(i,d)->FilterChip(days and (1 shl i)!=0,{days=days xor (1 shl i)},label={Text(d)},modifier=Modifier.heightIn(min=48.dp))}}}
+    val dayNames=ir.clockapp.engine.calendar.WeekdayOrder.ordered(fa)
+    // Row follows the layout direction: Saturday is rightmost in Persian.
+    BoxWithConstraints(Modifier.fillMaxWidth()){
+        val columns=if(maxWidth>=350.dp)7 else 4
+        Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
+            dayNames.chunked(columns).forEach{row->
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                    row.forEach{d->
+                        val chosen=days and (1 shl d.bit)!=0
+                        FilterChip(chosen,{days=days xor (1 shl d.bit)},label={Text(d.short)},
+                            modifier=Modifier.weight(1f).heightIn(min=48.dp).semantics{contentDescription=d.full})
+                    }
+                    repeat(columns-row.size){Spacer(Modifier.weight(1f))}
+                }
+            }
+        }
+    }
     Text(repeatLabel(days,fa),style=MaterialTheme.typography.bodySmall)
     Row{TextButton(onClick={days=0}){Text(local(fa,"Once","یک‌بار"))};TextButton(onClick={days=127}){Text(local(fa,"Every day","همه روزها"))}}
     HorizontalDivider()

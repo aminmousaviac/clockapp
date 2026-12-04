@@ -11,8 +11,8 @@ android {
         applicationId = "ir.clockapp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "1.1.0-r03"
+        versionCode = 12
+        versionName = "1.1.0-r04"
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -30,6 +30,7 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.4.1")
     implementation("androidx.camera:camera-view:1.4.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-viewmodel:2.8.7")
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.ui:ui")
