@@ -214,7 +214,8 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
     val dayNames=ir.clockapp.engine.calendar.WeekdayOrder.ordered(fa)
     // Row follows the layout direction: Saturday is rightmost in Persian.
     BoxWithConstraints(Modifier.fillMaxWidth()){
-        val columns=if(maxWidth>=380.dp)7 else 4
+        val fontScale=androidx.compose.ui.platform.LocalDensity.current.fontScale
+        val columns=if(maxWidth>=380.dp&&fontScale<=1.2f)7 else if(maxWidth<250.dp||fontScale>1.6f)3 else 4
         Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
             dayNames.chunked(columns).forEach{row->
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){

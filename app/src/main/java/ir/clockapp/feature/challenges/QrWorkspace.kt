@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import ir.clockapp.core.designsystem.ScrollActionPage
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -107,7 +108,10 @@ import kotlinx.coroutines.launch
     Text(ct(fa,"A copy of the QR also works; this is a wake-up aid, not proof of physical location.","تصویر کپی کد نیز کار می‌کند؛ QR ابزار بیدارباش است، نه احراز موقعیت مکانی."),style=MaterialTheme.typography.bodySmall)
     targets.firstOrNull{it.id==detailId}?.let{q->
         ChallengeFullPage(ct(fa,"Print your code","چاپ کد"),fa,{if(!exporting)detailId=null}){
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
+            ScrollActionPage(Modifier.weight(1f),actions={
+                Button(enabled=!exporting,onClick={detailId=null;scanId=q.id},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Scan and activate","اسکن و فعال‌سازی"))}
+            }){
+                Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Text(q.name,style=MaterialTheme.typography.titleLarge)
                 val bitmap=remember(q.token){QrFiles.bitmap(q,640)}
                 DisposableEffect(bitmap){onDispose{bitmap.recycle()}}
@@ -117,14 +121,14 @@ import kotlinx.coroutines.launch
                 if(exporting)LinearProgressIndicator(Modifier.fillMaxWidth())
                 Button(enabled=!exporting,onClick={exportId=q.id;exportSide=side;launcher.launch("ClockApp-QR-${q.id.take(8)}.pdf")},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Save printable PDF","ذخیره PDF قابل چاپ"))}
                 if(message.isNotBlank())Text(message)
-                Button(enabled=!exporting,onClick={detailId=null;scanId=q.id},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Scan and activate","اسکن و فعال‌سازی"))}
-                Spacer(Modifier.height(12.dp))
+
+                }
             }
         }
     }
     targets.firstOrNull{it.id==scanId}?.let{q->
         ChallengeFullPage(ct(fa,"Scan your code","اسکن کد"),fa,{scanId=null}){
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Text(q.name,style=MaterialTheme.typography.headlineSmall)
                 Text(ct(fa,"Point the camera at the printed code for this location.","دوربین را روی کد چاپ‌شده همین محل بگیر."))
                 var wrong by remember(q.id){mutableStateOf(false)}

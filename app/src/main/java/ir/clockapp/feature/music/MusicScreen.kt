@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import ir.clockapp.core.designsystem.LazyActionPage
+import ir.clockapp.core.designsystem.ScrollActionPage
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -195,6 +197,15 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
     val filtered=remember(catalog,vm.query,vm.group,vm.groupValue,vm.sort,vm.selectedOnly,vm.entries){
         PlaylistEditing.filter(if(vm.selectedOnly)vm.entries.map{it.track}else catalog,vm.query,vm.group,vm.groupValue,vm.sort)
     }
+    val state=rememberLazyListState()
+    LazyActionPage(Modifier.weight(1f),state=state,actions={
+    if(singleTrack&&onQuickSave!=null){
+        Button(onClick=onQuickSave,enabled=vm.entries.size==1,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Use selected song","انتخاب این آهنگ برای زنگ"))}
+        OutlinedButton(onClick={vm.entries.firstOrNull()?.let{vm.name=it.track.title.ifBlank{mt(fa,"Alarm song","آهنگ بیدارباش")}.take(100);vm.edit(it.track.uri)}},enabled=vm.entries.size==1,modifier=Modifier.fillMaxWidth()){Text(mt(fa,"Choose section & preview","انتخاب بخش آهنگ و پیش‌نمایش"))}
+    }else Button(onClick={vm.page=MusicPage.SETTINGS},enabled=vm.entries.isNotEmpty(),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){
+        Text(mt(fa,"Continue with ${vm.entries.size} tracks","ادامه با ${vm.entries.size} آهنگ"))
+    }
+    },header={
     OutlinedTextField(vm.query,{vm.query=it},singleLine=true,label={Text(mt(fa,"Search songs, artists, albums","جست‌وجوی آهنگ، خواننده، آلبوم"))},modifier=Modifier.fillMaxWidth(),trailingIcon={
         if(vm.query.isNotEmpty())IconButton(onClick={vm.query=""}){Icon(Icons.Default.Close,contentDescription=mt(fa,"Clear search","پاک کردن جست‌وجو"))}
     })
@@ -213,8 +224,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
         TextButton(onClick={vm.entries=PlaylistEditing.select(vm.entries,filtered)},enabled=filtered.isNotEmpty()){Text(mt(fa,"Select results","انتخاب همه نتایج"))}
         TextButton(onClick={confirmClear=true},enabled=filtered.any{it.uri in selected}){Text(mt(fa,"Clear results","لغو نتایج"))}
     }
-    val state=rememberLazyListState()
-    LazyColumn(Modifier.weight(1f),state=state){
+    }){
         items(filtered,key={it.uri}){t->
             val entry=selected[t.uri]
             Row(Modifier.fillMaxWidth().heightIn(min=66.dp).clickable{toggleTrack(t)}.padding(vertical=8.dp),
@@ -229,12 +239,6 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
             HorizontalDivider()
         }
         if(filtered.isEmpty()&&!loading)item{Text(mt(fa,"No matching audio files.","آهنگ مطابق جست‌وجو پیدا نشد."),Modifier.padding(12.dp))}
-    }
-    if(singleTrack&&onQuickSave!=null){
-        Button(onClick=onQuickSave,enabled=vm.entries.size==1,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Use selected song","انتخاب این آهنگ برای زنگ"))}
-        OutlinedButton(onClick={vm.entries.firstOrNull()?.let{vm.name=it.track.title.ifBlank{mt(fa,"Alarm song","آهنگ بیدارباش")}.take(100);vm.edit(it.track.uri)}},enabled=vm.entries.size==1,modifier=Modifier.fillMaxWidth()){Text(mt(fa,"Choose section & preview","انتخاب بخش آهنگ و پیش‌نمایش"))}
-    }else Button(onClick={vm.page=MusicPage.SETTINGS},enabled=vm.entries.isNotEmpty(),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){
-        Text(mt(fa,"Continue with ${vm.entries.size} tracks","ادامه با ${vm.entries.size} آهنگ"))
     }
     if(filters)AlertDialog(onDismissRequest={filters=false},title={Text(mt(fa,"Filter library","فیلتر کتابخانه"))},text={
         Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -263,7 +267,9 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
         dismissButton={TextButton(onClick={confirmClear=false}){Text(mt(fa,"Cancel","انصراف"))}})
 }
 @Composable private fun ColumnScope.PlaybackSettings(fa:Boolean,vm:MusicDraftModel){
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
+    ScrollActionPage(Modifier.weight(1f),actions={
+    Button(onClick={vm.page=MusicPage.TRACKS},enabled=vm.name.isNotBlank(),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Review tracks","بررسی آهنگ‌ها"))}
+    }){
         OutlinedTextField(vm.name,{vm.name=it.take(100)},label={Text(mt(fa,"Playlist name","نام پلی‌لیست"))},singleLine=true,modifier=Modifier.fillMaxWidth())
         Text(mt(fa,"Choose how songs are picked","روش انتخاب آهنگ"),style=MaterialTheme.typography.titleMedium)
         PlayOrder.entries.forEach{order->OutlinedCard(onClick={vm.order=order},modifier=Modifier.fillMaxWidth()){
@@ -288,7 +294,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
         Text(mt(fa,"When a section ends","پس از پایان بازه"),style=MaterialTheme.typography.titleMedium)
         ChoiceMenu(vm.end,EndBehavior.entries,{if(it==EndBehavior.REPEAT)mt(fa,"Repeat this section","تکرار همین بازه")else mt(fa,"Play next song","آهنگ بعدی")}){vm.end=it}
     }
-    Button(onClick={vm.page=MusicPage.TRACKS},enabled=vm.name.isNotBlank(),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Review tracks","بررسی آهنگ‌ها"))}
+
 }
 @Composable private fun ColumnScope.TrackReview(fa:Boolean,vm:MusicDraftModel,available:Set<String>,known:Boolean,saving:Boolean,onSave:()->Unit){
     var multi by rememberSaveable{mutableStateOf(false)}
@@ -297,6 +303,9 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
     var askRemove by remember{mutableStateOf(false)}
     val tracks=remember(vm.entries,vm.trackQuery){PlaylistEditing.filter(vm.entries.map{it.track},vm.trackQuery,sort=MusicSort.PLAYLIST)}
     val byId=remember(vm.entries){vm.entries.associateBy{it.track.uri}}
+    LazyActionPage(Modifier.weight(1f),actions={
+    Button(onClick=onSave,enabled=vm.name.isNotBlank()&&vm.entries.isNotEmpty()&&!saving,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Save playlist","ذخیره پلی‌لیست"))}
+    },header={
     Text(vm.name,style=MaterialTheme.typography.titleLarge)
     Text(ruleLabel(vm.defaultRule,fa)+" · "+orderName(vm.order,fa),style=MaterialTheme.typography.bodySmall)
     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -318,7 +327,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
             TextButton(onClick={askRemove=true},enabled=vm.bulkIds.isNotEmpty()&&!saving){Text(mt(fa,"Remove","حذف"))}
         }
     }
-    LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){
+    }){
         items(tracks,key={it.uri}){t->
             val e=byId.getValue(t.uri)
             OutlinedCard(Modifier.fillMaxWidth()){
@@ -344,7 +353,6 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
         }
         if(tracks.isEmpty())item{Text(mt(fa,"No tracks to show. Add tracks first.","آهنگی برای نمایش نیست؛ ابتدا آهنگ اضافه کن."))}
     }
-    Button(onClick=onSave,enabled=vm.name.isNotBlank()&&vm.entries.isNotEmpty()&&!saving,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Save playlist","ذخیره پلی‌لیست"))}
     if(askReset)AlertDialog(onDismissRequest={askReset=false},title={Text(mt(fa,"Reset selected clip settings?","بازه اختصاصی انتخاب‌ها پاک شود؟"))},text={Text(mt(fa,"Selected tracks will use the playlist default.","آهنگ‌های منتخب از پیش‌فرض پلی‌لیست استفاده می‌کنند."))},confirmButton={TextButton(onClick={vm.entries=PlaylistEditing.apply(vm.entries,vm.bulkIds,null);askReset=false;vm.bulkIds=emptySet()}){Text(mt(fa,"Apply","اعمال"))}},dismissButton={TextButton(onClick={askReset=false}){Text(mt(fa,"Cancel","انصراف"))}})
     if(askRemove)AlertDialog(onDismissRequest={askRemove=false},title={Text(mt(fa,"Remove selected tracks?","آهنگ‌های منتخب حذف شوند؟"))},text={Text(mt(fa,"Audio files on your phone are not deleted.","فایل‌های صوتی گوشی حذف نمی‌شوند."))},confirmButton={TextButton(onClick={vm.entries=PlaylistEditing.clear(vm.entries,vm.bulkIds);vm.bulkIds=emptySet();askRemove=false}){Text(mt(fa,"Remove","حذف"))}},dismissButton={TextButton(onClick={askRemove=false}){Text(mt(fa,"Cancel","انصراف"))}})
 }

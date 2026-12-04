@@ -52,9 +52,9 @@ fun QrScanner(fa:Boolean,onScan:(String)->Unit,onUnavailable:()->Unit){
         return
     }
     val view=remember{PreviewView(c).apply{implementationMode=PreviewView.ImplementationMode.COMPATIBLE}}
-    Box(Modifier.fillMaxWidth().height(260.dp),contentAlignment=Alignment.Center){
+    BoxWithConstraints(Modifier.fillMaxWidth().heightIn(max=260.dp).aspectRatio(1.3f),contentAlignment=Alignment.Center){
         AndroidView(factory={view},modifier=Modifier.fillMaxSize())
-        Canvas(Modifier.size(180.dp)){drawRect(Color.White,style=Stroke(width=2.dp.toPx()))}
+        Canvas(Modifier.size(minOf(180.dp,maxWidth*.72f,maxHeight*.72f))){drawRect(Color.White,style=Stroke(width=2.dp.toPx()))}
     }
     Row(verticalAlignment=Alignment.CenterVertically){
         Text(ct(fa,"Align the QR inside the frame","QR را درون کادر قرار بده"),Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
