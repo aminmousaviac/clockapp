@@ -109,6 +109,14 @@ import kotlin.random.Random
                                         Text(ct(fa,"Example phrase","نمونه عبارت"),style=MaterialTheme.typography.labelMedium)
                                         Text(example,style=MaterialTheme.typography.bodyMedium)
                                     }
+                                    ChallengeKind.MEMORY->{
+                                        Text(ct(fa,"Grid size","اندازه جدول"),style=MaterialTheme.typography.labelLarge)
+                                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                                            (3..5).forEach{n->FilterChip(cfg.memoryGrid==n,{cfg=cfg.copy(memoryGrid=n)},label={Text("${n}×${n}")},modifier=Modifier.weight(1f))}
+                                        }
+                                        FilterChip(cfg.memorySeconds==0,{cfg=cfg.copy(memorySeconds=0)},label={Text(ct(fa,"Automatic display time","زمان نمایش خودکار"))})
+                                        Stepper(ct(fa,"Display time (seconds)","زمان نمایش (ثانیه)"),Challenges.memoryDisplaySeconds(cfg.difficultyFor(k),cfg.memorySeconds),1,15){cfg=cfg.copy(memorySeconds=it)}
+                                    }
                                     ChallengeKind.STEPS->{
                                         Stepper(ct(fa,"Steps per round","قدم در هر دور"),cfg.steps,5,200,5){cfg=cfg.copy(steps=it)}
                                         Slider(cfg.steps.toFloat(),{cfg=cfg.copy(steps=it.roundToInt())},valueRange=5f..200f)

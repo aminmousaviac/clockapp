@@ -15,10 +15,10 @@ import androidx.compose.ui.window.DialogProperties
 import ir.clockapp.engine.challenge.*
 
 internal val ChallengeConfigSaver:Saver<ChallengeConfig,Any> = listSaver(
-    save={listOf(it.kinds.joinToString(","){k->k.name},it.mode.name,it.difficulty,it.rounds,it.steps,it.qrIds.joinToString(","),it.qrMode.name,ChallengeOverrides.encode(it.difficultyByKind),ChallengeOverrides.encode(it.roundsByKind))},
+    save={listOf(it.kinds.joinToString(","){k->k.name},it.mode.name,it.difficulty,it.rounds,it.steps,it.qrIds.joinToString(","),it.qrMode.name,ChallengeOverrides.encode(it.difficultyByKind),ChallengeOverrides.encode(it.roundsByKind),it.memoryGrid,it.memorySeconds)},
     restore={a->ChallengeConfig((a[0] as String).split(",").filter{it.isNotBlank()}.map{ChallengeKind.valueOf(it)},ChallengeMode.valueOf(a[1] as String),
         a[2] as Int,a[3] as Int,a[4] as Int,(a[5] as String).split(",").filter{it.isNotBlank()},QrMode.valueOf(a[6] as String),
-        ChallengeOverrides.decode(a.getOrNull(7) as? String?:"",1..4),ChallengeOverrides.decode(a.getOrNull(8) as? String?:"",1..5))}
+        ChallengeOverrides.decode(a.getOrNull(7) as? String?:"",1..4),ChallengeOverrides.decode(a.getOrNull(8) as? String?:"",1..5),a.getOrNull(9) as? Int?:3,a.getOrNull(10) as? Int?:0)}
 )
 internal fun kindSymbol(k:ChallengeKind)=when(k){ChallengeKind.MATH->"123";ChallengeKind.MEMORY->"▦";ChallengeKind.PUZZLE->"▧";ChallengeKind.STEPS->"↗";ChallengeKind.TYPING->"Aa";ChallengeKind.QR->"▩"}
 internal fun kindHint(k:ChallengeKind,fa:Boolean)=when(k){
@@ -54,6 +54,7 @@ internal fun difficultyTitle(level:Int,fa:Boolean)=when(level){1->ct(fa,"Easy","
         val details=buildList{
             if(k in listOf(ChallengeKind.MATH,ChallengeKind.MEMORY,ChallengeKind.PUZZLE,ChallengeKind.TYPING))add(difficultyTitle(c.difficultyFor(k),fa))
             if(c.mode!=ChallengeMode.RANDOM)add(ct(fa,"${c.roundsFor(k)} rounds","${c.roundsFor(k)} دور"))
+            if(k==ChallengeKind.MEMORY)add("${c.memoryGrid}×${c.memoryGrid} · "+ct(fa,"${Challenges.memoryDisplaySeconds(c.difficultyFor(k),c.memorySeconds)} s","${Challenges.memoryDisplaySeconds(c.difficultyFor(k),c.memorySeconds)} ثانیه"))
             if(k==ChallengeKind.STEPS)add(ct(fa,"${c.steps} steps","${c.steps} قدم"))
             if(k==ChallengeKind.QR)add(ct(fa,"${c.qrIds.size} codes","${c.qrIds.size} کد"))
         }
@@ -69,7 +70,7 @@ internal fun difficultyTitle(level:Int,fa:Boolean)=when(level){1->ct(fa,"Easy","
             Text("✓",style=MaterialTheme.typography.displayMedium,color=MaterialTheme.colorScheme.primary)
             Text(ct(fa,"Practice completed","تمرین با موفقیت انجام شد"),style=MaterialTheme.typography.headlineSmall)
             Button(onClick={attempt++;completed=false},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Try again","تمرین دوباره"))}
-        }else key(attempt){ChallengeRunner(fa,config,onComplete={completed=true})}
+        }else key(attempt){ChallengeRunner(fa,config,onComplete={completed=true},practice=true)}
         OutlinedButton(onClick=onBack,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(ct(fa,"Return","بازگشت"))}
     }
 }
