@@ -22,7 +22,11 @@ object ChallengeStore {
         return runCatching { cp(c).getString(key,null)?.let{decode(JSONObject(it))}?:if(dp(c).getBoolean(key,false))ChallengeConfig(listOf(ChallengeKind.MATH))else ChallengeConfig() }
             .getOrElse { if(dp(c).getBoolean(key,false))ChallengeConfig(listOf(ChallengeKind.MATH))else ChallengeConfig() }
     }
-    fun forAlarm(c:Context,a:AlarmSpec)=if(a.test||a.timerDurationMs>0)ChallengeConfig()else config(c,key(a))
+    fun forAlarm(c:Context,a:AlarmSpec):ChallengeConfig{
+        if(a.test||a.timerDurationMs>0)return ChallengeConfig()
+        val own=config(c,key(a))
+        return if(a.checkIndex>0&&!own.enabled&&a.profileId!=null)config(c,"p_${a.profileId}")else own
+    }
     @Synchronized fun save(c:Context,key:String,v:ChallengeConfig){
         check(MusicStore.unlocked(c))
         check(cp(c).edit().putString(key,encode(v).toString()).commit())

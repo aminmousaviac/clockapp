@@ -17,6 +17,7 @@ import java.time.LocalDate
 import java.time.Instant
 import ir.clockapp.engine.smartwake.*
 import ir.clockapp.engine.challenge.*
+import ir.clockapp.engine.ring.*
 
 /** The only writer of scheduling state. Receivers, activities and service share one process. */
 object AlarmEngine {
@@ -102,13 +103,13 @@ object AlarmEngine {
         ChallengeStore.remove(c,"a_$id")
         if (MusicStore.unlocked(c)) runCatching { MusicStore.bind(c, id, null) }
     }
-    @Synchronized fun test(c: Context): Boolean {
+    @Synchronized fun test(c: Context,wakeCheck:Boolean=false): Boolean {
         if (!canSchedule(c)) return false
         val s = state(c)
         val prior = s.alarms.filter { it.test }
         val id = s.nextId
         val a = AlarmSpec(id = id, nextAt = System.currentTimeMillis() + 15_000, test = true,
-            rampSeconds = 0, timeoutMinutes = 1)
+            rampSeconds = 0, timeoutMinutes = 1, checkIndex=if(wakeCheck)1 else 0,checkResponseSeconds=if(wakeCheck)30 else 0)
         commit(c, s.copy(nextId = id + 1, alarms = s.alarms.filterNot { it.test } + a,
             active = s.active.filterNot { o -> prior.any { it.id == o.id } }))
         prior.forEach { cancelSlots(c, it) }
@@ -143,9 +144,11 @@ object AlarmEngine {
             var regular = a.nextAt
             var enabled = a.enabled
             var snooze = a.snoozeAt
+            var checkResponse=a.checkResponseSeconds
             // If reboot interrupted a currently sounding alarm, recover only within grace.
             if (reboot) s.active.lastOrNull { it.id == a.id && !AlarmTimes.isMissed(it.at, now) }?.let {
                 snooze = now + 2000
+                if(a.checkIndex>0&&it.promptAt>0)checkResponse=((WakePromptPolicy.remainingMs(it.promptAt,a.checkResponseSeconds,now)+999)/1000).toInt()
             }
             if (AlarmTimes.isMissed(regular, now)) {
                 st.event(Occurrence(a.id, AlarmKind.REGULAR, regular), AlarmOutcome.MISSED, now, a)
@@ -166,7 +169,7 @@ object AlarmEngine {
                 }
                 // A consumed profile slot must never turn into a standalone repeating alarm.
                 if (regular == 0L) enabled = false
-                return@mapNotNull a.copy(enabled=enabled,nextAt=regular,snoozeAt=snooze)
+                return@mapNotNull a.copy(enabled=enabled,nextAt=regular,snoozeAt=snooze,checkResponseSeconds=checkResponse)
             }
             if (!enabled) regular = 0
             else if (regular == 0L || (clockChanged && a.days != 0 && regular > now))
@@ -193,7 +196,7 @@ object AlarmEngine {
     @Synchronized fun claim(c: Context, o: Occurrence): Boolean {
         val s = state(c)
         val a = s.alarms.firstOrNull { it.id == o.id } ?: return false
-        if (occurrence(a, o.kind) != o.copy(claimedAt = 0,promptAt=0)) return false
+        if (occurrence(a, o.kind) != o.copy(claimedAt = 0,promptAt=0,promptElapsed=0,promptBoot=-1)) return false
         val now = System.currentTimeMillis()
         val timer=a.timerDurationMs>0
         val elapsed=SystemClock.elapsedRealtime()
@@ -254,7 +257,7 @@ object AlarmEngine {
                 val p=profiles[a.profileId]
                 val date=LocalDate.parse(requireNotNull(a.session).substringAfterLast('/'))
                 p!=null && p.alarm.enabled && (p.alarm.days!=0 || a.session==p.onceDate?.let{p.session(it)}) && (a.id in activeIds || a.nextAt>0 || a.snoozeAt>0 || (a.checkIndex==0 && date>=today.minusDays(1))) &&
-                    (a.checkIndex>0 || !WakeStore.closed(c,requireNotNull(a.session)))
+                    (a.checkIndex>0 || a.session !in s.closedSessions && !WakeStore.closed(c,requireNotNull(a.session)))
             }
         }.toMutableList()
         var id=s.nextId
@@ -265,7 +268,7 @@ object AlarmEngine {
             for(i in 0..(if(p.alarm.days==0)0 else 370)) {
                 val date=start.plusDays(i.toLong())
                 val session=p.session(date)
-                if(WakeStore.closed(c,session))continue
+                if(session in s.closedSessions||WakeStore.closed(c,session))continue
                 val slots=WakePlanner.occurrences(p,date,zone)
                 if(slots.isEmpty()||slots.none{it.at>now})continue
                 found++
@@ -281,7 +284,7 @@ object AlarmEngine {
                 if(found>=2||p.alarm.days==0)break
             }
         }
-        return s.copy(nextId=id,alarms=keep,active=s.active.filter { o -> keep.any { it.id==o.id } },skips=s.skips.filterKeys{k->runCatching{LocalDate.parse(k.substringAfterLast('/'))>=today.minusDays(14)}.getOrDefault(false)})
+        return s.copy(nextId=id,alarms=keep,active=s.active.filter { o -> keep.any { it.id==o.id } },skips=s.skips.filterKeys{k->runCatching{LocalDate.parse(k.substringAfterLast('/'))>=today.minusDays(14)}.getOrDefault(false)},closedSessions=s.closedSessions.filter{k->runCatching{LocalDate.parse(k.substringAfterLast('/'))>=today.minusDays(14)}.getOrDefault(false)}.toSet())
     }
     @Synchronized fun saveProfile(c:Context,p:WakeProfile,challenge:ChallengeConfig=ChallengeStore.config(c,"p_${p.id}"),
         checkChallenge:ChallengeConfig=ChallengeStore.config(c,"check_p_${p.id}"),rearmOnce:Boolean=false):Boolean {
@@ -305,7 +308,7 @@ object AlarmEngine {
         if(p.alarm.days!=0)return true
         val date=p.onceDate?:return false
         val s=state(c)
-        return !WakeStore.closed(c,p.session(date)) && s.alarms.any{it.session==p.session(date)&&(it.nextAt>0||it.snoozeAt>0||s.active.any{o->o.id==it.id})}
+        return p.session(date) !in s.closedSessions && !WakeStore.closed(c,p.session(date)) && s.alarms.any{it.session==p.session(date)&&(it.nextAt>0||it.snoozeAt>0||s.active.any{o->o.id==it.id})}
     }
     private fun budgetKey(a:AlarmSpec,o:Occurrence)=a.session?:"legacy/${a.id}/"+Instant.ofEpochMilli(o.at).atZone(ZoneId.systemDefault()).toLocalDate()
     @Synchronized fun remainingSkips(c:Context,a:AlarmSpec,o:Occurrence):Int{
@@ -344,7 +347,7 @@ object AlarmEngine {
         val s=state(c);val o=s.active.firstOrNull()?:return false
         if(o.token!=token)return false
         val a=s.alarms.firstOrNull{it.id==o.id}?:return false
-        val session=a.session?:return finish(c,token,AlarmOutcome.AWAKE_CONFIRMED)
+        val session=a.session?:return finish(c,token,AlarmOutcome.AWAKE_CONFIRMED).also{ok->if(ok)RingUiState.confirmed(RingReceipt(token,null,a.checkIndex,if(a.test&&a.checkIndex>0)1 else 0))}
         val p=WakeStore.profiles(c).firstOrNull{it.id==a.profileId}?:return false
         val now=System.currentTimeMillis()
         val removed=s.alarms.filter{it.session==session};val ids=removed.map{it.id}.toSet()
@@ -358,11 +361,12 @@ object AlarmEngine {
         // Do not silence the current alarm if its requested wake-check cannot be scheduled.
         if(check!=null&&!scheduleSlots(c,check))return false
         try{
-            WakeStore.close(c,session)
             commit(c,s.copy(nextId=s.nextId+(if(check!=null)1 else 0),
-                alarms=s.alarms.filterNot{it.id in ids}+listOfNotNull(check),active=s.active.filterNot{it.id in ids}))
+                alarms=s.alarms.filterNot{it.id in ids}+listOfNotNull(check),active=s.active.filterNot{it.id in ids},closedSessions=s.closedSessions+session))
         }catch(e:Exception){check?.let{cancelSlots(c,it)};throw e}
+        runCatching{WakeStore.close(c,session)}
         removed.forEach{cancelSlots(c,it)}
+        RingUiState.confirmed(RingReceipt(token,check?.nextAt,a.checkIndex,p.checks.count))
         storage(c).event(o,AlarmOutcome.AWAKE_CONFIRMED,now,a)
         WakeStore.record(c,p,session,a.checkIndex,"CONFIRMED",now)
         reconcile(c)
@@ -374,9 +378,15 @@ object AlarmEngine {
         if(o.promptAt>0)return o
         val a=s.alarms.firstOrNull{it.id==o.id}?:return null
         if(a.checkIndex==0)return o
-        val next=o.copy(promptAt=System.currentTimeMillis())
+        val next=o.copy(promptAt=System.currentTimeMillis(),promptElapsed=SystemClock.elapsedRealtime(),promptBoot=TimerMath.boot(c))
         commit(c,s.copy(active=listOf(next)+s.active.drop(1)))
         return next
+    }
+    fun promptRemaining(c:Context,o:Occurrence,a:AlarmSpec):Long{
+        if(a.checkIndex==0)return 0
+        if(o.promptAt>0&&o.promptElapsed>0&&o.promptBoot>=0&&o.promptBoot==TimerMath.boot(c))
+            return (o.promptElapsed+a.checkResponseSeconds*1000L-SystemClock.elapsedRealtime()).coerceIn(0L,a.checkResponseSeconds*1000L)
+        return WakePromptPolicy.remainingMs(o.promptAt,a.checkResponseSeconds,System.currentTimeMillis())
     }
     @Synchronized fun checkMissed(c:Context,o:Occurrence){
         val a=state(c).alarms.firstOrNull{it.id==o.id}?:return

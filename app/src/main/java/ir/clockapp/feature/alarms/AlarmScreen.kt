@@ -20,6 +20,8 @@ import ir.clockapp.engine.challenge.*
 import ir.clockapp.engine.smartwake.*
 import ir.clockapp.engine.music.MusicStore
 import ir.clockapp.feature.challenges.ChallengeSettings
+import ir.clockapp.feature.ring.RingAppearanceEditor
+import ir.clockapp.engine.ring.RingAppearanceStore
 import ir.clockapp.feature.music.ChoiceMenu
 import java.time.*
 import java.time.format.DateTimeFormatter
@@ -163,6 +165,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
     var advanced by rememberSaveable{mutableStateOf(false)}
     var sound by rememberSaveable{mutableStateOf(false)}
     var calendar by rememberSaveable{mutableStateOf(false)}
+    var ringAppearance by rememberSaveable{mutableStateOf(false)}
     var checksOn by rememberSaveable(initial.id){mutableStateOf(initial.checks.count>0)}
     var checks by rememberSaveable(initial.id){mutableIntStateOf(initial.checks.count.coerceAtLeast(1))}
     var delay by rememberSaveable(initial.id){mutableIntStateOf(initial.checks.delayMinutes)}
@@ -261,6 +264,13 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
         Scale(local(fa,"Auto stop minutes","توقف خودکار (دقیقه)"),timeout,1,120){timeout=it}
     }
     ChallengeSettings(fa,challenge,{challenge=it})
+    if(AlarmEngine.profiles(c).any{it.id==initial.id}||initial.legacyAlarmId!=null){
+        TextButton(onClick={ringAppearance=!ringAppearance}){Text(local(fa,"Customize alarm screen","شخصی‌سازی صفحه بیدارباش")+(if(ringAppearance)" −"else" +"))}
+        if(ringAppearance){
+            Text(local(fa,"Appearance is saved separately from the alarm.","ظاهر جداگانه از تنظیمات زنگ ذخیره می‌شود."),style=MaterialTheme.typography.bodySmall)
+            RingAppearanceEditor(fa,RingAppearanceStore.alarm(initial.id),initial.groupId?.let(RingAppearanceStore::group))
+        }
+    }else Text(local(fa,"Save this alarm first to customize its individual screen. Default and profile appearance apply automatically.","برای ظاهر اختصاصی ابتدا زنگ را ذخیره کن؛ ظاهر عمومی یا پروفایل خودکار اعمال می‌شود."),style=MaterialTheme.typography.bodySmall)
     if(smart||sound||challenge.enabled)Scale(local(fa,"Shared skip / snooze allowance","سهمیه مشترک قطع و تعویق"),skips,0,10){skips=it}
     Text(local(fa,"Last alarm requires the selected challenge. Emergency exit remains available.","زنگ آخر به چالش انتخاب‌شده نیاز دارد؛ خروج اضطراری همیشه در دسترس است."),style=MaterialTheme.typography.bodySmall)
     Toggle(fa,local(fa,"Wake-up check","بررسی مجدد بیداری"),checksOn){checksOn=it}
@@ -268,7 +278,9 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
         Scale(local(fa,"Check count","تعداد بررسی"),checks,1,5){checks=it}
         Scale(local(fa,"Minutes after confirmation","دقیقه پس از تأیید"),delay,1,60){delay=it}
         Scale(local(fa,"Response seconds","مهلت پاسخ (ثانیه)"),response,15,300){response=it}
-        ChallengeSettings(fa,checkChallenge,{checkChallenge=it},local(fa,"Wake-check challenge","چالش بررسی بیداری"))
+        Text(local(fa,"A silent prompt appears first. No reply triggers audio and the challenge below; if none is selected, the original alarm challenge applies.","ابتدا پیام بی‌صدا می‌آید؛ اگر پاسخ ندهی زنگ و چالش زیر فعال می‌شود. بدون انتخاب چالش، چالش اصلی زنگ اعمال می‌شود."),style=MaterialTheme.typography.bodySmall)
+        ChallengeSettings(fa,checkChallenge,{checkChallenge=it},local(fa,"Challenge after missed check","چالش پس از بررسی بی‌پاسخ"))
+        OutlinedButton(onClick={runCatching{AlarmEngine.test(c,true)}.onSuccess{ok->android.widget.Toast.makeText(c,if(ok)local(fa,"Test in 15 seconds; lock screen if desired.","آزمون ۱۵ ثانیه دیگر؛ در صورت تمایل گوشی را قفل کن.")else local(fa,"Check exact alarm permission","مجوز زنگ دقیق را بررسی کن"),android.widget.Toast.LENGTH_LONG).show()}.onFailure{android.widget.Toast.makeText(c,local(fa,"Test failed","آزمون ناموفق"),android.widget.Toast.LENGTH_LONG).show()}}){Text(local(fa,"Try wake-check prompt","آزمایش پیام بررسی بیداری"))}
     }
     if(days!=0){
         TextButton(onClick={calendar=!calendar}){Text(local(fa,"Calendar exceptions & pause","استثناهای تقویمی و توقف موقت")+(if(calendar)" −"else" +"))}

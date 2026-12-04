@@ -66,6 +66,7 @@ internal class AlarmAudio(private val context: Context) {
         if (g != generation) return
         handler.removeCallbacksAndMessages(null)
         musicAttempt++
+        ir.clockapp.engine.ring.RingUiState.track(occurrenceToken,null)
         runCatching { music?.release() }; music = null; playlist = null
         val unlocked = context.getSystemService(UserManager::class.java).isUserUnlocked
         if (spec?.builtInTone != true && unlocked) {
@@ -113,6 +114,7 @@ internal class AlarmAudio(private val context: Context) {
                         handler.removeCallbacks(watchdog)
                         consecutiveFailures = 0
                         failureWindowStart = 0
+                        ir.clockapp.engine.ring.RingUiState.track(occurrenceToken,entry.track.title)
                         runCatching { MusicStore.recordReady(context, occurrenceToken, list.id, entry.track, clip) }
                     }
                 })

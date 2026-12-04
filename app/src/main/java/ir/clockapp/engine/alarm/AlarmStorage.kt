@@ -29,8 +29,8 @@ internal class AlarmStorage(context: Context) {
                     if (j.isNull("offset")) null else j.getInt("offset"), j.optInt("checkIndex"), j.optInt("checkResponse"),j.optLong("timerDuration"),j.optLong("timerRemaining"),j.optLong("timerEndElapsed"),j.optInt("timerBoot",-1))
             } },
             List(active.length()) { i -> active.getJSONObject(i).let { j ->
-                Occurrence(j.getLong("id"), AlarmKind.valueOf(j.getString("kind")), j.getLong("at"), j.getLong("claimed"),j.optLong("promptAt"))
-            } },obj.optJSONObject("skips")?.let{j->j.keys().asSequence().associateWith{j.getInt(it)}}?:emptyMap())
+                Occurrence(j.getLong("id"), AlarmKind.valueOf(j.getString("kind")), j.getLong("at"), j.getLong("claimed"),j.optLong("promptAt"),j.optLong("promptElapsed"),j.optInt("promptBoot",-1))
+            } },obj.optJSONObject("skips")?.let{j->j.keys().asSequence().associateWith{j.getInt(it)}}?:emptyMap(),obj.optJSONArray("closedSessions")?.let{a->(0 until a.length()).map{a.getString(it)}.toSet()}?:emptySet())
     }
     fun write(state: AlarmState) {
         val alarms = JSONArray()
@@ -42,8 +42,8 @@ internal class AlarmStorage(context: Context) {
             .put("checkIndex", a.checkIndex).put("checkResponse", a.checkResponseSeconds)
             .put("timerDuration",a.timerDurationMs).put("timerRemaining",a.timerRemainingMs).put("timerEndElapsed",a.timerEndElapsed).put("timerBoot",a.timerBoot)) }
         val active = JSONArray()
-        state.active.forEach { o -> active.put(JSONObject().put("id", o.id).put("kind", o.kind.name).put("at", o.at).put("claimed", o.claimedAt).put("promptAt",o.promptAt)) }
-        check(dp.edit().putString("state", JSONObject().put("nextId", state.nextId).put("alarms", alarms).put("active", active).put("skips",JSONObject(state.skips)).toString()).commit()) {
+        state.active.forEach { o -> active.put(JSONObject().put("id", o.id).put("kind", o.kind.name).put("at", o.at).put("claimed", o.claimedAt).put("promptAt",o.promptAt).put("promptElapsed",o.promptElapsed).put("promptBoot",o.promptBoot)) }
+        check(dp.edit().putString("state", JSONObject().put("nextId", state.nextId).put("alarms", alarms).put("active", active).put("skips",JSONObject(state.skips)).put("closedSessions",JSONArray(state.closedSessions.toList())).toString()).commit()) {
             "Alarm schedule could not be saved"
         }
     }

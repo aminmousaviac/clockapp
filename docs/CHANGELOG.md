@@ -1,4 +1,7 @@
 # Changelog
+## 1.1.0-r03 — Ring screen and wake checks
+Independent ring appearance, gallery images in private storage, global/profile/alarm overrides, preview, safe contrast, three clock styles, wake-check countdown with silent acknowledgment, audible escalation and challenge fallback, next-check confirmation receipt, test wake-check, emergency delay and event logging. Build and tests deferred.
+
 ## 1.1.0-r02 — Unified alarms
 Independent regular/smart definitions, one-shot scheduling, multi-schedule groups, direct edit and next-date override, shared persisted skip/snooze budget, backward-compatible storage and backup. CI manual; execution deferred to R08.
 

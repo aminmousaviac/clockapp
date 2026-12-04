@@ -42,6 +42,7 @@ import ir.clockapp.feature.backup.BackupScreen
 import ir.clockapp.feature.music.MusicScreen
 import ir.clockapp.engine.music.MusicPreviewGate
 import ir.clockapp.feature.settings.AppearanceScreen
+import ir.clockapp.feature.ring.RingAppearanceScreen
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -168,16 +169,18 @@ class MainActivity : ComponentActivity() {
                                         ClockRoute.SETTINGS->{
                                             SectionHeading(local(fa,"Preferences","تنظیمات برنامه"))
                                             DestinationCard(local(fa,"Appearance & language","ظاهر و زبان"),local(fa,"Themes and interface language","پوسته‌ها و زبان رابط"),Icons.Default.Settings){go(ClockRoute.APPEARANCE)}
+                                            DestinationCard(local(fa,"Alarm screen","ظاهر صفحه بیدارباش"),local(fa,"Background, clock and button design","تصویر، ساعت و طراحی دکمه‌ها"),Icons.Default.Notifications){go(ClockRoute.RING_APPEARANCE)}
                                             DestinationCard(local(fa,"Alarm health","سلامت زنگ"),local(fa,"Permissions and test alarm","مجوزها و زنگ آزمایشی"),Icons.Default.Notifications){permissions(ClockRoute.SETTINGS)}
                                             DestinationCard(local(fa,"Backup & restore","پشتیبان‌گیری و بازیابی"),local(fa,"Save or import your configuration","ذخیره یا بازیابی تنظیمات"),Icons.Default.Build){go(ClockRoute.BACKUP)}
                                             DestinationCard(local(fa,"About Clock App","درباره Clock App"),local(fa,"Version and credits","نسخه و سازنده"),Icons.Default.Info){go(ClockRoute.ABOUT)}
                                             CreatorCredit()
                                         }
                                         ClockRoute.APPEARANCE->AppearanceScreen(fa,settings.theme,{scope.launch{store.theme(it)}},{scope.launch{store.language(it)}})
+                                        ClockRoute.RING_APPEARANCE->RingAppearanceScreen(fa)
                                         ClockRoute.PERMISSIONS->Permissions(fa,health,requestNotification)
                                         ClockRoute.BACKUP->BackupScreen(fa)
                                         ClockRoute.ABOUT->{
-                                            SectionHeading("Clock App","1.1.0 · R01")
+                                            SectionHeading("Clock App","1.1.0 · R03")
                                             Text(local(fa,"An offline clock and smart alarm.","ساعت و بیدارباش هوشمند آفلاین."))
                                             Text(local(fa,"Typeface: Vazirmatn (SIL Open Font License 1.1).","فونت: وزیرمتن، با مجوز SIL Open Font License 1.1."))
                                             CreatorCredit()
@@ -207,6 +210,11 @@ class MainActivity : ComponentActivity() {
                 local(fa,"Test alarm scheduled in 15 seconds. You can lock your phone.","زنگ آزمایشی برای ۱۵ ثانیه دیگر تنظیم شد؛ می‌توانی گوشی را قفل کنی.")
             else local(fa,"Could not schedule test alarm.","تنظیم زنگ آزمایشی ناموفق بود.")
         },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"Test alarm (15 s)","زنگ آزمایشی (۱۵ ثانیه)"))}
+        OutlinedButton(enabled=health.exact,onClick={
+            message=if(runCatching{AlarmEngine.test(this,true)}.getOrDefault(false))
+                local(fa,"Wake check in 15 seconds; 30 seconds to respond. Lock your phone to test.","بررسی بیداری ۱۵ ثانیه دیگر؛ ۳۰ ثانیه مهلت پاسخ. برای آزمون گوشی را قفل کن.")
+            else local(fa,"Could not schedule wake-check test.","تنظیم آزمون بررسی بیداری ناموفق بود.")
+        },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"Test wake-up check","آزمون بررسی بیداری"))}
         if(message.isNotBlank())Text(message)
     }
 }
@@ -222,6 +230,7 @@ private fun routeTitle(r:ClockRoute,fa:Boolean)=when(r){
     ClockRoute.INSIGHTS->local(fa,"Insights","آمار")
     ClockRoute.SETTINGS->local(fa,"Settings","تنظیمات")
     ClockRoute.APPEARANCE->local(fa,"Appearance","ظاهر")
+    ClockRoute.RING_APPEARANCE->local(fa,"Alarm screen","ظاهر صفحه بیدارباش")
     ClockRoute.PERMISSIONS->local(fa,"Alarm health","سلامت زنگ")
     ClockRoute.BACKUP->local(fa,"Backup","پشتیبان‌گیری")
     ClockRoute.ABOUT->local(fa,"About","درباره برنامه")

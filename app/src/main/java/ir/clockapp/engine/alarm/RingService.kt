@@ -18,6 +18,7 @@ import android.os.VibratorManager
 import android.util.Log
 import ir.clockapp.R
 import ir.clockapp.engine.challenge.*
+import ir.clockapp.engine.ring.*
 
 class RingService : Service() {
     private val handler = Handler(Looper.getMainLooper())
@@ -25,6 +26,7 @@ class RingService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var current: Occurrence? = null
     private var promoted = false
+    private var notificationId=NOTIFICATION
     private var promptUntil = 0L
     private var audible = false
     private val manager by lazy { getSystemService(NotificationManager::class.java) }
@@ -40,6 +42,11 @@ class RingService : Service() {
         channel.enableVibration(false)
         channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         manager.createNotificationChannel(channel)
+        val checkChannel=NotificationChannel(CHECK_CHANNEL,"Wake-up checks · بررسی بیداری",NotificationManager.IMPORTANCE_HIGH)
+        checkChannel.description="Silent confirmation prompt; audio starts only when unanswered"
+        checkChannel.setSound(null,null);checkChannel.enableVibration(false)
+        checkChannel.lockscreenVisibility=Notification.VISIBILITY_PUBLIC
+        manager.createNotificationChannel(checkChannel)
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         try {
@@ -52,11 +59,16 @@ class RingService : Service() {
                     val a=state.alarms.firstOrNull{it.id==o.id}
                     if(state.active.firstOrNull()?.token==o.token && a!=null && ChallengeGate.consume(o.token,EMERGENCY)){
                         ChallengeStore.record(this,ChallengeEvent(o.token,a.profileId,null,"EMERGENCY_STOP",0,System.currentTimeMillis()))
-                        AlarmEngine.finish(this,o.token,AlarmOutcome.DISMISSED)
+                        AlarmEngine.finish(this,o.token,AlarmOutcome.EMERGENCY_STOPPED)
                     }
                 }
                 CONFIRM -> AlarmEngine.parse(intent.data)?.let { o ->
-                    if (authorized(o,CONFIRM) && !AlarmEngine.confirmAwake(this,o.token)) android.widget.Toast.makeText(this,"Unable to confirm or schedule next check",android.widget.Toast.LENGTH_LONG).show()
+                    if (authorized(o,CONFIRM)) {
+                        if(!AlarmEngine.confirmAwake(this,o.token))
+                            android.widget.Toast.makeText(this,"Unable to confirm or schedule next check · تنظیم بررسی بعدی ناموفق",android.widget.Toast.LENGTH_LONG).show()
+                    }else if(AlarmEngine.state(this).active.firstOrNull()?.token==o.token){
+                        android.widget.Toast.makeText(this,"Open the alarm to complete the challenge · چالش را انجام بده",android.widget.Toast.LENGTH_LONG).show()
+                    }
                 }
                 DISMISS, SNOOZE -> intent.data?.let { uri ->
                     AlarmEngine.parse(uri)?.let { o ->
@@ -79,7 +91,8 @@ class RingService : Service() {
                 val state = AlarmEngine.state(this)
                 val head = state.active.firstOrNull()
                 val spec = state.alarms.firstOrNull { it.id == head?.id }
-                startForeground(NOTIFICATION, notification(head, spec, spec != null && spec.checkIndex > 0 && head != null && (head.promptAt==0L || System.currentTimeMillis() < head.promptAt + spec.checkResponseSeconds * 1000L)))
+                notificationId=notificationId(head,false)
+                startForeground(notificationId, notification(head, spec, spec != null && spec.checkIndex > 0 && head != null && AlarmEngine.promptRemaining(this,head,spec)>0))
                 promoted = true
             }
             refresh()
@@ -93,6 +106,8 @@ class RingService : Service() {
         val state=AlarmEngine.state(this)
         if(state.active.firstOrNull()?.token!=o.token)return false
         val a=state.alarms.firstOrNull{it.id==o.id}?:return false
+        val head=state.active.first()
+        if(command==CONFIRM&&a.checkIndex>0&&head.promptAt>0&&AlarmEngine.promptRemaining(this,head,a)>0)return true
         return !ChallengeStore.forAlarm(this,a).enabled || ChallengeGate.consume(o.token,command)
     }
     private fun refresh() {
@@ -112,13 +127,15 @@ class RingService : Service() {
             val started = if(spec.checkIndex>0) AlarmEngine.beginPrompt(this,next.token) ?: next else next
             current = started
             val timeout = spec.timeoutMinutes * 60_000L
-            val wait = if (spec.checkIndex > 0) (started.promptAt + spec.checkResponseSeconds * 1000L - System.currentTimeMillis()).coerceIn(0L,spec.checkResponseSeconds*1000L) else 0L
+            val wait = AlarmEngine.promptRemaining(this,started,spec)
             val elapsed = android.os.SystemClock.elapsedRealtime()
             promptUntil = elapsed + wait
-            expiresAt = promptUntil + timeout
+            val sinceClaim=(System.currentTimeMillis()-started.claimedAt).coerceAtLeast(0L)
+            expiresAt = if(spec.checkIndex>0)promptUntil+timeout else elapsed+(timeout-sinceClaim).coerceAtLeast(1000L)
+            RingUiState.begin(started.token,promptUntil)
             wakeLock = getSystemService(PowerManager::class.java)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "clockapp:ring").apply { acquire(wait+timeout+5000) }
-            manager.notify(NOTIFICATION, notification(started, spec, wait>0))
+            publish(started,spec,wait>0,false)
             ir.clockapp.engine.music.MusicPreviewGate.stop()
             if(wait>0 && spec.vibrate) runCatching {
                 if(vibrator.hasVibrator()) vibrator.vibrate(VibrationEffect.createOneShot(250,VibrationEffect.DEFAULT_AMPLITUDE))
@@ -126,8 +143,9 @@ class RingService : Service() {
         }
         if(!audible && android.os.SystemClock.elapsedRealtime() >= promptUntil) {
             audible=true
+            RingUiState.audible(next.token)
             if(spec.checkIndex>0)AlarmEngine.checkMissed(this,next)
-            manager.notify(NOTIFICATION,notification(next,spec,false))
+            publish(next,spec,false,spec.checkIndex>0)
             audio.start(spec,next.token)
             if(spec.vibrate)runCatching {
                 if(vibrator.hasVibrator())vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0,700,500,700,1200),0))
@@ -145,6 +163,7 @@ class RingService : Service() {
         current = null
         audible = false
         promptUntil = 0L
+        RingUiState.reset()
         audio.stop()
         runCatching { vibrator.cancel() }
         wakeLock?.let { if (it.isHeld) it.release() }
@@ -153,10 +172,18 @@ class RingService : Service() {
     private fun action(o: Occurrence, command: String): PendingIntent = PendingIntent.getService(this, 0,
         Intent(this, RingService::class.java).setAction(command).setData(Uri.parse("clockapp://alarm/" + o.token)),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    private fun notificationId(o:Occurrence?,escalated:Boolean):Int=if(o==null)NOTIFICATION else 3000+(o.token.hashCode().and(0x1fffffff))*2+(if(escalated)1 else 0)
+    private fun publish(o:Occurrence,spec:AlarmSpec,prompting:Boolean,escalated:Boolean){
+        val nextId=notificationId(o,escalated)
+        val old=notificationId
+        startForeground(nextId,notification(o,spec,prompting))
+        notificationId=nextId
+        if(old!=nextId)manager.cancel(old)
+    }
     private fun notification(o: Occurrence?, spec: AlarmSpec? = null, prompting:Boolean=false): Notification {
-        val b = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_clock)
-            .setContentTitle(if (o == null) "Clock App" else if((spec?.timerDurationMs?:0)>0) "Timer complete" else if(spec?.checkIndex?.let{it>0}==true) "Wake-up check" else "Alarm")
-            .setContentText(if (o == null) "Checking alarm" else if(prompting) "Are you still awake? Confirm before the alarm sounds." else "Alarm is ringing")
+        val b = Notification.Builder(this, if(prompting)CHECK_CHANNEL else CHANNEL).setSmallIcon(R.drawable.ic_clock)
+            .setContentTitle(if (o == null) "Clock App" else if((spec?.timerDurationMs?:0)>0) "Timer complete · پایان تایمر" else if(spec?.checkIndex?.let{it>0}==true) "Still awake? · هنوز بیداری؟" else "Alarm · بیدارباش")
+            .setContentText(if (o == null) "Checking alarm" else if(prompting) "Confirm before the alarm sounds · قبل از زنگ تأیید کن" else "Alarm is ringing · زنگ فعال است")
             .setCategory(Notification.CATEGORY_ALARM).setOngoing(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
         if (o != null) {
@@ -165,11 +192,11 @@ class RingService : Service() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             b.setContentIntent(screen).setFullScreenIntent(screen, true)
-            val gated=spec!=null&&ChallengeStore.forAlarm(this,spec).enabled
+            val gated=!prompting&&spec!=null&&ChallengeStore.forAlarm(this,spec).enabled
             if(gated) b.addAction(Notification.Action.Builder(R.drawable.ic_clock,"Open challenge",screen).build())
-            if (!gated && spec!=null && !spec.test && spec.timerDurationMs==0L) b.addAction(Notification.Action.Builder(R.drawable.ic_clock, "I am awake", action(o, CONFIRM)).build())
+            if (!gated && spec!=null && (!spec.test||spec.checkIndex>0) && spec.timerDurationMs==0L) b.addAction(Notification.Action.Builder(R.drawable.ic_clock, "I am awake", action(o, CONFIRM)).build())
             if (spec != null && AlarmEngine.canSkip(this,spec,o,true)) b.addAction(Notification.Action.Builder(R.drawable.ic_clock, "Snooze", action(o, SNOOZE)).build())
-            if(spec!=null&&(spec.test||spec.timerDurationMs>0||AlarmEngine.canSkip(this,spec,o))) b.addAction(Notification.Action.Builder(R.drawable.ic_clock, "Stop this alarm", action(o, DISMISS)).build())
+            if(!prompting&&spec!=null&&((spec.test&&spec.checkIndex==0)||spec.timerDurationMs>0||AlarmEngine.canSkip(this,spec,o))) b.addAction(Notification.Action.Builder(R.drawable.ic_clock, "Stop this alarm", action(o, DISMISS)).build())
         }
         return b.build()
     }
@@ -180,6 +207,7 @@ class RingService : Service() {
     }
     companion object {
         const val CHANNEL = "ringing_alarm_v1"
+        const val CHECK_CHANNEL = "wake_prompt_v1"
         const val NOTIFICATION = 2001
         const val DISMISS = "ir.clockapp.DISMISS_ALARM"
         const val EMERGENCY = "ir.clockapp.EMERGENCY_STOP"

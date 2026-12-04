@@ -1,0 +1,93 @@
+package ir.clockapp.engine.ring
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.net.Uri
+import android.os.Build
+import android.os.UserManager
+import ir.clockapp.core.model.AppTheme
+import ir.clockapp.engine.alarm.AlarmSpec
+import ir.clockapp.engine.smartwake.WakeStore
+import org.json.JSONObject
+import java.io.File
+import java.util.UUID
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+object RingAppearanceStore {
+    const val DEFAULT="default"
+    fun alarm(id:String)="alarm:$id"
+    fun group(id:String)="group:$id"
+    private fun unlocked(c:Context)=c.getSystemService(UserManager::class.java).isUserUnlocked
+    private fun prefs(c:Context)=c.applicationContext.getSharedPreferences("ring_appearance_v1",Context.MODE_PRIVATE)
+    private fun dir(c:Context)=File(c.filesDir,"ring_images").apply{mkdirs()}
+    private fun JSONObject.color(k:String)=if(isNull(k))null else getLong(k)
+    fun encode(o:RingAppearance)=JSONObject().put("theme",o.theme.name).put("bg",o.background?:JSONObject.NULL)
+        .put("fg",o.foreground?:JSONObject.NULL).put("button",o.button?:JSONObject.NULL).put("image",o.image?:JSONObject.NULL)
+        .put("dim",o.dim).put("zoom",o.zoom).put("x",o.panX).put("y",o.panY).put("style",o.style.name)
+        .put("position",o.position.name).put("font",o.font.name).put("size",o.size).put("rounded",o.rounded)
+        .put("date",o.date).put("track",o.track).put("remaining",o.remaining)
+    fun decode(j:JSONObject)=RingAppearance(AppTheme.valueOf(j.optString("theme","MIDNIGHT")),
+        j.color("bg"),j.color("fg"),j.color("button"),j.optString("image").takeUnless{it.isBlank()||it=="null"},
+        j.optInt("dim",45),j.optInt("zoom",100),j.optInt("x",0),j.optInt("y",0),
+        RingClockStyle.valueOf(j.optString("style","DIGITAL")),RingClockPosition.valueOf(j.optString("position","TOP")),
+        RingClockFont.valueOf(j.optString("font","APP")),j.optInt("size",72),j.optBoolean("rounded",true),
+        j.optBoolean("date",true),j.optBoolean("track",true),j.optBoolean("remaining",true))
+    fun explicit(c:Context,key:String):RingAppearance? {
+        if(!unlocked(c))return null
+        return runCatching{prefs(c).getString(key,null)?.let{decode(JSONObject(it))}}.getOrNull()
+    }
+    fun resolve(c:Context,key:String,groupKey:String?=null):RingAppearance =
+        explicit(c,key)?:groupKey?.let{explicit(c,it)}?:explicit(c,DEFAULT)?:RingAppearance()
+    fun forAlarm(c:Context,a:AlarmSpec):RingAppearance{
+        if(!unlocked(c))return RingAppearance()
+        if(a.test||a.timerDurationMs>0)return resolve(c,DEFAULT)
+        val p=WakeStore.profiles(c).firstOrNull{it.id==a.profileId}
+        return resolve(c,alarm(p?.id?:"legacy-"+a.id),p?.groupId?.let(::group))
+    }
+    @Synchronized fun save(c:Context,key:String,o:RingAppearance){
+        check(unlocked(c));check(prefs(c).edit().putString(key,encode(o).toString()).commit())
+    }
+    @Synchronized fun clear(c:Context,key:String){
+        if(unlocked(c))check(prefs(c).edit().remove(key).commit())
+    }
+    fun load(c:Context,name:String?):Bitmap? {
+        if(!unlocked(c)||name==null||!name.matches(Regex("[a-f0-9-]{36}\\.jpg")))return null
+        return runCatching{BitmapFactory.decodeFile(File(dir(c),name).absolutePath)}.getOrNull()
+    }
+    /** Copy a bounded decoded image into private storage, never rely on a remote/gallery URI at alarm time. */
+    fun importImage(c:Context,uri:Uri):String {
+        check(unlocked(c));val cr=c.contentResolver
+        val bitmap=if(Build.VERSION.SDK_INT>=28){
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(cr,uri)){decoder,info,_->
+                val w=info.size.width;val h=info.size.height
+                require(w>0&&h>0)
+                val ratio=minOf(1.0,1600.0/max(w,h))
+                decoder.setTargetSize((w*ratio).roundToInt().coerceAtLeast(1),(h*ratio).roundToInt().coerceAtLeast(1))
+                decoder.allocator=ImageDecoder.ALLOCATOR_SOFTWARE
+            }
+        }else{
+            val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+            requireNotNull(cr.openInputStream(uri)).use{BitmapFactory.decodeStream(it,null,bounds)}
+            require(bounds.outWidth>0&&bounds.outHeight>0)
+            var sample=1
+            while(max(bounds.outWidth,bounds.outHeight)/sample>1600)sample*=2
+            requireNotNull(requireNotNull(cr.openInputStream(uri)).use{BitmapFactory.decodeStream(it,null,BitmapFactory.Options().apply{inSampleSize=sample})})
+        }
+        val name=UUID.randomUUID().toString()+".jpg"
+        val file=File(dir(c),name)
+        try{
+            file.outputStream().use{check(bitmap.compress(Bitmap.CompressFormat.JPEG,88,it))}
+            require(file.length() in 1..5_000_000L)
+            return name
+        }catch(e:Exception){file.delete();throw e}finally{bitmap.recycle()}
+    }
+    /** Remove unused imported photos only on explicit editor cleanup, leaving shared references intact. */
+    @Synchronized fun discardUnused(c:Context,name:String?){
+        if(!unlocked(c)||name==null||!name.matches(Regex("[a-f0-9-]{36}\\.jpg")))return
+        if(prefs(c).all.values.any{v->runCatching{decode(JSONObject(v as String)).image==name}.getOrDefault(false)})return
+        File(dir(c),name).delete()
+    }
+}

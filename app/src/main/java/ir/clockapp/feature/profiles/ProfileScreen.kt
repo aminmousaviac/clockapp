@@ -15,6 +15,8 @@ import ir.clockapp.engine.alarm.*
 import ir.clockapp.engine.smartwake.*
 import ir.clockapp.engine.challenge.*
 import ir.clockapp.feature.alarms.*
+import ir.clockapp.feature.ring.RingAppearanceEditor
+import ir.clockapp.engine.ring.RingAppearanceStore
 import ir.clockapp.feature.music.ChoiceMenu
 
 @Composable fun ProfileScreen(fa:Boolean,onBack:()->Unit){
@@ -34,6 +36,7 @@ import ir.clockapp.feature.music.ChoiceMenu
     var deleteGroup by remember{mutableStateOf(false)}
     var rename by rememberSaveable{mutableStateOf(false)}
     var share by remember{mutableStateOf(false)}
+    var appearance by rememberSaveable{mutableStateOf(false)}
     val members=groups[groupId].orEmpty()
     val first=members.firstOrNull()
     val source=members.firstOrNull{it.id==copyId}?:first
@@ -47,7 +50,13 @@ import ir.clockapp.feature.music.ChoiceMenu
         feedback=if(r.isFailure)local(fa,"Unable to save","ذخیره ناموفق")else if(r.getOrThrow())local(fa,"Saved","ذخیره شد")else local(fa,"Saved; scheduling needs attention","ذخیره شد؛ مجوز زمان‌بندی را بررسی کن")
         return r.isSuccess
     }
-    BackHandler(groupId!=null||draft!=null){if(draft!=null)closeEditor()else groupId=null}
+    BackHandler(groupId!=null||draft!=null){if(draft!=null)closeEditor()else if(appearance)appearance=false else groupId=null}
+    if(appearance&&groupId!=null&&first!=null){
+        TextButton(onClick={appearance=false}){Text(local(fa,"Back","بازگشت"))}
+        SectionHeading(local(fa,"Profile alarm screen","ظاهر بیدارباش پروفایل"),first.groupName)
+        RingAppearanceEditor(fa,RingAppearanceStore.group(groupId!!))
+        return
+    }
     if(draft!=null){
         val configId=if(newId!=null)source?.id?:draft.id else draft.id
         key(draft.id){DefinitionEditor(fa,draft,ChallengeStore.config(c,"p_$configId"),ChallengeStore.config(c,"check_p_$configId"),
@@ -77,6 +86,7 @@ import ir.clockapp.feature.music.ChoiceMenu
             TextButton(onClick={deleteGroup=true}){Text(local(fa,"Delete profile","حذف پروفایل"))}}
         Button(onClick={newId=freshId();copyId=null},modifier=Modifier.fillMaxWidth()){Text(local(fa,"+ Add schedule","+ افزودن ساعت"))}
         if(members.isNotEmpty()){
+            OutlinedButton(onClick={appearance=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Customize profile alarm screen","شخصی‌سازی صفحه بیدارباش پروفایل"))}
             Row{TextButton(onClick={members.forEach{save(it.copy(alarm=it.alarm.copy(enabled=true)),rearmOnce=true)}}){Text(local(fa,"Enable all","فعال‌سازی همه"))}
                 TextButton(onClick={members.forEach{save(it.copy(alarm=it.alarm.copy(enabled=false)))}}){Text(local(fa,"Disable all","غیرفعال‌سازی همه"))}}
             if(members.size>1)OutlinedButton(onClick={share=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Apply common settings from a schedule","اعمال تنظیمات مشترک از یک زنگ"))}

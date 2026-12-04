@@ -1,0 +1,123 @@
+package ir.clockapp.feature.ring
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ir.clockapp.engine.ring.*
+import ir.clockapp.core.designsystem.ClockTheme
+import ir.clockapp.core.designsystem.local
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.*
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+@Composable fun RingTheme(o:RingAppearance,content:@Composable ()->Unit){
+    ClockTheme(o.theme){
+        val bg=Color(o.bg);val panel=Color(o.palette.surface)
+        val accent=Color(o.accent)
+        val base=MaterialTheme.colorScheme
+        val scheme=base.copy(primary=accent,onPrimary=Color(o.inkOn(o.accent,0xFF102030)),
+            background=bg,onBackground=Color(o.inkOn(o.bg)),surface=panel,onSurface=Color(o.inkOn(o.palette.surface)),
+            surfaceVariant=panel,onSurfaceVariant=Color(o.inkOn(o.palette.surface)),secondaryContainer=panel,
+            onSecondaryContainer=Color(o.inkOn(o.palette.surface)),outline=Color(o.inkOn(o.bg)),
+            primaryContainer=panel,onPrimaryContainer=Color(o.inkOn(o.palette.surface)))
+        MaterialTheme(colorScheme=scheme,typography=MaterialTheme.typography,shapes=MaterialTheme.shapes,content=content)
+    }
+}
+@Composable fun RingBackdrop(o:RingAppearance,modifier:Modifier=Modifier,content:@Composable BoxScope.()->Unit){
+    val c=LocalContext.current
+    val photo by produceState<Bitmap?>(null,o.image){
+        value=null
+        value=withContext(Dispatchers.IO){RingAppearanceStore.load(c,o.image)}
+    }
+    BoxWithConstraints(modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(Color(o.bg))){
+        val img=photo
+        if(img!=null){
+            val zoom=o.zoom/100f
+            val density=LocalDensity.current
+            val dx=with(density){maxWidth.toPx()}*(zoom-1)/2*(o.panX/100f)
+            val dy=with(density){maxHeight.toPx()}*(zoom-1)/2*(o.panY/100f)
+            Image(img.asImageBitmap(),contentDescription=null,modifier=Modifier.matchParentSize().graphicsLayer{
+                scaleX=zoom;scaleY=zoom;translationX=dx;translationY=dy
+            },contentScale=ContentScale.Crop)
+            Box(Modifier.matchParentSize().background(Color.Black.copy(alpha=o.dim/100f)))
+        }
+        content()
+    }
+}
+@Composable fun RingClock(o:RingAppearance,time:String,date:String?,title:String,subtitle:String?=null,modifier:Modifier=Modifier){
+    val color=Color(o.inkOn(o.bg))
+    val font=when(o.font){RingClockFont.APP->MaterialTheme.typography.displayLarge.fontFamily;RingClockFont.SYSTEM->FontFamily.SansSerif;RingClockFont.MONO->FontFamily.Monospace}
+    val clockStyle=MaterialTheme.typography.displayLarge.copy(fontFamily=font,fontSize=o.size.sp,
+        fontWeight=if(o.style==RingClockStyle.MINIMAL)FontWeight.Normal else FontWeight.Bold,fontFeatureSettings="tnum")
+    // Solid backing on photo keeps arbitrary gallery colors from reducing readability.
+    Column(modifier.fillMaxWidth().background(Color(o.bg).copy(alpha=if(o.image==null)0f else 1f),MaterialTheme.shapes.large).padding(10.dp),
+        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
+        if(o.date&&date!=null)Text(date,color=color,style=MaterialTheme.typography.bodyMedium,textAlign=TextAlign.Center)
+        Text(title,color=color,style=MaterialTheme.typography.titleMedium,textAlign=TextAlign.Center)
+        if(o.style==RingClockStyle.FLIP){
+            Row(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
+                time.split(':').forEach{part->
+                    Box(Modifier.weight(1f).background(Color(o.palette.surface),MaterialTheme.shapes.medium).padding(vertical=5.dp),contentAlignment=Alignment.Center){
+                        Text(part,color=Color(o.inkOn(o.palette.surface)),style=clockStyle.copy(fontSize=(o.size*.72).sp),maxLines=1)
+                        HorizontalDivider(Modifier.fillMaxWidth().align(Alignment.Center),color=Color(o.bg))
+                    }
+                }
+            }
+        }else Text(time,color=color,style=clockStyle,textAlign=TextAlign.Center,maxLines=1,softWrap=false)
+        subtitle?.let{Text(it,color=color,style=MaterialTheme.typography.bodyMedium,textAlign=TextAlign.Center)}
+    }
+}
+@Composable fun RingPrimary(o:RingAppearance,label:String,action:()->Unit,enabled:Boolean=true){
+    Button(onClick=action,enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=60.dp),
+        shape=RoundedCornerShape(if(o.rounded)28.dp else 8.dp),
+        colors=ButtonDefaults.buttonColors(containerColor=Color(o.accent),contentColor=Color(o.inkOn(o.accent,0xFF102030)))){
+        Text(label,style=MaterialTheme.typography.titleMedium,textAlign=TextAlign.Center)
+    }
+}
+@Composable fun RingSample(fa:Boolean,o:RingAppearance){
+    RingTheme(o){
+        RingBackdrop(o,Modifier.height(390.dp)){
+            Column(Modifier.fillMaxSize().padding(12.dp)){
+                Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=when(o.position){
+                    RingClockPosition.TOP->Alignment.TopCenter;RingClockPosition.CENTER->Alignment.Center;RingClockPosition.BOTTOM->Alignment.BottomCenter
+                }){
+                    RingClock(o,"07:10",local(fa,"Friday, 4 December","جمعه، ۱۳ آذر"),local(fa,"Good morning","صبح بخیر"),if(o.remaining)local(fa,"Alarm 4 of 7","زنگ ۴ از ۷")else null)
+                }
+                Surface(shape=MaterialTheme.shapes.large,color=Color(o.bg)){
+                    Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                        if(o.track)Text(local(fa,"Morning music","موسیقی صبحگاهی"),color=Color(o.inkOn(o.bg)),style=MaterialTheme.typography.bodySmall)
+                        RingPrimary(o,local(fa,"I am awake","بیدار شدم"),{})
+                        Text(local(fa,"Snooze · 5 min","تعویق · ۵ دقیقه"),modifier=Modifier.fillMaxWidth(),color=Color(o.inkOn(o.bg)),textAlign=TextAlign.Center)
+                    }
+                }
+            }
+        }
+    }
+}
+fun ringDate(fa:Boolean,now:Long):String {
+    val date=Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
+    return if(fa)runCatching{ir.clockapp.engine.calendar.ClockFormat.date(date,ir.clockapp.engine.calendar.CalendarMode.PERSIAN,
+        ir.clockapp.engine.calendar.DateStyle.FULL,ir.clockapp.engine.calendar.ClockDigits.PERSIAN,true)}.getOrElse{date.toString()}
+    else date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM",Locale.ENGLISH))
+}
+fun ringTime(at:Long):String=Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm",Locale.ROOT))

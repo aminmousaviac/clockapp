@@ -1,6 +1,6 @@
 # Clock App
 
-Native, offline Android alarm and clock. Current development milestone: R02 / 1.1.0-r02 (redesign branch; automated execution deferred to R08). Stable 1.0.0 remains on main.
+Native, offline Android alarm and clock. Current development milestone: R03 / 1.1.0-r03 (redesign branch; automated execution deferred to R08). Stable 1.0.0 remains on main.
 
 - [Product specification](docs/PRODUCT_SPEC.md)
 - [Architecture](docs/ARCHITECTURE.md)
