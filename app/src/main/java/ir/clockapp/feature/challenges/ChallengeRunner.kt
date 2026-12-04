@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.contentDescription
@@ -41,7 +42,7 @@ fun kindName(k:ChallengeKind,fa:Boolean)=when(k){
 }
 
 @Composable
-fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStage:(ChallengeKind,String,Long)->Unit={ _, _, _ -> }){
+fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStage:(ChallengeKind,String,Long)->Unit={ _, _, _ -> },practice:Boolean=false){
     val seed=rememberSaveable(config){Random.nextInt()}
     val sequence=remember(config,seed){config.sequence(Random(seed))}
     var index by rememberSaveable(config){mutableIntStateOf(0)}
@@ -74,18 +75,20 @@ fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStag
     if(fallback)Text(ct(fa,"Math alternative","جایگزین ریاضی"),color=MaterialTheme.colorScheme.primary)
     key(index,fallback){
         when(kind){
-            ChallengeKind.MATH->MathStage(fa,config.difficultyFor(kind),::success)
-            ChallengeKind.MEMORY->MemoryStage(fa,config.difficultyFor(kind),::success)
-            ChallengeKind.PUZZLE->PuzzleStage(fa,config.difficultyFor(kind),::success)
-            ChallengeKind.TYPING->TypingStage(fa,config.difficultyFor(kind),::success)
+            ChallengeKind.MATH->MathStage(fa,config.difficultyFor(kind),practice,::success)
+            ChallengeKind.MEMORY->MemoryStage(fa,config.difficultyFor(kind),config.memoryGrid,config.memorySeconds,practice,::success)
+            ChallengeKind.PUZZLE->PuzzleStage(fa,config.difficultyFor(kind),practice,::success)
+            ChallengeKind.TYPING->TypingStage(fa,config.difficultyFor(kind),practice,::success)
             ChallengeKind.STEPS->StepsStage(fa,config.steps,::success,::alternative)
             ChallengeKind.QR->QrStage(fa,config,::success,::alternative)
         }
     }
 }
-@Composable private fun MathStage(fa:Boolean,level:Int,done:()->Unit){
-    val seed=rememberSaveable{Random.nextInt()}
-    val q=remember(seed,level){Challenges.math(level,Random(seed))}
+private val MathQuestionSaver=listSaver<MathQuestion,Any>(
+    save={listOf(it.prompt,it.answer)},restore={MathQuestion(it[0] as String,it[1] as Int)})
+@Composable private fun MathStage(fa:Boolean,level:Int,practice:Boolean,done:()->Unit){
+    val c=LocalContext.current
+    val q=rememberSaveable(level,practice,saver=MathQuestionSaver){ChallengePromptHistory.math(c,practice,level)}
     var answer by rememberSaveable{mutableStateOf("")};var wrong by rememberSaveable{mutableStateOf(false)}
     ElevatedCard(Modifier.fillMaxWidth()){CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr){Text(q.prompt,Modifier.fillMaxWidth().padding(20.dp),style=MaterialTheme.typography.headlineLarge,textAlign=TextAlign.Center)}}
     OutlinedTextField(answer,{answer=it;wrong=false},label={Text(ct(fa,"Answer","پاسخ"))},singleLine=true,
@@ -94,20 +97,21 @@ fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStag
     Button(onClick={if(Challenges.number(answer)==q.answer)done()else wrong=true},enabled=answer.isNotBlank(),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Check","بررسی"))}
     if(wrong)Text(ct(fa,"Try again","دوباره تلاش کن"),color=MaterialTheme.colorScheme.error)
 }
-@Composable private fun MemoryStage(fa:Boolean,level:Int,done:()->Unit){
+@Composable private fun MemoryStage(fa:Boolean,level:Int,grid:Int,seconds:Int,practice:Boolean,done:()->Unit){
+    val c=LocalContext.current
     var attempt by rememberSaveable{mutableIntStateOf(0)}
-    val seed=rememberSaveable{Random.nextInt()}
-    val pattern=remember(attempt,seed){Challenges.memory(level,Random(seed xor attempt)).toSet()}
+    val savedPattern=rememberSaveable(attempt,level,grid,practice){ChallengePromptHistory.memory(c,practice,level,grid)}
+    val pattern=remember(savedPattern){savedPattern.toSet()}
     var showing by remember(attempt){mutableStateOf(true)}
     var chosen by rememberSaveable(attempt){mutableStateOf(intArrayOf())}
     val selected=chosen.toSet()
     var wrong by remember{mutableStateOf(false)}
-    LaunchedEffect(attempt){delay((5-level)*1000L+1000);showing=false}
+    LaunchedEffect(attempt,level,seconds){delay(Challenges.memoryDisplaySeconds(level,seconds)*1000L);showing=false}
     Text(if(showing)ct(fa,"Memorize the highlighted cells","خانه‌های روشن را به خاطر بسپار")else ct(fa,"Reproduce the pattern","الگو را بازسازی کن"))
-    repeat(3){row->Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-        repeat(3){col->val i=row*3+col;val lit=if(showing)i in pattern else i in selected
+    repeat(grid){row->Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+        repeat(grid){col->val i=row*grid+col;val lit=if(showing)i in pattern else i in selected
             FilledTonalButton(onClick={chosen=(if(i in selected)selected-i else selected+i).toIntArray()},enabled=!showing,
-                modifier=Modifier.weight(1f).heightIn(min=64.dp).semantics{contentDescription=ct(fa,"Cell ${i+1}","خانه ${i+1}")+if(lit)ct(fa,", highlighted", "، روشن")else "";this.selected=lit},colors=ButtonDefaults.filledTonalButtonColors(
+                contentPadding=PaddingValues(0.dp),modifier=Modifier.weight(1f).heightIn(min=if(grid>=4)48.dp else 64.dp).semantics{contentDescription=ct(fa,"Cell ${i+1}","خانه ${i+1}")+if(lit)ct(fa,", highlighted", "، روشن")else "";this.selected=lit},colors=ButtonDefaults.filledTonalButtonColors(
                     containerColor=if(lit)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                     disabledContainerColor=if(lit)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)){Text(if(lit)"●"else "·",color=if(lit)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)}
         }
@@ -115,9 +119,9 @@ fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStag
     Button(enabled=!showing,onClick={if(selected==pattern)done()else{wrong=true;attempt++}},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Check pattern","بررسی الگو"))}
     if(wrong)Text(ct(fa,"Incorrect, new pattern","اشتباه؛ الگوی جدید"))
 }
-@Composable private fun PuzzleStage(fa:Boolean,level:Int,done:()->Unit){
-    val seed=rememberSaveable{Random.nextInt()}
-    var savedBoard by rememberSaveable{mutableStateOf(Challenges.puzzle(level,Random(seed)).toIntArray())}
+@Composable private fun PuzzleStage(fa:Boolean,level:Int,practice:Boolean,done:()->Unit){
+    val c=LocalContext.current
+    var savedBoard by rememberSaveable{mutableStateOf(ChallengePromptHistory.puzzle(c,practice,level))}
     val board=savedBoard.toList()
     var moves by rememberSaveable{mutableIntStateOf(0)}
     Text(ct(fa,"Arrange 1–8 with the blank at the end.","اعداد ۱ تا ۸ را مرتب کن؛ خانه خالی در انتها."))
@@ -131,8 +135,9 @@ fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStag
     }}
     }
 }
-@Composable private fun TypingStage(fa:Boolean,level:Int,done:()->Unit){
-    val phrase=rememberSaveable{Challenges.phrase(fa,level)}
+@Composable private fun TypingStage(fa:Boolean,level:Int,practice:Boolean,done:()->Unit){
+    val c=LocalContext.current
+    val phrase=rememberSaveable(fa,level,practice){ChallengePromptHistory.phrase(c,practice,fa,level)}
     var typed by rememberSaveable{mutableStateOf("")};var wrong by rememberSaveable{mutableStateOf(false)}
     Text(phrase,style=MaterialTheme.typography.titleMedium)
     OutlinedTextField(typed,{typed=it;wrong=false},label={Text(ct(fa,"Type the phrase","عبارت را تایپ کن"))},isError=wrong,modifier=Modifier.fillMaxWidth())
