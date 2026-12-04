@@ -99,7 +99,7 @@ object BackupManager{
                 val destination=when{
                     key==RingAppearanceStore.DEFAULT->key
                     key.startsWith("alarm:")->alarmMap[key.removePrefix("alarm:")]?.let(RingAppearanceStore::alarm)
-                    key.startsWith("group:")->groupMap[key.removePrefix("group:")]?.let(RingAppearanceStore::group)
+                    key.startsWith("group:")->groupMap[key.removePrefix("group:")]?.takeIf{g->WakeStore.profiles(c).any{it.groupId==g}}?.let(RingAppearanceStore::group)
                     else->null
                 }
                 if(destination!=null){

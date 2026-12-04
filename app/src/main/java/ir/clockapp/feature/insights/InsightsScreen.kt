@@ -37,6 +37,7 @@ import java.util.Locale
     val revision by AlarmEngine.revision.collectAsState()
     val historyRevision by InsightUpdates.revision.collectAsState()
     var section by rememberSaveable{mutableIntStateOf(0)}
+    var loading by remember{mutableStateOf(true)}
     var report by remember{mutableStateOf<InsightReport?>(null)}
     var names by remember{mutableStateOf<Map<String,String>>(emptyMap())}
     var error by remember{mutableStateOf("")}
@@ -48,7 +49,7 @@ import java.util.Locale
         }
     }
     LaunchedEffect(period,profile,refresh,revision,historyRevision){
-        report=null;csv=""
+        report=null;csv="";loading=true;error=""
         try{
             val result=withContext(Dispatchers.IO){
                 val a=AlarmEngine.events(c);val w=WakeStore.events(c)
@@ -58,7 +59,7 @@ import java.util.Locale
                 Triple(r,n,InsightExport.csv(a,w,since,profile))
             }
             report=result.first;names=result.second;csv=result.third
-        }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){error=cl(fa,"Unable to read history","خواندن تاریخچه ناموفق بود")}
+        }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){error=cl(fa,"Unable to read history","خواندن تاریخچه ناموفق بود")}finally{loading=false}
     }
     Text(cl(fa,"Wake-up insights","آمار بیدارباش"),style=MaterialTheme.typography.headlineMedium)
     Text(cl(fa,"Based on recorded actions, not sleep measurements. Confirmation means you pressed the awake action (with any configured challenge).","بر اساس رویدادهای ثبت‌شده، نه اندازه‌گیری خواب. تأیید یعنی اقدام «بیدارم» با چالش تنظیم‌شده انجام شده است."))
@@ -68,10 +69,16 @@ import java.util.Locale
     ChoiceMenu(profile,listOf<String?>(null)+names.keys.toList(),{it?.let{names[it]?:it}?:cl(fa,"All profiles and alarms","همه پروفایل‌ها و زنگ‌ها")}){profile=it}
     Row{TextButton(onClick={refresh++}){Text(cl(fa,"Refresh","تازه‌سازی"))};TextButton(enabled=report!=null,onClick={export.launch("ClockApp-history.csv")}){Text(cl(fa,"Export CSV","خروجی CSV"))}}
     if(error.isNotBlank())Text(error)
-    val r=report?:run{LinearProgressIndicator(Modifier.fillMaxWidth());return}
+    val r=report?:run{if(loading)LinearProgressIndicator(Modifier.fillMaxWidth());return}
     if(r.fired==0&&r.confirmedSessions==0&&r.missed==0)Text(cl(fa,"No recorded wake-up data yet.","هنوز داده بیدارباش ثبت نشده است."))
-    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-        listOf(cl(fa,"Overview","خلاصه"),cl(fa,"History","روند"),cl(fa,"Music","موسیقی"),cl(fa,"Tasks","چالش‌ها")).forEachIndexed{i,label->FilterChip(section==i,{section=i},label={Text(label)})}
+    val sections=listOf(cl(fa,"Overview","خلاصه"),cl(fa,"History","روند"),cl(fa,"Music","موسیقی"),cl(fa,"Tasks","چالش‌ها"))
+    BoxWithConstraints(Modifier.fillMaxWidth()){
+        val columns=if(maxWidth<360.dp)2 else 4
+        Column(verticalArrangement=Arrangement.spacedBy(2.dp)){
+            sections.withIndex().chunked(columns).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                row.forEach{(i,label)->FilterChip(section==i,{section=i},label={Text(label)},modifier=Modifier.weight(1f).heightIn(min=48.dp))}
+            }}
+        }
     }
     if(section==0){
         ElevatedCard(Modifier.fillMaxWidth()){

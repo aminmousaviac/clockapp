@@ -100,6 +100,8 @@ object BackupCodec{
             read(a,500){i->a.getJSONObject(i).let{SavedAlarm(alarm(it.getJSONObject("alarm")),text(it,"label"),nullable(it,"playlist"),cfg(it.getJSONObject("challenge")),if(it.isNull("sourceId"))null else it.getLong("sourceId"))}},
             read(p,100){profile(p.getJSONObject(it))},read(m,200){playlist(m.getJSONObject(it))},
             read(q,100){i->q.getJSONObject(i).let{v->QrTarget(text(v,"id"),text(v,"name"),text(v,"token").also{t->require(t.startsWith("clockapp:qr:v1:"));java.util.UUID.fromString(t.substringAfterLast(':'))},false)}})
+        val legacyIds=data.alarms.mapNotNull{it.sourceId}
+        require(legacyIds.all{it>0}&&legacyIds.distinct().size==legacyIds.size)
         require(data.profiles.map{it.profile.id}.distinct().size==data.profiles.size)
         require(data.playlists.map{it.id}.distinct().size==data.playlists.size)
         require(data.qr.map{it.id}.distinct().size==data.qr.size)

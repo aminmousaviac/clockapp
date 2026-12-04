@@ -15,7 +15,7 @@ class SettingsStore(context: Context) {
     private val language = stringPreferencesKey("language")
     private val theme = stringPreferencesKey("theme")
     private val custom = stringPreferencesKey("custom_palette")
-    val customPalette=store.data.catch{if(it is IOException)emit(emptyPreferences())else throw it}.map{it[custom]?.let(CustomPalette::decode)}
+    val customPalette=store.data.catch{if(it is IOException)emit(emptyPreferences())else throw it}.map{it[custom]?.let{raw->CustomPalette.decode(raw)}}
     suspend fun custom(value:CustomPalette?){store.edit{if(value==null)it.remove(custom)else it[custom]=value.encode()}}
     private val setup = booleanPreferencesKey("setup_seen")
     val values = store.data.catch {
