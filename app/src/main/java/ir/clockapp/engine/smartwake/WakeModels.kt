@@ -90,3 +90,6 @@ object WakePlanner {
         return offsets.map{PlannedWake(center+it*60_000L,it)}
     }
 }
+
+/** Confirmation is user-reported, not a medical measure of wakefulness. */
+data class WakeEvent(val profileId:String,val title:String,val session:String,val checkIndex:Int,val outcome:String,val at:Long,val targetAt:Long)

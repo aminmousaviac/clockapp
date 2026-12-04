@@ -27,6 +27,7 @@ import ir.clockapp.core.model.*
 import ir.clockapp.core.permissions.*
 import ir.clockapp.engine.alarm.AlarmEngine
 import ir.clockapp.feature.alarms.AlarmScreen
+import ir.clockapp.feature.profiles.ProfileScreen
 import ir.clockapp.feature.music.MusicScreen
 import ir.clockapp.engine.music.MusicPreviewGate
 import android.media.AudioManager
@@ -157,7 +158,9 @@ class MainActivity : ComponentActivity() {
                                     Text(tr(fa, "Continue to app", "ورود به برنامه"))
                                 }
                             } else if (page == 0) {
-                                AlarmScreen(fa, health.exact, health.notifications, health.fullscreen) { page = 5 }
+                                AlarmScreen(fa, health.exact, health.notifications, health.fullscreen, onProfiles = { page = 6 }, onPermissions = { page = 5 })
+                            } else if (page == 6) {
+                                ProfileScreen(fa) { page = 0 }
                             } else if (page == 2) {
                                 MusicScreen(fa)
                             } else {
@@ -165,7 +168,7 @@ class MainActivity : ComponentActivity() {
                                 Text(tr(fa, tab.first, tab.second), style = MaterialTheme.typography.headlineMedium)
                                 ElevatedCard(Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text(tr(fa, "Planned · 0.3.0", "در برنامه توسعه · ۰.۳.۰"), style = MaterialTheme.typography.titleMedium)
+                                        Text(tr(fa, "Planned · 0.4.0", "در برنامه توسعه · ۰.۴.۰"), style = MaterialTheme.typography.titleMedium)
                                         Text(when(page) {
                                             1 -> tr(fa, "Flip clock and widgets are planned for Part 06.", "ساعت ورقه‌ای و ویجت‌ها در پارت ششم اضافه می‌شوند.")
                                             3 -> tr(fa, "Challenges and QR tools arrive in Part 05; timer and stopwatch in Part 06.", "چالش‌ها و QR در پارت پنجم و تایمر و کرنومتر در پارت ششم اضافه می‌شوند.")

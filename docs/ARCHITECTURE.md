@@ -5,3 +5,5 @@ P02 adds direct-boot-aware alarm receiver, playback foreground service and lock-
 Signing: debug APKs for CI only, not a durable upgrade path. P08 requires a stable release key supplied securely (never committed); publish signed APK only after validation.
 
 P03: credential-protected MusicStore persists playlists, per-track clip rules, alarm bindings and playlist-wide shuffle state. MediaStore scans on IO; waveform uses real MediaCodec PCM decoding. Media3 clipped playback joins P02's single-owner alarm audio; missing media, permission and pre-unlock states fall back to P02 tones. No audio files are copied or uploaded.
+
+P04: deterministic daily smart wake sessions, profile-owned one-shot children in the existing alarm journal, session-specific confirmation and silent timed wake-check prompt with sound escalation. Profiles store minimal scheduling data in device-protected storage and private labels, playlists and logs in credential storage. Next two eligible dates are materialized and reconciled as alarms fire; clock changes and boot use the existing restore receiver. Challenge gate to extend confirmation in P05.

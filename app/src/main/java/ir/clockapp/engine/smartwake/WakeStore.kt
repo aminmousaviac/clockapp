@@ -18,15 +18,15 @@ object WakeStore {
         return List(a.length()){i->
             val p=a.getJSONObject(i);val id=p.getString("id")
             val w=p.getJSONObject("window");val k=p.getJSONObject("checks");val e=p.getJSONArray("exceptions")
-            val private=if(unlocked)JSONObject(cp(c).getString("p_$id","{}"))else JSONObject()
-            WakeProfile(id,private.optString("title","Wake-up"),private.optString("icon","work"),private.optInt("color",0xFF7861C7.toInt()),
+            val meta=if(unlocked)JSONObject(cp(c).getString("p_$id","{}"))else JSONObject()
+            WakeProfile(id,meta.optString("title","Wake-up"),meta.optString("icon","work"),meta.optInt("color",0xFF7861C7.toInt()),
                 AlarmSpec(hour=p.getInt("hour"),minute=p.getInt("minute"),days=p.getInt("days"),enabled=p.getBoolean("enabled"),
                     volume=p.getInt("volume"),rampSeconds=p.getInt("ramp"),vibrate=p.getBoolean("vibrate"),
                     snoozeMinutes=p.getInt("snooze"),timeoutMinutes=p.getInt("timeout"),builtInTone=p.getBoolean("builtIn")),
                 WakeWindow(w.getInt("before"),w.getInt("after"),w.getInt("count"),w.getInt("min"),w.getInt("max"),
                     if(w.isNull("split"))null else w.getInt("split"),w.getBoolean("vary"),w.getBoolean("hide")),
                 WakeCheckConfig(k.getInt("count"),k.getInt("delay"),k.getInt("response")),
-                private.optString("playlist").takeIf{it.isNotBlank()},date(p.optString("paused")),
+                meta.optString("playlist").takeIf{it.isNotBlank()},date(p.optString("paused")),
                 List(e.length()){j->e.getJSONObject(j).let{v->WakeOverride(LocalDate.parse(v.getString("date")),v.getBoolean("skip"),
                     if(v.isNull("hour"))null else v.getInt("hour"),if(v.isNull("minute"))null else v.getInt("minute"))}},
                 p.getInt("seed"))
@@ -59,6 +59,29 @@ object WakeStore {
     @Synchronized fun delete(c:Context,id:String){
         write(c,profiles(c).filterNot{it.id==id})
         if(MusicStore.unlocked(c))cp(c).edit().remove("p_$id").apply()
+    }
+    @Synchronized fun record(c:Context,p:WakeProfile,session:String,index:Int,outcome:String,at:Long){
+        if(!MusicStore.unlocked(c))return
+        runCatching {
+            val prefs=cp(c);val old=JSONArray(prefs.getString("events","[]"))
+            // A restarted service must not log the same unanswered check twice.
+            if(outcome=="NO_RESPONSE"&&(0 until old.length()).any { i ->
+                val j=old.getJSONObject(i);j.optString("session")==session&&j.optInt("check")==index&&j.optString("outcome")==outcome
+            })return
+            val date=LocalDate.parse(session.substringAfterLast('/'))
+            val target=p.target(date)?.let{date.atTime(it).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()}
+            val next=JSONArray()
+            for(i in maxOf(0,old.length()-1999) until old.length())next.put(old.getJSONObject(i))
+            next.put(JSONObject().put("profile",p.id).put("title",p.title).put("session",session)
+                .put("check",index).put("outcome",outcome).put("at",at).put("target",target?:0L))
+            prefs.edit().putString("events",next.toString()).apply()
+        }
+    }
+    @Synchronized fun events(c:Context):List<WakeEvent>{
+        if(!MusicStore.unlocked(c))return emptyList()
+        val a=JSONArray(cp(c).getString("events","[]"))
+        return List(a.length()){i->a.getJSONObject(i).let{j->WakeEvent(j.getString("profile"),j.getString("title"),
+            j.getString("session"),j.getInt("check"),j.getString("outcome"),j.getLong("at"),j.optLong("target"))}}
     }
     // A session remains closed for its local target date even when the clock changes or app reopens.
     @Synchronized fun closed(c:Context,session:String)=dp(c).getStringSet("closed",emptySet())!!.contains(session)

@@ -284,7 +284,7 @@ object AlarmEngine {
         if(check!=null&&!scheduleSlots(c,check))return false
         try{
             WakeStore.close(c,session)
-            commit(c,s.copy(nextId=s.nextId+if(check!=null)1 else 0,
+            commit(c,s.copy(nextId=s.nextId+(if(check!=null)1 else 0),
                 alarms=s.alarms.filterNot{it.id in ids}+listOfNotNull(check),active=s.active.filterNot{it.id in ids}))
         }catch(e:Exception){check?.let{cancelSlots(c,it)};throw e}
         removed.forEach{cancelSlots(c,it)}

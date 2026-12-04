@@ -55,18 +55,30 @@ class RingActivity : ComponentActivity() {
                         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
                             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                             if (current != null && spec != null) {
-                                Text(if (fa) "زمان بیداری" else "Time to wake up", style = MaterialTheme.typography.titleLarge)
+                                var remaining by remember(current.token) { mutableStateOf(0L) }
+                                LaunchedEffect(current.token) {
+                                    while (spec.checkIndex>0) {
+                                        remaining=((current.claimedAt+spec.checkResponseSeconds*1000L-System.currentTimeMillis()+999)/1000).coerceIn(0L,spec.checkResponseSeconds.toLong())
+                                        if(remaining==0L)break
+                                        kotlinx.coroutines.delay(250)
+                                    }
+                                }
+                                Text(if(spec.checkIndex>0) (if(fa) "هنوز بیداری؟" else "Still awake?") else if (fa) "زمان بیداری" else "Time to wake up", style = MaterialTheme.typography.titleLarge)
+                                if(spec.checkIndex>0&&remaining>0) Text(if(fa) "$remaining ثانیه تا زنگ مجدد" else "$remaining seconds until alarm")
                                 Text(Instant.ofEpochMilli(current.at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm")),
                                     style = MaterialTheme.typography.displayLarge)
                                 val label = AlarmEngine.label(this@RingActivity, current.id)
                                 Text(if (spec.test) (if (fa) "زنگ آزمایشی" else "Test alarm") else label.ifBlank { if (fa) "زنگ بیدارباش" else "Alarm" })
                                 if (state.active.size > 1) Text(if (fa) "زنگ‌های دیگر در صف: ${state.active.size - 1}" else "${state.active.size - 1} more alarms queued")
                                 Spacer(Modifier.height(32.dp))
-                                if (!spec.test) OutlinedButton(onClick = { command(current, RingService.SNOOZE) }, modifier = Modifier.fillMaxWidth()) {
+                                if (spec.profileId != null) Button(onClick = { command(current,RingService.CONFIRM) },modifier=Modifier.fillMaxWidth()) {
+                                    Text(if(fa) "بیدارم؛ پایان این گروه زنگ" else "I am awake — end this group")
+                                }
+                                if (!spec.test && spec.checkIndex==0) OutlinedButton(onClick = { command(current, RingService.SNOOZE) }, modifier = Modifier.fillMaxWidth()) {
                                     Text(if (fa) "تعویق ${spec.snoozeMinutes} دقیقه" else "Snooze ${spec.snoozeMinutes} min")
                                 }
                                 Button(onClick = { command(current, RingService.DISMISS) }, modifier = Modifier.fillMaxWidth()) {
-                                    Text(if (fa) "قطع زنگ" else "Stop alarm")
+                                    Text(if(spec.profileId!=null) (if(fa) "قطع فقط همین زنگ" else "Stop this alarm only") else if (fa) "قطع زنگ" else "Stop alarm")
                                 }
                             }
                         }

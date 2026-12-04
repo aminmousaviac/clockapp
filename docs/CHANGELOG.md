@@ -1,4 +1,7 @@
 # Changelog
+## 0.4.0 — P04 source implementation
+Smart wake window planner, custom gaps and counts, daily deterministic randomization, profiles with independent sound/settings/weekday and temporary date overrides, session confirmation/cancellation, timed wake checks and logging. Source only; CI manual.
+
 ## 0.3.0 — P03 source implementation
 Local music library, group filtering and selection, playlists, per-track and bulk clips, waveform decode, preview, persistent shuffle, sequential mode, repeat/next, alarm sound binding, media permission and fallback. Build/test execution deferred.
 

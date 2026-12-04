@@ -24,6 +24,8 @@ class RingService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var current: Occurrence? = null
     private var promoted = false
+    private var promptUntil = 0L
+    private var audible = false
     private val manager by lazy { getSystemService(NotificationManager::class.java) }
     private val vibrator: Vibrator get() = if (Build.VERSION.SDK_INT >= 31)
         getSystemService(VibratorManager::class.java).defaultVibrator else getSystemService(Vibrator::class.java)
@@ -44,6 +46,9 @@ class RingService : Service() {
             // Promote promptly even when a delivery is stale.
             when (intent?.action) {
                 AlarmReceiver.FIRE -> AlarmEngine.parse(intent.data)?.let { AlarmEngine.claim(this, it) }
+                CONFIRM -> AlarmEngine.parse(intent.data)?.let { o ->
+                    if (!AlarmEngine.confirmAwake(this,o.token)) android.widget.Toast.makeText(this,"Unable to confirm or schedule next check",android.widget.Toast.LENGTH_LONG).show()
+                }
                 DISMISS, SNOOZE -> intent.data?.let { uri ->
                     AlarmEngine.parse(uri)?.let { o ->
                         val done = AlarmEngine.finish(this, o.token, if (intent.action == SNOOZE) AlarmOutcome.SNOOZED else AlarmOutcome.DISMISSED)
@@ -57,7 +62,7 @@ class RingService : Service() {
                 val state = AlarmEngine.state(this)
                 val head = state.active.firstOrNull()
                 val spec = state.alarms.firstOrNull { it.id == head?.id }
-                startForeground(NOTIFICATION, notification(head, spec))
+                startForeground(NOTIFICATION, notification(head, spec, spec != null && spec.checkIndex > 0 && head != null && System.currentTimeMillis() < head.claimedAt + spec.checkResponseSeconds * 1000L))
                 promoted = true
             }
             refresh()
@@ -83,18 +88,26 @@ class RingService : Service() {
             stopPlayback()
             current = next
             val timeout = spec.timeoutMinutes * 60_000L
-            // Each distinct queued alarm receives its own playback interval.
-            // Stale active records are pruned on reconciliation.
-            val remaining = timeout
+            val wait = if (spec.checkIndex > 0) (next.claimedAt + spec.checkResponseSeconds * 1000L - System.currentTimeMillis()).coerceIn(0L,spec.checkResponseSeconds*1000L) else 0L
+            val elapsed = android.os.SystemClock.elapsedRealtime()
+            promptUntil = elapsed + wait
+            expiresAt = promptUntil + timeout
             wakeLock = getSystemService(PowerManager::class.java)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "clockapp:ring").apply { acquire(remaining + 5000) }
-            manager.notify(NOTIFICATION, notification(next, spec))
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "clockapp:ring").apply { acquire(wait+timeout+5000) }
+            manager.notify(NOTIFICATION, notification(next, spec, wait>0))
             ir.clockapp.engine.music.MusicPreviewGate.stop()
-            audio.start(spec, next.token)
-            if (spec.vibrate) runCatching {
-                if (vibrator.hasVibrator()) vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 700, 500, 700, 1200), 0))
+            if(wait>0 && spec.vibrate) runCatching {
+                if(vibrator.hasVibrator()) vibrator.vibrate(VibrationEffect.createOneShot(250,VibrationEffect.DEFAULT_AMPLITUDE))
             }
-            expiresAt = android.os.SystemClock.elapsedRealtime() + remaining
+        }
+        if(!audible && android.os.SystemClock.elapsedRealtime() >= promptUntil) {
+            audible=true
+            if(spec.checkIndex>0)AlarmEngine.checkMissed(this,next)
+            manager.notify(NOTIFICATION,notification(next,spec,false))
+            audio.start(spec,next.token)
+            if(spec.vibrate)runCatching {
+                if(vibrator.hasVibrator())vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0,700,500,700,1200),0))
+            }
         }
         if (android.os.SystemClock.elapsedRealtime() >= expiresAt) {
             AlarmEngine.finish(this, next.token, AlarmOutcome.TIMED_OUT)
@@ -106,6 +119,8 @@ class RingService : Service() {
     private var expiresAt = 0L
     private fun stopPlayback() {
         current = null
+        audible = false
+        promptUntil = 0L
         audio.stop()
         runCatching { vibrator.cancel() }
         wakeLock?.let { if (it.isHeld) it.release() }
@@ -114,10 +129,10 @@ class RingService : Service() {
     private fun action(o: Occurrence, command: String): PendingIntent = PendingIntent.getService(this, 0,
         Intent(this, RingService::class.java).setAction(command).setData(Uri.parse("clockapp://alarm/" + o.token)),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    private fun notification(o: Occurrence?, spec: AlarmSpec? = null): Notification {
+    private fun notification(o: Occurrence?, spec: AlarmSpec? = null, prompting:Boolean=false): Notification {
         val b = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_clock)
-            .setContentTitle(if (o == null) "Clock App" else "Alarm")
-            .setContentText(if (o == null) "Checking alarm" else "Alarm is ringing")
+            .setContentTitle(if (o == null) "Clock App" else if(spec?.checkIndex?.let{it>0}==true) "Wake-up check" else "Alarm")
+            .setContentText(if (o == null) "Checking alarm" else if(prompting) "Are you still awake? Confirm before the alarm sounds." else "Alarm is ringing")
             .setCategory(Notification.CATEGORY_ALARM).setOngoing(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
         if (o != null) {
@@ -126,7 +141,8 @@ class RingService : Service() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             b.setContentIntent(screen).setFullScreenIntent(screen, true)
-            if (spec?.test != true) b.addAction(Notification.Action.Builder(R.drawable.ic_clock, "Snooze", action(o, SNOOZE)).build())
+            if (spec?.profileId != null) b.addAction(Notification.Action.Builder(R.drawable.ic_clock, "I am awake", action(o, CONFIRM)).build())
+            if (spec?.test != true && spec?.checkIndex == 0) b.addAction(Notification.Action.Builder(R.drawable.ic_clock, "Snooze", action(o, SNOOZE)).build())
             b.addAction(Notification.Action.Builder(R.drawable.ic_clock, "Stop", action(o, DISMISS)).build())
         }
         return b.build()
@@ -140,6 +156,7 @@ class RingService : Service() {
         const val CHANNEL = "ringing_alarm_v1"
         const val NOTIFICATION = 2001
         const val DISMISS = "ir.clockapp.DISMISS_ALARM"
+        const val CONFIRM = "ir.clockapp.CONFIRM_AWAKE"
         const val SNOOZE = "ir.clockapp.SNOOZE_ALARM"
     }
 }
