@@ -1,0 +1,25 @@
+name: Publish verified Sepideh 1.2.0 APK
+on:
+  push:
+    branches: ['publish/sepideh-1.2.0']
+    paths: ['.github/workflows/publish-sepideh-1.2.0.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Fetch and verify exact CI artifact
+        run: |
+          gh run download 47428103632 --name Sepideh-1.2.0-test --dir apk
+          cd apk
+          sha256sum -c SHA256SUMS.txt
+      - name: Publish APK as public prerelease
+        run: |
+          gh release create v1.2.0-test apk/Sepideh-1.2.0-test.apk apk/SHA256SUMS.txt --target 1ff40e9c473204a473ef4be299d08558a7d7a3fc --title "Sepideh 1.2.0" --prerelease --notes "Verified CI test-signed Android APK, versionCode 19. P01-P05: independent challenge settings, expanded offline challenge banks, simplified alarm and sound selection, adaptive safe layouts, bilingual privacy policy. Debug APK for physical device acceptance, not permanent store signing. Device acceptance and Myket submission remain pending."
+          gh release view v1.2.0-test --json url,assets,isDraft,isPrerelease
