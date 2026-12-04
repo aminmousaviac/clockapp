@@ -16,7 +16,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 
 /** Apply after Scaffold's padding has been consumed. Insets are not added twice. */
-fun Modifier.sepidehSafeContent():Modifier=windowInsetsPadding(
+@Composable fun Modifier.sepidehSafeContent():Modifier=windowInsetsPadding(
     WindowInsets.safeDrawing.union(WindowInsets.ime).union(WindowInsets.navigationBars))
 
 /** Reserve space for the body, even when the IME is open or font scale is large. */
