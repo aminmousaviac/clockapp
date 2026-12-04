@@ -1,4 +1,7 @@
 # Changelog
+## 1.1.1 — Sepideh
+Selected purple dawn alarm icon and Persian name, app header and About branding, widget date layout without duplicate weekday, seamless live time tiles, safe full-screen QR actions and preview seek controls directly beneath the waveform. In-app flip animation remains; no fake clock animation in the launcher. Verification pending.
+
 ## 1.1.0-r07 — Insights, custom theme and backup v2
 Tabbed wake-up dashboard, median and ±5-minute metrics, skip/emergency attribution, rule-based suggestions, adaptive KPI cards, custom HEX palette with contrast correction, portable ring appearance/photo and widget styles, safe disabled-copy restore with v1 compatibility. Build and tests deferred.
 

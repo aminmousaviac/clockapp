@@ -1,7 +1,7 @@
 name: Android CI
 on:
   push:
-    branches: ['redesign/v1.1.0']
+    branches: ['redesign/v1.1.0', 'sepideh/v1.1.1']
   workflow_dispatch:
 permissions:
   contents: read
@@ -51,12 +51,12 @@ jobs:
       - name: Verify APK signature and name
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/ClockApp-1.1.0-test.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/ClockApp-1.1.0-test.apk
-          (cd dist && sha256sum ClockApp-1.1.0-test.apk > SHA256SUMS.txt)
+          cp app/build/outputs/apk/debug/app-debug.apk dist/Sepideh-1.1.1-test.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/Sepideh-1.1.1-test.apk
+          (cd dist && sha256sum Sepideh-1.1.1-test.apk > SHA256SUMS.txt)
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: ClockApp-1.1.0-test
+          name: Sepideh-1.1.1-test
           path: dist/
           if-no-files-found: error

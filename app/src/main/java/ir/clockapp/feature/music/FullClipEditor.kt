@@ -2,6 +2,8 @@ package ir.clockapp.feature.music
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -46,10 +48,12 @@ import kotlin.random.Random
     var playError by remember{mutableStateOf(false)}
     var player by remember{mutableStateOf<MusicPlayer?>(null)}
     var position by remember{mutableLongStateOf(0L)}
+    var scrubbing by remember{mutableStateOf(false)}
     val rev by AlarmEngine.revision.collectAsState()
     val alarmActive=remember(rev){AlarmEngine.state(c).active.isNotEmpty()}
-    fun stop(){
-        val old=player;player=null;playing=false;ready=false
+    fun stop(reset:Boolean=true){
+        val old=player;player=null;playing=false;ready=false;scrubbing=false
+        if(reset)position=0
         runCatching{old?.release()}
     }
     val stopper:()->Unit=remember{{stop()}}
@@ -64,7 +68,7 @@ import kotlin.random.Random
         }catch(e:CancellationException){throw e}catch(_:Exception){waveError=true}
     }
     LaunchedEffect(playing,ready){
-        while(playing&&ready){position=player?.positionMs()?:0L;delay(150)}
+        while(playing&&ready){if(!scrubbing)position=player?.positionMs()?:0L;delay(100)}
     }
     val selectedMode=SegmentMode.valueOf(mode)
     val a=PlaylistEditing.parseTime(startText)
@@ -77,6 +81,11 @@ import kotlin.random.Random
         else->len?.let{ClipRule(selectedMode,it)}
     }
     val resolved=remember(rule,track?.uri,sampleSeed){track?.let{rule?.resolve(maxMs,Random(sampleSeed))}}
+    fun seek(absolute:Long){
+        val clip=resolved?:return
+        position=(absolute-clip.startMs).coerceIn(0L,(clip.endMs-clip.startMs-1).coerceAtLeast(0L))
+        if(playing)runCatching{player?.seekToMs(position)}.onFailure{playError=true;stop()}
+    }
     fun setRange(x:Long,y:Long){
         stop()
         val r=PlaylistEditing.range(x,y,maxMs)
@@ -108,9 +117,42 @@ import kotlin.random.Random
             val origin=((maxMs-visible)*pan).roundToLong().coerceIn(0L,maxMs-visible)
             val until=origin+visible
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr){
-                WaveEditor(wave.orEmpty(),shown,maxMs,origin,until,if(playing&&ready)shown.startMs+position else null){x,y->setRange(x,y)}
+                WaveEditor(wave.orEmpty(),shown,maxMs,origin,until,if(resolved!=null)shown.startMs+position.coerceIn(0,shown.endMs-shown.startMs) else null, playing&&ready,onSeek={seek(it)},onRange={x,y->setRange(x,y)})
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
                     Text(duration(origin),style=MaterialTheme.typography.labelSmall);Text(duration(until),style=MaterialTheme.typography.labelSmall)
+                }
+                if(resolved!=null){
+                    val lengthMs=(shown.endMs-shown.startMs).coerceAtLeast(1L)
+                    val progress=(position.toFloat()/lengthMs).coerceIn(0f,1f)
+                    Slider(value=progress,onValueChange={v->
+                        scrubbing=true;position=(v*lengthMs).roundToLong().coerceIn(0L,(lengthMs-1).coerceAtLeast(0L))
+                    },onValueChangeFinished={seek(shown.startMs+position);scrubbing=false},enabled=!alarmActive,
+                        modifier=Modifier.fillMaxWidth())
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+                        Text(PlaylistEditing.timeText(position.coerceIn(0,lengthMs)),style=MaterialTheme.typography.labelMedium)
+                        Text(PlaylistEditing.timeText(lengthMs),style=MaterialTheme.typography.labelMedium)
+                    }
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
+                        OutlinedButton(onClick={seek(shown.startMs+position-5000)},enabled=!alarmActive){Text("−5s")}
+                        Button(enabled=!alarmActive,onClick={
+                            if(playing){stop(false)}else{
+                                playError=false
+                                if(position>=lengthMs)position=0
+                                val start=position
+                                runCatching{
+                                    MusicPreviewGate.register(stopper)
+                                    val p=MusicPlayer(c,false);player=p;playing=true;ready=false
+                                    p.play(track,shown,false,onEnd={stop(false);position=lengthMs},onError={playError=true;stop()},onReady={ready=true})
+                                    if(start>0)p.seekToMs(start)
+                                }.onFailure{playError=true;stop()}
+                            }
+                        },modifier=Modifier.weight(1f).heightIn(min=52.dp)){Text(if(playing)mt(fa,"Pause","مکث")else mt(fa,"Play","پخش"))}
+                        OutlinedButton(onClick={seek(shown.startMs+position+5000)},enabled=!alarmActive){Text("+5s")}
+                    }
+                    if(playing&&!ready)LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if(playError)Text(mt(fa,"Unable to play this file.","پخش این فایل ممکن نیست."),color=MaterialTheme.colorScheme.error)
+                    if(alarmActive)Text(mt(fa,"Preview paused while an alarm is active.","هنگام زنگ خوردن، پیش‌نمایش غیرفعال است."))
+                    Text(mt(fa,"Drag the playback cursor or seek bar to listen anywhere inside the selected section.","نشانگر پخش یا نوار پیشرفت را بکش تا بخش دلخواه بازه را بشنوی."),style=MaterialTheme.typography.bodySmall)
                 }
                 Row(verticalAlignment=Alignment.CenterVertically){
                     Text(mt(fa,"Zoom","بزرگ‌نمایی"),Modifier.weight(1f))
@@ -146,24 +188,9 @@ import kotlin.random.Random
         val span=resolved?:if(selectedMode==SegmentMode.CUSTOM&&validRange)Clip(a!!,b!!)else null
         if(span!=null)ElevatedCard(Modifier.fillMaxWidth()){
             Column(Modifier.padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                Text(duration(span.startMs)+" – "+duration(span.endMs),style=MaterialTheme.typography.titleLarge)
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr){Text(duration(span.startMs)+" – "+duration(span.endMs),style=MaterialTheme.typography.titleLarge)}
                 Text(mt(fa,"Selected duration: ","مدت انتخابی: ")+PlaylistEditing.timeText(span.endMs-span.startMs))
             }
-        }
-        if(track!=null){
-            Button(enabled=resolved!=null&&!alarmActive,onClick={
-                if(playing)stop()else{
-                    playError=false;position=0
-                    runCatching{
-                        MusicPreviewGate.register(stopper)
-                        val p=MusicPlayer(c,false);player=p;playing=true;ready=false
-                        p.play(track,resolved!!,false,onEnd={stop()},onError={playError=true;stop()},onReady={ready=true})
-                    }.onFailure{playError=true;stop()}
-                }
-            },modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(if(playing)mt(fa,"Stop preview","توقف پیش‌نمایش")else mt(fa,"Play selected section","پخش بازه انتخابی"))}
-            if(playing)Text(if(ready)PlaylistEditing.timeText(position)else mt(fa,"Preparing…","آماده‌سازی…"))
-            if(playError)Text(mt(fa,"Unable to play this file.","پخش این فایل ممکن نیست."),color=MaterialTheme.colorScheme.error)
-            if(alarmActive)Text(mt(fa,"Preview paused while an alarm is active.","هنگام زنگ خوردن، پیش‌نمایش غیرفعال است."))
         }
         TextButton(onClick={stop();onClose()},modifier=Modifier.fillMaxWidth()){Text(mt(fa,"Cancel changes","لغو تغییرات بازه"))}
         if(onReset!=null)OutlinedButton(onClick={stop();onReset()},modifier=Modifier.fillMaxWidth()){Text(mt(fa,"Use playlist default","استفاده از پیش‌فرض پلی‌لیست"))}
@@ -174,26 +201,41 @@ import kotlin.random.Random
     OutlinedTextField(value,{onChange(it.take(20))},label={Text(label)},singleLine=true,isError=error,modifier=Modifier.fillMaxWidth(),
         supportingText={Text(mt(fa,"Seconds or mm:ss (e.g. 1:30)","ثانیه یا دقیقه:ثانیه (مثلاً 1:30)"))})
 }
-@Composable private fun WaveEditor(values:List<Float>,clip:Clip,duration:Long,from:Long,to:Long,playhead:Long?,onRange:(Long,Long)->Unit){
+@Composable private fun WaveEditor(values:List<Float>,clip:Clip,duration:Long,from:Long,to:Long,playhead:Long?,seeking:Boolean,onSeek:(Long)->Unit,onRange:(Long,Long)->Unit){
     val accent=MaterialTheme.colorScheme.primary
     val neutral=MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=.45f)
     val background=MaterialTheme.colorScheme.surfaceVariant
     val currentClip by rememberUpdatedState(clip)
     val callback by rememberUpdatedState(onRange)
+    val seekCallback by rememberUpdatedState(onSeek)
+    val canSeek by rememberUpdatedState(seeking)
     val span=(to-from).coerceAtLeast(1)
     Canvas(Modifier.fillMaxWidth().height(150.dp).pointerInput(duration,from,to){
         var startHandle=true
+        var dragPlayhead=false
         var live=clip
         detectDragGestures(onDragStart={p->
             live=currentClip
             val at=from+(p.x/size.width*span).roundToLong()
+            val tolerance=(18.dp.toPx()/size.width*span).roundToLong()
+            val nearHandle=abs(at-live.startMs)<=tolerance||abs(at-live.endMs)<=tolerance
+            dragPlayhead=canSeek&&!nearHandle
             startHandle=abs(at-live.startMs)<=abs(at-live.endMs)
         }){change,_->
             change.consume()
             val at=(from+(change.position.x/size.width*span).roundToLong()).coerceIn(0,duration)
-            live=if(startHandle)Clip(at.coerceIn(0,live.endMs-1),live.endMs)
-                else Clip(live.startMs,at.coerceIn(live.startMs+1,duration))
-            callback(live.startMs,live.endMs)
+            if(dragPlayhead)seekCallback(at.coerceIn(live.startMs,live.endMs-1))
+            else{
+                live=if(startHandle)Clip(at.coerceIn(0,live.endMs-1),live.endMs)
+                    else Clip(live.startMs,at.coerceIn(live.startMs+1,duration))
+                callback(live.startMs,live.endMs)
+            }
+        }
+    }.pointerInput(duration,from,to){
+        detectTapGestures{p->
+            val c=currentClip
+            val at=from+(p.x/size.width*span).roundToLong()
+            if(at in c.startMs until c.endMs)seekCallback(at)
         }
     }){
         drawRect(background)
@@ -215,6 +257,6 @@ import kotlin.random.Random
             drawLine(accent,Offset(pos,0f),Offset(pos,size.height),strokeWidth=3.dp.toPx())
             drawCircle(accent,7.dp.toPx(),Offset(pos,size.height/2))
         }}
-        playhead?.takeIf{it in from..to}?.let{drawLine(neutral,Offset(x(it),0f),Offset(x(it),size.height),strokeWidth=2.dp.toPx())}
+        playhead?.takeIf{it in from..to}?.let{val cursor=x(it);drawLine(accent,Offset(cursor,0f),Offset(cursor,size.height),strokeWidth=3.dp.toPx(),cap=StrokeCap.Round);drawCircle(accent,5.dp.toPx(),Offset(cursor,8.dp.toPx()))}
     }
 }
