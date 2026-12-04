@@ -27,6 +27,13 @@ class WidgetSizingTest{
         val b=WidgetSizing.calculate(240f,150f,ClockOptions(seconds=true),1.5f)
         assertTrue(b.digitSp<=a.digitSp);assertTrue(b.tileWidth<a.tileWidth)
     }
+    @Test fun analogSettingsRoundTrip(){
+        for(style in AnalogStyle.entries){
+            val o=ClockOptions(face=ClockFaceStyle.ANALOG,analogStyle=style,seconds=true,calendar=CalendarMode.BOTH)
+            assertEquals(o,ClockOptionsStore.decode(ClockOptionsStore.encode(o)))
+        }
+        assertEquals(AnalogStyle.SEPIDEH,ClockOptionsStore.decode(JSONObject("{}")).analogStyle)
+    }
     @Test fun settingsRoundTrip(){
         val o=ClockOptions(face=ClockFaceStyle.CLEAN,gap=10,corner=2,margin=9,animationMs=700)
         assertEquals(o,ClockOptionsStore.decode(ClockOptionsStore.encode(o)))

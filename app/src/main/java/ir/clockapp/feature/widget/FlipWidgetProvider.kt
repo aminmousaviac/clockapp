@@ -11,6 +11,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.drawable.Icon
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.os.Build
 import android.util.SizeF
@@ -91,6 +93,17 @@ class FlipWidgetProvider:AppWidgetProvider(){
             v.setViewPadding(R.id.widget_content,px(g.padding),px(g.padding),px(g.padding),px(g.padding))
             val bg=(o.background and 0xffffff) or ((o.opacity*255/100) shl 24)
             v.setImageViewBitmap(R.id.widget_bg,rounded(bg,(o.corner+4).toFloat(),width,height))
+            val analog=o.face==ClockFaceStyle.ANALOG
+            v.setViewVisibility(R.id.widget_time,if(analog)View.GONE else View.VISIBLE)
+            v.setViewVisibility(R.id.widget_analog,if(analog)View.VISIBLE else View.GONE)
+            if(analog&&Build.VERSION.SDK_INT>=31){
+                val ink=ColorStateList.valueOf(ClockColors.safe(o.foreground,o.panel))
+                v.setIcon(R.id.widget_analog,"setDial",Icon.createWithBitmap(AnalogDial.bitmap(o)))
+                v.setColorStateList(R.id.widget_analog,"setHourHandTintList",ink)
+                v.setColorStateList(R.id.widget_analog,"setMinuteHandTintList",ink)
+                v.setIcon(R.id.widget_analog,"setSecondHand",if(o.seconds)Icon.createWithResource(c,R.drawable.analog_second)else null)
+                if(o.seconds)v.setColorStateList(R.id.widget_analog,"setSecondHandTintList",ColorStateList.valueOf(AnalogDial.accent(o)))
+            }
             val panel=rounded(o.panel,o.corner.toFloat(),g.tileWidth,g.tileHeight)
             val clockIds=listOf(R.id.widget_hour,R.id.widget_minute,R.id.widget_second)
             listOf(R.id.widget_hour_bg,R.id.widget_minute_bg,R.id.widget_second_bg).forEach{v.setImageViewBitmap(it,panel)}
@@ -119,6 +132,7 @@ class FlipWidgetProvider:AppWidgetProvider(){
             if(next!=null&&g.showNext)v.setTextViewText(R.id.widget_next,(if(o.fa)"زنگ بعدی: "else "Next: ")+ClockFormat.digits(Instant.ofEpochMilli(next).atZone(ZoneId.systemDefault()).let{z->WeekdayOrder.full(z.dayOfWeek.value-1,o.fa)+" "+z.format(DateTimeFormatter.ofPattern(if(o.twelve)"hh:mm a"else "HH:mm"))},o.digits))
             val config=PendingIntent.getActivity(c,id,Intent(c,WidgetConfigActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            v.setOnClickPendingIntent(R.id.widget_analog,config)
             v.setOnClickPendingIntent(R.id.widget_settings,config);v.setOnClickPendingIntent(R.id.widget_date,config)
             v.setOnClickPendingIntent(R.id.widget_time,PendingIntent.getActivity(c,0,Intent(c,MainActivity::class.java).putExtra("open_clock",true),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             return v

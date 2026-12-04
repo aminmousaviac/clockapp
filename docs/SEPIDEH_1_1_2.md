@@ -1,0 +1,2 @@
+# Sepideh 1.1.2
+Selected blue sunrise artwork, exact user-upload derivative, bilingual app label/header/About. Native launcher icon/splash uses the artwork. Analog clock in widget, app and desk mode; four dial presets, custom colors, optional seconds, dual calendar and next alarm, stored per widget and serialized through existing backup schema. API 31+ uses native AnalogClock RemoteViews dial and hand methods, pre-31 default blue hour/minute dial. No continuous background service. Existing alarm engine and package ID unchanged. CI/device acceptance pending.
