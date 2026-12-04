@@ -29,6 +29,8 @@ internal class AlarmAudio(private val context: Context) {
     private val failedTracks = mutableSetOf<String>()
     private var musicAttempt = 0
     private var consecutiveFailures = 0
+    private var failureWindowStart = 0L
+    private var occurrenceToken = ""
     private var focus: AudioFocusRequest? = null
     private val manager = context.getSystemService(AudioManager::class.java)
     private var generation = 0
@@ -37,9 +39,10 @@ internal class AlarmAudio(private val context: Context) {
     private val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
 
-    fun start(value: AlarmSpec) {
+    fun start(value: AlarmSpec, token: String = "") {
         stop()
         spec = value
+        occurrenceToken = token
         started = SystemClock.elapsedRealtime()
         val g = generation
         focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
@@ -76,7 +79,8 @@ internal class AlarmAudio(private val context: Context) {
         if (g != generation) return
         val list = playlist ?: return systemOrFallback(g)
         // Do not let an entirely unreadable library delay the emergency alarm indefinitely.
-        if (consecutiveFailures >= 8) return systemOrFallback(g)
+        if (consecutiveFailures >= 8 || (failureWindowStart > 0 && SystemClock.elapsedRealtime() - failureWindowStart >= 8000)) return systemOrFallback(g)
+        if (failureWindowStart == 0L) failureWindowStart = SystemClock.elapsedRealtime()
         val entry = runCatching { MusicStore.select(context, list, failedTracks) }.getOrNull()
             ?: return systemOrFallback(g)
         val attempt = ++musicAttempt
@@ -94,7 +98,7 @@ internal class AlarmAudio(private val context: Context) {
             music = p
             p.volume(level())
             val watchdog = Runnable { fail() }
-            handler.postDelayed(watchdog, 5000)
+            handler.postDelayed(watchdog, minOf(5000L, (8000L - (SystemClock.elapsedRealtime() - failureWindowStart)).coerceAtLeast(1L)))
             p.play(entry.track, clip, list.endBehavior == EndBehavior.REPEAT,
                 onEnd = {
                     handler.post {
@@ -108,6 +112,8 @@ internal class AlarmAudio(private val context: Context) {
                     if (g == generation && attempt == musicAttempt) {
                         handler.removeCallbacks(watchdog)
                         consecutiveFailures = 0
+                        failureWindowStart = 0
+                        runCatching { MusicStore.recordReady(context, occurrenceToken, list.id, entry.track, clip) }
                     }
                 })
             ramp(g)
@@ -210,7 +216,7 @@ internal class AlarmAudio(private val context: Context) {
         generation++
         handler.removeCallbacksAndMessages(null)
         musicAttempt++
-        runCatching { music?.release() }; music = null; playlist = null; failedTracks.clear(); consecutiveFailures = 0
+        runCatching { music?.release() }; music = null; playlist = null; failedTracks.clear(); consecutiveFailures = 0; failureWindowStart = 0; occurrenceToken = ""
         runCatching { player?.release() }; player = null
         runCatching { tone?.release() }; tone = null
         focus?.let { runCatching { manager.abandonAudioFocusRequest(it) } }; focus = null

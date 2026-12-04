@@ -28,6 +28,7 @@ import ir.clockapp.core.permissions.*
 import ir.clockapp.engine.alarm.AlarmEngine
 import ir.clockapp.feature.alarms.AlarmScreen
 import ir.clockapp.feature.music.MusicScreen
+import ir.clockapp.engine.music.MusicPreviewGate
 import android.media.AudioManager
 import kotlinx.coroutines.launch
 
@@ -38,6 +39,11 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         health = AlarmHealthCheck.read(this)
         runCatching { AlarmEngine.reconcile(this) }
+    }
+
+    override fun onStop() {
+        MusicPreviewGate.stop()
+        super.onStop()
     }
 
     private fun openSetting(intent: Intent) {

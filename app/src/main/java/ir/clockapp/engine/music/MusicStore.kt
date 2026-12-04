@@ -64,6 +64,24 @@ object MusicStore {
         if (id == null) edit.remove("alarm_$alarmId") else edit.putString("alarm_$alarmId", id)
         check(edit.commit()); changes.value++
     }
+    @Synchronized fun recordReady(c: Context, occurrence: String, playlistId: String, track: Track, clip: Clip) {
+        if (!unlocked(c) || occurrence.isBlank()) return
+        val old = JSONArray(prefs(c).getString("played", "[]"))
+        val next = JSONArray()
+        for (i in maxOf(0, old.length() - 1999) until old.length()) next.put(old.getJSONObject(i))
+        next.put(JSONObject().put("occurrence", occurrence).put("playlist", playlistId)
+            .put("uri", track.uri).put("title", track.title).put("start", clip.startMs).put("end", clip.endMs)
+            .put("readyAt", System.currentTimeMillis()))
+        prefs(c).edit().putString("played", next.toString()).apply()
+    }
+    @Synchronized fun playbackHistory(c: Context): List<MusicPlaybackEvent> {
+        if (!unlocked(c)) return emptyList()
+        val a = JSONArray(prefs(c).getString("played", "[]"))
+        return List(a.length()) { i -> a.getJSONObject(i).let { j ->
+            MusicPlaybackEvent(j.getString("occurrence"), j.getString("playlist"), j.getString("uri"),
+                j.getString("title"), j.getLong("start"), j.getLong("end"), j.getLong("readyAt"))
+        } }
+    }
     @Synchronized fun select(c: Context, playlist: Playlist, excluded: Set<String>): PlaylistEntry? {
         if (!unlocked(c)) return null
         val key = "cursor_${playlist.id}"

@@ -89,7 +89,8 @@ class RingService : Service() {
             wakeLock = getSystemService(PowerManager::class.java)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "clockapp:ring").apply { acquire(remaining + 5000) }
             manager.notify(NOTIFICATION, notification(next, spec))
-            audio.start(spec)
+            ir.clockapp.engine.music.MusicPreviewGate.stop()
+            audio.start(spec, next.token)
             if (spec.vibrate) runCatching {
                 if (vibrator.hasVibrator()) vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 700, 500, 700, 1200), 0))
             }

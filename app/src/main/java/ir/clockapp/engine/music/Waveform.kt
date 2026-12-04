@@ -70,7 +70,7 @@ object Waveform {
                     try {
                         if (buf != null && info.size > 0) {
                             buf.order(java.nio.ByteOrder.LITTLE_ENDIAN)
-                            buf.position(info.offset); buf.limit(info.offset + info.size)
+                            buf.clear(); buf.limit(info.offset + info.size); buf.position(info.offset)
                             val bytes = when(encoding) {
                                 AudioFormat.ENCODING_PCM_16BIT -> 2
                                 AudioFormat.ENCODING_PCM_FLOAT -> 4

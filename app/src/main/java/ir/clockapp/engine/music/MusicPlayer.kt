@@ -11,6 +11,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 
 /** Shared clipped playback for preview and the foreground alarm service. Call on main thread. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class MusicPlayer(context: Context, alarm: Boolean) {
     private val player = ExoPlayer.Builder(context.applicationContext).setLooper(Looper.getMainLooper()).build()
     private var listener: Player.Listener? = null
@@ -46,4 +47,12 @@ internal class MusicPlayer(context: Context, alarm: Boolean) {
     }
     fun volume(value: Float) { player.volume = value.coerceIn(0f, 1f) }
     fun release() { listener?.let { player.removeListener(it) }; listener = null; player.release() }
+}
+
+/** Preview is owned by the UI and interrupted by a real alarm or activity backgrounding. */
+object MusicPreviewGate {
+    private var stopAction: (() -> Unit)? = null
+    fun register(action: () -> Unit) { stop(); stopAction = action }
+    fun unregister(action: () -> Unit) { if (stopAction === action) stopAction = null }
+    fun stop() { val action = stopAction; stopAction = null; action?.invoke() }
 }

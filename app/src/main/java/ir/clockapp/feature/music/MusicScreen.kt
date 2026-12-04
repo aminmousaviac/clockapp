@@ -150,6 +150,11 @@ private fun ColumnScope.PlaylistEditor(fa: Boolean, initial: Playlist, onBack: (
     if(!granted){
         Text(mt(fa,"Allow access to device audio. Saved selections remain available for editing.","برای خواندن آهنگ‌های گوشی مجوز بده. انتخاب‌های قبلی قابل ویرایش‌اند."))
         Button(onClick={launcher.launch(LocalMusic.permission())}){Text(mt(fa,"Allow music access","مجوز موسیقی"))}
+        TextButton(onClick={
+            runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:"+context.packageName))) }
+        }){Text(mt(fa,"Open app settings","تنظیمات برنامه"))}
+        TextButton(onClick={granted=LocalMusic.allowed(context);refresh++}){Text(mt(fa,"Recheck permission","بررسی دوباره مجوز"))}
     }else{
         Row(verticalAlignment=Alignment.CenterVertically){
             Text(if(loading)mt(fa,"Scanning…","در حال خواندن…")else "${library.size} "+mt(fa,"local audio files","فایل صوتی محلی"),modifier=Modifier.weight(1f))
@@ -199,7 +204,7 @@ private fun ColumnScope.PlaylistEditor(fa: Boolean, initial: Playlist, onBack: (
                                 val values=selected.values.toMutableList()
                                 val i=values.indexOfFirst{it.track.uri==track.uri}
                                 if(i+delta in values.indices){java.util.Collections.swap(values,i,i+delta);selected=values.associateBy{it.track.uri}}
-                            }){Text(if(delta<0)"↑"else"↓")}
+                            }){Text(if(delta<0)"↑" else "↓")}
                         }
                     }
                 }
@@ -263,7 +268,8 @@ private fun ClipEditor(fa:Boolean,track:Track?,initial:ClipRule,onClose:()->Unit
     val alarmRevision by AlarmEngine.revision.collectAsState()
     val active=remember(alarmRevision){AlarmEngine.state(context).active.isNotEmpty()}
     fun stop(){preview?.release();preview=null;playing=false}
-    DisposableEffect(Unit){onDispose{preview?.release()}}
+    val stopAction: () -> Unit = remember { { stop() } }
+    DisposableEffect(Unit){onDispose{MusicPreviewGate.unregister(stopAction);preview?.release()}}
     LaunchedEffect(active){if(active)stop()}
     LaunchedEffect(track){
         if(track!=null)try{wave=Waveform.decode(context,track)}catch(e:CancellationException){throw e}catch(_:Exception){waveError=true}
@@ -314,6 +320,7 @@ private fun ClipEditor(fa:Boolean,track:Track?,initial:ClipRule,onClose:()->Unit
                         if(playing)stop()else{
                             previewError=false
                             runCatching{
+                                MusicPreviewGate.register(stopAction)
                                 val p=MusicPlayer(context,false);preview=p;playing=true
                                 p.play(track,resolved!!,false,onEnd={stop()},onError={previewError=true;stop()})
                             }.onFailure{previewError=true;stop()}

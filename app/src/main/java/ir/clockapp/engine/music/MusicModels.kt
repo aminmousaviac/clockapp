@@ -76,3 +76,7 @@ object MusicSelection {
         return MusicPick(chosen, MusicCursor(chosen, nextUsed))
     }
 }
+
+/** Player-ready event, not proof that the user heard or woke up to the track. */
+data class MusicPlaybackEvent(val occurrence: String, val playlistId: String, val uri: String, val title: String,
+    val startMs: Long, val endMs: Long, val readyAt: Long)
