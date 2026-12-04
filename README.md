@@ -1,6 +1,6 @@
 # Clock App
 
-Native, offline Android alarm and clock. Current source milestone: P07 / 0.7.0 (insights, backup and final feature integration; build and device validation deferred).
+Native, offline Android alarm and clock. Current source milestone: P08 / 1.0.0 (device-test candidate; CI and physical acceptance pending).
 
 - [Product specification](docs/PRODUCT_SPEC.md)
 - [Architecture](docs/ARCHITECTURE.md)
@@ -15,4 +15,4 @@ Native, offline Android alarm and clock. Current source milestone: P07 / 0.7.0 (
 - [Changelog](docs/CHANGELOG.md)
 
 Build with JDK 17, Android SDK 35 and Gradle 8.9: `gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug`.
-CI is manual (Actions > Android CI > Run workflow) by user agreement; build/test/installation verification is deferred to P08. Never use an unverified build as the sole alarm.
+P08: CI runs on main pushes and manual dispatch. Successful CI uploads the debug-signed APK and creates a test prerelease. Physical acceptance remains pending; never rely on this as the sole alarm before testing. Debug signing cache may expire; back up settings before updating.

@@ -1,5 +1,5 @@
 # Eight-part roadmap
-User decision: code and test definitions are committed per part; compilation, automated test execution, APK production and physical-device acceptance are deferred to P08/v1.0.0. CI is manually triggered; no intermediate build is required to proceed.
+User decision: code and test definitions are committed per part; compilation, automated test execution, APK production and physical-device acceptance are deferred to P08/v1.0.0. CI was manual during source implementation; P08 enables main-push verification.
 | Part | Version | Deliverable |
 |---|---|---|
 | P01 | 0.1.0 | Kotlin/Compose, navigation, themes, RTL, settings, Room, permission health, CI |
@@ -12,4 +12,4 @@ User decision: code and test definitions are committed per part; compilation, au
 | P08 | 1.0.0 | Automated integration, APK release, physical acceptance, feedback and fixes |
 No milestone may be marked verified solely because source code was committed. Device-dependent behavior remains unverified until tested.
 
-P01 source committed; verification deferred. P02 source implemented; verification deferred. P03 source implemented; verification deferred. P04 source implemented; verification deferred. P05 source implemented; verification deferred. P06 source implemented; verification deferred. P07 source implemented; verification deferred. P08 pending.
+P01 source committed; verification deferred. P02 source implemented; verification deferred. P03 source implemented; verification deferred. P04 source implemented; verification deferred. P05 source implemented; verification deferred. P06 source implemented; verification deferred. P07 source implemented; verification deferred. P08 candidate source prepared; automated CI and physical acceptance pending.

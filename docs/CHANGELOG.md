@@ -1,4 +1,7 @@
 # Changelog
+## 1.0.0 — P08 device-test candidate
+Enable automated compilation, JVM unit tests, Android lint, signature verification, APK artifact and GitHub test prerelease. Device acceptance remains pending. Debug signed; not a production release.
+
 ## 0.7.0 — P07 source implementation
 Wake-up statistics and delay chart, music and challenge observations, local rule-based suggestions, CSV export, validated versioned JSON configuration backup and disabled-copy restore. Build/tests deferred to P08.
 
