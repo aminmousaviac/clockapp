@@ -1,5 +1,5 @@
 # Eight-part roadmap
-User device testing is deferred to v1.0.0 only; each intermediate part still requires automated unit tests, lint, build and an APK artifact.
+User decision: code and test definitions are committed per part; compilation, automated test execution, APK production and physical-device acceptance are deferred to P08/v1.0.0. CI is manually triggered; no intermediate build is required to proceed.
 | Part | Version | Deliverable |
 |---|---|---|
 | P01 | 0.1.0 | Kotlin/Compose, navigation, themes, RTL, settings, Room, permission health, CI |
@@ -11,3 +11,5 @@ User device testing is deferred to v1.0.0 only; each intermediate part still req
 | P07 | 0.7.0 | Local analytics, recommendations, backup/export, polish |
 | P08 | 1.0.0 | Automated integration, APK release, physical acceptance, feedback and fixes |
 No milestone may be marked verified solely because source code was committed. Device-dependent behavior remains unverified until tested.
+
+P01 source committed; verification deferred. P02 source implemented; verification deferred. P03–P08 pending.

@@ -25,6 +25,9 @@ import androidx.compose.ui.unit.dp
 import ir.clockapp.core.designsystem.ClockTheme
 import ir.clockapp.core.model.*
 import ir.clockapp.core.permissions.*
+import ir.clockapp.engine.alarm.AlarmEngine
+import ir.clockapp.feature.alarms.AlarmScreen
+import android.media.AudioManager
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -33,6 +36,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         health = AlarmHealthCheck.read(this)
+        runCatching { AlarmEngine.reconcile(this) }
     }
 
     private fun openSetting(intent: Intent) {
@@ -121,24 +125,37 @@ class MainActivity : ComponentActivity() {
                                 }
                                 HorizontalDivider()
                                 Text(tr(fa, "Alarm permission health", "بررسی مجوزهای زنگ"), style = MaterialTheme.typography.titleLarge)
-                                Text(tr(fa, "The alarm engine is not active in this version. Permissions are checked when you return from Settings.", "موتور زنگ در این نسخه فعال نیست. مجوزها پس از بازگشت از تنظیمات دوباره بررسی می‌شوند."))
+                                Text(tr(fa, "Permissions are checked on return from Settings. Device reliability is not yet verified.", "مجوزها پس از بازگشت از تنظیمات بررسی می‌شوند. پایداری روی گوشی هنوز آزمایش نشده است."))
                                 PermissionRow(fa, tr(fa, "Exact alarms", "زنگ دقیق"), health.exact) { openSetting(AlarmHealthCheck.exactIntent(this@MainActivity)) }
                                 PermissionRow(fa, tr(fa, "Notifications", "اعلان‌ها"), health.notifications, requestNotification)
                                 PermissionRow(fa, tr(fa, "Full-screen alarm", "نمایش تمام‌صفحه"), health.fullscreen) { openSetting(AlarmHealthCheck.fullScreenIntent(this@MainActivity)) }
                                 PermissionRow(fa, tr(fa, "Battery exemption (optional)", "معافیت باتری (اختیاری)"), health.batteryUnrestricted) { openSetting(AlarmHealthCheck.batteryIntent()) }
                                 Text(tr(fa, "On Samsung also review Settings > Battery > Background usage limits; remove Clock App from Deep sleeping apps.", "در سامسونگ محدودیت فعالیت پس‌زمینه را نیز بررسی کن و Clock App را از فهرست برنامه‌های خواب عمیق خارج کن."))
-                                OutlinedButton(onClick = { health = AlarmHealthCheck.read(this@MainActivity) }) { Text(tr(fa, "Recheck", "بررسی دوباره")) }
+                                OutlinedButton(onClick = {
+                                    health = AlarmHealthCheck.read(this@MainActivity)
+                                    runCatching { AlarmEngine.reconcile(this@MainActivity) }
+                                }) { Text(tr(fa, "Recheck", "بررسی دوباره")) }
+                                val alarmVolume = getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_ALARM)
+                                if (alarmVolume == 0) Text(tr(fa, "Device alarm volume is zero. Raise it in system sound settings.", "حجم صدای زنگ گوشی صفر است؛ در تنظیمات صدای سیستم افزایش بده."), color = MaterialTheme.colorScheme.error)
+                                var testMessage by remember { mutableStateOf("") }
+                                Button(enabled = health.exact, onClick = {
+                                    testMessage = if (runCatching { AlarmEngine.test(this@MainActivity) }.getOrDefault(false))
+                                        tr(fa, "Test alarm scheduled in 15 seconds. You can lock your phone.", "زنگ آزمایشی برای ۱۵ ثانیه دیگر تنظیم شد؛ می‌توانی گوشی را قفل کنی.")
+                                    else tr(fa, "Could not schedule test alarm.", "تنظیم زنگ آزمایشی ناموفق بود.")
+                                }) { Text(tr(fa, "Test alarm (15 s)", "زنگ آزمایشی (۱۵ ثانیه)")) }
+                                if (testMessage.isNotBlank()) Text(testMessage)
                                 if (!settings.setupSeen) Button(onClick = { scope.launch { store.finishSetup(); page = 0 } }) {
                                     Text(tr(fa, "Continue to app", "ورود به برنامه"))
                                 }
+                            } else if (page == 0) {
+                                AlarmScreen(fa, health.exact, health.notifications, health.fullscreen) { page = 5 }
                             } else {
                                 val tab = tabs[page]
                                 Text(tr(fa, tab.first, tab.second), style = MaterialTheme.typography.headlineMedium)
                                 ElevatedCard(Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text(tr(fa, "Foundation · 0.1.0", "زیرساخت · ۰.۱.۰"), style = MaterialTheme.typography.titleMedium)
+                                        Text(tr(fa, "Planned · 0.2.0", "در برنامه توسعه · ۰.۲.۰"), style = MaterialTheme.typography.titleMedium)
                                         Text(when(page) {
-                                            0 -> tr(fa, "Alarm scheduling will be implemented in Part 02. Do not rely on this build for waking up.", "زمان‌بندی زنگ در پارت دوم پیاده‌سازی می‌شود. از این نسخه برای بیدارباش استفاده نکن.")
                                             1 -> tr(fa, "Flip clock and widgets are planned for Part 06.", "ساعت ورقه‌ای و ویجت‌ها در پارت ششم اضافه می‌شوند.")
                                             2 -> tr(fa, "Local music and playlists are planned for Part 03.", "موسیقی محلی و پلی‌لیست در پارت سوم اضافه می‌شوند.")
                                             3 -> tr(fa, "Challenges and QR tools arrive in Part 05; timer and stopwatch in Part 06.", "چالش‌ها و QR در پارت پنجم و تایمر و کرنومتر در پارت ششم اضافه می‌شوند.")
@@ -146,7 +163,6 @@ class MainActivity : ComponentActivity() {
                                         })
                                     }
                                 }
-                                if (page == 0) OutlinedButton(onClick = { page = 5 }) { Text(tr(fa, "Check permissions", "بررسی مجوزها")) }
                             }
                         }
                     }
