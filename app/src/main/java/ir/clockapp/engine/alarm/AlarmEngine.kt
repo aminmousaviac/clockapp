@@ -96,7 +96,7 @@ object AlarmEngine {
         val st = storage(c)
         val active = if (reboot) emptyList() else s.active.filter { now - it.claimedAt <= 2 * 60 * 60 * 1000L }
         val updated = s.alarms.mapNotNull { a ->
-            if (reboot && a.test) return@mapNotNull null
+            if (a.test && (reboot || AlarmTimes.isMissed(a.nextAt, now))) return@mapNotNull null
             var regular = a.nextAt
             var enabled = a.enabled
             var snooze = a.snoozeAt
@@ -158,16 +158,25 @@ object AlarmEngine {
         val now = System.currentTimeMillis()
         val next = if (outcome == AlarmOutcome.SNOOZED && !a.test)
             a.copy(snoozeAt = now + a.snoozeMinutes * 60_000L) else a.copy(snoozeAt = 0)
+        val snoozed = occurrence(next, AlarmKind.SNOOZE)
+        // Do not silence the currently ringing alarm if snooze cannot be registered.
+        if (snoozed != null && !schedule(c, snoozed)) return false
         val remove = a.test
-        commit(c, s.copy(alarms = if (remove) s.alarms.filterNot { it.id == a.id } else s.alarms.map { if (it.id == a.id) next else it },
-            active = s.active.drop(1)))
-        occurrence(a, AlarmKind.SNOOZE)?.let { cancel(c, it) }
+        try {
+            commit(c, s.copy(alarms = if (remove) s.alarms.filterNot { it.id == a.id } else s.alarms.map { if (it.id == a.id) next else it },
+                active = s.active.drop(1)))
+        } catch (e: Exception) {
+            snoozed?.let { cancel(c, it) }
+            throw e
+        }
+        occurrence(a, AlarmKind.SNOOZE)?.takeIf { it != snoozed }?.let { cancel(c, it) }
         storage(c).event(o, outcome, now)
-        return if (!remove && next.snoozeAt > 0) schedule(c, occurrence(next, AlarmKind.SNOOZE)!!) else true
+        return true
     }
     fun parse(uri: Uri?): Occurrence? = runCatching {
-        require(uri?.scheme == "clockapp" && uri.host == "alarm")
-        val parts = uri!!.pathSegments
+        val data = requireNotNull(uri)
+        require(data.scheme == "clockapp" && data.host == "alarm")
+        val parts = data.pathSegments
         require(parts.size == 3)
         Occurrence(parts[0].toLong(), AlarmKind.valueOf(parts[1]), parts[2].toLong())
     }.getOrNull()

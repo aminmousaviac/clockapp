@@ -40,7 +40,7 @@ object AlarmTimes {
         val date = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         for (offset in 0..7) {
             val day = date.plusDays(offset.toLong())
-            if (spec.days != 0 && spec.days and (1 shl (day.dayOfWeek.value - 1)) == 0) continue
+            if (spec.days != 0 && (spec.days and (1 shl (day.dayOfWeek.value - 1))) == 0) continue
             // A gap moves forward by the DST gap. An overlap uses the earlier offset once.
             val time = LocalDateTime.of(day, java.time.LocalTime.of(spec.hour, spec.minute))
             val candidate = ZonedDateTime.ofLocal(time, zone, null).toInstant().toEpochMilli()

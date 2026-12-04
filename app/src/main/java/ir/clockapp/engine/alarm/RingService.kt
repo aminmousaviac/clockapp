@@ -40,18 +40,25 @@ class RingService : Service() {
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         try {
-            // Foreground promotion must occur promptly, including stale deliveries.
-            if (!promoted) {
-                startForeground(NOTIFICATION, notification(null))
-                promoted = true
-            }
+            // Claim the persisted occurrence before building the full-screen notification.
+            // Promote promptly even when a delivery is stale.
             when (intent?.action) {
                 AlarmReceiver.FIRE -> AlarmEngine.parse(intent.data)?.let { AlarmEngine.claim(this, it) }
                 DISMISS, SNOOZE -> intent.data?.let { uri ->
                     AlarmEngine.parse(uri)?.let { o ->
-                        AlarmEngine.finish(this, o.token, if (intent.action == SNOOZE) AlarmOutcome.SNOOZED else AlarmOutcome.DISMISSED)
+                        val done = AlarmEngine.finish(this, o.token, if (intent.action == SNOOZE) AlarmOutcome.SNOOZED else AlarmOutcome.DISMISSED)
+                        if (!done && intent.action == SNOOZE && AlarmEngine.state(this).active.firstOrNull()?.token == o.token) {
+                            android.widget.Toast.makeText(this, "Snooze could not be scheduled. Stop or check exact alarm permission.", android.widget.Toast.LENGTH_LONG).show()
+                        }
                     }
                 }
+            }
+            if (!promoted) {
+                val state = AlarmEngine.state(this)
+                val head = state.active.firstOrNull()
+                val spec = state.alarms.firstOrNull { it.id == head?.id }
+                startForeground(NOTIFICATION, notification(head, spec))
+                promoted = true
             }
             refresh()
         } catch (e: Exception) {
@@ -76,9 +83,9 @@ class RingService : Service() {
             stopPlayback()
             current = next
             val timeout = spec.timeoutMinutes * 60_000L
-            // An alarm queued behind another starts its timeout when it starts playing.
-            val remaining = if (state.active.size == 1 && System.currentTimeMillis() - next.claimedAt > timeout)
-                1000L else timeout
+            // Each distinct queued alarm receives its own playback interval.
+            // Stale active records are pruned on reconciliation.
+            val remaining = timeout
             wakeLock = getSystemService(PowerManager::class.java)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "clockapp:ring").apply { acquire(remaining + 5000) }
             manager.notify(NOTIFICATION, notification(next, spec))
@@ -118,8 +125,8 @@ class RingService : Service() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             b.setContentIntent(screen).setFullScreenIntent(screen, true)
-            if (spec?.test != true) b.addAction(Notification.Action.Builder(null, "Snooze", action(o, SNOOZE)).build())
-            b.addAction(Notification.Action.Builder(null, "Stop", action(o, DISMISS)).build())
+            if (spec?.test != true) b.addAction(Notification.Action.Builder(R.drawable.ic_clock, "Snooze", action(o, SNOOZE)).build())
+            b.addAction(Notification.Action.Builder(R.drawable.ic_clock, "Stop", action(o, DISMISS)).build())
         }
         return b.build()
     }

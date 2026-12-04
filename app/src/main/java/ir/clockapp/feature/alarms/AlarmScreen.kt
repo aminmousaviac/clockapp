@@ -31,7 +31,7 @@ private fun dayNames(fa: Boolean) = if (fa) listOf("دوشنبه", "سه‌شن�
 private fun repeatText(days: Int, fa: Boolean): String = when (days) {
     0 -> t(fa, "Once", "یک‌بار")
     127 -> t(fa, "Every day", "هر روز")
-    else -> dayNames(fa).filterIndexed { i, _ -> days and (1 shl i) != 0 }.joinToString(" · ")
+    else -> dayNames(fa).filterIndexed { i, _ -> (days and (1 shl i)) != 0 }.joinToString(" · ")
 }
 
 @Composable
