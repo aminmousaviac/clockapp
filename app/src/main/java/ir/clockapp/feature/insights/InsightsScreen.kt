@@ -31,6 +31,7 @@ import java.util.Locale
     var profile by remember{mutableStateOf<String?>(null)}
     var refresh by remember{mutableIntStateOf(0)}
     val revision by AlarmEngine.revision.collectAsState()
+    val historyRevision by InsightUpdates.revision.collectAsState()
     var report by remember{mutableStateOf<InsightReport?>(null)}
     var names by remember{mutableStateOf<Map<String,String>>(emptyMap())}
     var error by remember{mutableStateOf("")}
@@ -41,12 +42,12 @@ import java.util.Locale
                 cl(fa,"CSV saved","CSV ذخیره شد")else cl(fa,"Export failed","خروجی ناموفق بود")
         }
     }
-    LaunchedEffect(period,profile,refresh,revision){
+    LaunchedEffect(period,profile,refresh,revision,historyRevision){
         report=null
         try{
             val result=withContext(Dispatchers.IO){
                 val a=AlarmEngine.events(c);val w=WakeStore.events(c)
-                val n=AlarmEngine.profiles(c).associate{it.id to it.title}+w.associate{it.profileId to it.title}
+                val n=w.associate{it.profileId to it.title}+a.mapNotNull{it.profileId}.distinct().associateWith{id->w.lastOrNull{it.profileId==id}?.title?:id}+AlarmEngine.profiles(c).associate{it.id to it.title}
                 val since=if(period==0)0L else LocalDate.now().minusDays((period-1).toLong()).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
                 val r=InsightMath.report(a,w,MusicStore.playbackHistory(c),ChallengeStore.events(c),since,profile)
                 Triple(r,n,InsightExport.csv(a,w,since,profile))
@@ -73,6 +74,7 @@ import java.util.Locale
     Metric(cl(fa,"Checks confirmed / unanswered","بررسی بیداری تأیید / بی‌پاسخ"),"${r.checksConfirmed} / ${r.checksMissed}")
     Metric(cl(fa,"Emergency stops","توقف اضطراری"),r.emergency.toString())
     if(r.days.isNotEmpty()){
+        Metric(cl(fa,"Mean alarms before confirmation","میانگین تعداد زنگ تا تأیید"),String.format(Locale.ROOT,"%.1f",r.days.map{it.alarms}.average()))
         Text(cl(fa,"Confirmation delay by session","فاصله تأیید تا هدف در هر جلسه"),style=MaterialTheme.typography.titleLarge)
         val days=r.days.takeLast(30);val peak=days.maxOf{kotlin.math.abs(it.delayMinutes)}.coerceAtLeast(5.0)
         val positive=MaterialTheme.colorScheme.error;val negative=MaterialTheme.colorScheme.primary;val axis=MaterialTheme.colorScheme.outline

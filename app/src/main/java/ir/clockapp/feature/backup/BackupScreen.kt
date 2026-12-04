@@ -22,6 +22,9 @@ import kotlinx.coroutines.launch
         if(uri!=null)scope.launch{busy=true;try{BackupManager.export(c,uri);message=cl(fa,"Backup saved","پشتیبان ذخیره شد")}
             catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){message=cl(fa,"Backup failed","پشتیبان‌گیری ناموفق بود")}finally{busy=false}}
     }
+    val mediaPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
+        message=if(granted)cl(fa,"Music access granted","مجوز موسیقی فعال شد")else cl(fa,"Music access denied; imports may skip tracks","مجوز موسیقی رد شد؛ ممکن است آهنگ‌ها وارد نشوند")
+    }
     val importFile=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
         if(uri!=null)scope.launch{busy=true;try{preview=BackupManager.read(c,uri);message=""}
             catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){message=cl(fa,"Invalid, unsupported or oversized backup","فایل پشتیبان نامعتبر، ناسازگار یا بیش از اندازه است")}finally{busy=false}}
@@ -31,6 +34,7 @@ import kotlinx.coroutines.launch
         "فایل JSON شامل تنظیمات زنگ و پروفایل، مشخصات پلی‌لیست، توکن QR و ظاهر است. رمزنگاری نشده؛ خصوصی نگه دار. فایل صوتی، نمونه‌های ویجت و تاریخچه در آن نیستند؛ تاریخچه را جداگانه از آمار خروجی بگیر."))
     Button(enabled=!busy,onClick={export.launch("ClockApp-backup.json")},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Save backup","ذخیره پشتیبان"))}
     OutlinedButton(enabled=!busy,onClick={importFile.launch(arrayOf("application/json","text/plain","application/octet-stream"))},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Import backup","وارد کردن پشتیبان"))}
+    if(!ir.clockapp.engine.music.LocalMusic.allowed(c))TextButton(enabled=!busy,onClick={mediaPermission.launch(ir.clockapp.engine.music.LocalMusic.permission())}){Text(cl(fa,"Allow music access for relinking","مجوز موسیقی برای بازیابی آهنگ‌ها"))}
     if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
     if(message.isNotBlank())Text(message)
     preview?.let{d->

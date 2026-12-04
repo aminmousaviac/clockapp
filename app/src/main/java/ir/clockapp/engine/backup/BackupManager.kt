@@ -65,7 +65,7 @@ object BackupManager{
         d.profiles.forEach{s->
             val p=s.profile.copy(id=id(),alarm=s.profile.alarm.copy(enabled=false),playlistId=s.profile.playlistId?.let{playlistMap[it]})
             runCatching{AlarmEngine.saveProfile(c,p,cfg(s.challenge),cfg(s.check))}
-                .onSuccess{profiles++}.onFailure{failures++}
+                .onSuccess{profiles++;if(!it)failures++}.onFailure{failures++}
         }
         if(appearance){
             try{

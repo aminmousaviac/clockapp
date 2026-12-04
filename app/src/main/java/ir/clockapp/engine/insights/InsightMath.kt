@@ -40,10 +40,15 @@ object InsightMath {
             val p=token.split('/');if(p.size!=3)return null
             return (p[0].toLongOrNull()?:return null) to (p[2].toLongOrNull()?:return null)
         }
-        val allowed=music.filter{m->m.readyAt>=since&&byKey[key(m.occurrence)]?.any{it.outcome==AlarmOutcome.FIRED}==true}
+        fun linked(token:String):List<AlarmEvent>{
+            val k=key(token)?:return emptyList()
+            val kind=runCatching{AlarmKind.valueOf(token.split('/')[1])}.getOrNull()?:return emptyList()
+            return byKey[k].orEmpty().filter{it.kind==null||it.kind==kind}
+        }
+        val allowed=music.filter{m->m.readyAt>=since&&linked(m.occurrence).any{it.outcome==AlarmOutcome.FIRED}}
         // One observation per occurrence: last track ready before the first terminal action.
         val attributed=allowed.groupBy{it.occurrence}.mapNotNull{(_,v)->
-            val events=byKey[key(v.first().occurrence)].orEmpty()
+            val events=linked(v.first().occurrence)
             val terminal=events.filter{it.outcome in listOf(AlarmOutcome.AWAKE_CONFIRMED,AlarmOutcome.DISMISSED,AlarmOutcome.SNOOZED,AlarmOutcome.TIMED_OUT)}.minByOrNull{it.recordedAt}
                 ?:return@mapNotNull null
             val track=v.filter{it.readyAt<=terminal.recordedAt}.maxByOrNull{it.readyAt}?:return@mapNotNull null
@@ -51,7 +56,7 @@ object InsightMath {
         }
         val tracks=attributed.groupBy{it.first.uri}.map{(_,v)->TrackStat(v.last().first.title,v.size,v.count{it.third!=null},median(v.mapNotNull{it.third}))}
             .sortedWith(compareByDescending<TrackStat>{it.samples}.thenBy{it.title})
-        val c=challenges.filter{it.at>=since&&(profile==null||it.profileId==profile)&&byKey[key(it.occurrence)]?.any{e->e.outcome==AlarmOutcome.FIRED}==true}
+        val c=challenges.filter{it.at>=since&&(profile==null||it.profileId==profile)&&linked(it.occurrence).any{e->e.outcome==AlarmOutcome.FIRED}}
         val cs=c.filter{it.kind!=null}.groupBy{it.kind!!}.map{(k,v)->
             val solved=v.filter{it.outcome=="SOLVED"||it.outcome=="FALLBACK_SOLVED"}
             ChallengeStat(k,solved.size,v.count{it.outcome=="UNAVAILABLE"},median(solved.map{it.durationMs/1000.0}))
