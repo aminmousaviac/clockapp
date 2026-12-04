@@ -15,6 +15,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import ir.clockapp.engine.alarm.*
+import ir.clockapp.engine.music.MusicStore
+import ir.clockapp.feature.music.ChoiceMenu
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -39,6 +41,8 @@ fun AlarmScreen(fa: Boolean, exact: Boolean, notificationReady: Boolean, fullScr
     val context = LocalContext.current
     val revision by AlarmEngine.revision.collectAsState()
     val state = remember(revision) { AlarmEngine.state(context) }
+    val musicRev by MusicStore.revision.collectAsState()
+    val playlistNames = remember(musicRev) { runCatching { MusicStore.playlists(context).associate { it.id to it.name } }.getOrDefault(emptyMap()) }
     val alarms = state.alarms.filterNot { it.test }.sortedWith(compareBy<AlarmSpec> { it.hour }.thenBy { it.minute })
     val next = state.alarms.flatMap { listOf(it.nextAt, it.snoozeAt) }.filter { it > 0 }.minOrNull()
     var editor by remember { mutableStateOf<AlarmSpec?>(null) }
@@ -76,6 +80,9 @@ fun AlarmScreen(fa: Boolean, exact: Boolean, notificationReady: Boolean, fullScr
                         Text(time(a), style = MaterialTheme.typography.headlineLarge)
                         if (label.isNotBlank()) Text(label, style = MaterialTheme.typography.titleMedium)
                         Text(repeatText(a.days, fa), style = MaterialTheme.typography.bodySmall)
+                        MusicStore.alarmPlaylist(context, a.id)?.let { id ->
+                            Text(t(fa, "Playlist: ", "پلی‌لیست: ") + (playlistNames[id] ?: t(fa, "Unavailable", "در دسترس نیست")), style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                     Switch(checked = a.enabled || a.snoozeAt > 0, onCheckedChange = { enabled ->
                         feedback = runCatching {
@@ -95,8 +102,8 @@ fun AlarmScreen(fa: Boolean, exact: Boolean, notificationReady: Boolean, fullScr
     }
     editor?.let { a ->
         AlarmEditor(fa, a, if (a.id == 0L) "" else AlarmEngine.label(context, a.id),
-            onClose = { editor = null }, onSave = { updated, label ->
-                val result = runCatching { AlarmEngine.save(context, updated, label) }
+            onClose = { editor = null }, onSave = { updated, label, playlistId ->
+                val result = runCatching { AlarmEngine.save(context, updated, label, playlistId) }
                 if (result.isSuccess) {
                     feedback = if (result.getOrThrow()) t(fa, "Alarm saved", "زنگ ذخیره شد")
                         else t(fa, "Saved, but not scheduled. Check exact alarm permission.", "ذخیره شد ولی زمان‌بندی نشد؛ مجوز زنگ دقیق را بررسی کن.")
@@ -116,7 +123,7 @@ fun AlarmScreen(fa: Boolean, exact: Boolean, notificationReady: Boolean, fullScr
 }
 
 @Composable
-private fun AlarmEditor(fa: Boolean, a: AlarmSpec, initialLabel: String, onClose: () -> Unit, onSave: (AlarmSpec, String) -> Unit) {
+private fun AlarmEditor(fa: Boolean, a: AlarmSpec, initialLabel: String, onClose: () -> Unit, onSave: (AlarmSpec, String, String?) -> Unit) {
     val context = LocalContext.current
     var hour by remember(a.id) { mutableStateOf(a.hour) }
     var minute by remember(a.id) { mutableStateOf(a.minute) }
@@ -129,6 +136,9 @@ private fun AlarmEditor(fa: Boolean, a: AlarmSpec, initialLabel: String, onClose
     var timeout by remember(a.id) { mutableStateOf(a.timeoutMinutes.toString()) }
     var builtIn by remember(a.id) { mutableStateOf(a.builtInTone) }
     var enabled by remember(a.id) { mutableStateOf(a.enabled) }
+    val musicRevision by MusicStore.revision.collectAsState()
+    val playlists = remember(musicRevision) { runCatching { MusicStore.playlists(context) }.getOrDefault(emptyList()) }
+    var playlistId by remember(a.id) { mutableStateOf(MusicStore.alarmPlaylist(context, a.id)) }
     val snoozeValue = snooze.toIntOrNull()
     val timeoutValue = timeout.toIntOrNull()
     val valid = snoozeValue != null && snoozeValue in 1..30 && timeoutValue != null && timeoutValue in 1..120
@@ -161,8 +171,18 @@ private fun AlarmEditor(fa: Boolean, a: AlarmSpec, initialLabel: String, onClose
                     TextButton(onClick = { days = 0 }) { Text(t(fa, "Once", "یک‌بار")) }
                 }
                 Text(t(fa, "Sound", "صدای زنگ"))
-                FilterChip(!builtIn, { builtIn = false }, label = { Text(t(fa, "System alarm tone", "صدای پیش‌فرض سیستم")) })
-                FilterChip(builtIn, { builtIn = true }, label = { Text(t(fa, "Built-in beep", "صدای داخلی برنامه")) })
+                FilterChip(playlistId == null && !builtIn, { builtIn = false; playlistId = null }, label = { Text(t(fa, "System alarm tone", "صدای پیش‌فرض سیستم")) })
+                FilterChip(playlistId == null && builtIn, { builtIn = true; playlistId = null }, label = { Text(t(fa, "Built-in beep", "صدای داخلی برنامه")) })
+                if (playlists.isNotEmpty() || playlistId != null) {
+                    ChoiceMenu(playlistId, (listOf<String?>(null) + playlists.map { it.id } + listOfNotNull(playlistId)).distinct(),
+                        { id -> if (id == null) t(fa, "No playlist", "بدون پلی‌لیست") else playlists.firstOrNull { it.id == id }?.name ?: t(fa, "Unavailable playlist", "پلی‌لیست در دسترس نیست") }) {
+                        playlistId = it
+                    }
+                } else Text(t(fa, "Create playlists in the Music tab.", "پلی‌لیست را در بخش موسیقی بساز."))
+                if (playlistId != null) {
+                    Text(t(fa, "Fallback sound if music is unavailable:", "صدای پشتیبان در صورت نبود موسیقی:"))
+                    ChoiceMenu(builtIn, listOf(false, true), { if (it) t(fa, "Built-in beep", "صدای داخلی") else t(fa, "System tone", "صدای سیستم") }) { builtIn = it }
+                }
                 Text(t(fa, "Volume: ", "حجم صدا: ") + "$volume%")
                 Slider(value = volume.toFloat(), onValueChange = { volume = it.roundToInt() }, valueRange = 1f..100f)
                 Text(t(fa, "Relative to the device alarm volume.", "نسبت به حجم صدای زنگ گوشی؛ تنظیمات کلی صدا تغییر نمی‌کند."), style = MaterialTheme.typography.bodySmall)
@@ -180,7 +200,7 @@ private fun AlarmEditor(fa: Boolean, a: AlarmSpec, initialLabel: String, onClose
                     TextButton(onClick = onClose) { Text(t(fa, "Cancel", "انصراف")) }
                     Button(enabled = valid, onClick = { onSave(a.copy(hour = hour, minute = minute, days = days, enabled = enabled,
                         volume = volume, rampSeconds = ramp, vibrate = vibrate, snoozeMinutes = snoozeValue!!,
-                        timeoutMinutes = timeoutValue!!, builtInTone = builtIn), label) }) { Text(t(fa, "Save", "ذخیره")) }
+                        timeoutMinutes = timeoutValue!!, builtInTone = builtIn), label, playlistId) }) { Text(t(fa, "Save", "ذخیره")) }
                 }
             }
         }

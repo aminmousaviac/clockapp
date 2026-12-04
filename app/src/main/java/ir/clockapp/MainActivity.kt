@@ -27,6 +27,7 @@ import ir.clockapp.core.model.*
 import ir.clockapp.core.permissions.*
 import ir.clockapp.engine.alarm.AlarmEngine
 import ir.clockapp.feature.alarms.AlarmScreen
+import ir.clockapp.feature.music.MusicScreen
 import android.media.AudioManager
 import kotlinx.coroutines.launch
 
@@ -97,7 +98,9 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     ) { padding ->
-                        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp),
+                        val scroll = rememberScrollState()
+                        val base = Modifier.fillMaxSize().padding(padding)
+                        Column((if (settings.setupSeen && page == 2) base else base.verticalScroll(scroll)).padding(20.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             if (!settings.setupSeen || page == 5) {
                                 Text(tr(fa, "Setup & settings", "راه‌اندازی و تنظیمات"), style = MaterialTheme.typography.headlineMedium)
@@ -149,15 +152,16 @@ class MainActivity : ComponentActivity() {
                                 }
                             } else if (page == 0) {
                                 AlarmScreen(fa, health.exact, health.notifications, health.fullscreen) { page = 5 }
+                            } else if (page == 2) {
+                                MusicScreen(fa)
                             } else {
                                 val tab = tabs[page]
                                 Text(tr(fa, tab.first, tab.second), style = MaterialTheme.typography.headlineMedium)
                                 ElevatedCard(Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text(tr(fa, "Planned · 0.2.0", "در برنامه توسعه · ۰.۲.۰"), style = MaterialTheme.typography.titleMedium)
+                                        Text(tr(fa, "Planned · 0.3.0", "در برنامه توسعه · ۰.۳.۰"), style = MaterialTheme.typography.titleMedium)
                                         Text(when(page) {
                                             1 -> tr(fa, "Flip clock and widgets are planned for Part 06.", "ساعت ورقه‌ای و ویجت‌ها در پارت ششم اضافه می‌شوند.")
-                                            2 -> tr(fa, "Local music and playlists are planned for Part 03.", "موسیقی محلی و پلی‌لیست در پارت سوم اضافه می‌شوند.")
                                             3 -> tr(fa, "Challenges and QR tools arrive in Part 05; timer and stopwatch in Part 06.", "چالش‌ها و QR در پارت پنجم و تایمر و کرنومتر در پارت ششم اضافه می‌شوند.")
                                             else -> tr(fa, "Real wake-up insights arrive in Part 07.", "آمار واقعی بیدارباش در پارت هفتم اضافه می‌شود.")
                                         })

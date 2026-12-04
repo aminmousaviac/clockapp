@@ -1,4 +1,7 @@
 # Changelog
+## 0.3.0 — P03 source implementation
+Local music library, group filtering and selection, playlists, per-track and bulk clips, waveform decode, preview, persistent shuffle, sequential mode, repeat/next, alarm sound binding, media permission and fallback. Build/test execution deferred.
+
 ## 0.2.0 — P02 source implementation
 Exact one-shot and recurring scheduling, alarm CRUD, persistent occurrence journal, snooze, alarm playback and fallback, lock screen, notification controls, vibration and ramp, boot recovery, permission checks, test alarm and scheduling unit tests. CI manual; build and runtime verification deferred.
 

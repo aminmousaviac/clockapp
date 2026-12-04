@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import ir.clockapp.MainActivity
+import ir.clockapp.engine.music.MusicStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.time.ZoneId
@@ -54,7 +55,8 @@ object AlarmEngine {
         for (kind in AlarmKind.entries) occurrence(a, kind)?.let { if (!schedule(c, it)) ok = false }
         return ok
     }
-    @Synchronized fun save(c: Context, spec: AlarmSpec, label: String): Boolean {
+    @Synchronized fun save(c: Context, spec: AlarmSpec, label: String,
+        playlistId: String? = MusicStore.alarmPlaylist(c, spec.id)): Boolean {
         val s = state(c)
         val old = s.alarms.firstOrNull { it.id == spec.id }
         require(spec.id == 0L || old != null)
@@ -64,6 +66,7 @@ object AlarmEngine {
         val a = spec.copy(id = id, nextAt = next, snoozeAt = 0, test = false)
         val st = storage(c)
         st.setLabel(id, label)
+        if (MusicStore.unlocked(c)) MusicStore.bind(c, id, playlistId)
         commit(c, s.copy(nextId = if (old == null) id + 1 else s.nextId,
             alarms = s.alarms.filterNot { it.id == id } + a, active = s.active.filterNot { it.id == id }))
         old?.let { cancelSlots(c, it) }
@@ -75,6 +78,7 @@ object AlarmEngine {
         commit(c, s.copy(alarms = s.alarms.filterNot { it.id == id }, active = s.active.filterNot { it.id == id }))
         cancelSlots(c, old)
         storage(c).deleteLabel(id)
+        if (MusicStore.unlocked(c)) runCatching { MusicStore.bind(c, id, null) }
     }
     @Synchronized fun test(c: Context): Boolean {
         if (!canSchedule(c)) return false

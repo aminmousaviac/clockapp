@@ -13,6 +13,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.os.UserManager
 import android.util.Log
+import ir.clockapp.engine.music.*
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.PI
@@ -23,6 +24,11 @@ internal class AlarmAudio(private val context: Context) {
     private val handler = Handler(Looper.getMainLooper())
     private var player: MediaPlayer? = null
     private var tone: ToneGenerator? = null
+    private var music: MusicPlayer? = null
+    private var playlist: Playlist? = null
+    private val failedTracks = mutableSetOf<String>()
+    private var musicAttempt = 0
+    private var consecutiveFailures = 0
     private var focus: AudioFocusRequest? = null
     private val manager = context.getSystemService(AudioManager::class.java)
     private var generation = 0
@@ -40,11 +46,72 @@ internal class AlarmAudio(private val context: Context) {
             .setAudioAttributes(attributes).setOnAudioFocusChangeListener { }.build()
         runCatching { manager.requestAudioFocus(focus!!) }
         val unlocked = context.getSystemService(UserManager::class.java).isUserUnlocked
-        if (!value.builtInTone && unlocked) {
+        if (unlocked && !value.test && LocalMusic.allowed(context)) {
+            playlist = runCatching {
+                val id = MusicStore.alarmPlaylist(context, value.id)
+                MusicStore.playlists(context).firstOrNull { it.id == id && it.entries.isNotEmpty() }
+            }.getOrNull()
+            if (playlist != null) {
+                playMusic(g)
+                return
+            }
+        }
+        systemOrFallback(g)
+    }
+
+    private fun systemOrFallback(g: Int) {
+        if (g != generation) return
+        handler.removeCallbacksAndMessages(null)
+        musicAttempt++
+        runCatching { music?.release() }; music = null; playlist = null
+        val unlocked = context.getSystemService(UserManager::class.java).isUserUnlocked
+        if (spec?.builtInTone != true && unlocked) {
             val uri = runCatching { RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_ALARM) }.getOrNull()
             if (uri != null && open(g, false) { it.setDataSource(context, uri) }) return
         }
         fallback(g)
+    }
+
+    private fun playMusic(g: Int) {
+        if (g != generation) return
+        val list = playlist ?: return systemOrFallback(g)
+        // Do not let an entirely unreadable library delay the emergency alarm indefinitely.
+        if (consecutiveFailures >= 8) return systemOrFallback(g)
+        val entry = runCatching { MusicStore.select(context, list, failedTracks) }.getOrNull()
+            ?: return systemOrFallback(g)
+        val attempt = ++musicAttempt
+        handler.removeCallbacksAndMessages(null)
+        runCatching { music?.release() }; music = null
+        fun fail() {
+            if (g != generation || attempt != musicAttempt) return
+            musicAttempt++
+            failedTracks.add(entry.track.uri); consecutiveFailures++
+            handler.post { playMusic(g) }
+        }
+        try {
+            val clip = list.rule(entry).resolve(entry.track.durationMs)
+            val p = MusicPlayer(context, true)
+            music = p
+            p.volume(level())
+            val watchdog = Runnable { fail() }
+            handler.postDelayed(watchdog, 5000)
+            p.play(entry.track, clip, list.endBehavior == EndBehavior.REPEAT,
+                onEnd = {
+                    handler.post {
+                        if (g == generation && attempt == musicAttempt) {
+                            if (list.endBehavior == EndBehavior.NEXT) playMusic(g) else fail()
+                        }
+                    }
+                },
+                onError = { handler.post { fail() } },
+                onReady = {
+                    if (g == generation && attempt == musicAttempt) {
+                        handler.removeCallbacks(watchdog)
+                        consecutiveFailures = 0
+                    }
+                })
+            ramp(g)
+        } catch (_: Exception) { fail() }
     }
 
     private fun level(): Float {
@@ -84,7 +151,7 @@ internal class AlarmAudio(private val context: Context) {
 
     private fun ramp(g: Int) {
         if (g != generation) return
-        runCatching { player?.setVolume(level(), level()) }
+        runCatching { player?.setVolume(level(), level()); music?.volume(level()) }
         if (spec != null) handler.postDelayed({ ramp(g) }, 500)
     }
 
@@ -142,6 +209,8 @@ internal class AlarmAudio(private val context: Context) {
     fun stop() {
         generation++
         handler.removeCallbacksAndMessages(null)
+        musicAttempt++
+        runCatching { music?.release() }; music = null; playlist = null; failedTracks.clear(); consecutiveFailures = 0
         runCatching { player?.release() }; player = null
         runCatching { tone?.release() }; tone = null
         focus?.let { runCatching { manager.abandonAudioFocusRequest(it) } }; focus = null

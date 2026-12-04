@@ -1,12 +1,13 @@
 # Clock App
 
-Native, offline Android alarm and clock. Current source milestone: P02 / 0.2.0 (alarm engine implementation; build and device validation deferred).
+Native, offline Android alarm and clock. Current source milestone: P03 / 0.3.0 (local music and playlist engine; build and device validation deferred).
 
 - [Product specification](docs/PRODUCT_SPEC.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Test plan](docs/TEST_PLAN.md)
 - [Alarm engine](docs/ALARM_ENGINE.md)
+- [Music engine](docs/MUSIC_ENGINE.md)
 - [Changelog](docs/CHANGELOG.md)
 
 Build with JDK 17, Android SDK 35 and Gradle 8.9: `gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug`.
