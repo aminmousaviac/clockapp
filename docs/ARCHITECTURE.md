@@ -1,0 +1,5 @@
+# Architecture
+Single Gradle app module initially, organized into core/model, database, preferences, permissions, designsystem, and feature/engine packages as introduced. Split Gradle modules only when justified. Kotlin/Compose Material 3, Room with explicit future migrations, DataStore, Android SDK 26+; compile/target 35; JDK 17; AGP 8.7.3; Gradle 8.9. No network permission. 
+UI -> domain/use cases -> repositories and Android adapters. Inject time/random sources when implementing scheduling. Persist alarm occurrence IDs and planned timestamps; use idempotent receivers and one foreground playback session. Direct boot storage will be introduced in P02 and must contain only essential scheduling data. Event logging begins when real alarms are implemented.
+P01 has no alarm receiver/service; permission status does not mean alarm readiness. Battery exemption is a signal only, not proof of Samsung background reliability. Optional permissions and features enter in their respective parts.
+Signing: debug APKs for CI only, not a durable upgrade path. P08 requires a stable release key supplied securely (never committed); publish signed APK only after validation.

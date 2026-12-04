@@ -1,0 +1,11 @@
+# Product specification
+Offline Android clock, Persian/English, RTL, no accounts, advertising, external server or AI API.
+- Exact recurring/one-shot alarms; alarm audio, vibration, volume ramp, snooze, emergency stop, fallback tone, reboot recovery including direct boot with fallback; never claim reliability after force-stop or power-off.
+- Music: MediaStore local files, folder/artist/album search, multi-select/all, playlists of thousands, preview, true waveform, per-track start/end, full/first/middle/random/custom clips, bulk settings, repeat/next, shuffle without repetition, fallback if file unavailable.
+- Smart wake: fixed target included, configurable before/after windows, total count, min/max gaps (including 1 minute), proportional allocation with optional manual split, coverage maximized subject to constraints, invalid combinations rejected, daily variation, no overlapping audio, cancel remaining alarms after confirmed wake. Handle midnight, DST and timezone changes.
+- Profiles: custom title/icon/color, weekday schedules and exceptions, independent audio/challenges/checks, duplicate and temporary override.
+- Challenges: math, memory, sliding number puzzle, steps, typing in FA/EN, random and sequential combinations. QR creation with random local ID, named location, printable PDF, initial scan activation, one/random/multiple codes, offline scanner and accessible emergency alternative. No coercive device lock.
+- Wake checks: configurable delay/count/response window/challenge; re-alarm if no confirmation. Log confirmations and dismissals, not clinical sleep measurements.
+- Clock: reference-inspired split-flap, desk mode, widgets 2x2/3x2/4x2 responsive, separate widget settings, colors/transparency, Persian/English digits, 12/24h, optional seconds/date/next alarm, Persian and Gregorian display with validated leap-year conversion across 50 years. Widget animation and seconds subject to launcher/platform limitations; no per-second background polling.
+- Tools: timer, stopwatch, world clock. Insights: delays, wake confirmation, snoozes, music/challenge effectiveness and local suggestions, export/backup.
+- First-run setup for required permissions; camera/activity/media requested only when relevant, health screen rechecks on return. Samsung sleep restrictions need manual review. Preserve app ID and release signing key for upgrades.
