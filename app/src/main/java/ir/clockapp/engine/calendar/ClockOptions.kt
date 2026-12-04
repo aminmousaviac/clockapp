@@ -39,5 +39,13 @@ object ClockOptionsStore{
     fun save(c:Context,value:ClockOptions,key:String="clock"){
         check(prefs(c).edit().putString(key,encode(value).toString()).commit())
     }
+    fun widgetTemplates(c:Context):List<ClockOptions> = runCatching{
+        val a=org.json.JSONArray(prefs(c).getString("widget_templates","[]"))
+        List(a.length().coerceAtMost(30)){decode(a.getJSONObject(it))}
+    }.getOrDefault(emptyList())
+    fun saveWidgetTemplates(c:Context,values:List<ClockOptions>){
+        val a=org.json.JSONArray();values.distinct().take(30).forEach{a.put(encode(it))}
+        check(prefs(c).edit().putString("widget_templates",a.toString()).commit())
+    }
     fun delete(c:Context,key:String){prefs(c).edit().remove(key).apply()}
 }

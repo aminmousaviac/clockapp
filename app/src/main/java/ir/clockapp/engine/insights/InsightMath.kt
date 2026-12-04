@@ -13,7 +13,8 @@ data class ChallengeStat(val kind:ChallengeKind,val solved:Int,val unavailable:I
 data class InsightReport(val days:List<WakeDay>,val observedSessions:Int,val confirmedSessions:Int,val knownTargets:Int,
     val onTime:Int,val averageDelay:Double?,val averageClockMinute:Int?,val fired:Int,val snoozed:Int,
     val dismissed:Int,val missed:Int,val timedOut:Int,val checksConfirmed:Int,val checksMissed:Int,val emergency:Int,
-    val tracks:List<TrackStat>,val challenges:List<ChallengeStat>,val suggestions:List<String>)
+    val tracks:List<TrackStat>,val challenges:List<ChallengeStat>,val suggestions:List<String>,
+    val skipped:Int=0,val legacyConfirmed:Int=0,val withinFive:Int=0,val medianDelay:Double?=null,val activeDays:Int=0)
 object InsightMath {
     private fun median(values:List<Double>):Double? {
         val a=values.sorted();if(a.isEmpty())return null
@@ -49,7 +50,7 @@ object InsightMath {
         // One observation per occurrence: last track ready before the first terminal action.
         val attributed=allowed.groupBy{it.occurrence}.mapNotNull{(_,v)->
             val events=linked(v.first().occurrence)
-            val terminal=events.filter{it.outcome in listOf(AlarmOutcome.AWAKE_CONFIRMED,AlarmOutcome.DISMISSED,AlarmOutcome.SNOOZED,AlarmOutcome.TIMED_OUT)}.minByOrNull{it.recordedAt}
+            val terminal=events.filter{it.outcome in listOf(AlarmOutcome.AWAKE_CONFIRMED,AlarmOutcome.DISMISSED,AlarmOutcome.SNOOZED,AlarmOutcome.TIMED_OUT,AlarmOutcome.SKIPPED,AlarmOutcome.EMERGENCY_STOPPED)}.minByOrNull{it.recordedAt}
                 ?:return@mapNotNull null
             val track=v.filter{it.readyAt<=terminal.recordedAt}.maxByOrNull{it.readyAt}?:return@mapNotNull null
             Triple(track,terminal,if(terminal.outcome==AlarmOutcome.AWAKE_CONFIRMED)(terminal.recordedAt-track.readyAt)/1000.0 else null)
@@ -61,16 +62,24 @@ object InsightMath {
             val solved=v.filter{it.outcome=="SOLVED"||it.outcome=="FALLBACK_SOLVED"}
             ChallengeStat(k,solved.size,v.count{it.outcome=="UNAVAILABLE"},median(solved.map{it.durationMs/1000.0}))
         }.sortedBy{it.kind.ordinal}
+        // Old releases logged emergency as challenge event; new releases log a distinct terminal alarm outcome.
+        val emergencyEvents=recent.filter{it.outcome==AlarmOutcome.EMERGENCY_STOPPED}
+        val legacyEmergency=c.filter{it.outcome=="EMERGENCY_STOP"&&linked(it.occurrence).none{e->e.outcome==AlarmOutcome.EMERGENCY_STOPPED}}
+            .distinctBy{it.occurrence}.size
+        val emergency=emergencyEvents.distinctBy{Triple(it.id,it.scheduledAt,it.kind)}.size+legacyEmergency
         val suggestions=buildList{
             if(days.size<5)add("MORE_DATA")
             else if(days.count{it.delayMinutes>5}*2>=days.size)add("LATE_CONFIRM")
-            if(count(AlarmOutcome.SNOOZED)>=3&&count(AlarmOutcome.SNOOZED)*3>=count(AlarmOutcome.FIRED))add("SNOOZE")
+            if(count(AlarmOutcome.SNOOZED)+count(AlarmOutcome.SKIPPED)>=3&&(count(AlarmOutcome.SNOOZED)+count(AlarmOutcome.SKIPPED))*3>=count(AlarmOutcome.FIRED))add("SNOOZE")
             if(w.count{it.outcome=="NO_RESPONSE"}>=2)add("CHECKS")
             if(cs.any{it.unavailable>=2})add("SENSOR")
-            if(c.count{it.outcome=="EMERGENCY_STOP"}>=2)add("EMERGENCY")
+            if(emergency>=2)add("EMERGENCY")
         }
         return InsightReport(days,observed,initial.size,days.size,days.count{it.delayMinutes<=5},days.map{it.delayMinutes}.takeIf{it.isNotEmpty()}?.average(),
             avgClock,count(AlarmOutcome.FIRED),count(AlarmOutcome.SNOOZED),count(AlarmOutcome.DISMISSED),count(AlarmOutcome.MISSED),count(AlarmOutcome.TIMED_OUT),
-            w.count{it.checkIndex>0&&it.outcome=="CONFIRMED"},w.count{it.checkIndex>0&&it.outcome=="NO_RESPONSE"},c.count{it.outcome=="EMERGENCY_STOP"},tracks,cs,suggestions)
+            w.count{it.checkIndex>0&&it.outcome=="CONFIRMED"},w.count{it.checkIndex>0&&it.outcome=="NO_RESPONSE"},emergency,tracks,cs,suggestions,
+            skipped=count(AlarmOutcome.SKIPPED),legacyConfirmed=recent.count{it.session==null&&it.checkIndex==0&&it.outcome==AlarmOutcome.AWAKE_CONFIRMED},
+            withinFive=days.count{abs(it.delayMinutes)<=5},medianDelay=median(days.map{it.delayMinutes}),
+            activeDays=initial.map{Instant.ofEpochMilli(it.at).atZone(zone).toLocalDate()}.distinct().size)
     }
 }

@@ -1,4 +1,7 @@
 # Changelog
+## 1.1.0-r07 — Insights, custom theme and backup v2
+Tabbed wake-up dashboard, median and ±5-minute metrics, skip/emergency attribution, rule-based suggestions, adaptive KPI cards, custom HEX palette with contrast correction, portable ring appearance/photo and widget styles, safe disabled-copy restore with v1 compatibility. Build and tests deferred.
+
 ## 1.1.0-r06 — Clock, widget and time tools
 Responsive widget sizing with Android 12+ size mappings, aspect-correct rounded tiles, adaptive labels, 12 palettes, gaps/corners/margins, clean/flip styles, preview sizes, controllable in-app flip animation, clock customization draft, world clock and time tool improvements. Backward-compatible clock options. Home widget retains native live TextClock, not custom flip animation. Tests/build deferred.
 

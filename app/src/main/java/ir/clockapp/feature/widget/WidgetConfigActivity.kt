@@ -48,6 +48,11 @@ class WidgetConfigActivity:ComponentActivity(){
                                 FlipFace(o.copy(animationMs=0,dateStyle=if(preview==0)DateStyle.SHORT else o.dateStyle),modifier=Modifier.width(width),showNext=false)
                             }
                             Text(cl(o.fa,"Illustrative preview. The launcher controls actual size and live digits. Compact layouts shorten the date or hide the next-alarm label. Flip animation is available in the app, not on the home screen.","پیش‌نمایش تقریبی است؛ اندازه واقعی و اعداد زنده تابع لانچر هستند. در ابعاد کوچک تاریخ کوتاه یا برچسب زنگ بعدی پنهان می‌شود. انیمیشن ورقه‌ای داخل برنامه است، نه صفحه اصلی."),style=MaterialTheme.typography.bodySmall)
+                            val templates=remember{ClockOptionsStore.widgetTemplates(this@WidgetConfigActivity)}
+                            if(templates.isNotEmpty()){
+                                Text(cl(o.fa,"Imported widget styles","ظاهرهای بازیابی‌شده ویجت"),style=MaterialTheme.typography.titleMedium)
+                                templates.forEachIndexed{i,t->OutlinedButton(onClick={o=t},modifier=Modifier.fillMaxWidth()){Text(cl(o.fa,"Apply saved widget style ${i+1}","اعمال ظاهر ذخیره‌شده ${i+1}"))}}
+                            }
                             ClockControls(o.fa,o,{o=it},widget=true)
                             OutlinedButton(onClick={o=ClockOptions(fa=o.fa)},modifier=Modifier.fillMaxWidth()){Text(cl(o.fa,"Restore defaults","بازنشانی پیش‌فرض"))}
                             if(error)Text(cl(o.fa,"Unable to save widget","ذخیره ویجت ناموفق"),color=MaterialTheme.colorScheme.error)

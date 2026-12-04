@@ -92,7 +92,11 @@ import ir.clockapp.feature.music.ChoiceMenu
             if(members.size>1)OutlinedButton(onClick={share=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Apply common settings from a schedule","اعمال تنظیمات مشترک از یک زنگ"))}
             OutlinedButton(onClick={
                 val id=freshId()
-                members.forEach{p->save(p.copy(id=freshId(),groupId=id,groupName=p.groupName+local(fa," copy"," کپی"),alarm=p.alarm.copy(enabled=false),onceDate=null,generation="",legacyAlarmId=null),ChallengeStore.config(c,"p_${p.id}"),ChallengeStore.config(c,"check_p_${p.id}"))}
+                members.forEach{p->val copy=p.copy(id=freshId(),groupId=id,groupName=p.groupName+local(fa," copy"," کپی"),alarm=p.alarm.copy(enabled=false),onceDate=null,generation="",legacyAlarmId=null)
+                    if(save(copy,ChallengeStore.config(c,"p_${p.id}"),ChallengeStore.config(c,"check_p_${p.id}")))
+                        runCatching{RingAppearanceStore.copyOverride(c,RingAppearanceStore.alarm(p.id),RingAppearanceStore.alarm(copy.id))}
+                }
+                runCatching{RingAppearanceStore.copyOverride(c,RingAppearanceStore.group(groupId!!),RingAppearanceStore.group(id))}
                 groupId=id
             },modifier=Modifier.fillMaxWidth()){Text(local(fa,"Duplicate profile (disabled)","کپی پروفایل (غیرفعال)"))}
         }

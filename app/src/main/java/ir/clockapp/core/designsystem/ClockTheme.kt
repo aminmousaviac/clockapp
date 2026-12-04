@@ -34,8 +34,8 @@ private val type=Typography(
 )
 private val shapes=Shapes(extraSmall=RoundedCornerShape(8.dp),small=RoundedCornerShape(12.dp),
     medium=RoundedCornerShape(16.dp),large=RoundedCornerShape(24.dp),extraLarge=RoundedCornerShape(28.dp))
-@Composable fun ClockTheme(theme:AppTheme,content:@Composable ()->Unit){
-    val p=ClockPalettes.resolve(theme,isSystemInDarkTheme())
+@Composable fun ClockTheme(theme:AppTheme,custom:CustomPalette?=null,content:@Composable ()->Unit){
+    val p=custom?.resolve()?:ClockPalettes.resolve(theme,isSystemInDarkTheme())
     val b=Color(p.background);val s=Color(p.surface);val accent=Color(p.primary);val fg=Color(p.onSurface);val ink=Color(p.onPrimary)
     val base=if(p.dark)darkColorScheme()else lightColorScheme()
     val scheme=base.copy(primary=accent,onPrimary=ink,primaryContainer=s,onPrimaryContainer=fg,

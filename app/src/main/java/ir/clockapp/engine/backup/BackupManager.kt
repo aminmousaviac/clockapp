@@ -13,18 +13,33 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.util.UUID
+import java.util.Base64
+import ir.clockapp.engine.ring.RingAppearanceStore
+import ir.clockapp.feature.widget.FlipWidgetProvider
 
-data class RestoreResult(val alarms:Int,val profiles:Int,val playlists:Int,val qr:Int,val missingTracks:Int,val failures:Int)
+data class RestoreResult(val alarms:Int,val profiles:Int,val playlists:Int,val qr:Int,val missingTracks:Int,val failures:Int,val appearanceRestored:Int=0,val missingImages:Int=0)
 object BackupManager{
     private fun zones(c:Context)=c.getSharedPreferences("world_clock_v1",Context.MODE_PRIVATE)
-    suspend fun export(c:Context,uri:Uri)=withContext(Dispatchers.IO){
+    suspend fun export(c:Context,uri:Uri,includePhotos:Boolean=true)=withContext(Dispatchers.IO){
         val settings=(c.applicationContext as ClockApplication).settings.values.first()
         val state=AlarmEngine.state(c)
+        val definitions=WakeStore.profiles(c)
+        val legacy=state.alarms.filter{!it.test&&it.profileId==null&&it.timerDurationMs==0L&&definitions.none{p->p.legacyAlarmId==it.id}}
+        val keys=listOf(RingAppearanceStore.DEFAULT)+definitions.map{RingAppearanceStore.alarm(it.id)}+definitions.mapNotNull{it.groupId}.distinct().map(RingAppearanceStore::group)+legacy.map{RingAppearanceStore.alarm("legacy-"+it.id)}
+        val ring=keys.distinct().mapNotNull{k->RingAppearanceStore.explicit(c,k)?.let{k to if(includePhotos)it else it.copy(image=null)}}.toMap()
+        var total=0L
+        val images=ring.values.mapNotNull{it.image}.distinct().associateWith{name->
+            val bytes=requireNotNull(RingAppearanceStore.readImageBytes(c,name)){"Missing background image; export without photos"}
+            total+=bytes.size;require(total<=7_000_000L){"Photo limit exceeded; export without photos"}
+            Base64.getEncoder().encodeToString(bytes)
+        }
+        val widgetStyles=(FlipWidgetProvider.ids(c).map{ClockOptionsStore.read(c,FlipWidgetProvider.key(it))}+ClockOptionsStore.widgetTemplates(c)).distinct().take(30)
+        val custom=(c.applicationContext as ClockApplication).settings.customPalette.first()
         val data=BackupData(settings,ClockOptionsStore.read(c),zones(c).getString("zones","Asia/Tehran,Europe/Berlin,America/New_York,Asia/Tokyo")!!.split(',').filter{it.isNotBlank()},
-            state.alarms.filter{!it.test&&it.profileId==null&&it.timerDurationMs==0L}.map{a->
-                SavedAlarm(a,AlarmEngine.label(c,a.id),MusicStore.alarmPlaylist(c,a.id),ChallengeStore.config(c,"a_${a.id}"))},
-            WakeStore.profiles(c).map{p->SavedProfile(p,ChallengeStore.config(c,"p_${p.id}"),ChallengeStore.config(c,"check_p_${p.id}"))},
-            MusicStore.playlists(c),ChallengeStore.targets(c))
+            legacy.map{a->
+                SavedAlarm(a,AlarmEngine.label(c,a.id),MusicStore.alarmPlaylist(c,a.id),ChallengeStore.config(c,"a_${a.id}"),a.id)},
+            definitions.map{p->SavedProfile(p,ChallengeStore.config(c,"p_${p.id}"),ChallengeStore.config(c,"check_p_${p.id}"))},
+            MusicStore.playlists(c),ChallengeStore.targets(c),custom,ring,images,widgetStyles)
         val bytes=BackupCodec.encode(data).toByteArray(Charsets.UTF_8);require(bytes.size<=BackupCodec.MAX_BYTES)
         requireNotNull(c.contentResolver.openOutputStream(uri,"w")).use{it.write(bytes)}
     }
@@ -40,6 +55,8 @@ object BackupManager{
     suspend fun restore(c:Context,d:BackupData,appearance:Boolean):RestoreResult=withContext(Dispatchers.IO){
         require(MusicStore.unlocked(c))
         var alarms=0;var profiles=0;var playlists=0;var qr=0;var missing=0;var failures=0
+        var appearanceCount=0;var missingImages=0
+        val alarmMap=mutableMapOf<String,String>()
         val qrMap=mutableMapOf<String,String>();val playlistMap=mutableMapOf<String,String>()
         fun id()=UUID.randomUUID().toString()
         d.qr.forEach{q->
@@ -59,22 +76,48 @@ object BackupManager{
         }
         fun cfg(v:ChallengeConfig)=v.copy(qrIds=v.qrIds.mapNotNull{qrMap[it]}.distinct())
         d.alarms.forEach{a->
-            runCatching{AlarmEngine.save(c,a.spec.copy(id=0,enabled=false),a.label,a.playlist?.let{playlistMap[it]},cfg(a.challenge))}
-                .onSuccess{if(it)alarms++else failures++}.onFailure{failures++}
+            runCatching{AlarmEngine.importDisabledAlarm(c,a.spec,a.label,a.playlist?.let{playlistMap[it]},cfg(a.challenge))}
+                .onSuccess{newId->alarms++;a.sourceId?.let{alarmMap["legacy-"+it]="legacy-"+newId}}.onFailure{failures++}
         }
         val groupMap=mutableMapOf<String,String>()
         d.profiles.forEach{s->
             val p=s.profile.copy(id=id(),alarm=s.profile.alarm.copy(enabled=false),playlistId=s.profile.playlistId?.let{playlistMap[it]},groupId=s.profile.groupId?.let{groupMap.getOrPut(it){id()}},onceDate=null,generation="",legacyAlarmId=null)
             runCatching{AlarmEngine.saveProfile(c,p,cfg(s.challenge),cfg(s.check))}
-                .onSuccess{profiles++;if(!it)failures++}.onFailure{failures++}
+                .onSuccess{profiles++;alarmMap[s.profile.id]=p.id;if(!it)failures++}.onFailure{failures++}
         }
         if(appearance){
             try{
-                (c.applicationContext as ClockApplication).settings.restoreAppearance(d.settings.language,d.settings.theme)
+                (c.applicationContext as ClockApplication).settings.restoreAppearance(d.settings.language,d.settings.theme,d.custom)
                 ClockOptionsStore.save(c,d.clock)
                 check(zones(c).edit().putString("zones",d.zones.joinToString(",")).commit())
+                ClockOptionsStore.saveWidgetTemplates(c,(ClockOptionsStore.widgetTemplates(c)+d.widgetStyles).distinct())
             }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){failures++}
         }
-        RestoreResult(alarms,profiles,playlists,qr,missing,failures)
+        if(appearance){
+            val imageMap=mutableMapOf<String,String?>()
+            d.ring.forEach{(key,value)->
+                val destination=when{
+                    key==RingAppearanceStore.DEFAULT->key
+                    key.startsWith("alarm:")->alarmMap[key.removePrefix("alarm:")]?.let(RingAppearanceStore::alarm)
+                    key.startsWith("group:")->groupMap[key.removePrefix("group:")]?.let(RingAppearanceStore::group)
+                    else->null
+                }
+                if(destination!=null){
+                    val image=value.image?.let{name->
+                        if(!imageMap.containsKey(name)){
+                            imageMap[name]=runCatching{RingAppearanceStore.restoreImage(c,Base64.getDecoder().decode(requireNotNull(d.images[name])))}.getOrNull()
+                            if(imageMap[name]==null)missingImages++
+                        }
+                        imageMap[name]
+                    }
+                    runCatching{val old=RingAppearanceStore.explicit(c,destination)?.image
+                        RingAppearanceStore.save(c,destination,value.copy(image=image))
+                        RingAppearanceStore.discardUnused(c,old)
+                    }.onSuccess{appearanceCount++}.onFailure{failures++}
+                }
+            }
+            imageMap.values.forEach{RingAppearanceStore.discardUnused(c,it)}
+        }
+        RestoreResult(alarms,profiles,playlists,qr,missing,failures,appearanceCount,missingImages)
     }
 }

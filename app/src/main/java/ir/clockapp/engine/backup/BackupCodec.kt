@@ -7,14 +7,18 @@ import ir.clockapp.engine.challenge.*
 import ir.clockapp.engine.calendar.*
 import ir.clockapp.core.model.*
 import org.json.*
+import ir.clockapp.engine.ring.*
+import ir.clockapp.core.designsystem.CustomPalette
+import java.util.Base64
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.random.Random
 
-data class SavedAlarm(val spec:AlarmSpec,val label:String,val playlist:String?,val challenge:ChallengeConfig)
+data class SavedAlarm(val spec:AlarmSpec,val label:String,val playlist:String?,val challenge:ChallengeConfig,val sourceId:Long?=null)
 data class SavedProfile(val profile:WakeProfile,val challenge:ChallengeConfig,val check:ChallengeConfig)
 data class BackupData(val settings:AppSettings,val clock:ClockOptions,val zones:List<String>,val alarms:List<SavedAlarm>,
-    val profiles:List<SavedProfile>,val playlists:List<Playlist>,val qr:List<QrTarget>)
+    val profiles:List<SavedProfile>,val playlists:List<Playlist>,val qr:List<QrTarget>,
+    val custom:CustomPalette?=null,val ring:Map<String,RingAppearance> = emptyMap(),val images:Map<String,String> = emptyMap(),val widgetStyles:List<ClockOptions> = emptyList())
 object BackupCodec{
     const val MAX_BYTES=10*1024*1024
     private fun array(items:Iterable<Any?>)=JSONArray().apply{items.forEach{put(it?:JSONObject.NULL)}}
@@ -76,27 +80,41 @@ object BackupCodec{
         DateStyle.valueOf(j.getString("style")),j.getBoolean("twelve"),j.getBoolean("seconds"),j.getBoolean("date"),j.getBoolean("nextAlarm"),
         j.getBoolean("fa"),j.getInt("fg"),j.getInt("panel"),j.getInt("bg"),j.getInt("opacity"),
         ClockFaceStyle.valueOf(j.optString("face","FLIP")),j.optInt("gap",6),j.optInt("corner",12),j.optInt("margin",6),j.optInt("animationMs",440))
-    fun encode(d:BackupData)=JSONObject().put("format","clockapp-backup").put("version",1)
+    fun encode(d:BackupData)=JSONObject().put("format","clockapp-backup").put("version",2)
         .put("settings",JSONObject().put("language",d.settings.language.name).put("theme",d.settings.theme.name))
         .put("clock",clock(d.clock)).put("zones",array(d.zones))
+        .put("custom",d.custom?.encode()?:JSONObject.NULL)
+        .put("ring",array(d.ring.map{(key,value)->JSONObject().put("key",key).put("value",RingAppearanceStore.encode(value))}))
+        .put("images",JSONObject(d.images)).put("widgetStyles",array(d.widgetStyles.map(::clock)))
         .put("alarms",array(d.alarms.map{JSONObject().put("alarm",alarm(it.spec)).put("label",it.label)
-            .put("playlist",it.playlist?:JSONObject.NULL).put("challenge",cfg(it.challenge))}))
+            .put("playlist",it.playlist?:JSONObject.NULL).put("challenge",cfg(it.challenge)).put("sourceId",it.sourceId?:JSONObject.NULL)}))
         .put("profiles",array(d.profiles.map(::profile))).put("playlists",array(d.playlists.map(::playlist)))
         .put("qr",array(d.qr.map{JSONObject().put("id",it.id).put("name",it.name).put("token",it.token)})).toString()
     fun decode(raw:String):BackupData{
         require(raw.toByteArray(Charsets.UTF_8).size<=MAX_BYTES)
-        val j=JSONObject(raw);require(j.getString("format")=="clockapp-backup"&&j.getInt("version")==1)
+        val j=JSONObject(raw);require(j.getString("format")=="clockapp-backup"&&j.getInt("version") in 1..2)
         val s=j.getJSONObject("settings")
         val a=j.getJSONArray("alarms");val p=j.getJSONArray("profiles");val m=j.getJSONArray("playlists");val q=j.getJSONArray("qr");val z=j.getJSONArray("zones")
         val data=BackupData(AppSettings(AppLanguage.valueOf(s.getString("language")),AppTheme.valueOf(s.getString("theme")),true),
             clock(j.getJSONObject("clock")),read(z,300){z.getString(it).also{id->require(id in ZoneId.getAvailableZoneIds())}}.distinct(),
-            read(a,500){i->a.getJSONObject(i).let{SavedAlarm(alarm(it.getJSONObject("alarm")),text(it,"label"),nullable(it,"playlist"),cfg(it.getJSONObject("challenge")))}},
+            read(a,500){i->a.getJSONObject(i).let{SavedAlarm(alarm(it.getJSONObject("alarm")),text(it,"label"),nullable(it,"playlist"),cfg(it.getJSONObject("challenge")),if(it.isNull("sourceId"))null else it.getLong("sourceId"))}},
             read(p,100){profile(p.getJSONObject(it))},read(m,200){playlist(m.getJSONObject(it))},
             read(q,100){i->q.getJSONObject(i).let{v->QrTarget(text(v,"id"),text(v,"name"),text(v,"token").also{t->require(t.startsWith("clockapp:qr:v1:"));java.util.UUID.fromString(t.substringAfterLast(':'))},false)}})
         require(data.profiles.map{it.profile.id}.distinct().size==data.profiles.size)
         require(data.playlists.map{it.id}.distinct().size==data.playlists.size)
         require(data.qr.map{it.id}.distinct().size==data.qr.size)
         require(data.qr.all{it.id.isNotBlank()&&it.name.isNotBlank()})
-        return data
+        val ringArray=j.optJSONArray("ring")?:JSONArray()
+        val ring=read(ringArray,1000){i->ringArray.getJSONObject(i).let{r->text(r,"key",250) to RingAppearanceStore.decode(r.getJSONObject("value"))}}
+        require(ring.map{it.first}.distinct().size==ring.size)
+        val images=j.optJSONObject("images")?:JSONObject()
+        require(images.length()<=100)
+        val encoded=images.keys().asSequence().associateWith{k->
+            require(k.matches(Regex("[a-f0-9-]{36}\\.jpg")))
+            images.getString(k).also{v->require(v.length<=6_666_672);require(Base64.getDecoder().decode(v).size in 1..5_000_000)}
+        }
+        val widgets=j.optJSONArray("widgetStyles")?:JSONArray()
+        val custom=nullable(j,"custom")?.let{requireNotNull(CustomPalette.decode(it))}
+        return data.copy(custom=custom,ring=ring.toMap(),images=encoded,widgetStyles=read(widgets,30){clock(widgets.getJSONObject(it))})
     }
 }

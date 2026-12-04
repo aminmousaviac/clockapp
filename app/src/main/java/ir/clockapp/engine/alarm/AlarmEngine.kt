@@ -93,6 +93,11 @@ object AlarmEngine {
         old?.let { cancelSlots(c, it) }
         return scheduleSlots(c, a)
     }
+    @Synchronized fun importDisabledAlarm(c:Context,spec:AlarmSpec,label:String,playlist:String?,challenge:ChallengeConfig):Long{
+        val id=state(c).nextId
+        check(save(c,spec.copy(id=0,enabled=false),label,playlist,challenge))
+        return id
+    }
     @Synchronized fun delete(c: Context, id: Long) {
         val s = state(c)
         val old = s.alarms.firstOrNull { it.id == id } ?: return
@@ -100,6 +105,7 @@ object AlarmEngine {
         commit(c, s.copy(alarms = s.alarms.filterNot { it.id == id }, active = s.active.filterNot { it.id == id }))
         cancelSlots(c, old)
         storage(c).deleteLabel(id)
+        runCatching{ir.clockapp.engine.ring.RingAppearanceStore.removeOverride(c,ir.clockapp.engine.ring.RingAppearanceStore.alarm("legacy-"+id))}
         ChallengeStore.remove(c,"a_$id")
         if (MusicStore.unlocked(c)) runCatching { MusicStore.bind(c, id, null) }
     }
@@ -333,6 +339,10 @@ object AlarmEngine {
         val p=WakeStore.profiles(c).firstOrNull{it.id==id}
         p?.legacyAlarmId?.let{legacy->if(state(c).alarms.any{it.id==legacy&&it.profileId==null})delete(c,legacy)}
         WakeStore.delete(c,id)
+        runCatching{
+            ir.clockapp.engine.ring.RingAppearanceStore.removeOverride(c,ir.clockapp.engine.ring.RingAppearanceStore.alarm(id))
+            p?.groupId?.let{g->if(WakeStore.profiles(c).none{it.groupId==g})ir.clockapp.engine.ring.RingAppearanceStore.removeOverride(c,ir.clockapp.engine.ring.RingAppearanceStore.group(g))}
+        }
         ChallengeStore.remove(c,"p_$id"); ChallengeStore.remove(c,"check_p_$id")
         clearProfileSlots(c,id)
         reconcile(c)

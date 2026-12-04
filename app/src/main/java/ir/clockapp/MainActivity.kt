@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
         val musicDraft=ViewModelProvider(this)[MusicDraftModel::class.java]
         setContent{
             val settings by store.values.collectAsState(initial=AppSettings())
+            val custom by store.customPalette.collectAsState(initial=null)
             val scope=rememberCoroutineScope()
             val fa=settings.language==AppLanguage.FA
             var routeName by rememberSaveable{mutableStateOf(if(intent.getBooleanExtra("open_clock",false))ClockRoute.CLOCK.name else ClockRoute.ALARMS.name)}
@@ -103,7 +104,7 @@ class MainActivity : ComponentActivity() {
                     notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                 else openSetting(AlarmHealthCheck.notificationIntent(this@MainActivity))
             }
-            ClockTheme(settings.theme){
+            ClockTheme(settings.theme,custom){
                 CompositionLocalProvider(LocalLayoutDirection provides if(fa)LayoutDirection.Rtl else LayoutDirection.Ltr){
                     val setup=!settings.setupSeen
                     val musicEditing=!setup&&route==ClockRoute.MUSIC&&musicDraft.editing
@@ -185,12 +186,12 @@ class MainActivity : ComponentActivity() {
                                             DestinationCard(local(fa,"About Clock App","درباره Clock App"),local(fa,"Version and credits","نسخه و سازنده"),Icons.Default.Info){go(ClockRoute.ABOUT)}
                                             CreatorCredit()
                                         }
-                                        ClockRoute.APPEARANCE->AppearanceScreen(fa,settings.theme,{scope.launch{store.theme(it)}},{scope.launch{store.language(it)}})
+                                        ClockRoute.APPEARANCE->AppearanceScreen(fa,settings.theme,{scope.launch{store.theme(it)}},{scope.launch{store.language(it)}},custom,{scope.launch{store.custom(it)}})
                                         ClockRoute.RING_APPEARANCE->RingAppearanceScreen(fa)
                                         ClockRoute.PERMISSIONS->Permissions(fa,health,requestNotification)
                                         ClockRoute.BACKUP->BackupScreen(fa)
                                         ClockRoute.ABOUT->{
-                                            SectionHeading("Clock App","1.1.0 · R06")
+                                            SectionHeading("Clock App","1.1.0 · R07")
                                             Text(local(fa,"An offline clock and smart alarm.","ساعت و بیدارباش هوشمند آفلاین."))
                                             Text(local(fa,"Typeface: Vazirmatn (SIL Open Font License 1.1).","فونت: وزیرمتن، با مجوز SIL Open Font License 1.1."))
                                             CreatorCredit()

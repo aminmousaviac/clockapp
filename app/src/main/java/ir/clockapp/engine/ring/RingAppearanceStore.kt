@@ -84,6 +84,26 @@ object RingAppearanceStore {
             return name
         }catch(e:Exception){file.delete();throw e}finally{bitmap.recycle()}
     }
+    fun readImageBytes(c:Context,name:String):ByteArray?{
+        if(!unlocked(c)||!name.matches(Regex("[a-f0-9-]{36}\\.jpg")))return null
+        return runCatching{File(dir(c),name).takeIf{it.length() in 1..5_000_000L}?.readBytes()}.getOrNull()
+    }
+    fun restoreImage(c:Context,bytes:ByteArray):String{
+        require(bytes.size in 1..5_000_000)
+        val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+        BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds)
+        require(bounds.outMimeType=="image/jpeg"&&bounds.outWidth in 1..1600&&bounds.outHeight in 1..1600)
+        val name=UUID.randomUUID().toString()+".jpg"
+        val file=File(dir(c),name)
+        try{file.writeBytes(bytes);return name}catch(e:Exception){file.delete();throw e}
+    }
+    fun copyOverride(c:Context,from:String,to:String){
+        explicit(c,from)?.let{save(c,to,it)}
+    }
+    fun removeOverride(c:Context,key:String){
+        val old=explicit(c,key)?.image
+        clear(c,key);discardUnused(c,old)
+    }
     /** Remove unused imported photos only on explicit editor cleanup, leaving shared references intact. */
     @Synchronized fun discardUnused(c:Context,name:String?){
         if(!unlocked(c)||name==null||!name.matches(Regex("[a-f0-9-]{36}\\.jpg")))return
