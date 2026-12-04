@@ -1,6 +1,6 @@
 # Clock App
 
-Native, offline Android alarm and clock. Current source milestone: P05 / 0.5.0 (dismissal challenges and printable QR; build and device validation deferred).
+Native, offline Android alarm and clock. Current source milestone: P06 / 0.6.0 (flip clock, widgets, calendars and time tools; build and device validation deferred).
 
 - [Product specification](docs/PRODUCT_SPEC.md)
 - [Architecture](docs/ARCHITECTURE.md)
@@ -10,6 +10,7 @@ Native, offline Android alarm and clock. Current source milestone: P05 / 0.5.0 (
 - [Music engine](docs/MUSIC_ENGINE.md)
 - [Smart wake engine](docs/SMART_WAKE.md)
 - [Challenge engine](docs/CHALLENGES.md)
+- [Clock and time tools](docs/CLOCK_TOOLS.md)
 - [Changelog](docs/CHANGELOG.md)
 
 Build with JDK 17, Android SDK 35 and Gradle 8.9: `gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug`.

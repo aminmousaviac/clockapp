@@ -29,6 +29,9 @@ import ir.clockapp.engine.alarm.AlarmEngine
 import ir.clockapp.feature.alarms.AlarmScreen
 import ir.clockapp.feature.profiles.ProfileScreen
 import ir.clockapp.feature.challenges.ChallengeTools
+import ir.clockapp.feature.clock.ClockScreen
+import ir.clockapp.feature.tools.TimeTools
+import ir.clockapp.feature.widget.FlipWidgetProvider
 import ir.clockapp.feature.music.MusicScreen
 import ir.clockapp.engine.music.MusicPreviewGate
 import android.media.AudioManager
@@ -64,7 +67,7 @@ class MainActivity : ComponentActivity() {
             val settings by store.values.collectAsState(initial = AppSettings())
             val scope = rememberCoroutineScope()
             val fa = settings.language == AppLanguage.FA
-            var page by rememberSaveable { mutableStateOf(0) }
+            var page by rememberSaveable { mutableStateOf(if(intent.getBooleanExtra("open_clock",false))1 else 0) }
             val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
                 health = AlarmHealthCheck.read(this@MainActivity)
             }
@@ -162,7 +165,11 @@ class MainActivity : ComponentActivity() {
                                 AlarmScreen(fa, health.exact, health.notifications, health.fullscreen, onProfiles = { page = 6 }, onPermissions = { page = 5 })
                             } else if (page == 6) {
                                 ProfileScreen(fa) { page = 0 }
+                            } else if (page == 1) {
+                                ClockScreen(fa)
                             } else if (page == 3) {
+                                TimeTools(fa)
+                                HorizontalDivider()
                                 ChallengeTools(fa)
                             } else if (page == 2) {
                                 MusicScreen(fa)
@@ -171,9 +178,8 @@ class MainActivity : ComponentActivity() {
                                 Text(tr(fa, tab.first, tab.second), style = MaterialTheme.typography.headlineMedium)
                                 ElevatedCard(Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text(tr(fa, "Planned · 0.5.0", "در برنامه توسعه · ۰.۵.۰"), style = MaterialTheme.typography.titleMedium)
+                                        Text(tr(fa, "Planned · 0.6.0", "در برنامه توسعه · ۰.۶.۰"), style = MaterialTheme.typography.titleMedium)
                                         Text(when(page) {
-                                            1 -> tr(fa, "Flip clock and widgets are planned for Part 06.", "ساعت ورقه‌ای و ویجت‌ها در پارت ششم اضافه می‌شوند.")
                                             else -> tr(fa, "Real wake-up insights arrive in Part 07.", "آمار واقعی بیدارباش در پارت هفتم اضافه می‌شود.")
                                         })
                                     }

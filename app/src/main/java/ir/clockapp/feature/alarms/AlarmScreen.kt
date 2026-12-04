@@ -45,9 +45,9 @@ fun AlarmScreen(fa: Boolean, exact: Boolean, notificationReady: Boolean, fullScr
     val state = remember(revision) { AlarmEngine.state(context) }
     val musicRev by MusicStore.revision.collectAsState()
     val playlistNames = remember(musicRev) { runCatching { MusicStore.playlists(context).associate { it.id to it.name } }.getOrDefault(emptyMap()) }
-    val alarms = state.alarms.filterNot { it.test || it.profileId != null }.sortedWith(compareBy<AlarmSpec> { it.hour }.thenBy { it.minute })
+    val alarms = state.alarms.filterNot { it.test || it.profileId != null || it.timerDurationMs>0 }.sortedWith(compareBy<AlarmSpec> { it.hour }.thenBy { it.minute })
     val hidden = AlarmEngine.profiles(context).filter { it.window.hideSecondary }.map { it.id }.toSet()
-    val next = state.alarms.filter { it.profileId !in hidden || it.offsetMinutes == 0 || it.checkIndex > 0 }.flatMap { listOf(it.nextAt, it.snoozeAt) }.filter { it > 0 }.minOrNull()
+    val next = state.alarms.filter { it.timerDurationMs==0L && (it.profileId !in hidden || it.offsetMinutes == 0 || it.checkIndex > 0) }.flatMap { listOf(it.nextAt, it.snoozeAt) }.filter { it > 0 }.minOrNull()
     var editor by remember { mutableStateOf<AlarmSpec?>(null) }
     var delete by remember { mutableStateOf<AlarmSpec?>(null) }
     var feedback by remember { mutableStateOf("") }

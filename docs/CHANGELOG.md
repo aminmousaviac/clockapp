@@ -1,4 +1,7 @@
 # Changelog
+## 0.6.0 — P06 source implementation
+Animated split-flap clock and desk mode, home-screen resizable widgets, independent settings and colors, Persian/Gregorian calendars, world time zones, timer and stopwatch/laps. Build and tests deferred.
+
 ## 0.5.0 — P05 source implementation
 Six challenge types, configurable difficulty/rounds, random and combined sequencing, QR creation/PDF/first scan activation, per-alarm/profile/check settings, ring service gating, emergency stop and local stage history. Build/test execution deferred.
 

@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
+import ir.clockapp.engine.tools.TimerMath
 import ir.clockapp.MainActivity
 import ir.clockapp.engine.music.MusicStore
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +25,9 @@ object AlarmEngine {
     private fun storage(c: Context) = AlarmStorage(c)
     @Synchronized fun state(c: Context): AlarmState = storage(c).read()
     @Synchronized fun label(c: Context, id: Long): String {
-        val profile = state(c).alarms.firstOrNull { it.id == id }?.profileId
+        val item=state(c).alarms.firstOrNull { it.id==id }
+        if(item?.timerDurationMs?.let{it>0}==true)return "Timer"
+        val profile = item?.profileId
         return if (profile == null) storage(c).label(id) else WakeStore.profiles(c).firstOrNull { it.id == profile }?.title ?: "Wake-up"
     }
     @Synchronized fun playlist(c: Context, a: AlarmSpec): String? =
@@ -35,6 +39,7 @@ object AlarmEngine {
     private fun commit(c: Context, state: AlarmState) {
         storage(c).write(state)
         revisionMutable.value++
+        ir.clockapp.feature.widget.WidgetRefresh.request(c)
     }
     private fun occurrence(a: AlarmSpec, kind: AlarmKind): Occurrence? {
         val at = if (kind == AlarmKind.REGULAR) a.nextAt else a.snoozeAt
@@ -50,8 +55,12 @@ object AlarmEngine {
         return runCatching {
             val show = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val actual = maxOf(o.at, System.currentTimeMillis() + 1000)
-            c.getSystemService(AlarmManager::class.java).setAlarmClock(
-                AlarmManager.AlarmClockInfo(actual, show), pending(c, o, PendingIntent.FLAG_UPDATE_CURRENT)!!)
+            val am=c.getSystemService(AlarmManager::class.java)
+            val timer=state(c).alarms.firstOrNull{it.id==o.id&&it.timerDurationMs>0&&it.nextAt==o.at}
+            val pi=pending(c,o,PendingIntent.FLAG_UPDATE_CURRENT)!!
+            if(timer!=null&&timer.timerEndElapsed>0)
+                am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,maxOf(timer.timerEndElapsed,SystemClock.elapsedRealtime()+100),pi)
+            else am.setAlarmClock(AlarmManager.AlarmClockInfo(actual,show),pi)
         }.isSuccess
     }
     private fun cancel(c: Context, o: Occurrence) {
@@ -70,7 +79,7 @@ object AlarmEngine {
         challenge:ChallengeConfig = ChallengeStore.config(c,"a_${spec.id}")): Boolean {
         val s = state(c)
         val old = s.alarms.firstOrNull { it.id == spec.id }
-        require(spec.profileId == null && (spec.id == 0L || old?.profileId == null && old != null))
+        require(spec.profileId == null && spec.timerDurationMs==0L && (spec.id == 0L || old?.profileId == null && old != null && old.timerDurationMs==0L))
         val id = old?.id ?: s.nextId
         val now = System.currentTimeMillis()
         val next = if (spec.enabled) AlarmTimes.next(spec, now, ZoneId.systemDefault()) else 0
@@ -86,7 +95,7 @@ object AlarmEngine {
     @Synchronized fun delete(c: Context, id: Long) {
         val s = state(c)
         val old = s.alarms.firstOrNull { it.id == id } ?: return
-        require(old.profileId == null)
+        require(old.profileId == null && old.timerDurationMs==0L)
         commit(c, s.copy(alarms = s.alarms.filterNot { it.id == id }, active = s.active.filterNot { it.id == id }))
         cancelSlots(c, old)
         storage(c).deleteLabel(id)
@@ -113,6 +122,23 @@ object AlarmEngine {
         val st = storage(c)
         val active = if (reboot) emptyList() else s.active.filter { now - it.claimedAt <= 3 * 60 * 60 * 1000L }
         val updated = s.alarms.mapNotNull { a ->
+            if(a.timerDurationMs>0){
+                if(a.nextAt<=0L){
+                    if(reboot&&s.active.any{it.id==a.id&&!AlarmTimes.isMissed(it.at,now)})
+                        return@mapNotNull a.copy(enabled=true,nextAt=now+1000,timerEndElapsed=SystemClock.elapsedRealtime()+1000,timerBoot=TimerMath.boot(c))
+                    return@mapNotNull a
+                }
+                val same=!reboot&&(a.timerBoot==-1||a.timerBoot==TimerMath.boot(c))
+                val elapsed=SystemClock.elapsedRealtime()
+                val remaining=if(same)a.timerEndElapsed-elapsed else a.nextAt-now
+                if(remaining < -AlarmTimes.GRACE_MS){
+                    st.event(Occurrence(a.id,AlarmKind.REGULAR,a.nextAt),AlarmOutcome.MISSED,now,a)
+                    return@mapNotNull a.copy(enabled=false,nextAt=0,timerRemainingMs=0,timerEndElapsed=0)
+                }
+                val end=if(same)a.timerEndElapsed else elapsed+maxOf(remaining,1000L)
+                val wall=if(!same||clockChanged) now+maxOf(remaining,1000L) else a.nextAt
+                return@mapNotNull a.copy(nextAt=wall,timerEndElapsed=end,timerBoot=TimerMath.boot(c))
+            }
             if (a.test && (reboot || AlarmTimes.isMissed(a.nextAt, now))) return@mapNotNull null
             var regular = a.nextAt
             var enabled = a.enabled
@@ -167,8 +193,10 @@ object AlarmEngine {
         val a = s.alarms.firstOrNull { it.id == o.id } ?: return false
         if (occurrence(a, o.kind) != o.copy(claimedAt = 0,promptAt=0)) return false
         val now = System.currentTimeMillis()
-        if (o.at > now + 2000) { schedule(c, o); return false }
-        val late = AlarmTimes.isMissed(o.at, now)
+        val timer=a.timerDurationMs>0
+        val elapsed=SystemClock.elapsedRealtime()
+        if (if(timer) a.timerEndElapsed>elapsed+100 else o.at > now + 2000) { schedule(c, o); return false }
+        val late = if(timer)elapsed-a.timerEndElapsed>AlarmTimes.GRACE_MS else AlarmTimes.isMissed(o.at, now)
         val next = when (o.kind) {
             AlarmKind.REGULAR -> a.copy(enabled = a.days != 0 && a.enabled,
                 nextAt = if (a.days != 0 && a.enabled) AlarmTimes.next(a, now, ZoneId.systemDefault()) else 0)
@@ -178,8 +206,9 @@ object AlarmEngine {
             current.id == o.id || (a.session != null && a.checkIndex == 0 &&
                 s.alarms.any { it.id == current.id && it.session == a.session })
         }
+        val consumed=if(timer)next.copy(timerRemainingMs=0,timerEndElapsed=0)else next
         val active = if (late || coalesced) s.active else s.active + o.copy(claimedAt = now)
-        commit(c, s.copy(alarms = s.alarms.map { if (it.id == a.id) next else it }, active = active))
+        commit(c, s.copy(alarms = s.alarms.map { if (it.id == a.id) consumed else it }, active = active))
         if (o.kind == AlarmKind.REGULAR) occurrence(next, AlarmKind.REGULAR)?.let { schedule(c, it) }
         storage(c).event(o, if (late) AlarmOutcome.MISSED else if (coalesced) AlarmOutcome.COALESCED else AlarmOutcome.FIRED, now, a)
         if (a.profileId != null) reconcile(c)
@@ -191,7 +220,7 @@ object AlarmEngine {
         if (o.token != token) return false
         val a = s.alarms.firstOrNull { it.id == o.id } ?: return false
         val now = System.currentTimeMillis()
-        val next = if (outcome == AlarmOutcome.SNOOZED && !a.test)
+        val next = if (outcome == AlarmOutcome.SNOOZED && !a.test && a.timerDurationMs==0L)
             a.copy(snoozeAt = now + a.snoozeMinutes * 60_000L) else a.copy(snoozeAt = 0)
         val snoozed = occurrence(next, AlarmKind.SNOOZE)
         // Do not silence the currently ringing alarm if snooze cannot be registered.
@@ -314,6 +343,33 @@ object AlarmEngine {
         val a=state(c).alarms.firstOrNull{it.id==o.id}?:return
         val p=WakeStore.profiles(c).firstOrNull{it.id==a.profileId}?:return
         if(a.checkIndex>0)WakeStore.record(c,p,requireNotNull(a.session),a.checkIndex,"NO_RESPONSE",System.currentTimeMillis())
+    }
+    @Synchronized fun timer(c:Context):AlarmSpec?=state(c).alarms.firstOrNull{it.timerDurationMs>0}
+    @Synchronized fun startTimer(c:Context,duration:Long,remaining:Long=duration):Boolean{
+        require(duration in 1000..359_999_000L&&remaining in 1..duration)
+        if(!canSchedule(c))return false
+        val s=state(c);val old=s.alarms.filter{it.timerDurationMs>0};val ids=old.map{it.id}.toSet()
+        val at=System.currentTimeMillis()+remaining
+        val a=AlarmSpec(id=s.nextId,enabled=true,nextAt=at,rampSeconds=0,builtInTone=true,timeoutMinutes=5,
+            timerDurationMs=duration,timerRemainingMs=remaining,timerEndElapsed=SystemClock.elapsedRealtime()+remaining,timerBoot=TimerMath.boot(c))
+        commit(c,s.copy(nextId=s.nextId+1,alarms=s.alarms.filterNot{it.id in ids}+a,active=s.active.filterNot{it.id in ids}))
+        old.forEach{cancelSlots(c,it)}
+        if(scheduleSlots(c,a))return true
+        commit(c,state(c).copy(alarms=state(c).alarms.map{if(it.id==a.id)it.copy(enabled=false,nextAt=0,timerEndElapsed=0)else it}))
+        return false
+    }
+    @Synchronized fun pauseTimer(c:Context):Boolean{
+        val s=state(c);val a=s.alarms.firstOrNull{it.timerDurationMs>0}?:return false
+        if(a.nextAt<=0)return false
+        val remaining=(a.timerEndElapsed-SystemClock.elapsedRealtime()).coerceIn(0L,a.timerDurationMs)
+        if(remaining==0L)return false
+        commit(c,s.copy(alarms=s.alarms.map{if(it.id==a.id)it.copy(enabled=false,nextAt=0,timerEndElapsed=0,timerRemainingMs=remaining)else it}))
+        cancelSlots(c,a);return true
+    }
+    @Synchronized fun resetTimer(c:Context){
+        val s=state(c);val old=s.alarms.filter{it.timerDurationMs>0};val ids=old.map{it.id}.toSet()
+        commit(c,s.copy(alarms=s.alarms.filterNot{it.id in ids},active=s.active.filterNot{it.id in ids}))
+        old.forEach{cancelSlots(c,it)}
     }
     fun parse(uri: Uri?): Occurrence? = runCatching {
         val data = requireNotNull(uri)

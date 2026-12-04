@@ -67,7 +67,7 @@ class RingActivity : ComponentActivity() {
                                         kotlinx.coroutines.delay(250)
                                     }
                                 }
-                                Text(if(spec.checkIndex>0) (if(fa) "هنوز بیداری؟" else "Still awake?") else if (fa) "زمان بیداری" else "Time to wake up", style = MaterialTheme.typography.titleLarge)
+                                Text(if(spec.timerDurationMs>0) (if(fa) "تایمر تمام شد" else "Timer complete") else if(spec.checkIndex>0) (if(fa) "هنوز بیداری؟" else "Still awake?") else if (fa) "زمان بیداری" else "Time to wake up", style = MaterialTheme.typography.titleLarge)
                                 if(spec.checkIndex>0&&remaining>0) Text(if(fa) "$remaining ثانیه تا زنگ مجدد" else "$remaining seconds until alarm")
                                 Text(Instant.ofEpochMilli(current.at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm")),
                                     style = MaterialTheme.typography.displayLarge)
@@ -92,7 +92,7 @@ class RingActivity : ComponentActivity() {
                                 if (spec.profileId != null) Button(onClick = { request(RingService.CONFIRM) },modifier=Modifier.fillMaxWidth()) {
                                     Text(if(fa) "بیدارم؛ پایان این گروه زنگ" else "I am awake — end this group")
                                 }
-                                if (!spec.test && spec.checkIndex==0) OutlinedButton(onClick = { command(current, RingService.SNOOZE) }, modifier = Modifier.fillMaxWidth()) {
+                                if (!spec.test && spec.checkIndex==0 && spec.timerDurationMs==0L) OutlinedButton(onClick = { command(current, RingService.SNOOZE) }, modifier = Modifier.fillMaxWidth()) {
                                     Text(if (fa) "تعویق ${spec.snoozeMinutes} دقیقه" else "Snooze ${spec.snoozeMinutes} min")
                                 }
                                 Button(onClick = { request(RingService.DISMISS) }, modifier = Modifier.fillMaxWidth()) {

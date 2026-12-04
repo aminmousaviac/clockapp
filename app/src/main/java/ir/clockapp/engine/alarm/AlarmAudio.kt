@@ -49,7 +49,7 @@ internal class AlarmAudio(private val context: Context) {
             .setAudioAttributes(attributes).setOnAudioFocusChangeListener { }.build()
         runCatching { manager.requestAudioFocus(focus!!) }
         val unlocked = context.getSystemService(UserManager::class.java).isUserUnlocked
-        if (unlocked && !value.test && LocalMusic.allowed(context)) {
+        if (unlocked && !value.test && value.timerDurationMs==0L && LocalMusic.allowed(context)) {
             playlist = runCatching {
                 val id = AlarmEngine.playlist(context, value)
                 MusicStore.playlists(context).firstOrNull { it.id == id && it.entries.isNotEmpty() }

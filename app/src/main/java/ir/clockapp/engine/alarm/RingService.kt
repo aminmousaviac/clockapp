@@ -148,7 +148,7 @@ class RingService : Service() {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     private fun notification(o: Occurrence?, spec: AlarmSpec? = null, prompting:Boolean=false): Notification {
         val b = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_clock)
-            .setContentTitle(if (o == null) "Clock App" else if(spec?.checkIndex?.let{it>0}==true) "Wake-up check" else "Alarm")
+            .setContentTitle(if (o == null) "Clock App" else if((spec?.timerDurationMs?:0)>0) "Timer complete" else if(spec?.checkIndex?.let{it>0}==true) "Wake-up check" else "Alarm")
             .setContentText(if (o == null) "Checking alarm" else if(prompting) "Are you still awake? Confirm before the alarm sounds." else "Alarm is ringing")
             .setCategory(Notification.CATEGORY_ALARM).setOngoing(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -161,7 +161,7 @@ class RingService : Service() {
             val gated=spec!=null&&ChallengeStore.forAlarm(this,spec).enabled
             if(gated) b.addAction(Notification.Action.Builder(R.drawable.ic_clock,"Open challenge",screen).build())
             if (!gated && spec?.profileId != null) b.addAction(Notification.Action.Builder(R.drawable.ic_clock, "I am awake", action(o, CONFIRM)).build())
-            if (spec?.test != true && spec?.checkIndex == 0) b.addAction(Notification.Action.Builder(R.drawable.ic_clock, "Snooze", action(o, SNOOZE)).build())
+            if (spec != null && !spec.test && spec.checkIndex == 0 && spec.timerDurationMs==0L) b.addAction(Notification.Action.Builder(R.drawable.ic_clock, "Snooze", action(o, SNOOZE)).build())
             if(!gated) b.addAction(Notification.Action.Builder(R.drawable.ic_clock, "Stop", action(o, DISMISS)).build())
         }
         return b.build()
