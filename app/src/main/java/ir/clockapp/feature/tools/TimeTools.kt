@@ -102,7 +102,7 @@ import kotlinx.coroutines.delay
     val total=state.elapsed(now)
     ElevatedCard(Modifier.fillMaxWidth()){
         Column(Modifier.padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr){Text(TimerMath.format(total,true),style=MaterialTheme.typography.displayMedium,textAlign=TextAlign.Center,maxLines=1)}
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr){Text(TimerMath.format(total,true),style=MaterialTheme.typography.displaySmall,textAlign=TextAlign.Center,maxLines=1)}
             Text(if(state.running)cl(fa,"Running","در حال شمارش")else cl(fa,"Paused","متوقف"),style=MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
                 Button(onClick={
@@ -145,7 +145,7 @@ import kotlinx.coroutines.delay
 
 private fun toolNumber(s:String):Int = ir.clockapp.engine.calendar.ClockFormat.digits(s.ifBlank{"0"},ir.clockapp.engine.calendar.ClockDigits.LATIN).toInt()
 @Composable private fun TimerDial(time:String,progress:Float){
-    val track=MaterialTheme.colorScheme.surfaceVariant
+    val track=MaterialTheme.colorScheme.outline.copy(alpha=.28f)
     val accent=MaterialTheme.colorScheme.primary
     BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
         val diameter=minOf(maxWidth,240.dp)

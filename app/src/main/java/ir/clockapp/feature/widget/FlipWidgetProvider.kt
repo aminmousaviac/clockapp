@@ -75,7 +75,12 @@ class FlipWidgetProvider:AppWidgetProvider(){
             val sizes=if(Build.VERSION.SDK_INT>=31)bounds.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES).orEmpty().filter{it.width>0&&it.height>0}.distinct().take(6)else emptyList()
             val v=if(Build.VERSION.SDK_INT>=31&&sizes.isNotEmpty()){
                 RemoteViews(sizes.associateWith{size->render(c,id,o,size.width,size.height,next)})
-            }else render(c,id,o,width.toFloat(),height.toFloat(),next)
+            }else {
+                val maxWidth=bounds.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,width).coerceAtLeast(width)
+                val maxHeight=bounds.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,height).coerceAtLeast(height)
+                if(maxWidth>width||maxHeight>height)RemoteViews(render(c,id,o,maxWidth.toFloat(),height.toFloat(),next),render(c,id,o,width.toFloat(),maxHeight.toFloat(),next))
+                else render(c,id,o,width.toFloat(),height.toFloat(),next)
+            }
             m.updateAppWidget(id,v)
         }
         private fun render(c:Context,id:Int,o:ClockOptions,width:Float,height:Float,next:Long?):RemoteViews{

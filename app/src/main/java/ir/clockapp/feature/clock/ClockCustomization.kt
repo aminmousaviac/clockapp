@@ -12,8 +12,8 @@ import ir.clockapp.feature.challenges.ChallengeFullPage
 
 @Composable fun ClockCustomization(fa:Boolean,o:ClockOptions,change:(ClockOptions)->Unit,onClose:()->Unit,onSave:()->Unit,error:Boolean=false){
     ChallengeFullPage(cl(fa,"Customize clock","شخصی‌سازی ساعت"),fa,onClose){
-        FlipFace(o,showNext=false)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
+            FlipFace(o,showNext=false)
             ClockControls(fa,o,change)
             OutlinedButton(onClick={change(ClockOptions(fa=o.fa))},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Restore defaults","بازنشانی پیش‌فرض"))}
             if(error)Text(cl(fa,"Save failed","ذخیره ناموفق"),color=MaterialTheme.colorScheme.error)

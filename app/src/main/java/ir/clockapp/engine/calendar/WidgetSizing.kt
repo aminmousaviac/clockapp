@@ -9,11 +9,11 @@ data class WidgetSizing(val padding:Int,val gap:Int,val digitSp:Float,val footer
             val pad=min(o.margin,if(h<110||w<150)3 else 12)
             val gap=min(o.gap,if(w<160)3 else 12)
             val scale=fontScale.coerceAtLeast(1f)
-            val footer=if(h<115)20 else 26
+            val footer=24
             val fs=if(w<160||h<110)10f else 12f
             val line=(fs*1.35f*scale).coerceAtLeast(13f)
             val short=h<135||w<205
-            val lines=if(!o.date)0 else if(short||o.calendar!=CalendarMode.BOTH)1 else 2
+            val lines=if(!o.date)0 else if(short)1 else if(o.calendar==CalendarMode.BOTH||(o.dateStyle==DateStyle.FULL&&w<275))2 else 1
             val am=if(o.twelve)line else 0f
             val next=o.nextAlarm&&w>=150&&h>=115
             val n=if(o.seconds)3 else 2
