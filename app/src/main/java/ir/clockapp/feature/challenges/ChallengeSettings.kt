@@ -9,19 +9,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import ir.clockapp.engine.challenge.*
 import kotlin.math.roundToInt
+import kotlin.random.Random
 
 @Composable fun ChallengeSettings(fa:Boolean,value:ChallengeConfig,onChange:(ChallengeConfig)->Unit,label:String=ct(fa,"Dismissal challenge","چالش قطع زنگ")){
     var open by rememberSaveable{mutableStateOf(false)}
     OutlinedCard(onClick={open=true},modifier=Modifier.fillMaxWidth()){
-        Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
-                Text(label,style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
-                ChallengeSummary(fa,value)
-            }
-            Text("›",style=MaterialTheme.typography.headlineSmall)
+        Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+            Text(label,style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
+            ChallengeSummary(fa,value)
+            Text(ct(fa,"Choose and configure challenges  ›","انتخاب و تنظیم چالش‌ها"),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelLarge)
         }
     }
     if(open)ChallengeEditor(fa,value,onClose={open=false},onSave={onChange(it);open=false})
@@ -34,91 +35,116 @@ import kotlin.math.roundToInt
     var targets by remember{mutableStateOf(ChallengeStore.targets(c))}
     val active=targets.filter{it.active}.mapTo(hashSetOf()){it.id}
     val valid=ChallengeEditing.valid(cfg,active)
+    val scroll=rememberScrollState()
     fun back(){
         when(page){
-            "qr"->{targets=ChallengeStore.targets(c);page="options"}
-            "practice"->page="options"
-            "options"->page="select"
+            "qr"->{targets=ChallengeStore.targets(c);page="select"}
+            "practice"->page="select"
             else->if(cfg!=ChallengeEditing.normalized(initial))discard=true else onClose()
         }
     }
-    ChallengeFullPage(when(page){"options"->ct(fa,"Challenge options","تنظیم چالش");"qr"->ct(fa,"QR codes","کدهای بیدارباش");"practice"->ct(fa,"Practice","تمرین");else->ct(fa,"Choose challenge","انتخاب چالش")},fa,::back){
+    ChallengeFullPage(when(page){"qr"->ct(fa,"QR codes","کدهای بیدارباش");"practice"->ct(fa,"Practice","تمرین");else->ct(fa,"Configure challenges","تنظیم چالش‌های بیدارباش")},fa,::back){
         when(page){
-            "select"->{
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
-                    Text(ct(fa,"How do you want to wake up?","چطور می‌خواهی بیدار شوی؟"),style=MaterialTheme.typography.headlineSmall)
-                    OutlinedCard(onClick={cfg=cfg.copy(kinds=emptyList())},modifier=Modifier.fillMaxWidth()){
-                        Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){RadioButton(!cfg.enabled,{cfg=cfg.copy(kinds=emptyList())});Text(ct(fa,"No challenge","بدون چالش"))}
-                    }
-                    Text(ct(fa,"Selection mode","روش انتخاب"),style=MaterialTheme.typography.titleMedium)
+            "qr"->Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                QrWorkspace(fa,selection=cfg.qrIds,mode=cfg.qrMode,onMode={m->cfg=ChallengeEditing.normalized(cfg.copy(qrMode=m))},
+                    onSelect={ids->cfg=cfg.copy(qrIds=ids)},onTargets={targets=it})
+                Button(onClick={targets=ChallengeStore.targets(c);page="select"},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Return to settings","بازگشت به تنظیمات چالش"))}
+                Spacer(Modifier.height(32.dp))
+            }
+            "practice"->Box(Modifier.weight(1f).fillMaxWidth()){PracticeContent(fa,ChallengeEditing.normalized(cfg)){page="select"}}
+            else->Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                Text(ct(fa,"Choose your wake-up tasks and adjust each one here.","چالش‌ها را انتخاب کن و سختی و تعداد آن‌ها را همین‌جا تنظیم کن."),style=MaterialTheme.typography.bodyMedium)
+                OutlinedCard(onClick={cfg=cfg.copy(kinds=emptyList())},modifier=Modifier.fillMaxWidth()){
+                    Row(Modifier.padding(8.dp),verticalAlignment=Alignment.CenterVertically){RadioButton(!cfg.enabled,{cfg=cfg.copy(kinds=emptyList())});Text(ct(fa,"No challenge","بدون چالش"))}
+                }
+                Text(ct(fa,"Challenge mode","روش انجام چالش"),style=MaterialTheme.typography.titleMedium)
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
                     ChallengeMode.entries.forEach{mode->
-                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                            RadioButton(cfg.mode==mode,{cfg=ChallengeEditing.normalized(cfg.copy(mode=mode))})
-                            Column{Text(modeTitle(mode,fa));Text(when(mode){ChallengeMode.SINGLE->ct(fa,"One kind each time","هر بار یک نوع چالش");ChallengeMode.RANDOM->ct(fa,"Pick from selected kinds","از میان چالش‌های منتخب");ChallengeMode.COMBINED->ct(fa,"Complete selected kinds in order","انجام چالش‌های منتخب به ترتیب")},style=MaterialTheme.typography.bodySmall)}
-                        }
+                        FilterChip(selected=cfg.mode==mode,onClick={cfg=ChallengeEditing.normalized(cfg.copy(mode=mode))},label={Text(when(mode){ChallengeMode.SINGLE->ct(fa,"Single","تکی");ChallengeMode.RANDOM->ct(fa,"Random","تصادفی");ChallengeMode.COMBINED->ct(fa,"Combined","ترکیبی")})},modifier=Modifier.weight(1f))
                     }
-                    ChallengeKind.entries.chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        row.forEach{k->
-                            val selected=k in cfg.kinds
-                            OutlinedCard(onClick={cfg=cfg.copy(kinds=ChallengeEditing.toggle(cfg.kinds,k,cfg.mode))},
-                                modifier=Modifier.weight(1f).heightIn(min=120.dp),
-                                colors=CardDefaults.outlinedCardColors(containerColor=if(selected)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)){
-                                Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                                    Text(kindSymbol(k)+(if(selected)"  ✓"else ""),style=MaterialTheme.typography.headlineSmall,color=MaterialTheme.colorScheme.primary)
+                }
+                Text(when(cfg.mode){
+                    ChallengeMode.SINGLE->ct(fa,"Repeat one selected task.","یک نوع چالش با تعداد دور دلخواه.")
+                    ChallengeMode.RANDOM->ct(fa,"Each stage is randomly selected; total stages are shared.","در هر مرحله یک چالش تصادفی انتخاب می‌شود؛ تعداد کل مراحل مشترک است.")
+                    ChallengeMode.COMBINED->ct(fa,"Complete all selected tasks in the configured order.","همه چالش‌های انتخابی به ترتیب انجام می‌شوند.")
+                },style=MaterialTheme.typography.bodySmall)
+                if(cfg.enabled&&cfg.mode==ChallengeMode.RANDOM){
+                    Stepper(ct(fa,"Total random stages","تعداد کل مراحل تصادفی"),cfg.rounds,1,5){cfg=cfg.copy(rounds=it)}
+                }
+                ChallengeKind.entries.forEach{k->
+                    val selected=k in cfg.kinds
+                    OutlinedCard(Modifier.fillMaxWidth(),colors=CardDefaults.outlinedCardColors(containerColor=if(selected)MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)){
+                        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                Checkbox(checked=selected,onCheckedChange={cfg=cfg.copy(kinds=ChallengeEditing.toggle(cfg.kinds,k,cfg.mode))})
+                                Column(Modifier.weight(1f)){
                                     Text(kindName(k,fa),style=MaterialTheme.typography.titleMedium)
                                     Text(kindHint(k,fa),style=MaterialTheme.typography.bodySmall)
                                 }
+                                Text(kindSymbol(k),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.titleLarge)
+                            }
+                            if(selected){
+                                if(k in listOf(ChallengeKind.MATH,ChallengeKind.MEMORY,ChallengeKind.PUZZLE,ChallengeKind.TYPING)){
+                                    Text(ct(fa,"Difficulty","سطح دشواری"),style=MaterialTheme.typography.labelLarge)
+                                    (1..4).chunked(2).forEach{levels->
+                                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                                            levels.forEach{level->FilterChip(selected=cfg.difficultyFor(k)==level,onClick={cfg=cfg.copy(difficultyByKind=cfg.difficultyByKind+(k to level))},label={Text(difficultyTitle(level,fa))},modifier=Modifier.weight(1f))}
+                                        }
+                                    }
+                                }
+                                if(cfg.mode!=ChallengeMode.RANDOM){
+                                    val label=when(k){ChallengeKind.MATH->ct(fa,"Problems","تعداد مسائل");ChallengeKind.TYPING->ct(fa,"Phrases","تعداد عبارات");else->ct(fa,"Rounds","تعداد دور")}
+                                    Stepper(label,cfg.roundsFor(k),1,5){n->cfg=cfg.copy(roundsByKind=cfg.roundsByKind+(k to n))}
+                                }
+                                when(k){
+                                    ChallengeKind.MATH->{
+                                        val level=cfg.difficultyFor(k)
+                                        val example=remember(level){Challenges.math(level,Random(19))}
+                                        Text(ct(fa,"Example","نمونه مسئله"),style=MaterialTheme.typography.labelMedium)
+                                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr){Text(example.prompt+" = ?",style=MaterialTheme.typography.titleLarge)}
+                                    }
+                                    ChallengeKind.TYPING->{
+                                        val level=cfg.difficultyFor(k)
+                                        val example=remember(fa,level){Challenges.phrase(fa,level,Random(21))}
+                                        Text(ct(fa,"Example phrase","نمونه عبارت"),style=MaterialTheme.typography.labelMedium)
+                                        Text(example,style=MaterialTheme.typography.bodyMedium)
+                                    }
+                                    ChallengeKind.STEPS->{
+                                        Stepper(ct(fa,"Steps per round","قدم در هر دور"),cfg.steps,5,200,5){cfg=cfg.copy(steps=it)}
+                                        Slider(cfg.steps.toFloat(),{cfg=cfg.copy(steps=it.roundToInt())},valueRange=5f..200f)
+                                        Text(ct(fa,"Requires a supported sensor and motion permission.","به حسگر سازگار و مجوز فعالیت حرکتی نیاز دارد."),style=MaterialTheme.typography.bodySmall)
+                                    }
+                                    ChallengeKind.QR->{
+                                        Text(cfg.qrIds.map{id->targets.firstOrNull{it.id==id}?.name?:ct(fa,"Missing code","کد ناموجود")}.joinToString(" · ").ifBlank{ct(fa,"No code selected","هنوز کدی انتخاب نشده")})
+                                        Text(qrModeTitle(cfg.qrMode,fa),style=MaterialTheme.typography.bodySmall)
+                                        OutlinedButton(onClick={page="qr"},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(ct(fa,"Choose / create / activate QR","انتخاب، ساخت و فعال‌سازی QR"))}
+                                        if(!valid)Text(ct(fa,"Choose activated QR codes before saving.","پیش از ذخیره، کدهای فعال را انتخاب کن."),color=MaterialTheme.colorScheme.error)
+                                    }
+                                    else->Unit
+                                }
                             }
                         }
+                    }
+                }
+                if(cfg.enabled&&cfg.mode==ChallengeMode.COMBINED){
+                    Text(ct(fa,"Challenge order","ترتیب انجام چالش‌ها"),style=MaterialTheme.typography.titleMedium)
+                    cfg.kinds.forEachIndexed{i,k->Row(verticalAlignment=Alignment.CenterVertically){
+                        Text("${i+1}. "+kindName(k,fa),Modifier.weight(1f))
+                        TextButton(onClick={cfg=cfg.copy(kinds=ChallengeEditing.move(cfg.kinds,k,-1))},enabled=i>0){Text("↑")}
+                        TextButton(onClick={cfg=cfg.copy(kinds=ChallengeEditing.move(cfg.kinds,k,1))},enabled=i<cfg.kinds.lastIndex){Text("↓")}
                     }}
                 }
-                Button(onClick={if(cfg.enabled)page="options"else onSave(cfg)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){
-                    Text(if(cfg.enabled)ct(fa,"Continue","ادامه")else ct(fa,"Save without challenge","ذخیره بدون چالش"))
+                ElevatedCard(Modifier.fillMaxWidth()){
+                    Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                        Text(ct(fa,"Before saving","خلاصه تنظیمات"),style=MaterialTheme.typography.titleMedium)
+                        ChallengeSummary(fa,cfg)
+                        if(ChallengeKind.QR in cfg.kinds&&cfg.qrMode==QrMode.ALL)Text(ct(fa,"Each QR stage scans all selected codes.","هر مرحله QR شامل اسکن تمام کدهای انتخابی است."),style=MaterialTheme.typography.bodySmall)
+                    }
                 }
+                OutlinedButton(onClick={page="practice"},enabled=valid&&cfg.enabled,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Practice these settings","تمرین با همین تنظیمات"))}
+                Button(enabled=valid,onClick={onSave(ChallengeEditing.normalized(cfg))},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(if(cfg.enabled)ct(fa,"Save challenge settings","ذخیره تنظیمات چالش")else ct(fa,"Save without challenge","ذخیره بدون چالش"))}
+                Spacer(Modifier.height(32.dp))
             }
-            "options"->{
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                    ChallengeSummary(fa,cfg)
-                    if(cfg.mode==ChallengeMode.COMBINED){
-                        Text(ct(fa,"Challenge order","ترتیب چالش‌ها"),style=MaterialTheme.typography.titleMedium)
-                        cfg.kinds.forEachIndexed{i,k->Row(verticalAlignment=Alignment.CenterVertically){
-                            Text("${i+1}. "+kindName(k,fa),Modifier.weight(1f))
-                            TextButton(onClick={cfg=cfg.copy(kinds=ChallengeEditing.move(cfg.kinds,k,-1))},enabled=i>0){Text("↑")}
-                            TextButton(onClick={cfg=cfg.copy(kinds=ChallengeEditing.move(cfg.kinds,k,1))},enabled=i<cfg.kinds.lastIndex){Text("↓")}
-                        }}
-                    }
-                    if(cfg.kinds.any{it in listOf(ChallengeKind.MATH,ChallengeKind.MEMORY,ChallengeKind.PUZZLE,ChallengeKind.TYPING)}){
-                        Text(ct(fa,"Difficulty","سطح دشواری"),style=MaterialTheme.typography.titleMedium)
-                        Text(difficultyTitle(cfg.difficulty,fa),color=MaterialTheme.colorScheme.primary)
-                        Slider(cfg.difficulty.toFloat(),{cfg=cfg.copy(difficulty=it.roundToInt())},valueRange=1f..4f,steps=2)
-                        if(cfg.kinds.size>1)Text(ct(fa,"Shared by math, memory, puzzle and typing.","سطح مشترک ریاضی، حافظه، پازل و تایپ."),style=MaterialTheme.typography.bodySmall)
-                    }
-                    Stepper(ct(fa,"Rounds","تعداد دور"),cfg.rounds,1,5){cfg=cfg.copy(rounds=it)}
-                    Text(ct(fa,"Total tasks: ","تعداد تکلیف‌ها: ")+(if(cfg.mode==ChallengeMode.COMBINED)cfg.rounds*cfg.kinds.size else cfg.rounds),style=MaterialTheme.typography.bodySmall)
-                    if(ChallengeKind.STEPS in cfg.kinds){
-                        HorizontalDivider();Stepper(ct(fa,"Steps to walk","تعداد قدم"),cfg.steps,5,200,5){cfg=cfg.copy(steps=it)}
-                        Slider(cfg.steps.toFloat(),{cfg=cfg.copy(steps=it.roundToInt())},valueRange=5f..200f)
-                        Text(ct(fa,"Motion permission and a supported sensor are required. Practice before relying on it.","مجوز فعالیت حرکتی و حسگر سازگار لازم است؛ ابتدا تمرین کن."),style=MaterialTheme.typography.bodySmall)
-                    }
-                    if(ChallengeKind.QR in cfg.kinds){
-                        HorizontalDivider()
-                        Text(ct(fa,"QR targets","کدهای QR"),style=MaterialTheme.typography.titleMedium)
-                        Text(cfg.qrIds.map{id->targets.firstOrNull{it.id==id}?.name?:ct(fa,"Missing code","کد ناموجود")}.joinToString(" · ").ifBlank{ct(fa,"No code selected","هنوز کدی انتخاب نشده")})
-                        OutlinedButton(onClick={page="qr"},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Choose / create / activate QR","انتخاب، ساخت و فعال‌سازی QR"))}
-                        if(!valid)Text(ct(fa,"Choose activated QR codes before saving.","پیش از ذخیره، کدهای فعال را انتخاب کن."),color=MaterialTheme.colorScheme.error)
-                    }
-                    OutlinedButton(onClick={page="practice"},enabled=valid&&cfg.enabled,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Practice these settings","تمرین با همین تنظیمات"))}
-                }
-                Button(enabled=valid,onClick={onSave(ChallengeEditing.normalized(cfg))},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Save challenge","ذخیره چالش"))}
-            }
-            "qr"->{
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
-                    QrWorkspace(fa,selection=cfg.qrIds,mode=cfg.qrMode,onMode={m->cfg=ChallengeEditing.normalized(cfg.copy(qrMode=m))},
-                        onSelect={ids->cfg=cfg.copy(qrIds=ids)},onTargets={targets=it})
-                }
-                Button(onClick={targets=ChallengeStore.targets(c);page="options"},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Return to challenge","بازگشت به چالش"))}
-            }
-            "practice"->Box(Modifier.weight(1f).fillMaxWidth()){PracticeContent(fa,ChallengeEditing.normalized(cfg)){page="options"}}
         }
     }
     if(discard)AlertDialog(onDismissRequest={discard=false},title={Text(ct(fa,"Discard challenge changes?","تغییرات چالش لغو شوند؟"))},
@@ -127,8 +153,9 @@ import kotlin.math.roundToInt
 }
 @Composable private fun Stepper(label:String,value:Int,min:Int,max:Int,step:Int=1,change:(Int)->Unit){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-        Text(label,Modifier.weight(1f));OutlinedButton(onClick={change((value-step).coerceAtLeast(min))},enabled=value>min){Text("−")}
-        Text(value.toString(),Modifier.padding(horizontal=10.dp),style=MaterialTheme.typography.titleLarge)
-        OutlinedButton(onClick={change((value+step).coerceAtMost(max))},enabled=value<max){Text("+")}
+        Text(label,Modifier.weight(1f))
+        OutlinedButton(onClick={change((value-step).coerceAtLeast(min))},enabled=value>min,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(48.dp)){Text("−")}
+        Text(value.toString(),Modifier.padding(horizontal=8.dp),style=MaterialTheme.typography.titleLarge)
+        OutlinedButton(onClick={change((value+step).coerceAtMost(max))},enabled=value<max,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(48.dp)){Text("+")}
     }
 }

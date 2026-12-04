@@ -16,7 +16,7 @@ import ir.clockapp.engine.challenge.*
     ElevatedCard(Modifier.fillMaxWidth()){
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Text(ct(fa,"Practice without an alarm","تمرین بدون زنگ"),style=MaterialTheme.typography.titleLarge)
-            ChallengeSettings(fa,practice,{practice=it},ct(fa,"Practice settings","تنظیم تمرین"))
+            ChallengeSettings(fa,practice,{practice=it},ct(fa,"Choose and configure practice challenges","انتخاب و تنظیم چالش‌های تمرینی"))
             Button(enabled=practice.enabled,onClick={practicing=true},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Start practice","شروع تمرین"))}
         }
     }
