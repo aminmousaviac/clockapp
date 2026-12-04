@@ -108,7 +108,7 @@ object AlarmEngine {
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
         val st = storage(c)
-        val active = if (reboot) emptyList() else s.active.filter { now - it.claimedAt <= 2 * 60 * 60 * 1000L }
+        val active = if (reboot) emptyList() else s.active.filter { now - it.claimedAt <= 3 * 60 * 60 * 1000L }
         val updated = s.alarms.mapNotNull { a ->
             if (a.test && (reboot || AlarmTimes.isMissed(a.nextAt, now))) return@mapNotNull null
             var regular = a.nextAt
@@ -119,7 +119,7 @@ object AlarmEngine {
                 snooze = now + 2000
             }
             if (AlarmTimes.isMissed(regular, now)) {
-                st.event(Occurrence(a.id, AlarmKind.REGULAR, regular), AlarmOutcome.MISSED, now)
+                st.event(Occurrence(a.id, AlarmKind.REGULAR, regular), AlarmOutcome.MISSED, now, a)
                 regular = 0
                 if (a.days == 0) enabled = false
             }
@@ -162,7 +162,7 @@ object AlarmEngine {
     @Synchronized fun claim(c: Context, o: Occurrence): Boolean {
         val s = state(c)
         val a = s.alarms.firstOrNull { it.id == o.id } ?: return false
-        if (occurrence(a, o.kind) != o.copy(claimedAt = 0)) return false
+        if (occurrence(a, o.kind) != o.copy(claimedAt = 0,promptAt=0)) return false
         val now = System.currentTimeMillis()
         if (o.at > now + 2000) { schedule(c, o); return false }
         val late = AlarmTimes.isMissed(o.at, now)
@@ -178,7 +178,7 @@ object AlarmEngine {
         val active = if (late || coalesced) s.active else s.active + o.copy(claimedAt = now)
         commit(c, s.copy(alarms = s.alarms.map { if (it.id == a.id) next else it }, active = active))
         if (o.kind == AlarmKind.REGULAR) occurrence(next, AlarmKind.REGULAR)?.let { schedule(c, it) }
-        storage(c).event(o, if (late) AlarmOutcome.MISSED else if (coalesced) AlarmOutcome.COALESCED else AlarmOutcome.FIRED, now)
+        storage(c).event(o, if (late) AlarmOutcome.MISSED else if (coalesced) AlarmOutcome.COALESCED else AlarmOutcome.FIRED, now, a)
         if (a.profileId != null) reconcile(c)
         return !late && !coalesced
     }
@@ -202,7 +202,7 @@ object AlarmEngine {
             throw e
         }
         occurrence(a, AlarmKind.SNOOZE)?.takeIf { it != snoozed }?.let { cancel(c, it) }
-        storage(c).event(o, outcome, now)
+        storage(c).event(o, outcome, now, a)
         if (a.profileId != null) reconcile(c)
         return true
     }
@@ -288,10 +288,20 @@ object AlarmEngine {
                 alarms=s.alarms.filterNot{it.id in ids}+listOfNotNull(check),active=s.active.filterNot{it.id in ids}))
         }catch(e:Exception){check?.let{cancelSlots(c,it)};throw e}
         removed.forEach{cancelSlots(c,it)}
-        storage(c).event(o,AlarmOutcome.AWAKE_CONFIRMED,now)
+        storage(c).event(o,AlarmOutcome.AWAKE_CONFIRMED,now,a)
         WakeStore.record(c,p,session,a.checkIndex,"CONFIRMED",now)
         reconcile(c)
         return true
+    }
+    @Synchronized fun beginPrompt(c:Context,token:String):Occurrence? {
+        val s=state(c);val o=s.active.firstOrNull()?:return null
+        if(o.token!=token)return null
+        if(o.promptAt>0)return o
+        val a=s.alarms.firstOrNull{it.id==o.id}?:return null
+        if(a.checkIndex==0)return o
+        val next=o.copy(promptAt=System.currentTimeMillis())
+        commit(c,s.copy(active=listOf(next)+s.active.drop(1)))
+        return next
     }
     @Synchronized fun checkMissed(c:Context,o:Occurrence){
         val a=state(c).alarms.firstOrNull{it.id==o.id}?:return

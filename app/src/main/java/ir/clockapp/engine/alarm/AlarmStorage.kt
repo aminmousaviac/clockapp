@@ -29,7 +29,7 @@ internal class AlarmStorage(context: Context) {
                     if (j.isNull("offset")) null else j.getInt("offset"), j.optInt("checkIndex"), j.optInt("checkResponse"))
             } },
             List(active.length()) { i -> active.getJSONObject(i).let { j ->
-                Occurrence(j.getLong("id"), AlarmKind.valueOf(j.getString("kind")), j.getLong("at"), j.getLong("claimed"))
+                Occurrence(j.getLong("id"), AlarmKind.valueOf(j.getString("kind")), j.getLong("at"), j.getLong("claimed"),j.optLong("promptAt"))
             } })
     }
     fun write(state: AlarmState) {
@@ -41,7 +41,7 @@ internal class AlarmStorage(context: Context) {
             .put("profile", a.profileId ?: "").put("session", a.session ?: "").put("offset", a.offsetMinutes ?: JSONObject.NULL)
             .put("checkIndex", a.checkIndex).put("checkResponse", a.checkResponseSeconds)) }
         val active = JSONArray()
-        state.active.forEach { o -> active.put(JSONObject().put("id", o.id).put("kind", o.kind.name).put("at", o.at).put("claimed", o.claimedAt)) }
+        state.active.forEach { o -> active.put(JSONObject().put("id", o.id).put("kind", o.kind.name).put("at", o.at).put("claimed", o.claimedAt).put("promptAt",o.promptAt)) }
         check(dp.edit().putString("state", JSONObject().put("nextId", state.nextId).put("alarms", alarms).put("active", active).toString()).commit()) {
             "Alarm schedule could not be saved"
         }
@@ -54,20 +54,20 @@ internal class AlarmStorage(context: Context) {
         if (unlocked()) privatePrefs().edit().remove("label_$id").apply()
     }
     // Private event history is intentionally not written before first unlock.
-    fun event(o: Occurrence, outcome: AlarmOutcome, now: Long) {
+    fun event(o: Occurrence, outcome: AlarmOutcome, now: Long, spec:AlarmSpec?=null) {
         if (!unlocked()) return
         runCatching {
             val prefs = privatePrefs()
             val old = JSONArray(prefs.getString("events", "[]"))
             val result = JSONArray()
             for (i in maxOf(0, old.length() - 1999) until old.length()) result.put(old.getJSONObject(i))
-            result.put(JSONObject().put("id", o.id).put("scheduledAt", o.at).put("recordedAt", now).put("outcome", outcome.name))
+            result.put(JSONObject().put("id", o.id).put("scheduledAt", o.at).put("recordedAt", now).put("outcome", outcome.name).put("profile",spec?.profileId?:"").put("session",spec?.session?:"").put("checkIndex",spec?.checkIndex?:0))
             prefs.edit().putString("events", result.toString()).apply()
         }
     }
     fun events(): List<AlarmEvent> {
         if (!unlocked()) return emptyList()
         val a = JSONArray(privatePrefs().getString("events", "[]"))
-        return List(a.length()) { i -> a.getJSONObject(i).let { j -> AlarmEvent(j.getLong("id"), j.getLong("scheduledAt"), j.getLong("recordedAt"), AlarmOutcome.valueOf(j.getString("outcome"))) } }
+        return List(a.length()) { i -> a.getJSONObject(i).let { j -> AlarmEvent(j.getLong("id"), j.getLong("scheduledAt"), j.getLong("recordedAt"), AlarmOutcome.valueOf(j.getString("outcome")),j.optString("profile").takeIf{it.isNotBlank()},j.optString("session").takeIf{it.isNotBlank()},j.optInt("checkIndex")) } }
     }
 }

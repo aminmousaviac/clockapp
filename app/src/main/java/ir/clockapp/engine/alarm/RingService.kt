@@ -62,7 +62,7 @@ class RingService : Service() {
                 val state = AlarmEngine.state(this)
                 val head = state.active.firstOrNull()
                 val spec = state.alarms.firstOrNull { it.id == head?.id }
-                startForeground(NOTIFICATION, notification(head, spec, spec != null && spec.checkIndex > 0 && head != null && System.currentTimeMillis() < head.claimedAt + spec.checkResponseSeconds * 1000L))
+                startForeground(NOTIFICATION, notification(head, spec, spec != null && spec.checkIndex > 0 && head != null && (head.promptAt==0L || System.currentTimeMillis() < head.promptAt + spec.checkResponseSeconds * 1000L)))
                 promoted = true
             }
             refresh()
@@ -86,15 +86,16 @@ class RingService : Service() {
         }
         if (current?.token != next.token) {
             stopPlayback()
-            current = next
+            val started = if(spec.checkIndex>0) AlarmEngine.beginPrompt(this,next.token) ?: next else next
+            current = started
             val timeout = spec.timeoutMinutes * 60_000L
-            val wait = if (spec.checkIndex > 0) (next.claimedAt + spec.checkResponseSeconds * 1000L - System.currentTimeMillis()).coerceIn(0L,spec.checkResponseSeconds*1000L) else 0L
+            val wait = if (spec.checkIndex > 0) (started.promptAt + spec.checkResponseSeconds * 1000L - System.currentTimeMillis()).coerceIn(0L,spec.checkResponseSeconds*1000L) else 0L
             val elapsed = android.os.SystemClock.elapsedRealtime()
             promptUntil = elapsed + wait
             expiresAt = promptUntil + timeout
             wakeLock = getSystemService(PowerManager::class.java)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "clockapp:ring").apply { acquire(wait+timeout+5000) }
-            manager.notify(NOTIFICATION, notification(next, spec, wait>0))
+            manager.notify(NOTIFICATION, notification(started, spec, wait>0))
             ir.clockapp.engine.music.MusicPreviewGate.stop()
             if(wait>0 && spec.vibrate) runCatching {
                 if(vibrator.hasVibrator()) vibrator.vibrate(VibrationEffect.createOneShot(250,VibrationEffect.DEFAULT_AMPLITUDE))

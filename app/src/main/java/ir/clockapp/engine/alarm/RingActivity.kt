@@ -56,9 +56,9 @@ class RingActivity : ComponentActivity() {
                             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                             if (current != null && spec != null) {
                                 var remaining by remember(current.token) { mutableStateOf(0L) }
-                                LaunchedEffect(current.token) {
+                                LaunchedEffect(current.token,current.promptAt) {
                                     while (spec.checkIndex>0) {
-                                        remaining=((current.claimedAt+spec.checkResponseSeconds*1000L-System.currentTimeMillis()+999)/1000).coerceIn(0L,spec.checkResponseSeconds.toLong())
+                                        remaining=if(current.promptAt==0L)spec.checkResponseSeconds.toLong()else ((current.promptAt+spec.checkResponseSeconds*1000L-System.currentTimeMillis()+999)/1000).coerceIn(0L,spec.checkResponseSeconds.toLong())
                                         if(remaining==0L)break
                                         kotlinx.coroutines.delay(250)
                                     }
