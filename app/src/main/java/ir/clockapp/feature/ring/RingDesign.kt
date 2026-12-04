@@ -16,6 +16,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -75,6 +77,7 @@ import java.util.Locale
         if(o.date&&date!=null)Text(date,color=color,style=MaterialTheme.typography.bodyMedium,textAlign=TextAlign.Center)
         Text(title,color=color,style=MaterialTheme.typography.titleMedium,textAlign=TextAlign.Center)
         if(o.style==RingClockStyle.FLIP){
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr){
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
                 time.split(':').forEach{part->
                     Box(Modifier.weight(1f).background(Color(o.palette.surface),MaterialTheme.shapes.medium).padding(vertical=5.dp),contentAlignment=Alignment.Center){
@@ -83,7 +86,12 @@ import java.util.Locale
                     }
                 }
             }
-        }else Text(time,color=color,style=clockStyle,textAlign=TextAlign.Center,maxLines=1,softWrap=false)
+            }
+        }else BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
+            val density=LocalDensity.current
+            val available=maxWidth.value/(density.fontScale.coerceAtLeast(1f)*3.25f)
+            Text(time,color=color,style=clockStyle.copy(fontSize=minOf(o.size.toFloat(),available.coerceAtLeast(26f)).sp),textAlign=TextAlign.Center,maxLines=1,softWrap=false)
+        }
         subtitle?.let{Text(it,color=color,style=MaterialTheme.typography.bodyMedium,textAlign=TextAlign.Center)}
     }
 }

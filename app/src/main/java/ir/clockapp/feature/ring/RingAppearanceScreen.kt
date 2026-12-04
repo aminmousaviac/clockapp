@@ -36,10 +36,10 @@ private data class Target(val key:String,val title:String,val group:String?=null
                 Target(RingAppearanceStore.alarm("legacy-"+it.id),local(fa,"Alarm: ","زنگ: ")+AlarmEngine.label(c,it.id)+" · "+String.format(java.util.Locale.ROOT,"%02d:%02d",it.hour,it.minute))
             }
     }
-    var key by rememberSaveable{mutableStateOf(RingAppearanceStore.DEFAULT)}
-    val selected=targets.firstOrNull{it.key==key}?:targets.first()
+    var selectedKey by rememberSaveable{mutableStateOf(RingAppearanceStore.DEFAULT)}
+    val selected=targets.firstOrNull{it.key==selectedKey}?:targets.first()
     SectionHeading(local(fa,"Alarm screen","ظاهر صفحه بیدارباش"),local(fa,"Independent from the app theme. Preview before saving.","مستقل از تم برنامه؛ پیش از ذخیره پیش‌نمایش را ببین."))
-    ChoiceMenu(selected.key,targets.map{it.key},{k->targets.firstOrNull{it.key==k}?.title?:k}){key=it}
+    ChoiceMenu(selected.key,targets.map{it.key},{k->targets.firstOrNull{it.key==k}?.title?:k}){selectedKey=it}
     key(selected.key){RingAppearanceEditor(fa,selected.key,selected.group)}
 }
 @Composable fun RingAppearanceEditor(fa:Boolean,scopeKey:String,groupKey:String?=null){

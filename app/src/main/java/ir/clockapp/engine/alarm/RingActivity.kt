@@ -63,7 +63,7 @@ class RingActivity : ComponentActivity() {
             val receipt by RingUiState.receipt.collectAsState()
             var lastToken by remember{mutableStateOf(deliveredToken)}
             var lastAppearance by remember{mutableStateOf(RingAppearance())}
-            val o=remember(current?.token,spec?.profileId){spec?.let{RingAppearanceStore.forAlarm(this,it)}?:lastAppearance}
+            val o=if(spec!=null)remember(current?.token,spec.profileId){RingAppearanceStore.forAlarm(this,spec)}else lastAppearance
             LaunchedEffect(current?.token){
                 if(current!=null){lastToken=current.token;lastAppearance=o}
             }

@@ -1,6 +1,9 @@
 package ir.clockapp
 
 import android.Manifest
+import android.app.NotificationManager
+import android.provider.Settings
+import ir.clockapp.engine.alarm.RingService
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -48,12 +51,14 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private var health by mutableStateOf(AlarmHealth(false,false,false,false))
     private var clockRequest by mutableIntStateOf(0)
+    private var healthRefresh by mutableIntStateOf(0)
     override fun onResume(){
         super.onResume()
         refreshHealth()
     }
     private fun refreshHealth(){
         health=AlarmHealthCheck.read(this)
+        healthRefresh++
         runCatching { AlarmEngine.reconcile(this) }
     }
     override fun onStop(){MusicPreviewGate.stop();super.onStop()}
@@ -70,6 +75,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        RingService.ensureChannels(this)
         val store=(application as ClockApplication).settings
         setContent{
             val settings by store.values.collectAsState(initial=AppSettings())
@@ -199,6 +205,13 @@ class MainActivity : ComponentActivity() {
         PermissionRow(fa,local(fa,"Exact alarms","زنگ دقیق"),health.exact){openSetting(AlarmHealthCheck.exactIntent(this))}
         PermissionRow(fa,local(fa,"Notifications","اعلان‌ها"),health.notifications,requestNotification)
         PermissionRow(fa,local(fa,"Full-screen alarm","نمایش تمام‌صفحه"),health.fullscreen){openSetting(AlarmHealthCheck.fullScreenIntent(this))}
+        val notificationManager=getSystemService(NotificationManager::class.java)
+        // Re-read the channel on return even if the global permission flags have not changed.
+        val wakeChannelReady=remember(healthRefresh){notificationManager.getNotificationChannel(RingService.CHECK_CHANNEL)?.importance?.let{it>=NotificationManager.IMPORTANCE_HIGH}==true}
+        PermissionRow(fa,local(fa,"Wake-check pop-up channel","کانال پیام بررسی بیداری"),health.notifications&&wakeChannelReady){
+            openSetting(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,packageName).putExtra(Settings.EXTRA_CHANNEL_ID,RingService.CHECK_CHANNEL))
+        }
+        Text(local(fa,"Allow high-priority wake-check pop-ups. If the prompt is hidden, the audible fallback still runs when the response expires.","نمایش پیام بررسی بیداری را مجاز کن. اگر پیام نمایش داده نشود، پس از پایان مهلت زنگ صوتی اجرا می‌شود."),style=MaterialTheme.typography.bodySmall)
         PermissionRow(fa,local(fa,"Battery exemption (optional)","معافیت باتری (اختیاری)"),health.batteryUnrestricted){openSetting(AlarmHealthCheck.batteryIntent())}
         Text(local(fa,"Samsung: review Battery > Background usage limits and remove Clock App from Deep sleeping apps.","سامسونگ: در تنظیمات باتری، Clock App را از فهرست خواب عمیق خارج کن."),style=MaterialTheme.typography.bodyMedium)
         OutlinedButton(onClick={refreshHealth()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"Recheck","بررسی دوباره"))}

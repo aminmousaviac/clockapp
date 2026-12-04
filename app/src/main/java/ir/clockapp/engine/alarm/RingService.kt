@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -36,17 +37,7 @@ class RingService : Service() {
     override fun onCreate() {
         super.onCreate()
         audio = AlarmAudio(this)
-        val channel = NotificationChannel(CHANNEL, "Alarm ringing", NotificationManager.IMPORTANCE_HIGH)
-        channel.description = "Active alarm controls"
-        channel.setSound(null, null)
-        channel.enableVibration(false)
-        channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-        manager.createNotificationChannel(channel)
-        val checkChannel=NotificationChannel(CHECK_CHANNEL,"Wake-up checks · بررسی بیداری",NotificationManager.IMPORTANCE_HIGH)
-        checkChannel.description="Silent confirmation prompt; audio starts only when unanswered"
-        checkChannel.setSound(null,null);checkChannel.enableVibration(false)
-        checkChannel.lockscreenVisibility=Notification.VISIBILITY_PUBLIC
-        manager.createNotificationChannel(checkChannel)
+        ensureChannels(this)
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         try {
@@ -64,8 +55,12 @@ class RingService : Service() {
                 }
                 CONFIRM -> AlarmEngine.parse(intent.data)?.let { o ->
                     if (authorized(o,CONFIRM)) {
-                        if(!AlarmEngine.confirmAwake(this,o.token))
+                        if(!AlarmEngine.confirmAwake(this,o.token)){
                             android.widget.Toast.makeText(this,"Unable to confirm or schedule next check · تنظیم بررسی بعدی ناموفق",android.widget.Toast.LENGTH_LONG).show()
+                        }else{
+                            val receipt=RingUiState.receipt.value?.takeIf{it.token==o.token}
+                            receipt?.nextAt?.let{at->android.widget.Toast.makeText(this,"Next check · بررسی بعدی: "+ir.clockapp.feature.ring.ringTime(at),android.widget.Toast.LENGTH_LONG).show()}
+                        }
                     }else if(AlarmEngine.state(this).active.firstOrNull()?.token==o.token){
                         android.widget.Toast.makeText(this,"Open the alarm to complete the challenge · چالش را انجام بده",android.widget.Toast.LENGTH_LONG).show()
                     }
@@ -131,7 +126,10 @@ class RingService : Service() {
             val elapsed = android.os.SystemClock.elapsedRealtime()
             promptUntil = elapsed + wait
             val sinceClaim=(System.currentTimeMillis()-started.claimedAt).coerceAtLeast(0L)
-            expiresAt = if(spec.checkIndex>0)promptUntil+timeout else elapsed+(timeout-sinceClaim).coerceAtLeast(1000L)
+            val sincePrompt=if(started.promptElapsed>0&&started.promptBoot>=0&&started.promptBoot==ir.clockapp.engine.tools.TimerMath.boot(this))
+                (elapsed-started.promptElapsed).coerceAtLeast(0L)else (System.currentTimeMillis()-started.promptAt).coerceAtLeast(0L)
+            expiresAt = if(spec.checkIndex>0)elapsed+(spec.checkResponseSeconds*1000L+timeout-sincePrompt).coerceAtLeast(1000L)
+                else elapsed+(timeout-sinceClaim).coerceAtLeast(1000L)
             RingUiState.begin(started.token,promptUntil)
             wakeLock = getSystemService(PowerManager::class.java)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "clockapp:ring").apply { acquire(wait+timeout+5000) }
@@ -206,6 +204,19 @@ class RingService : Service() {
         super.onDestroy()
     }
     companion object {
+        fun ensureChannels(c:Context){
+            val manager=c.getSystemService(NotificationManager::class.java)
+            val channel=NotificationChannel(CHANNEL,"Alarm ringing · زنگ بیدارباش",NotificationManager.IMPORTANCE_HIGH)
+            channel.description="Active alarm controls"
+            channel.setSound(null,null);channel.enableVibration(false)
+            channel.lockscreenVisibility=Notification.VISIBILITY_PUBLIC
+            manager.createNotificationChannel(channel)
+            val checkChannel=NotificationChannel(CHECK_CHANNEL,"Wake-up checks · بررسی بیداری",NotificationManager.IMPORTANCE_HIGH)
+            checkChannel.description="Silent confirmation prompt; audio starts only when unanswered"
+            checkChannel.setSound(null,null);checkChannel.enableVibration(false)
+            checkChannel.lockscreenVisibility=Notification.VISIBILITY_PUBLIC
+            manager.createNotificationChannel(checkChannel)
+        }
         const val CHANNEL = "ringing_alarm_v1"
         const val CHECK_CHANNEL = "wake_prompt_v1"
         const val NOTIFICATION = 2001
