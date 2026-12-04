@@ -1,9 +1,9 @@
 # Clock App 1.1.0 — Redesign
-Develop on redesign/v1.1.0, preserving the installed 1.0.0 release and main. Automated checks per milestone; no user installation required before R08. Do not publish intermediate builds. User-approved scope:
+Develop on redesign/v1.1.0, preserving the installed 1.0.0 release and main. User decision: test definitions per milestone; execute compile/tests/lint/APK at R08 only; no intermediate installs. Do not publish intermediate builds. User-approved scope:
 | Part | Scope | State |
 |---|---|---|
-| R01 | Midnight design system, twelve palettes, typography, four-tab shell, settings destinations and creator credit | Source implementation, CI pending |
-| R02 | Unified regular/smart alarm editor incl one-shot; multi-schedule profiles; direct editing, data migration, shared skip/snooze budget (default 3), last alarm challenge | Pending |
+| R01 | Midnight design system, twelve palettes, typography, four-tab shell, settings destinations and creator credit | Source implementation |
+| R02 | Unified regular/smart alarm editor incl one-shot; multi-schedule profiles; direct editing, data migration, shared skip/snooze budget (default 3), last alarm challenge | Source implementation; validation deferred |
 | R03 | Independent ring appearance incl gallery image, positioning, dimming; wake confirmation and reliable silent wake-check escalation, safe emergency exit with explicit friction | Pending |
 | R04 | Full-screen track selection and waveform editing | Pending |
 | R05 | Progressive challenge setup; inline QR creation, PDF, activation, selection, practice | Pending |

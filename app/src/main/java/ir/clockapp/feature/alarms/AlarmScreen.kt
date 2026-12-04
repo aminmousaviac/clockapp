@@ -52,6 +52,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
     var newId by rememberSaveable{mutableStateOf<String?>(null)}
     var feedback by rememberSaveable{mutableStateOf("")}
     var delete by remember{mutableStateOf<WakeProfile?>(null)}
+    var nextEdit by remember{mutableStateOf<Pair<WakeProfile,LocalDate>?>(null)}
     val draft=editId?.let{id->all.firstOrNull{it.id==id}}?:newId?.let{WakeProfile(it,local(fa,"Alarm","زنگ"),alarm=AlarmSpec(),window=plainWindow(),groupId=null)}
     if(draft!=null){
         BackHandler{editId=null;newId=null}
@@ -76,7 +77,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
         .flatMap{a->listOf(a.nextAt,a.snoozeAt).filter{it>now}.map{a to it}}.minByOrNull{it.second}
     if(next!=null){
         val owner=all.firstOrNull{it.id==next.first.profileId||it.legacyAlarmId==next.first.id}
-        ElevatedCard(onClick={editId=owner?.id},modifier=Modifier.fillMaxWidth()){
+        ElevatedCard(onClick={if(owner!=null){val date=next.first.session?.substringAfterLast('/')?.let{runCatching{LocalDate.parse(it)}.getOrNull()};if(date!=null&&owner.alarm.days!=0&&next.first.checkIndex==0)nextEdit=owner to date else editId=owner.id}},modifier=Modifier.fillMaxWidth()){
             Column(Modifier.padding(20.dp)){
                 Text(local(fa,"Next alarm · tap to edit","زنگ بعدی · لمس برای ویرایش"),color=MaterialTheme.colorScheme.primary)
                 Text(displayAt(next.second,fa),style=MaterialTheme.typography.displaySmall)
@@ -98,6 +99,16 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
             }.onSuccess{feedback=if(it)local(fa,"Saved","ذخیره شد")else local(fa,"Scheduling failed","زمان‌بندی ناموفق")}.onFailure{feedback=local(fa,"Could not change alarm","تغییر زنگ ناموفق")}
         },{delete=p})
     }
+    nextEdit?.let{(p,date)->AlertDialog(onDismissRequest={nextEdit=null},title={Text(local(fa,"Edit next alarm","ویرایش زنگ بعدی"))},text={Text(date.toString())},
+        confirmButton={TextButton(onClick={
+            nextEdit=null
+            TimePickerDialog(c,{_,h,m->
+                runCatching{AlarmEngine.saveProfile(c,p.copy(exceptions=p.exceptions.filterNot{it.date==date}+WakeOverride(date,false,h,m)))}
+                    .onSuccess{feedback=if(it)local(fa,"Next occurrence updated","فقط نوبت بعد تغییر کرد")else local(fa,"Scheduling failed","زمان‌بندی ناموفق")}
+                    .onFailure{feedback=local(fa,"Unable to save","ذخیره ناموفق")}
+            },p.exceptions.firstOrNull{it.date==date}?.hour?:p.alarm.hour,p.exceptions.firstOrNull{it.date==date}?.minute?:p.alarm.minute,true).show()
+        }){Text(local(fa,"Only this date","فقط همین تاریخ"))}},
+        dismissButton={TextButton(onClick={nextEdit=null;editId=p.id}){Text(local(fa,"Edit repeating schedule","ویرایش کل برنامه"))}})}
     delete?.let{p->AlertDialog(onDismissRequest={delete=null},title={Text(local(fa,"Delete alarm?","زنگ حذف شود؟"))},text={Text(p.title)},
         confirmButton={TextButton(onClick={
             runCatching{if(defs.any{it.id==p.id})AlarmEngine.deleteProfile(c,p.id)else p.legacyAlarmId?.let{AlarmEngine.delete(c,it)}}
@@ -129,10 +140,12 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
     onCancel:()->Unit,onSave:(WakeProfile,ChallengeConfig,ChallengeConfig)->Unit){
     val c=LocalContext.current
     var name by rememberSaveable(initial.id){mutableStateOf(initial.title)}
+    var group by rememberSaveable(initial.id){mutableStateOf(initial.groupId)}
+    val groups=remember{AlarmEngine.profiles(c).filter{it.groupId!=null}.distinctBy{it.groupId}}
     var hour by rememberSaveable(initial.id){mutableIntStateOf(initial.alarm.hour)}
     var minute by rememberSaveable(initial.id){mutableIntStateOf(initial.alarm.minute)}
     var days by rememberSaveable(initial.id){mutableIntStateOf(initial.alarm.days)}
-    var enabled by rememberSaveable(initial.id){mutableStateOf(initial.alarm.enabled)}
+    var enabled by rememberSaveable(initial.id){mutableStateOf(if(initial.alarm.days==0&&initial.onceDate!=null)AlarmEngine.isDefinitionEnabled(c,initial)else initial.alarm.enabled)}
     var smart by rememberSaveable(initial.id){mutableStateOf(initial.window.count>1)}
     var before by rememberSaveable(initial.id){mutableIntStateOf(if(initial.window.count>1)initial.window.before else 15)}
     var after by rememberSaveable(initial.id){mutableIntStateOf(if(initial.window.count>1)initial.window.after else 15)}
@@ -171,7 +184,8 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
     val valid=name.isNotBlank()&&plan!=null
     fun save(){
         if(!valid)return
-        onSave(initial.copy(title=name.trim(),alarm=initial.alarm.copy(hour=hour,minute=minute,days=days,enabled=enabled,
+        val owner=groups.firstOrNull{it.groupId==group}
+        onSave(initial.copy(title=name.trim(),groupId=group,groupName=owner?.groupName?:initial.groupName,icon=owner?.icon?:initial.icon,color=owner?.color?:initial.color,alarm=initial.alarm.copy(hour=hour,minute=minute,days=days,enabled=enabled,
             volume=volume,rampSeconds=ramp,vibrate=vibrate,snoozeMinutes=snooze,timeoutMinutes=timeout,builtInTone=builtIn),
             window=window!!,checks=WakeCheckConfig(if(checksOn)checks else 0,delay,response),playlistId=playlist,
             pausedUntil=pause,exceptions=exceptions,seed=seed,skipLimit=skips),challenge,checkChallenge)
@@ -186,6 +200,10 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
     }
     OutlinedTextField(name,{name=it.take(100)},label={Text(local(fa,"Name","نام زنگ"))},singleLine=true,modifier=Modifier.fillMaxWidth())
     Toggle(fa,local(fa,"Enabled","فعال"),enabled){enabled=it}
+    if(groups.isNotEmpty()&&initial.groupId==null){
+        Text(local(fa,"Optional profile","پروفایل اختیاری"))
+        ChoiceMenu(group,listOf<String?>(null)+groups.map{it.groupId},{id->groups.firstOrNull{it.groupId==id}?.groupName?:local(fa,"Independent alarm","زنگ مستقل")}){group=it}
+    }
     Text(local(fa,"Repeat · no days means once","تکرار · بدون انتخاب یعنی یک‌بار"),style=MaterialTheme.typography.titleMedium)
     val dayNames=if(fa)listOf(5 to "ش",6 to "ی",0 to "د",1 to "س",2 to "چ",3 to "پ",4 to "ج")else listOf(0 to "M",1 to "T",2 to "W",3 to "Th",4 to "F",5 to "Sa",6 to "Su")
     dayNames.chunked(4).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){row.forEach{(i,d)->FilterChip(days and (1 shl i)!=0,{days=days xor (1 shl i)},label={Text(d)},modifier=Modifier.heightIn(min=48.dp))}}}
@@ -230,7 +248,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
         Scale(local(fa,"Auto stop minutes","توقف خودکار (دقیقه)"),timeout,1,120){timeout=it}
     }
     ChallengeSettings(fa,challenge,{challenge=it})
-    Scale(local(fa,"Shared skip / snooze allowance","سهمیه مشترک قطع و تعویق"),skips,0,10){skips=it}
+    if(smart||sound||challenge.enabled)Scale(local(fa,"Shared skip / snooze allowance","سهمیه مشترک قطع و تعویق"),skips,0,10){skips=it}
     Text(local(fa,"Last alarm requires the selected challenge. Emergency exit remains available.","زنگ آخر به چالش انتخاب‌شده نیاز دارد؛ خروج اضطراری همیشه در دسترس است."),style=MaterialTheme.typography.bodySmall)
     Toggle(fa,local(fa,"Wake-up check","بررسی مجدد بیداری"),checksOn){checksOn=it}
     if(checksOn){

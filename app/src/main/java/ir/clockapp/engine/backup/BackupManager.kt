@@ -62,8 +62,9 @@ object BackupManager{
             runCatching{AlarmEngine.save(c,a.spec.copy(id=0,enabled=false),a.label,a.playlist?.let{playlistMap[it]},cfg(a.challenge))}
                 .onSuccess{if(it)alarms++else failures++}.onFailure{failures++}
         }
+        val groupMap=mutableMapOf<String,String>()
         d.profiles.forEach{s->
-            val p=s.profile.copy(id=id(),alarm=s.profile.alarm.copy(enabled=false),playlistId=s.profile.playlistId?.let{playlistMap[it]})
+            val p=s.profile.copy(id=id(),alarm=s.profile.alarm.copy(enabled=false),playlistId=s.profile.playlistId?.let{playlistMap[it]},groupId=s.profile.groupId?.let{groupMap.getOrPut(it){id()}},onceDate=null,generation="",legacyAlarmId=null)
             runCatching{AlarmEngine.saveProfile(c,p,cfg(s.challenge),cfg(s.check))}
                 .onSuccess{profiles++;if(!it)failures++}.onFailure{failures++}
         }

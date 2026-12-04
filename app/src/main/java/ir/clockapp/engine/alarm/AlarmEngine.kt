@@ -253,7 +253,7 @@ object AlarmEngine {
             else {
                 val p=profiles[a.profileId]
                 val date=LocalDate.parse(requireNotNull(a.session).substringAfterLast('/'))
-                p!=null && p.alarm.enabled && (a.id in activeIds || a.nextAt>0 || a.snoozeAt>0 || (a.checkIndex==0 && date>=today.minusDays(1))) &&
+                p!=null && p.alarm.enabled && (p.alarm.days!=0 || a.session==p.onceDate?.let{p.session(it)}) && (a.id in activeIds || a.nextAt>0 || a.snoozeAt>0 || (a.checkIndex==0 && date>=today.minusDays(1))) &&
                     (a.checkIndex>0 || !WakeStore.closed(c,requireNotNull(a.session)))
             }
         }.toMutableList()
@@ -296,7 +296,8 @@ object AlarmEngine {
         ChallengeStore.save(c,"p_${p.id}",challenge)
         ChallengeStore.save(c,"check_p_${p.id}",checkChallenge)
         WakeStore.save(c,prepared)
-        clearProfileSlots(c,p.id)
+        val onlyMetadata=old!=null && old.copy(title=prepared.title,icon=prepared.icon,color=prepared.color,groupId=prepared.groupId,groupName=prepared.groupName)==prepared
+        if(!onlyMetadata)clearProfileSlots(c,p.id)
         return reconcile(c)
     }
     @Synchronized fun isDefinitionEnabled(c:Context,p:WakeProfile):Boolean{
@@ -326,6 +327,8 @@ object AlarmEngine {
         return finish(c,token,if(snooze)AlarmOutcome.SNOOZED else AlarmOutcome.SKIPPED,consumeSkip=true)
     }
     @Synchronized fun deleteProfile(c:Context,id:String){
+        val p=WakeStore.profiles(c).firstOrNull{it.id==id}
+        p?.legacyAlarmId?.let{legacy->if(state(c).alarms.any{it.id==legacy&&it.profileId==null})delete(c,legacy)}
         WakeStore.delete(c,id)
         ChallengeStore.remove(c,"p_$id"); ChallengeStore.remove(c,"check_p_$id")
         clearProfileSlots(c,id)

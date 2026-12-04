@@ -1,6 +1,6 @@
 # Clock App
 
-Native, offline Android alarm and clock. Current development milestone: R01 / 1.1.0-r01 (redesign branch; CI and physical acceptance pending). Stable 1.0.0 remains on main.
+Native, offline Android alarm and clock. Current development milestone: R02 / 1.1.0-r02 (redesign branch; automated execution deferred to R08). Stable 1.0.0 remains on main.
 
 - [Product specification](docs/PRODUCT_SPEC.md)
 - [Architecture](docs/ARCHITECTURE.md)
@@ -17,4 +17,4 @@ Native, offline Android alarm and clock. Current development milestone: R01 / 1.
 - [Changelog](docs/CHANGELOG.md)
 
 Build with JDK 17, Android SDK 35 and Gradle 8.9: `gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug`.
-Redesign CI checks compile, unit tests, lint and debug artifact; no prerelease published until R08. Created ByJavad.
+Redesign CI manual only; compile, tests, lint and APK execution deferred to R08 at user request. Created ByJavad.

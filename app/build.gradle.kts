@@ -11,8 +11,8 @@ android {
         applicationId = "ir.clockapp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.1.0-r01"
+        versionCode = 10
+        versionName = "1.1.0-r02"
     }
     buildFeatures { compose = true }
     compileOptions {

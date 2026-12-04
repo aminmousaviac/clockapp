@@ -1,4 +1,7 @@
 # Changelog
+## 1.1.0-r02 — Unified alarms
+Independent regular/smart definitions, one-shot scheduling, multi-schedule groups, direct edit and next-date override, shared persisted skip/snooze budget, backward-compatible storage and backup. CI manual; execution deferred to R08.
+
 ## 1.1.0-r01 — design system and navigation
 Twelve semantic themes, system mapping and legacy compatibility, local Vazirmatn typography, four-tab navigation, independent settings destinations, onboarding, reusable cards, creator credit. No alarm engine changes; legacy editors remain until their milestones. CI branch only, no interim public release.
 

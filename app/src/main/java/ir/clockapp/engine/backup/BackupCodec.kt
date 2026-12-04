@@ -57,13 +57,14 @@ object BackupCodec{
             .put("exceptions",array(p.exceptions.map{JSONObject().put("date",it.date.toString()).put("skip",it.skip)
                 .put("hour",it.hour?:JSONObject.NULL).put("minute",it.minute?:JSONObject.NULL)}))
             .put("challenge",cfg(s.challenge)).put("checkChallenge",cfg(s.check))
+            .put("groupId",p.groupId?:JSONObject.NULL).put("groupName",p.groupName).put("skipLimit",p.skipLimit)
     }
     private fun profile(j:JSONObject):SavedProfile{
         val w=j.getJSONObject("window");val k=j.getJSONObject("checks");val e=j.getJSONArray("exceptions")
         val p=WakeProfile(text(j,"id"),text(j,"title"),text(j,"icon"),j.getInt("color"),alarm(j.getJSONObject("alarm")),
             WakeWindow(w.getInt("before"),w.getInt("after"),w.getInt("count"),w.getInt("min"),w.getInt("max"),optInt(w,"split"),w.getBoolean("vary"),w.getBoolean("hide")),
             WakeCheckConfig(k.getInt("count"),k.getInt("delay"),k.getInt("response")),nullable(j,"playlist"),nullable(j,"paused")?.let(LocalDate::parse),
-            read(e,1000){i->e.getJSONObject(i).let{WakeOverride(LocalDate.parse(text(it,"date")),it.getBoolean("skip"),optInt(it,"hour"),optInt(it,"minute"))}},j.getInt("seed"))
+            read(e,1000){i->e.getJSONObject(i).let{WakeOverride(LocalDate.parse(text(it,"date")),it.getBoolean("skip"),optInt(it,"hour"),optInt(it,"minute"))}},j.getInt("seed"),if(j.has("groupId"))nullable(j,"groupId")else text(j,"id"),j.optString("groupName",text(j,"title")),skipLimit=j.optInt("skipLimit",3))
         require(WakePlanner.plan(p.window,Random(1))!=null)
         return SavedProfile(p,cfg(j.getJSONObject("challenge")),cfg(j.getJSONObject("checkChallenge")))
     }
