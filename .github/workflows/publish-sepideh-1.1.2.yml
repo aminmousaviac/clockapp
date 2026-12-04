@@ -1,0 +1,26 @@
+name: Publish verified Sepideh 1.1.2 APK
+on:
+  push:
+    branches: ['publish/sepideh-1.1.2']
+    paths: ['.github/workflows/publish-sepideh-1.1.2.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Fetch exact verified build
+        run: |
+          gh run download 47406392177 --name Sepideh-1.1.2-test --dir apk
+          cd apk
+          sha256sum -c SHA256SUMS.txt
+          echo "769679dd8bc0bccdde5ff9165bc0cc48b17672a9000887f6b8b3dd83419c439f  Sepideh-1.1.2-test.apk" | sha256sum -c -
+      - name: Publish APK as public prerelease
+        run: |
+          gh release create v1.1.2-test apk/Sepideh-1.1.2-test.apk apk/SHA256SUMS.txt --target 2418c0ac66a8aae3dca85f9a570cc195ace5f437 --title "Sepideh 1.1.2" --prerelease --notes "Verified CI test-signed Android APK. Bilingual brand, blue sunrise icon, digital and analog clock widgets. Physical-device testing of analog widget remains pending."
+          gh release view v1.1.2-test --json url,assets,isDraft,isPrerelease
