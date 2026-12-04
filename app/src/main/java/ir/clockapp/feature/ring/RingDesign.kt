@@ -47,9 +47,14 @@ import java.util.Locale
 }
 @Composable fun RingBackdrop(o:RingAppearance,modifier:Modifier=Modifier,content:@Composable BoxScope.()->Unit){
     val c=LocalContext.current
-    val photo by produceState<Bitmap?>(null,o.image){
-        value=null
-        value=withContext(Dispatchers.IO){RingAppearanceStore.load(c,o.image)}
+    val imageKey=o.image
+    // Reset immediately when the image changes; cancel the prior load on key change.
+    var photo by remember(c,imageKey){mutableStateOf<Bitmap?>(null)}
+    LaunchedEffect(c,imageKey){
+        if(imageKey!=null){
+            val loaded=withContext(Dispatchers.IO){RingAppearanceStore.load(c,imageKey)}
+            photo=loaded
+        }
     }
     BoxWithConstraints(modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(Color(o.bg))){
         val img=photo
