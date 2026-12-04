@@ -117,8 +117,9 @@ import kotlinx.coroutines.launch
                 if(exporting)LinearProgressIndicator(Modifier.fillMaxWidth())
                 Button(enabled=!exporting,onClick={exportId=q.id;exportSide=side;launcher.launch("ClockApp-QR-${q.id.take(8)}.pdf")},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Save printable PDF","ذخیره PDF قابل چاپ"))}
                 if(message.isNotBlank())Text(message)
+                Button(enabled=!exporting,onClick={detailId=null;scanId=q.id},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Scan and activate","اسکن و فعال‌سازی"))}
+                Spacer(Modifier.height(12.dp))
             }
-            Button(enabled=!exporting,onClick={detailId=null;scanId=q.id},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Scan and activate","اسکن و فعال‌سازی"))}
         }
     }
     targets.firstOrNull{it.id==scanId}?.let{q->

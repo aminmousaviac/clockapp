@@ -114,7 +114,7 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
                 rotationX=(1f-progress)*180f;transformOrigin=TransformOrigin(.5f,0f);cameraDistance=12*density;clip=true
             })
         }
-        if(o.face==ClockFaceStyle.FLIP)Box(Modifier.fillMaxWidth().height(1.dp).background(Color(o.background)))
+        if(o.face==ClockFaceStyle.FLIP&&o.animationMs>0)Box(Modifier.fillMaxWidth().height(1.dp).background(Color(o.background)))
     }
 }
 @Composable private fun Half(value:String,upper:Boolean,o:ClockOptions,modifier:Modifier){
@@ -148,7 +148,7 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     ToggleClock(cl(fa,"Show next alarm","نمایش زنگ بعدی"),o.nextAlarm){change(o.copy(nextAlarm=it))}
     HorizontalDivider()
     Text(cl(fa,"Face and colors","ظاهر و رنگ‌ها"),style=MaterialTheme.typography.titleLarge)
-    ChoiceMenu(o.face,ClockFaceStyle.entries,{if(it==ClockFaceStyle.FLIP)cl(fa,"Split-flap","ورقه‌ای")else cl(fa,"Clean tiles","ساده")}){change(o.copy(face=it))}
+    if(!widget)ChoiceMenu(o.face,ClockFaceStyle.entries,{if(it==ClockFaceStyle.FLIP)cl(fa,"Split-flap","ورقه‌ای")else cl(fa,"Clean tiles","ساده")}){change(o.copy(face=it))}
     ClockColors.presets.chunked(3).forEach{group->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
         group.forEach{p->OutlinedCard(onClick={change(o.copy(foreground=p.onSurface.toInt(),panel=p.surface.toInt(),background=p.background.toInt()))},modifier=Modifier.weight(1f)){
             Column(Modifier.padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){

@@ -16,6 +16,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -120,9 +123,10 @@ class MainActivity : ComponentActivity() {
                                         Icon(Icons.Default.ArrowBack,contentDescription=local(fa,"Back","بازگشت"),
                                             modifier=if(fa)Modifier.rtlMirror()else Modifier)
                                     }
+                                    if(setup||route in ClockRoute.tabs)Image(painterResource(R.drawable.sepideh_logo),contentDescription=null,modifier=Modifier.size(42.dp).clip(MaterialTheme.shapes.medium))
                                     Column(Modifier.weight(1f)){
-                                        Text(if(setup)"Clock App" else routeTitle(route,fa),style=MaterialTheme.typography.titleLarge)
-                                        if(!setup&&route in ClockRoute.tabs)Text("Clock App",style=MaterialTheme.typography.labelSmall,
+                                        Text(if(setup)local(fa,"Sepideh","سپیده") else routeTitle(route,fa),style=MaterialTheme.typography.titleLarge)
+                                        if(!setup&&route in ClockRoute.tabs)Text(local(fa,"Sepideh","سپیده"),style=MaterialTheme.typography.labelSmall,
                                             color=MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     if(!setup&&route in ClockRoute.tabs)IconButton(onClick={openPreferences(route)}){
@@ -141,7 +145,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     ){padding->
-                        Box(Modifier.fillMaxSize().padding(padding).imePadding().then(if(musicEditing)Modifier.navigationBarsPadding()else Modifier),contentAlignment=Alignment.TopCenter){
+                        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).navigationBarsPadding().imePadding(),contentAlignment=Alignment.TopCenter){
                             holder.SaveableStateProvider(if(setup)"setup" else route.name){
                                 val scroll=rememberScrollState()
                                 val base=Modifier.widthIn(max=ClockSpacing.contentMax).fillMaxWidth().fillMaxHeight()
@@ -183,7 +187,7 @@ class MainActivity : ComponentActivity() {
                                             DestinationCard(local(fa,"Alarm screen","ظاهر صفحه بیدارباش"),local(fa,"Background, clock and button design","تصویر، ساعت و طراحی دکمه‌ها"),Icons.Default.Notifications){go(ClockRoute.RING_APPEARANCE)}
                                             DestinationCard(local(fa,"Alarm health","سلامت زنگ"),local(fa,"Permissions and test alarm","مجوزها و زنگ آزمایشی"),Icons.Default.Notifications){permissions(ClockRoute.SETTINGS)}
                                             DestinationCard(local(fa,"Backup & restore","پشتیبان‌گیری و بازیابی"),local(fa,"Save or import your configuration","ذخیره یا بازیابی تنظیمات"),Icons.Default.Build){go(ClockRoute.BACKUP)}
-                                            DestinationCard(local(fa,"About Clock App","درباره Clock App"),local(fa,"Version and credits","نسخه و سازنده"),Icons.Default.Info){go(ClockRoute.ABOUT)}
+                                            DestinationCard(local(fa,"About Sepideh","درباره سپیده"),local(fa,"Version and credits","نسخه و سازنده"),Icons.Default.Info){go(ClockRoute.ABOUT)}
                                             CreatorCredit()
                                         }
                                         ClockRoute.APPEARANCE->AppearanceScreen(fa,settings.theme,{scope.launch{store.theme(it)}},{scope.launch{store.language(it)}},custom,{scope.launch{store.custom(it)}})
@@ -191,7 +195,8 @@ class MainActivity : ComponentActivity() {
                                         ClockRoute.PERMISSIONS->Permissions(fa,health,requestNotification)
                                         ClockRoute.BACKUP->BackupScreen(fa)
                                         ClockRoute.ABOUT->{
-                                            SectionHeading("Clock App","1.1.0")
+                                            Image(painterResource(R.drawable.sepideh_logo),contentDescription=null,modifier=Modifier.size(96.dp).clip(MaterialTheme.shapes.large))
+                                            SectionHeading(local(fa,"Sepideh","سپیده"),"1.1.1")
                                             Text(local(fa,"An offline clock and smart alarm.","ساعت و بیدارباش هوشمند آفلاین."))
                                             Text(local(fa,"Typeface: Vazirmatn (SIL Open Font License 1.1).","فونت: وزیرمتن، با مجوز SIL Open Font License 1.1."))
                                             CreatorCredit()
@@ -218,7 +223,7 @@ class MainActivity : ComponentActivity() {
         }
         Text(local(fa,"Allow high-priority wake-check pop-ups. If the prompt is hidden, the audible fallback still runs when the response expires.","نمایش پیام بررسی بیداری را مجاز کن. اگر پیام نمایش داده نشود، پس از پایان مهلت زنگ صوتی اجرا می‌شود."),style=MaterialTheme.typography.bodySmall)
         PermissionRow(fa,local(fa,"Battery exemption (optional)","معافیت باتری (اختیاری)"),health.batteryUnrestricted){openSetting(AlarmHealthCheck.batteryIntent())}
-        Text(local(fa,"Samsung: review Battery > Background usage limits and remove Clock App from Deep sleeping apps.","سامسونگ: در تنظیمات باتری، Clock App را از فهرست خواب عمیق خارج کن."),style=MaterialTheme.typography.bodyMedium)
+        Text(local(fa,"Samsung: review Battery > Background usage limits and remove Sepideh from Deep sleeping apps.","سامسونگ: در تنظیمات باتری، سپیده را از فهرست خواب عمیق خارج کن."),style=MaterialTheme.typography.bodyMedium)
         OutlinedButton(onClick={refreshHealth()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"Recheck","بررسی دوباره"))}
         if(getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_ALARM)==0)
             Text(local(fa,"Device alarm volume is zero.","حجم صدای زنگ گوشی صفر است."),color=MaterialTheme.colorScheme.error)

@@ -12,6 +12,16 @@ class WidgetSizingTest{
         val g=WidgetSizing.calculate(300f,180f,ClockOptions(nextAlarm=true,calendar=CalendarMode.BOTH))
         assertFalse(g.shortDate);assertTrue(g.showNext);assertEquals(2,g.dateLines)
     }
+    @Test fun dualDateWithoutRepeat(){
+        val d=LocalDate.of(2026,12,4)
+        val o=ClockOptions(calendar=CalendarMode.BOTH,fa=true)
+        val lines=ClockFormat.widgetDate(d,o,2,false).split("\n")
+        assertEquals(2,lines.size);assertEquals(1,Regex("جمعه").findAll(lines.joinToString()).count())
+        assertTrue(lines[0].contains("آذر"));assertTrue(lines[1].contains("2026"))
+        val g=WidgetSizing.calculate(300f,180f,o)
+        assertEquals(2,g.dateLines);assertTrue(g.footerSp>12f)
+        assertTrue(ClockFormat.widgetDate(d,o,1,true).contains("2026"))
+    }
     @Test fun fontAndTiles(){
         val a=WidgetSizing.calculate(240f,150f,ClockOptions())
         val b=WidgetSizing.calculate(240f,150f,ClockOptions(seconds=true),1.5f)

@@ -64,6 +64,18 @@ object ClockFormat {
             if(fa)java.util.Locale.forLanguageTag("fa")else java.util.Locale.ENGLISH))
         return this.digits(when(calendar){CalendarMode.PERSIAN->persian!!;CalendarMode.GREGORIAN->gregorian;CalendarMode.BOTH->persian+" · "+gregorian},digits)
     }
+    /** Widget-specific formatting: one weekday, both calendars kept, deliberate line breaks. */
+    fun widgetDate(date:LocalDate,o:ClockOptions,lines:Int,short:Boolean):String {
+        val style=if(short)DateStyle.SHORT else o.dateStyle
+        if(o.calendar!=CalendarMode.BOTH)return date(date,o.calendar,style,o.digits,o.fa)
+        val p=PersianCalendar.fromGregorian(date)
+        val locale=if(o.fa)java.util.Locale.forLanguageTag("fa")else java.util.Locale.ENGLISH
+        val solar=if(style==DateStyle.SHORT)"%04d/%02d/%02d".format(java.util.Locale.ROOT,p.year,p.month,p.day)
+            else "${p.day} "+(if(o.fa)months else latinMonths)[p.month-1]+" ${p.year}"
+        val civil=date.format(java.time.format.DateTimeFormatter.ofPattern(if(style==DateStyle.SHORT)"yyyy/MM/dd"else "d MMMM yyyy",locale))
+        val weekday=if(style==DateStyle.FULL)WeekdayOrder.full(date.dayOfWeek.value-1,o.fa)+(if(o.fa)"، "else ", ")else ""
+        return digits(weekday+solar+(if(lines>=2)"\n"else " · ")+civil,o.digits)
+    }
     fun hour(h:Int,twelve:Boolean)=if(twelve)(h%12).let{if(it==0)12 else it}else h
     fun two(n:Int,d:ClockDigits)=digits(n.toString().padStart(2,'0'),d)
 }

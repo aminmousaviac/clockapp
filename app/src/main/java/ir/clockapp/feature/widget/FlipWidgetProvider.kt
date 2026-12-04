@@ -87,7 +87,7 @@ class FlipWidgetProvider:AppWidgetProvider(){
             val v=RemoteViews(c.packageName,R.layout.flip_widget)
             val metrics=c.resources.displayMetrics
             fun px(dp:Int)=(dp*metrics.density).roundToInt()
-            val g=WidgetSizing.calculate(width,height,o,c.resources.configuration.fontScale)
+            val g=WidgetSizing.calculate(width,height,o.copy(nextAlarm=o.nextAlarm&&next!=null),c.resources.configuration.fontScale)
             v.setViewPadding(R.id.widget_content,px(g.padding),px(g.padding),px(g.padding),px(g.padding))
             val bg=(o.background and 0xffffff) or ((o.opacity*255/100) shl 24)
             v.setImageViewBitmap(R.id.widget_bg,rounded(bg,(o.corner+4).toFloat(),width,height))
@@ -100,7 +100,7 @@ class FlipWidgetProvider:AppWidgetProvider(){
             }
             listOf(R.id.widget_hour_seam,R.id.widget_minute_seam,R.id.widget_second_seam).forEach{
                 v.setInt(it,"setBackgroundColor",o.background)
-                v.setViewVisibility(it,if(o.face==ClockFaceStyle.FLIP)View.VISIBLE else View.GONE)
+                v.setViewVisibility(it,View.GONE)
             }
             clockIds.zip(listOf(if(o.twelve)"hh" else "HH","mm","ss")).forEach{(view,format)->
                 v.setCharSequence(view,"setFormat12Hour",format);v.setCharSequence(view,"setFormat24Hour",format)
@@ -111,9 +111,7 @@ class FlipWidgetProvider:AppWidgetProvider(){
             val fg=ClockColors.safe(o.foreground,o.background)
             listOf(R.id.widget_ampm,R.id.widget_settings,R.id.widget_date,R.id.widget_next).forEach{v.setTextColor(it,fg)}
             listOf(R.id.widget_ampm,R.id.widget_date,R.id.widget_next).forEach{v.setTextViewTextSize(it,TypedValue.COMPLEX_UNIT_SP,g.footerSp)}
-            val style=if(g.shortDate)DateStyle.SHORT else o.dateStyle
-            val calendar=if(g.shortDate&&o.calendar==CalendarMode.BOTH)CalendarMode.PERSIAN else o.calendar
-            val date=runCatching{ClockFormat.date(LocalDate.now(),calendar,style,o.digits,o.fa)}.getOrDefault(LocalDate.now().toString())
+            val date=runCatching{ClockFormat.widgetDate(LocalDate.now(),o,g.dateLines,g.shortDate)}.getOrDefault(LocalDate.now().toString())
             v.setTextViewText(R.id.widget_date,date)
             v.setInt(R.id.widget_date,"setMaxLines",g.dateLines.coerceAtLeast(1))
             v.setViewVisibility(R.id.widget_date,if(o.date)View.VISIBLE else View.GONE)
