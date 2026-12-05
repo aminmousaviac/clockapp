@@ -1,0 +1,26 @@
+name: Publish verified Sepideh 1.2.1 test APK
+on:
+  push:
+    branches: ['publish/sepideh-1.2.1']
+    paths: ['.github/workflows/publish-sepideh-1.2.1.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Fetch and verify exact CI artifact
+        run: |
+          gh run download 47483895523 --name Sepideh-1.2.1-test --dir apk
+          cd apk
+          sha256sum -c SHA256SUMS.txt
+          grep -Fq 'afcfef423c7d384381cb38d568206ddba94db166b4b077f75f3c3da5fc8a58cd' TEST-SIGNER.txt
+      - name: Publish test only
+        run: |
+          gh release create v1.2.1-test apk/Sepideh-1.2.1-test.apk apk/SHA256SUMS.txt apk/TEST-SIGNER.txt --target 06bfeed423dc22086c3df0d987590b58b56a2ce4 --title "Sepideh 1.2.1 — Test" --prerelease --notes "R09–R11 code verified in CI, versionCode 20. Improved navigation safe areas and wake countdown. TEST SIGNATURE differs from 1.2.0; backup first. Physical-device acceptance, owner permanent signing and Myket review pending. Not a store APK."
+          gh release view v1.2.1-test --json url,assets,isDraft,isPrerelease
