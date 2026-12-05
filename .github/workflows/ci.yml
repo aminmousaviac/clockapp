@@ -38,6 +38,8 @@ jobs:
           if [ ! -f "$HOME/.android/debug.keystore" ]; then
             keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
+      - name: Test release signing verifier
+        run: bash scripts/test-release-verifier.sh
       - name: Verify and build
         run: |
           gradle --no-daemon --max-workers=1 :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
