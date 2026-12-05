@@ -1,3 +1,8 @@
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.security.PrivateKey
+import java.util.Locale
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -8,6 +13,23 @@ plugins {
 val signingEnv = listOf("SEPIDEH_KEYSTORE_PATH", "SEPIDEH_STORE_PASSWORD", "SEPIDEH_KEY_ALIAS", "SEPIDEH_KEY_PASSWORD").associateWith { System.getenv(it)?.takeIf { value -> value.isNotBlank() } }
 val releaseSigningReady = signingEnv.values.all { it != null }
 require(signingEnv.values.none { it != null } || releaseSigningReady) { "Supply all four Sepideh signing environment variables or none." }
+// A public certificate fingerprint is safe to commit; the private key is not.
+// Fail closed on a different signing identity, even if a different keystore is valid.
+if (releaseSigningReady) {
+    val pinFile = rootProject.file("release-signing.sha256")
+    require(pinFile.isFile) { "Initialize the owner's release certificate pin before signing." }
+    val expected = pinFile.readText().trim().lowercase(Locale.ROOT)
+    require(expected.matches(Regex("[0-9a-f]{64}"))) { "Invalid release certificate fingerprint." }
+    val keyFile = file(requireNotNull(signingEnv["SEPIDEH_KEYSTORE_PATH"]))
+    require(keyFile.isFile) { "Owner release keystore is missing." }
+    val store = KeyStore.getInstance(keyFile, requireNotNull(signingEnv["SEPIDEH_STORE_PASSWORD"]).toCharArray())
+    val alias = requireNotNull(signingEnv["SEPIDEH_KEY_ALIAS"])
+    require(store.isKeyEntry(alias)) { "Release alias does not identify a key." }
+    val cert = requireNotNull(store.getCertificate(alias))
+    val actual = MessageDigest.getInstance("SHA-256").digest(cert.encoded).joinToString("") { "%02x".format(it.toInt() and 255) }
+    require(actual == expected) { "Signing certificate differs from the permanent Sepideh pin. Do not publish." }
+    require(store.getKey(alias, requireNotNull(signingEnv["SEPIDEH_KEY_PASSWORD"]).toCharArray()) is PrivateKey) { "Private release key unavailable." }
+}
 android {
     namespace = "ir.clockapp"
     compileSdk = 35

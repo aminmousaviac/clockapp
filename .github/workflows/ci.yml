@@ -25,6 +25,7 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+      # Debug cache is branch scoped and may rotate. Never use it for production.
       - name: Restore test signing key
         uses: actions/cache@v4
         with:
@@ -54,7 +55,8 @@ jobs:
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/Sepideh-1.2.1-test.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/Sepideh-1.2.1-test.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/Sepideh-1.2.1-test.apk | tee dist/TEST-SIGNER.txt
+          echo "TEST APK ONLY. Debug certificates may change between branches; not guaranteed upgrade-compatible." >> dist/TEST-SIGNER.txt
           (cd dist && sha256sum Sepideh-1.2.1-test.apk > SHA256SUMS.txt)
       - name: Check release package and network permissions
         run: |

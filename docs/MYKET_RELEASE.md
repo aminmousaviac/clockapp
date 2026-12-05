@@ -1,10 +1,10 @@
-# سپیده | بسته انتشار مایکت — 1.2.0
+# سپیده | بسته انتشار مایکت — 1.2.1
 
 ## مشخصات پیشنهادی
 - عنوان: سپیده | ساعت و بیدارباش هوشمند
 - English title: Sepideh – Smart Alarm Clock
 - Package: ir.clockapp
-- Version: 1.2.0 (19)
+- Version: 1.2.1 (20)
 - دسته پیشنهادی: ابزارها؛ قیمت: رایگان؛ فارسی و انگلیسی؛ Android 8.0+.
 - بدون حساب، بدون تبلیغات، بدون پرداخت درون‌برنامه‌ای؛ بدون مجوز اینترنت.
 - پنل: https://developer.myket.ir/
@@ -40,16 +40,10 @@ Created ByJavad
 ## امضای دائمی (مراحل روی دستگاه مالک)
 کلید فعلی CI آزمایشی است و برای فروشگاه مجاز به استفاده در این فرایند نیست. کلید تولید را فقط مالک در محیط امن بسازد و نسخه پشتیبان رمزگذاری‌شده و آفلاین نگه دارد. رمزها/کلید را در گیت، چت، لاگ یا فایل عمومی قرار ندهید. کلید امضا برای همه به‌روزرسانی‌های همین شناسه بسته لازم است.
 ```bash
-keytool -genkeypair -v -keystore sepideh-release.jks -alias sepideh -keyalg RSA -keysize 3072 -validity 10000
-export SEPIDEH_KEYSTORE_PATH="/absolute/private/path/sepideh-release.jks"
-export SEPIDEH_KEY_ALIAS="sepideh"
-read -rs -p "Keystore password: " SEPIDEH_STORE_PASSWORD; echo
-read -rs -p "Key password: " SEPIDEH_KEY_PASSWORD; echo
-export SEPIDEH_STORE_PASSWORD SEPIDEH_KEY_PASSWORD
-gradle --no-daemon :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
-"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/release/app-release.apk
-unset SEPIDEH_STORE_PASSWORD SEPIDEH_KEY_PASSWORD
+bash scripts/init-release-key.sh
+bash scripts/build-release.sh
 ```
+See docs/R11_SIGNING.md for certificate pinning, secure backup and upgrade acceptance.
 Gradle 8.9, Java 17, Android SDK 35. Do not upload app-release-unsigned.apk or the CI test APK to Myket. Verify signing fingerprint and version. If test signing differs, backup, uninstall the test app, install the signed release, restore disabled copies and explicitly re-enable alarms. If same package ID is unavailable in the store, resolve ownership before changing it.
 
 ## گیت انتشار

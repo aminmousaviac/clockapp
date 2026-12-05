@@ -24,9 +24,9 @@ private fun durationText(at:Long,now:Long,fa:Boolean):String {
     if(total==0L)return local(fa,"Less than a minute","کمتر از یک دقیقه")
     val parts=buildList{
         val d=total/1440;val h=(total%1440)/60;val m=total%60
-        if(d>0)add(digits(d,fa)+local(fa,if(d==1)" day"else" days"," روز"))
-        if(h>0)add(digits(h,fa)+local(fa,if(h==1)" hour"else" hours"," ساعت"))
-        if(m>0)add(digits(m,fa)+local(fa,if(m==1)" minute"else" minutes"," دقیقه"))
+        if(d>0)add(digits(d,fa)+local(fa,if(d==1L)" day"else" days"," روز"))
+        if(h>0)add(digits(h,fa)+local(fa,if(h==1L)" hour"else" hours"," ساعت"))
+        if(m>0)add(digits(m,fa)+local(fa,if(m==1L)" minute"else" minutes"," دقیقه"))
     }
     return parts.joinToString(local(fa," · "," و "))
 }

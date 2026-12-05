@@ -5,3 +5,13 @@ local.properties
 **/build/
 *.jks
 *.keystore
+
+# Private signing material and local release exports
+*.p12
+*.pfx
+*.key
+*.pem
+signing.properties
+.env
+.env.*
+/dist/
