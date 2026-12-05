@@ -115,10 +115,10 @@ class MainActivity : ComponentActivity() {
                     BackHandler(enabled=!setup&&route!=ClockRoute.ALARMS){back()}
                     Scaffold(
                         containerColor=MaterialTheme.colorScheme.background,
-                        contentWindowInsets=WindowInsets.safeDrawing,
+                        contentWindowInsets=sepidehSystemInsets(),
                         topBar={
-                            if(musicEditing)Spacer(Modifier.statusBarsPadding())else Surface(color=MaterialTheme.colorScheme.background){
-                                Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal)).padding(horizontal=16.dp,vertical=8.dp),
+                            if(musicEditing)Spacer(Modifier.windowInsetsPadding(sepidehSystemInsets().only(WindowInsetsSides.Top)))else Surface(color=MaterialTheme.colorScheme.background){
+                                Row(Modifier.fillMaxWidth().windowInsetsPadding(sepidehSystemInsets().only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal)).padding(horizontal=16.dp,vertical=8.dp),
                                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                                     if(!setup&&route.parent!=null)IconButton(onClick={back()}){
                                         Icon(Icons.Default.ArrowBack,contentDescription=local(fa,"Back","بازگشت"),
@@ -137,7 +137,7 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         bottomBar={
-                            if(!setup&&!musicEditing)NavigationBar(containerColor=MaterialTheme.colorScheme.surface){
+                            if(!setup&&!musicEditing)NavigationBar(containerColor=MaterialTheme.colorScheme.surface,windowInsets=sepidehSystemInsets().only(WindowInsetsSides.Bottom+WindowInsetsSides.Horizontal)){
                                 ClockRoute.tabs.forEach{tab->
                                     NavigationBarItem(selected=route.tab==tab,onClick={go(tab)},
                                         icon={Icon(when(tab){ClockRoute.ALARMS->Icons.Default.Notifications;ClockRoute.CLOCK->Icons.Default.DateRange;ClockRoute.MUSIC->Icons.Default.PlayArrow;else->Icons.Default.MoreVert},contentDescription=null)},

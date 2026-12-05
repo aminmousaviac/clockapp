@@ -175,7 +175,7 @@ class RingActivity : ComponentActivity() {
                         }else if(success!=null){
                             Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),contentAlignment=Alignment.Center){
                                 Surface(shape=MaterialTheme.shapes.extraLarge,color=Color(o.bg)){
-                                    Column(Modifier.padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
+                                    Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
                                         Text("✓",style=MaterialTheme.typography.displayLarge,color=MaterialTheme.colorScheme.primary)
                                         Text(local(fa,"Wakefulness confirmed","بیداری تأیید شد"),style=MaterialTheme.typography.headlineSmall)
                                         if(success.nextAt!=null)Text(local(fa,"Next check: ${ringTime(success.nextAt)}","بررسی بعدی: ${ringTime(success.nextAt)}"))

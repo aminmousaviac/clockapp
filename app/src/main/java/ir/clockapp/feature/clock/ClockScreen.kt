@@ -244,7 +244,7 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     HorizontalDivider()
     OutlinedButton(onClick={worlds=!worlds},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"World clock","ساعت جهانی"))}
     if(worlds)ir.clockapp.feature.challenges.ChallengeFullPage(cl(fa,"World clock","ساعت جهانی"),fa,{worlds=false}){
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){WorldClock(fa,o)}
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){WorldClock(fa,o)}
     }
 }
 @Composable private fun WorldClock(fa:Boolean,o:ClockOptions){

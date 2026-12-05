@@ -15,6 +15,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.platform.LocalView
 import android.view.WindowManager
+import androidx.core.view.WindowCompat
 import ir.clockapp.core.designsystem.sepidehSafeContent
 import ir.clockapp.engine.challenge.*
 
@@ -36,13 +37,16 @@ internal fun kindHint(k:ChallengeKind,fa:Boolean)=when(k){
 internal fun modeTitle(m:ChallengeMode,fa:Boolean)=when(m){ChallengeMode.SINGLE->ct(fa,"One challenge","یک چالش");ChallengeMode.RANDOM->ct(fa,"Random","تصادفی");ChallengeMode.COMBINED->ct(fa,"Combined","ترکیبی")}
 internal fun qrModeTitle(m:QrMode,fa:Boolean)=when(m){QrMode.ONE->ct(fa,"One code","یک کد");QrMode.RANDOM->ct(fa,"Random code","کد تصادفی");QrMode.ALL->ct(fa,"All in order","همه به ترتیب")}
 internal fun difficultyTitle(level:Int,fa:Boolean)=when(level){1->ct(fa,"Easy","آسان");2->ct(fa,"Medium","متوسط");3->ct(fa,"Hard","سخت");else->ct(fa,"Very hard","خیلی سخت")}
-@Composable internal fun ChallengeFullPage(title:String,fa:Boolean,onBack:()->Unit,content:@Composable ColumnScope.()->Unit){
-    Dialog(onDismissRequest=onBack,properties=DialogProperties(usePlatformDefaultWidth=false,dismissOnClickOutside=false,decorFitsSystemWindows=true)){
+@Composable internal fun ChallengeFullPage(title:String,fa:Boolean,onBack:()->Unit,showHeader:Boolean=true,content:@Composable ColumnScope.()->Unit){
+    Dialog(onDismissRequest=onBack,properties=DialogProperties(usePlatformDefaultWidth=false,dismissOnClickOutside=false,decorFitsSystemWindows=false)){
         val window=(LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect{window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)}
+        SideEffect{window?.let{w->
+            WindowCompat.setDecorFitsSystemWindows(w,false)
+            w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }}
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
-            Column(Modifier.fillMaxSize().sepidehSafeContent().padding(start=16.dp,end=16.dp,top=8.dp,bottom=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                Row(verticalAlignment=Alignment.CenterVertically){
+            Column(Modifier.fillMaxSize().sepidehSafeContent(dialog=true).padding(start=16.dp,end=16.dp,top=8.dp,bottom=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                if(showHeader)Row(verticalAlignment=Alignment.CenterVertically){
                     TextButton(onClick=onBack,modifier=Modifier.heightIn(min=48.dp)){Text(ct(fa,"Back","بازگشت"))}
                     Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }

@@ -99,7 +99,7 @@ import java.util.UUID
         vm.open(Playlist(UUID.randomUUID().toString(),local(fa,if(single)"Alarm song"else"New playlist",if(single)"آهنگ بیدارباش"else"پلی‌لیست جدید"),emptyList()),true)
         page=if(single)"song"else"playlist"
     }
-    ChallengeFullPage(local(fa,"Choose alarm sound","انتخاب صدای بیدارباش"),fa,::back){
+    ChallengeFullPage(local(fa,"Choose alarm sound","انتخاب صدای بیدارباش"),fa,::back,showHeader=page=="sources"){
         if(page=="sources"){
             LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=32.dp)){
                 item{

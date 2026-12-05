@@ -1,7 +1,7 @@
 name: Android CI
 on:
   push:
-    branches: ['redesign/v1.1.0', 'sepideh/v1.1.1', 'sepideh/v1.1.2', 'sepideh/v1.2.0']
+    branches: ['redesign/v1.1.0', 'sepideh/v1.1.1', 'sepideh/v1.1.2', 'sepideh/v1.2.0', 'sepideh/v1.2.1']
   workflow_dispatch:
 permissions:
   contents: read
@@ -53,9 +53,9 @@ jobs:
       - name: Verify APK signature and name
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/Sepideh-1.2.0-test.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/Sepideh-1.2.0-test.apk
-          (cd dist && sha256sum Sepideh-1.2.0-test.apk > SHA256SUMS.txt)
+          cp app/build/outputs/apk/debug/app-debug.apk dist/Sepideh-1.2.1-test.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/Sepideh-1.2.1-test.apk
+          (cd dist && sha256sum Sepideh-1.2.1-test.apk > SHA256SUMS.txt)
       - name: Check release package and network permissions
         run: |
           RELEASE=app/build/outputs/apk/release/app-release-unsigned.apk
@@ -66,11 +66,11 @@ jobs:
           printf "%s\n" "$BADGING" | sed -n '1p'
           printf "%s\n" "$PERMISSIONS"
           if grep -Fq "android.permission.INTERNET" <<< "$PERMISSIONS"; then echo "Unexpected INTERNET permission"; exit 1; fi
-          grep -Fq "package: name='ir.clockapp' versionCode='19' versionName='1.2.0'" <<< "$BADGING"
+          grep -Fq "package: name='ir.clockapp' versionCode='20' versionName='1.2.1'" <<< "$BADGING"
           if grep -Fq "application-debuggable" <<< "$BADGING"; then echo "Release is debuggable"; exit 1; fi
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Sepideh-1.2.0-test
+          name: Sepideh-1.2.1-test
           path: dist/
           if-no-files-found: error
