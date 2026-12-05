@@ -29,4 +29,5 @@ There is no supported transparent upgrade from arbitrary debug certs to a new pe
 - Build later version with larger versionCode and same cert; run verify-release.sh with both APKs.
 - On the test device run adb install -r <new official APK> (no uninstall, no clearing data). Verify existing settings and alarms, widget, reboot, notification/exact alarm permissions and real alarm behavior.
 - Do not use any command to uninstall or clear production user data as part of this test.
-- Current blocker: owner key not initialized, owner laptop offline, physical upgrade not verified. R11 tooling implemented, owner activation and acceptance remain.
+- Owner generated permanent JKS on Android on 2026-12-05; certificate SHA-256 pin recorded in release-signing.sha256: 842f249565cbfa59aae6661a60649884c4f518402922ec10f5505fe96288a01c. RSA 3072, alias sepideh, expires 2054-04-22. No private key/password received or stored. Backup verification, first signed APK and physical upgrade acceptance remain.
+- Phone workflow: CI uploads zipaligned unsigned Release APK, checksum and public certificate pin; owner signs locally using apksigner and checks the signer SHA-256 matches the pin. Never upload private key.

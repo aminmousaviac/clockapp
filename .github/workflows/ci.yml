@@ -78,3 +78,18 @@ jobs:
           name: Sepideh-1.2.1-test
           path: dist/
           if-no-files-found: error
+      - name: Prepare aligned unsigned release for owner-local signing
+        run: |
+          mkdir -p unsigned-release
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$TOOLS/zipalign" -P 16 -f -v 4 app/build/outputs/apk/release/app-release-unsigned.apk unsigned-release/Sepideh-1.2.1-unsigned.apk
+          "$TOOLS/zipalign" -P 16 -c -v 4 unsigned-release/Sepideh-1.2.1-unsigned.apk
+          if "$TOOLS/apksigner" verify unsigned-release/Sepideh-1.2.1-unsigned.apk; then echo "Unexpected signed artifact"; exit 1; fi
+          cp release-signing.sha256 unsigned-release/
+          (cd unsigned-release && sha256sum Sepideh-1.2.1-unsigned.apk > SHA256SUMS.txt)
+      - name: Upload aligned unsigned APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sepideh-1.2.1-unsigned
+          path: unsigned-release/
+          if-no-files-found: error
