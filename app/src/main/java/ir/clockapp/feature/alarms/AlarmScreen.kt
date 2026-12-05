@@ -59,6 +59,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
     var editId by rememberSaveable{mutableStateOf<String?>(null)}
     var newId by rememberSaveable{mutableStateOf<String?>(null)}
     var feedback by rememberSaveable{mutableStateOf("")}
+    var countdownId by rememberSaveable{mutableStateOf<String?>(null)}
     var delete by remember{mutableStateOf<WakeProfile?>(null)}
     var nextEdit by remember{mutableStateOf<Pair<WakeProfile,LocalDate>?>(null)}
     val draft=editId?.let{id->all.firstOrNull{it.id==id}}?:newId?.let{WakeProfile(it,local(fa,"Alarm","زنگ"),alarm=AlarmSpec(),window=plainWindow(),groupId=null)}
@@ -69,6 +70,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
                 onCancel={editId=null;newId=null},onSave={p,ch,ck->
                     runCatching{AlarmEngine.saveProfile(c,p,ch,ck,rearmOnce=p.alarm.enabled&&draft.alarm.days==0&&draft.onceDate!=null&&!AlarmEngine.isDefinitionEnabled(c,draft))}.onSuccess{
                         feedback=if(it)local(fa,"Saved","ذخیره شد")else local(fa,"Saved; scheduling needs attention","ذخیره شد؛ مجوز زمان‌بندی را بررسی کن")
+                        if(it&&p.alarm.enabled)countdownId=p.id
                         editId=null;newId=null
                     }.onFailure{feedback=local(fa,"Could not save. Stop any active alarm first.","ذخیره ناموفق؛ ابتدا زنگ در حال پخش را قطع کن.")}
                 })
@@ -104,15 +106,16 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
             runCatching{
                 if(old!=null)AlarmEngine.save(c,old.copy(enabled=value),AlarmEngine.label(c,old.id))
                 else AlarmEngine.saveProfile(c,p.copy(alarm=p.alarm.copy(enabled=value)),rearmOnce=value)
-            }.onSuccess{feedback=if(it)local(fa,"Saved","ذخیره شد")else local(fa,"Scheduling failed","زمان‌بندی ناموفق")}.onFailure{feedback=local(fa,"Could not change alarm","تغییر زنگ ناموفق")}
+            }.onSuccess{feedback=if(it)local(fa,"Saved","ذخیره شد")else local(fa,"Scheduling failed","زمان‌بندی ناموفق");if(it&&value)countdownId=p.id}.onFailure{feedback=local(fa,"Could not change alarm","تغییر زنگ ناموفق")}
         },{delete=p})
     }
+    countdownId?.let{id->WakeCountdownNotice(fa,id,onDismiss={countdownId=null},onEdit={countdownId=null;editId=id})}
     nextEdit?.let{(p,date)->AlertDialog(onDismissRequest={nextEdit=null},title={Text(local(fa,"Edit next alarm","ویرایش زنگ بعدی"))},text={Text(date.toString())},
         confirmButton={TextButton(onClick={
             nextEdit=null
             TimePickerDialog(c,{_,h,m->
                 runCatching{AlarmEngine.saveProfile(c,p.copy(exceptions=p.exceptions.filterNot{it.date==date}+WakeOverride(date,false,h,m)))}
-                    .onSuccess{feedback=if(it)local(fa,"Next occurrence updated","فقط نوبت بعد تغییر کرد")else local(fa,"Scheduling failed","زمان‌بندی ناموفق")}
+                    .onSuccess{feedback=if(it)local(fa,"Next occurrence updated","فقط نوبت بعد تغییر کرد")else local(fa,"Scheduling failed","زمان‌بندی ناموفق");if(it&&p.alarm.enabled)countdownId=p.id}
                     .onFailure{feedback=local(fa,"Unable to save","ذخیره ناموفق")}
             },p.exceptions.firstOrNull{it.date==date}?.hour?:p.alarm.hour,p.exceptions.firstOrNull{it.date==date}?.minute?:p.alarm.minute,true).show()
         }){Text(local(fa,"Only this date","فقط همین تاریخ"))}},

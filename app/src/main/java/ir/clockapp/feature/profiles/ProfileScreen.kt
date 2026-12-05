@@ -32,6 +32,7 @@ import ir.clockapp.feature.music.ChoiceMenu
     var icon by rememberSaveable{mutableStateOf("work")}
     var color by rememberSaveable{mutableIntStateOf(0xFF7861C7.toInt())}
     var feedback by rememberSaveable{mutableStateOf("")}
+    var countdownId by rememberSaveable{mutableStateOf<String?>(null)}
     var deleting by remember{mutableStateOf<WakeProfile?>(null)}
     var deleteGroup by remember{mutableStateOf(false)}
     var rename by rememberSaveable{mutableStateOf(false)}
@@ -45,9 +46,10 @@ import ir.clockapp.feature.music.ChoiceMenu
         else WakeProfile(id,local(fa,"Morning alarm","زنگ صبح"),icon,color,AlarmSpec(days=127),plainWindow(),groupId=groupId,groupName=groupName)
     }
     fun closeEditor(){editing=null;newId=null;copyId=null}
-    fun save(p:WakeProfile,ch:ChallengeConfig=ChallengeStore.config(c,"p_${p.id}"),ck:ChallengeConfig=ChallengeStore.config(c,"check_p_${p.id}"),rearmOnce:Boolean=false):Boolean{
+    fun save(p:WakeProfile,ch:ChallengeConfig=ChallengeStore.config(c,"p_${p.id}"),ck:ChallengeConfig=ChallengeStore.config(c,"check_p_${p.id}"),rearmOnce:Boolean=false,showCountdown:Boolean=false):Boolean{
         val r=runCatching{AlarmEngine.saveProfile(c,p,ch,ck,rearmOnce)}
         feedback=if(r.isFailure)local(fa,"Unable to save","ذخیره ناموفق")else if(r.getOrThrow())local(fa,"Saved","ذخیره شد")else local(fa,"Saved; scheduling needs attention","ذخیره شد؛ مجوز زمان‌بندی را بررسی کن")
+        if(showCountdown&&p.alarm.enabled&&r.getOrDefault(false))countdownId=p.id
         return r.isSuccess
     }
     BackHandler(groupId!=null||draft!=null){if(draft!=null)closeEditor()else if(appearance)appearance=false else groupId=null}
@@ -60,7 +62,7 @@ import ir.clockapp.feature.music.ChoiceMenu
     if(draft!=null){
         val configId=if(newId!=null)source?.id?:draft.id else draft.id
         key(draft.id){DefinitionEditor(fa,draft,ChallengeStore.config(c,"p_$configId"),ChallengeStore.config(c,"check_p_$configId"),
-            onCancel={closeEditor();if(members.isEmpty())groupId=null},onSave={p,ch,ck->if(save(p,ch,ck,rearmOnce=p.alarm.enabled&&draft.alarm.days==0&&draft.onceDate!=null&&!AlarmEngine.isDefinitionEnabled(c,draft))){closeEditor()}})}
+            onCancel={closeEditor();if(members.isEmpty())groupId=null},onSave={p,ch,ck->if(save(p,ch,ck,rearmOnce=p.alarm.enabled&&draft.alarm.days==0&&draft.onceDate!=null&&!AlarmEngine.isDefinitionEnabled(c,draft),showCountdown=true)){closeEditor()}})}
         if(feedback.isNotBlank())Text(feedback)
         return
     }
@@ -101,11 +103,12 @@ import ir.clockapp.feature.music.ChoiceMenu
             },modifier=Modifier.fillMaxWidth()){Text(local(fa,"Duplicate profile (disabled)","کپی پروفایل (غیرفعال)"))}
         }
         members.sortedBy{it.alarm.hour*60+it.alarm.minute}.forEach{p->
-            AlarmDefinitionCard(fa,p,AlarmEngine.isDefinitionEnabled(c,p),{editing=p.id},{save(p.copy(alarm=p.alarm.copy(enabled=it)),rearmOnce=it)},{deleting=p})
+            AlarmDefinitionCard(fa,p,AlarmEngine.isDefinitionEnabled(c,p),{editing=p.id},{save(p.copy(alarm=p.alarm.copy(enabled=it)),rearmOnce=it,showCountdown=it)},{deleting=p})
             TextButton(onClick={copyId=p.id;newId=freshId()}){Text(local(fa,"Copy schedule","کپی ساعت"))}
         }
     }
     if(feedback.isNotBlank())Text(feedback)
+    countdownId?.let{id->WakeCountdownNotice(fa,id,onDismiss={countdownId=null},onEdit={countdownId=null;editing=id})}
     if(create||rename)AlertDialog(onDismissRequest={create=false;rename=false},title={Text(local(fa,"Profile details","مشخصات پروفایل"))},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
         OutlinedTextField(groupName,{groupName=it.take(100)},label={Text(local(fa,"Name","نام پروفایل"))},singleLine=true)
         ChoiceMenu(icon,listOf("work","university","holiday","sport","study","custom"),{when(it){"work"->local(fa,"Work","کاری");"university"->local(fa,"University","دانشگاه");"holiday"->local(fa,"Holiday","تعطیل");"sport"->local(fa,"Sport","ورزش");"study"->local(fa,"Study","مطالعه");else->local(fa,"Custom","دلخواه")}}){icon=it}

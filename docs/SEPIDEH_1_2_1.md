@@ -3,7 +3,7 @@
 Base: public test release 1.2.0, commit 1ff40e9c. The public release/tag remains immutable.
 
 - R09 — system bar / primary action safety. Full-page dialogs explicitly edge-to-edge and resize for IME. Native root system bar and cutout insets merged with Compose insets, plus guarded minimum (56dp in dialogs, 48dp in normal nonimmersive windows). Main Scaffold consumes insets; navigation bar also uses guarded bottom insets. Native IME height merged with Compose IME insets. Compact lazy pages offer action before results and at end; roomy pages use guarded footer. Remove duplicate alarm-sound wizard header. Ring success and world clock scroll reachability. Existing immersive desk clock remains immersive with extra vertical spacing. Unit guard tests.
-- R10 — time until next alarm popup: pending.
+- R10 — implemented: successful individual alarm save, next-occurrence edit or enable (including profile schedules) opens bilingual countdown with actual first materialized ring, smart target when distinct, earlier other normal alarm if present, short-time note and edit/dismiss. No notice for disabled, failed or unscheduled alarms; no scheduler mutation, no new permissions. Elapsed-time duration floors minutes and handles midnight/DST; tests cover smart, legacy, snooze, closed sessions and unrelated alarms. CI/device validation pending.
 - R11 — owner-controlled permanent signing, upgrade acceptance: pending. Existing debug signatures may differ; no production signing key generated.
 - R12 — Myket listing finalization, screenshots, signed release and device acceptance: pending.
 
