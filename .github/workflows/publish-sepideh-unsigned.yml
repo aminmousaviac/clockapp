@@ -1,0 +1,26 @@
+name: Deliver unsigned Sepideh 1.2.1 for owner signing
+on:
+  push:
+    branches: ['publish/sepideh-1.2.1-unsigned']
+    paths: ['.github/workflows/publish-sepideh-unsigned.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Fetch verified aligned unsigned APK
+        run: |
+          gh run download 47487498815 --name Sepideh-1.2.1-unsigned --dir apk
+          cd apk
+          sha256sum -c SHA256SUMS.txt
+          grep -Fxq '842f249565cbfa59aae6661a60649884c4f518402922ec10f5505fe96288a01c' release-signing.sha256
+      - name: Publish owner-signing package
+        run: |
+          gh release create v1.2.1-unsigned apk/Sepideh-1.2.1-unsigned.apk apk/SHA256SUMS.txt apk/release-signing.sha256 --target 61cb34e42d31310755bee250655386601bdc2928 --title "Sepideh 1.2.1 — unsigned owner-signing package" --prerelease --latest=false --notes "UNSIGNED, not installable. Aligned release APK for local signing by the owner. Never submit the unsigned file to stores. No private signing credentials are present."
+          gh release view v1.2.1-unsigned --json url,assets,isDraft,isPrerelease
