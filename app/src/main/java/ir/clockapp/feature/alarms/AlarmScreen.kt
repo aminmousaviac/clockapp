@@ -138,7 +138,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
                 Column(Modifier.weight(1f)){
                     Text(alarmTime(p.alarm),style=MaterialTheme.typography.displaySmall)
                     Text(p.title,style=MaterialTheme.typography.titleMedium)
-                    Text(repeatLabel(p.alarm.days,fa),style=MaterialTheme.typography.bodySmall)
+                    Text(repeatLabel(p.alarm.days,fa)+(if(p.dateLocked)" · "+p.onceDate else ""),style=MaterialTheme.typography.bodySmall)
                     if(p.groupId!=null)Text(p.groupName,color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
                 }
                 Switch(enabled,onToggle)
@@ -151,15 +151,16 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
     }
 }
 @Composable internal fun DefinitionEditor(fa:Boolean,initial:WakeProfile,initialChallenge:ChallengeConfig,initialCheck:ChallengeConfig,
-    onCancel:()->Unit,onSave:(WakeProfile,ChallengeConfig,ChallengeConfig)->Unit){
+    onCancel:()->Unit,onSave:(WakeProfile,ChallengeConfig,ChallengeConfig)->Unit,fixedDate:LocalDate?=null){
     val c=LocalContext.current
     var name by rememberSaveable(initial.id){mutableStateOf(initial.title)}
     var group by rememberSaveable(initial.id){mutableStateOf(initial.groupId)}
     val groups=remember{AlarmEngine.profiles(c).filter{it.groupId!=null}.distinctBy{it.groupId}}
     var hour by rememberSaveable(initial.id){mutableIntStateOf(initial.alarm.hour)}
     var minute by rememberSaveable(initial.id){mutableIntStateOf(initial.alarm.minute)}
-    var days by rememberSaveable(initial.id){mutableIntStateOf(initial.alarm.days)}
-    var enabled by rememberSaveable(initial.id){mutableStateOf(if(initial.alarm.days==0&&initial.onceDate!=null)AlarmEngine.isDefinitionEnabled(c,initial)else initial.alarm.enabled)}
+    val selectedFixedDate=fixedDate?:initial.onceDate?.takeIf{initial.dateLocked}
+    var days by rememberSaveable(initial.id){mutableIntStateOf(if(selectedFixedDate!=null)0 else initial.alarm.days)}
+    var enabled by rememberSaveable(initial.id){mutableStateOf(if(fixedDate==null&&initial.alarm.days==0&&initial.onceDate!=null)AlarmEngine.isDefinitionEnabled(c,initial)else initial.alarm.enabled)}
     var smart by rememberSaveable(initial.id){mutableStateOf(initial.window.count>1)}
     var before by rememberSaveable(initial.id){mutableIntStateOf(if(initial.window.count>1)initial.window.before else 15)}
     var after by rememberSaveable(initial.id){mutableIntStateOf(if(initial.window.count>1)initial.window.after else 15)}
@@ -198,14 +199,14 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
     val window=if(!smart)plainWindow()else runCatching{WakeWindow(before,after,count,min,max,if(manual)split else null,vary,hide)}.getOrNull()
     val previewDate=runCatching{Instant.ofEpochMilli(AlarmTimes.next(initial.alarm.copy(hour=hour,minute=minute,days=days),System.currentTimeMillis(),ZoneId.systemDefault())).atZone(ZoneId.systemDefault()).toLocalDate()}.getOrDefault(LocalDate.now())
     val plan=window?.let{WakePlanner.plan(it,Random(seed.toLong() xor if(vary)previewDate.toEpochDay()else 0L))}
-    val valid=name.isNotBlank()&&plan!=null
+    val valid=name.isNotBlank()&&plan!=null&&(selectedFixedDate==null||!enabled||selectedFixedDate.atTime(hour,minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()>System.currentTimeMillis())
     fun save(){
         if(!valid)return
         val owner=groups.firstOrNull{it.groupId==group}
         onSave(initial.copy(title=name.trim(),groupId=group,groupName=owner?.groupName?:initial.groupName,icon=owner?.icon?:initial.icon,color=owner?.color?:initial.color,alarm=initial.alarm.copy(hour=hour,minute=minute,days=days,enabled=enabled,
             volume=volume,rampSeconds=ramp,vibrate=vibrate,snoozeMinutes=snooze,timeoutMinutes=timeout,builtInTone=builtIn),
             window=window!!,checks=WakeCheckConfig(if(checksOn)checks else 0,delay,response),playlistId=playlist,
-            pausedUntil=pause,exceptions=exceptions,seed=seed,skipLimit=skips),challenge,checkChallenge)
+            pausedUntil=pause,exceptions=exceptions,seed=seed,skipLimit=skips,onceDate=selectedFixedDate?:initial.onceDate,dateLocked=selectedFixedDate!=null),challenge,checkChallenge)
     }
     Row(verticalAlignment=Alignment.CenterVertically){
         TextButton(onClick=onCancel){Text(local(fa,"Cancel","انصراف"))};Spacer(Modifier.weight(1f))
@@ -216,6 +217,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
         Text(alarmTime(initial.alarm.copy(hour=hour,minute=minute)),style=MaterialTheme.typography.displayLarge)
     }
     OutlinedTextField(name,{name=it.take(100)},label={Text(local(fa,"Name","نام زنگ"))},singleLine=true,modifier=Modifier.fillMaxWidth())
+    if(selectedFixedDate!=null){Text(local(fa,"One-time alarm for ","زنگ یک‌بار برای ")+selectedFixedDate,style=MaterialTheme.typography.titleMedium)}else{
     Text(local(fa,"Repeat days","روزهای تکرار"),style=MaterialTheme.typography.titleMedium)
     val dayNames=ir.clockapp.engine.calendar.WeekdayOrder.ordered(fa)
     // Row follows the layout direction: Saturday is rightmost in Persian.
@@ -237,6 +239,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
     }
     Text(repeatLabel(days,fa),style=MaterialTheme.typography.bodySmall)
     Row{TextButton(onClick={days=0}){Text(local(fa,"Once","یک‌بار"))};TextButton(onClick={days=127}){Text(local(fa,"Every day","همه روزها"))}}
+    }
     AlarmSoundCard(fa,initial.id,playlist,builtIn,lists){id,internal->playlist=id;builtIn=internal}
     HorizontalDivider()
     Box(Modifier.fillMaxWidth().tourHighlight(TourStep.SMART)){

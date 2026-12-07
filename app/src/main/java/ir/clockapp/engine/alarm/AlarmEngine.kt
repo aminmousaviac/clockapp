@@ -293,11 +293,17 @@ object AlarmEngine {
         return s.copy(nextId=id,alarms=keep,active=s.active.filter { o -> keep.any { it.id==o.id } },skips=s.skips.filterKeys{k->runCatching{LocalDate.parse(k.substringAfterLast('/'))>=today.minusDays(14)}.getOrDefault(false)},closedSessions=s.closedSessions.filter{k->runCatching{LocalDate.parse(k.substringAfterLast('/'))>=today.minusDays(14)}.getOrDefault(false)}.toSet())
     }
     @Synchronized fun saveProfile(c:Context,p:WakeProfile,challenge:ChallengeConfig=ChallengeStore.config(c,"p_${p.id}"),
-        checkChallenge:ChallengeConfig=ChallengeStore.config(c,"check_p_${p.id}"),rearmOnce:Boolean=false):Boolean {
+        checkChallenge:ChallengeConfig=ChallengeStore.config(c,"check_p_${p.id}"),rearmOnce:Boolean=false,fixedDate:LocalDate?=null):Boolean {
         val state=state(c)
         require(state.active.none{o->state.alarms.any{it.id==o.id&&(it.profileId==p.id||it.id==p.legacyAlarmId)}}){"Alarm is currently ringing"}
         val old=WakeStore.profiles(c).firstOrNull{it.id==p.id}
-        val prepared=if(p.alarm.days==0 && p.alarm.enabled && (old==null||!old.alarm.enabled||p.onceDate==null||old.alarm.days!=0||old.alarm.hour!=p.alarm.hour||old.alarm.minute!=p.alarm.minute||rearmOnce)){
+        val requested=fixedDate?:p.onceDate?.takeIf{p.dateLocked}
+        val prepared=if(requested!=null){
+            require(p.alarm.days==0)
+            val changed=old==null||old.onceDate!=requested||old.alarm.hour!=p.alarm.hour||old.alarm.minute!=p.alarm.minute||old.window!=p.window||!old.alarm.enabled||rearmOnce
+            if(p.alarm.enabled&&changed)require(requested.atTime(p.alarm.hour,p.alarm.minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()>System.currentTimeMillis()){"Dated alarm time has passed"}
+            p.copy(onceDate=requested,dateLocked=true,generation=if(changed||p.generation.isBlank())java.util.UUID.randomUUID().toString()else p.generation)
+        }else if(p.alarm.days==0 && p.alarm.enabled && (old==null||!old.alarm.enabled||p.onceDate==null||old.alarm.days!=0||old.alarm.hour!=p.alarm.hour||old.alarm.minute!=p.alarm.minute||rearmOnce)){
             val zone=ZoneId.systemDefault()
             val date=Instant.ofEpochMilli(AlarmTimes.next(p.alarm,System.currentTimeMillis(),zone)).atZone(zone).toLocalDate()
             p.copy(onceDate=date,generation=java.util.UUID.randomUUID().toString())

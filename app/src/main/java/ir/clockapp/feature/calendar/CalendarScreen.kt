@@ -1,81 +1,182 @@
 package ir.clockapp.feature.calendar
 
-import androidx.compose.foundation.layout.*
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import ir.clockapp.core.designsystem.*
 import ir.clockapp.engine.calendar.*
-import java.time.LocalDate
-import java.time.DayOfWeek
+import ir.clockapp.engine.alarm.*
+import ir.clockapp.engine.challenge.ChallengeConfig
+import ir.clockapp.engine.smartwake.*
+import ir.clockapp.feature.alarms.DefinitionEditor
+import ir.clockapp.feature.alarms.plainWindow
+import ir.clockapp.feature.widget.openWidgetManager
+import java.time.*
+import java.util.UUID
 
-@Composable fun CalendarScreen(fa:Boolean,onPrayer:()->Unit){
+@Composable fun CalendarScreen(fa:Boolean,initialDate:LocalDate?=null,onPrayer:(LocalDate)->Unit){
+    val c=LocalContext.current
     val today=LocalDate.now()
-    val p=PersianCalendar.fromGregorian(today)
-    var year by rememberSaveable{mutableIntStateOf(p.year)}
-    var month by rememberSaveable{mutableIntStateOf(p.month)}
-    var day by rememberSaveable{mutableIntStateOf(p.day)}
-    val selected=PersianDate(year,month,day.coerceIn(1,PersianCalendar.monthLength(year,month)))
-    val date=PersianCalendar.toGregorian(selected)
+    var dateRaw by rememberSaveable(initialDate){mutableStateOf((initialDate?.coerceIn(PlannerDates.min,PlannerDates.max)?:today).toString())}
+    val date=LocalDate.parse(dateRaw)
+    var solar by rememberSaveable{mutableStateOf(true)}
+    var mode by rememberSaveable{mutableIntStateOf(0)}
+    var pick by rememberSaveable{mutableStateOf(false)}
+    var query by rememberSaveable{mutableStateOf("")}
+    var status by rememberSaveable{mutableStateOf("")}
+    val revision by PlannerStore.revision.collectAsState()
+    val events=remember(revision){runCatching{PlannerStore.events(c)}.getOrDefault(emptyList())}
+    val alarmRevision by AlarmEngine.revision.collectAsState()
+    val profiles=remember(alarmRevision){AlarmEngine.profiles(c)}
+    val alarms=remember(alarmRevision){AlarmEngine.state(c).alarms.filter{!it.test&&it.timerDurationMs==0L&&it.profileId==null}}
     val digits=if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN
-    fun move(delta:Int){val next=IranHolidays.shiftMonth(year,month,delta);year=next.year;month=next.month;day=1}
-    SectionHeading(local(fa,"Persian calendar","تقویم شمسی"),local(fa,"Solar Hijri dates and published Iranian holidays","تاریخ شمسی و تعطیلات منتشرشده ایران"))
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-        TextButton(onClick={move(-1)}){Text(local(fa,"Previous","قبلی"))}
-        Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){
-            val title=ClockFormat.date(PersianCalendar.toGregorian(PersianDate(year,month,1)),CalendarMode.PERSIAN,DateStyle.FULL,digits,fa)
-            Text(title.substringAfter(if(fa)"، "else", ").substringAfter(" "),style=MaterialTheme.typography.titleMedium)
-            TextButton(onClick={year=p.year;month=p.month;day=p.day}){Text(local(fa,"Today","امروز"))}
-        }
-        TextButton(onClick={move(1)}){Text(local(fa,"Next","بعدی"))}
+    fun select(d:LocalDate){dateRaw=d.coerceIn(PlannerDates.min,PlannerDates.max).toString()}
+    var editing by remember{mutableStateOf<PlannerEvent?>(null)}
+    var exception by remember{mutableStateOf<Pair<String,LocalDate>?>(null)}
+    var editChoice by remember{mutableStateOf<PlannerOccurrence?>(null)}
+    var delete by remember{mutableStateOf<PlannerOccurrence?>(null)}
+    var alarmId by rememberSaveable{mutableStateOf<String?>(null)}
+    fun changed(block:()->Unit):Boolean{
+        return runCatching{block()}.onSuccess{
+            val ok=runCatching{PlannerReminderScheduler.changed(c)}.isSuccess
+            status=if(ok)local(fa,"Saved","ذخیره شد")else local(fa,"Saved; refresh needs attention","ذخیره شد؛ بررسی زمان‌بندی لازم است")
+        }.onFailure{status=local(fa,"Could not save calendar changes","ذخیره تغییرات تقویم ناموفق")}.isSuccess
     }
-    if(year !in IranHolidays.supportedYears)Text(local(fa,"Published holiday data is unavailable for this year; only Fridays and selected fixed occasions are shown.","داده تعطیلات رسمی این سال در دسترس نیست؛ فقط جمعه‌ها و مناسبت‌های ثابت منتخب نمایش داده می‌شوند."),color=MaterialTheme.colorScheme.error)
-    OutlinedCard(Modifier.fillMaxWidth()){
-        Column(Modifier.padding(6.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
-            Row(Modifier.fillMaxWidth()){
-                val names=if(fa)listOf("ش","ی","د","س","چ","پ","ج")else listOf("Sa","Su","Mo","Tu","We","Th","Fr")
-                names.forEach{n->Box(Modifier.weight(1f),contentAlignment=Alignment.Center){Text(n,style=MaterialTheme.typography.labelMedium)}}
-            }
-            IranHolidays.monthGrid(year,month).chunked(7).forEach{week->
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(2.dp)){
-                    week.forEach{cell->
-                        if(cell==null)Spacer(Modifier.weight(1f).height(48.dp))else{
-                            val civil=PersianCalendar.toGregorian(cell)
-                            val holiday=IranHolidays.official(cell)!=null
-                            val friday=civil.dayOfWeek==DayOfWeek.FRIDAY
-                            val chosen=cell==selected
-                            val desc=ClockFormat.date(civil,CalendarMode.PERSIAN,DateStyle.FULL,digits,fa)+
-                                if(holiday)" · "+IranHolidays.official(cell)!!.title(fa) else ""
-                            Surface(Modifier.weight(1f).heightIn(min=48.dp).semantics{contentDescription=desc}.clickable{day=cell.day},
-                                color=if(chosen)MaterialTheme.colorScheme.primaryContainer else if(civil==today)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-                                shape=MaterialTheme.shapes.small){
-                                Column(Modifier.padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-                                    Text(ClockFormat.digits(cell.day.toString(),digits),color=if(holiday||friday)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-                                    if(holiday)Text("•",color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.labelSmall)
-                                    else if(IranHolidays.occasions(cell).isNotEmpty())Text("•",color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelSmall)
-                                }
-                            }
-                        }
-                    }
+    alarmId?.let{id->
+        val now=LocalTime.now().plusMinutes(5)
+        val initial=remember(id){WakeProfile(id,local(fa,"Calendar alarm","زنگ تقویم"),alarm=AlarmSpec(hour=if(date==today)now.hour else 7,minute=if(date==today)now.minute else 0,days=0),window=plainWindow(),groupId=null,onceDate=date,dateLocked=true)}
+        BackHandler{alarmId=null}
+        key(id){DefinitionEditor(fa,initial,ChallengeConfig(),ChallengeConfig(),onCancel={alarmId=null},onSave={p,ch,ck->
+            runCatching{AlarmEngine.saveProfile(c,p,ch,ck,fixedDate=date)}.onSuccess{ok->
+                status=if(ok)local(fa,"Alarm saved for selected date","زنگ برای تاریخ انتخاب‌شده ذخیره شد")else local(fa,"Saved; check alarm permissions","ذخیره شد؛ مجوزهای زنگ را بررسی کن")
+                alarmId=null
+            }.onFailure{status=local(fa,"Could not save dated alarm","ذخیره زنگ تاریخ‌دار ناموفق")}
+        },fixedDate=date)}
+        if(status.isNotBlank())Text(status)
+        return
+    }
+    SectionHeading(local(fa,"Calendar & planner","تقویم و برنامه‌ریزی"),local(fa,"Holidays, personal events, reminders and alarms","تعطیلات، رویدادها، یادآوری‌ها و زنگ‌ها"))
+    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+        FilterChip(solar,{solar=true},label={Text(local(fa,"Solar Hijri","شمسی"))})
+        FilterChip(!solar,{solar=false},label={Text(local(fa,"Gregorian","میلادی"))})
+        TextButton(onClick={select(today)}){Text(local(fa,"Today","امروز"))}
+    }
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+        listOf(local(fa,"Month","ماه"),local(fa,"Year","سال"),local(fa,"Agenda","برنامه‌ها")).forEachIndexed{i,title->FilterChip(mode==i,{mode=i},label={Text(title)},modifier=Modifier.weight(1f))}
+    }
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+        TextButton(onClick={select(PlannerDates.moveMonth(date,if(mode==1)-12 else -1,solar))}){Text("‹")}
+        OutlinedButton(onClick={pick=true},modifier=Modifier.weight(1f)){Text(monthTitle(date,solar,fa)+" ▾")}
+        TextButton(onClick={select(PlannerDates.moveMonth(date,if(mode==1)12 else 1,solar))}){Text("›")}
+    }
+    val p=PersianCalendar.fromGregorian(date)
+    if(p.year !in IranHolidays.supportedYears)Text(local(fa,"No complete annual holiday dataset for this year.","داده کامل تعطیلات رسمی این سال در دسترس نیست."),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
+    if(mode==0){
+        CalendarGrid(fa,date,solar,events,today,::select)
+    }else if(mode==1){
+        val yearStart=if(solar)PersianCalendar.toGregorian(PersianDate(p.year,1,1))else date.withDayOfYear(1)
+        (0..11).chunked(2).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+            row.forEach{i->
+                val d=PlannerDates.moveMonth(yearStart,i,solar)
+                val grid=PlannerDates.grid(d,solar).filterNotNull()
+                val holidays=grid.count{it.dayOfWeek==DayOfWeek.FRIDAY||IranHolidays.official(PersianCalendar.fromGregorian(it))!=null}
+                val eventDays=grid.count{day->events.any{it.occurs(day)}}
+                OutlinedCard(onClick={select(d);mode=0},modifier=Modifier.weight(1f)){
+                    Column(Modifier.padding(10.dp)){Text(monthTitle(d,solar,fa),style=MaterialTheme.typography.titleSmall);Text(local(fa,"$holidays holidays · $eventDays event days","$holidays تعطیل · $eventDays روز برنامه"),style=MaterialTheme.typography.bodySmall)}
                 }
             }
+        }}
+    }else{
+        OutlinedTextField(query,{query=it},label={Text(local(fa,"Search upcoming events and occasions","جست‌وجوی رویدادها و مناسبت‌ها"))},singleLine=true,modifier=Modifier.fillMaxWidth())
+        Text(local(fa,"Next 30 days from the selected date","۳۰ روز از تاریخ انتخاب‌شده"),style=MaterialTheme.typography.bodySmall)
+        val items=remember(events,date,query){PlannerPolicy.agenda(events,date).filter{it.event.title.contains(query,true)||it.event.notes.contains(query,true)}.take(150)}
+        items.forEach{item->
+            OutlinedCard(onClick={select(item.date);mode=0},modifier=Modifier.fillMaxWidth()){
+                Column(Modifier.padding(8.dp)){Text(item.event.title);Text(ClockFormat.date(item.date,if(solar)CalendarMode.PERSIAN else CalendarMode.GREGORIAN,DateStyle.SHORT,digits,fa)+" · "+(item.event.startMinute?.let(::eventTime)?:local(fa,"All day","تمام روز")),style=MaterialTheme.typography.bodySmall)}
+            }
         }
+        (0L..29L).map{date.plusDays(it)}.forEach{d->
+            IranHolidays.occasions(PersianCalendar.fromGregorian(d)).filter{it.title(fa).contains(query,true)}.forEach{o->
+                TextButton(onClick={select(d);mode=0}){Text(ClockFormat.date(d,CalendarMode.PERSIAN,DateStyle.SHORT,digits,fa)+" · "+o.title(fa))}
+            }
+        }
+        if(items.isEmpty())Text(local(fa,"No matching personal events in this period.","رویداد شخصی مطابق جست‌وجو در این بازه نیست."),style=MaterialTheme.typography.bodySmall)
     }
     ElevatedCard(Modifier.fillMaxWidth()){
-        Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-            Text(ClockFormat.date(date,CalendarMode.PERSIAN,DateStyle.FULL,digits,fa),style=MaterialTheme.typography.titleLarge)
-            Text(date.toString())
+        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+            Text(ClockFormat.date(date,CalendarMode.BOTH,DateStyle.FULL,digits,fa),style=MaterialTheme.typography.titleMedium)
+            Text(local(fa,"Hijri (estimated): ","قمری (تقریبی): ")+ClockFormat.digits(PlannerDates.lunar(date),digits),style=MaterialTheme.typography.bodySmall)
             if(date.dayOfWeek==DayOfWeek.FRIDAY)Text(local(fa,"Friday · weekly holiday","جمعه · تعطیل هفتگی"))
-            IranHolidays.occasions(selected).forEach{o->Text(o.title(fa),color=if(o.holiday)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)}
-            if(IranHolidays.occasions(selected).isEmpty())Text(local(fa,"No listed occasion","مناسبت ثبت‌شده‌ای نیست"),style=MaterialTheme.typography.bodySmall)
+            IranHolidays.occasions(p).forEach{o->Text(o.title(fa),color=if(o.holiday)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)}
+            if(IranHolidays.occasions(p).isEmpty())Text(local(fa,"No listed occasion","مناسبت ثبت‌شده‌ای نیست"),style=MaterialTheme.typography.bodySmall)
         }
     }
-    OutlinedButton(onClick=onPrayer,modifier=Modifier.fillMaxWidth()){Text(local(fa,"Prayer times","اوقات شرعی"))}
-    Text(local(fa,"Annual holiday data: 1405–1406 published calendars of University of Tehran Calendar Center. Lunar dates may change by official announcement. Non-holiday occasions are selected, not exhaustive.","داده تعطیلات ۱۴۰۵ و ۱۴۰۶: تقویم‌های منتشرشده مرکز تقویم دانشگاه تهران. تاریخ‌های قمری ممکن است با اعلام رسمی تغییر کنند. مناسبت‌های غیرتعطیل منتخب‌اند و فهرست کامل نیستند."),style=MaterialTheme.typography.bodySmall)
+    Text(local(fa,"Personal events","رویدادهای شخصی"),style=MaterialTheme.typography.titleLarge)
+    PlannerPolicy.day(events,date).forEach{e->
+        OutlinedCard(Modifier.fillMaxWidth()){
+            Column(Modifier.padding(10.dp)){
+                Text("● "+e.title,color=Color(ClockColors.safe(e.color,MaterialTheme.colorScheme.surface.toArgb())),style=MaterialTheme.typography.titleMedium)
+                Text(eventCategory(e.category,fa)+" · "+(e.startMinute?.let(::eventTime)?:local(fa,"All day","تمام روز"))+(e.endMinute?.let{" – "+eventTime(it)}?:""))
+                if(e.notes.isNotBlank())Text(e.notes,style=MaterialTheme.typography.bodySmall)
+                if(e.repeat!=EventRepeat.NONE)Text(local(fa,"Repeating","تکرارشونده"),style=MaterialTheme.typography.bodySmall)
+                if(e.reminders.isNotEmpty())Text(if(e.remindersEnabled)local(fa,"Reminders enabled","یادآوری فعال")else local(fa,"Reminders disabled","یادآوری غیرفعال"),style=MaterialTheme.typography.bodySmall)
+                Row{TextButton(onClick={if(e.repeat==EventRepeat.NONE){exception=null;editing=e}else editChoice=PlannerOccurrence(e,date)}){Text(local(fa,"Edit","ویرایش"))};TextButton(onClick={delete=PlannerOccurrence(e,date)}){Text(local(fa,"Delete","حذف"))}}
+            }
+        }
+    }
+    Button(onClick={exception=null;editing=PlannerEvent(UUID.randomUUID().toString(),"New event",date).copy(title=local(fa,"New event","رویداد جدید"))},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Add event","افزودن رویداد"))}
+    Text(local(fa,"Planned alarms","زنگ‌های برنامه‌ریزی‌شده"),style=MaterialTheme.typography.titleLarge)
+    val targets=profiles.mapNotNull{p->p.target(date)?.let{t->if(!WakeStore.closed(c,p.session(date)))p to t else null}}
+    targets.forEach{(p,t)->Text(p.title+" · "+t.toString()+(if(p.window.count>1)local(fa," · smart"," · هوشمند")else ""))}
+    alarms.filter{a->a.enabled&&(a.days!=0&&(a.days and (1 shl (date.dayOfWeek.value-1)))!=0||a.days==0&&a.nextAt>0&&Instant.ofEpochMilli(a.nextAt).atZone(ZoneId.systemDefault()).toLocalDate()==date)}.forEach{a->Text(AlarmEngine.label(c,a.id)+" · "+eventTime(a.hour*60+a.minute))}
+    OutlinedButton(enabled=date>=today,onClick={alarmId=UUID.randomUUID().toString()},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Create alarm for this date","ساخت زنگ برای این تاریخ"))}
+    OutlinedButton(onClick={onPrayer(date)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Prayer times for this date","اوقات شرعی این تاریخ"))}
+    OutlinedButton(onClick={openWidgetManager(c,fa)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Calendar widget settings","تنظیمات ویجت تقویم"))}
+    Text(local(fa,"Annual holiday data 1400–1406; selected fixed occasions. Historical calendars may differ from later announcements. Hijri conversion is estimated.","داده تعطیلات سالانه ۱۴۰۰ تا ۱۴۰۶ و مناسبت‌های ثابت منتخب؛ تقویم تاریخی ممکن است با اعلام‌های بعدی متفاوت باشد. تاریخ قمری تقریبی است."),style=MaterialTheme.typography.bodySmall)
+    if(status.isNotBlank())Text(status)
+    if(pick)PlannerDatePicker(fa,date,solar,{pick=false}){select(it);pick=false}
+    editChoice?.let{o->AlertDialog(onDismissRequest={editChoice=null},title={Text(local(fa,"Edit repeating event","ویرایش رویداد تکرارشونده"))},text={Text(o.event.title)},confirmButton={TextButton(onClick={
+        exception=o.event.id to o.date;editing=o.event.copy(id=UUID.randomUUID().toString(),date=o.date,repeat=EventRepeat.NONE,until=null,exceptions=emptySet());editChoice=null
+    }){Text(local(fa,"Only this occurrence","فقط این رخداد"))}},dismissButton={TextButton(onClick={exception=null;editing=o.event;editChoice=null}){Text(local(fa,"Entire series","کل سری"))}})}
+    editing?.let{e->key(e.id){PlannerEditor(fa,e,solar,{editing=null;exception=null}){value->
+        val x=exception;if(changed{if(x==null)PlannerStore.save(c,value)else PlannerStore.exception(c,x.first,x.second,value.copy(repeat=EventRepeat.NONE,until=null,exceptions=emptySet()))}){editing=null;exception=null}
+    }}}
+    delete?.let{o->AlertDialog(onDismissRequest={delete=null},title={Text(local(fa,"Delete event?","حذف رویداد؟"))},text={Text(o.event.title)},confirmButton={TextButton(onClick={changed{PlannerStore.delete(c,o.event.id)};delete=null}){Text(if(o.event.repeat==EventRepeat.NONE)local(fa,"Delete","حذف")else local(fa,"Delete series","حذف کل سری"))}},dismissButton={
+        if(o.event.repeat!=EventRepeat.NONE)TextButton(onClick={changed{PlannerStore.exception(c,o.event.id,o.date,null)};delete=null}){Text(local(fa,"Only this occurrence","فقط این رخداد"))}
+        else TextButton(onClick={delete=null}){Text(local(fa,"Cancel","انصراف"))}
+    })}
+}
+@Composable private fun CalendarGrid(fa:Boolean,date:LocalDate,solar:Boolean,events:List<PlannerEvent>,today:LocalDate,select:(LocalDate)->Unit){
+    val digits=if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN
+    OutlinedCard(Modifier.fillMaxWidth()){
+        Column(Modifier.padding(5.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
+            Row(Modifier.fillMaxWidth()){(if(fa)listOf("ش","ی","د","س","چ","پ","ج")else listOf("Sa","Su","Mo","Tu","We","Th","Fr")).forEach{n->Box(Modifier.weight(1f),contentAlignment=Alignment.Center){Text(n,style=MaterialTheme.typography.labelMedium)}}}
+            PlannerDates.grid(date,solar).chunked(7).forEach{week->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(2.dp)){
+                week.forEach{d->if(d==null)Spacer(Modifier.weight(1f).height(48.dp))else{
+                    val p=PersianCalendar.fromGregorian(d);val holiday=IranHolidays.official(p)!=null||d.dayOfWeek==DayOfWeek.FRIDAY
+                    val personal=events.filter{it.occurs(d)}
+                    val label=ClockFormat.digits((if(solar)p.day else d.dayOfMonth).toString(),digits)
+                    Surface(Modifier.weight(1f).heightIn(min=48.dp).clickable{select(d)}.semantics{contentDescription=ClockFormat.date(d,CalendarMode.BOTH,DateStyle.FULL,digits,fa)},
+                        color=if(d==date)MaterialTheme.colorScheme.primaryContainer else if(d==today)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,shape=MaterialTheme.shapes.small){
+                        Column(Modifier.padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                            Text(label,color=if(holiday)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                            if(personal.isNotEmpty())Text("•",color=Color(personal.first().color),style=MaterialTheme.typography.labelSmall)
+                            else if(IranHolidays.occasions(p).isNotEmpty())Text("•",color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }}
+            }}
+        }
+    }
 }

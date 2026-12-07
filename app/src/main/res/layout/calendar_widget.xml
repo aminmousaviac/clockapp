@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/calendar_root" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/calendar_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:padding="5dp">
+        <TextView android:id="@+id/calendar_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textStyle="bold" android:maxLines="1"/>
+        <TextView android:id="@+id/calendar_day" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:maxLines="1"/>
+        <TextView android:id="@+id/calendar_body" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:maxLines="8"/>
+    <LinearLayout android:id="@+id/calendar_month_grid" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+        <LinearLayout android:id="@+id/calendar_row_0" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layoutDirection="ltr">
+            <TextView android:id="@+id/calendar_head_0" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_head_1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_head_2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_head_3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_head_4" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_head_5" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_head_6" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/calendar_row_1" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layoutDirection="ltr">
+            <TextView android:id="@+id/calendar_cell_0" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_4" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_5" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_6" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/calendar_row_2" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layoutDirection="ltr">
+            <TextView android:id="@+id/calendar_cell_7" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_8" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_9" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_10" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_11" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_12" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_13" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/calendar_row_3" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layoutDirection="ltr">
+            <TextView android:id="@+id/calendar_cell_14" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_15" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_16" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_17" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_18" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_19" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_20" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/calendar_row_4" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layoutDirection="ltr">
+            <TextView android:id="@+id/calendar_cell_21" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_22" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_23" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_24" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_25" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_26" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_27" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/calendar_row_5" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layoutDirection="ltr">
+            <TextView android:id="@+id/calendar_cell_28" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_29" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_30" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_31" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_32" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_33" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_34" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/calendar_row_6" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layoutDirection="ltr">
+            <TextView android:id="@+id/calendar_cell_35" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_36" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_37" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_38" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_39" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_40" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/calendar_cell_41" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:maxLines="1" android:includeFontPadding="false"/>
+        </LinearLayout>
+    </LinearLayout>
+        <TextView android:id="@+id/calendar_settings" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:minHeight="24dp" android:maxLines="1"/>
+    </LinearLayout>
+</FrameLayout>

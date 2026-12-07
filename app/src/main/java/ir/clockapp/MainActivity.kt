@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
     private var health by mutableStateOf(AlarmHealth(false,false,false,false))
     private var clockRequest by mutableIntStateOf(0)
     private var prayerRequest by mutableIntStateOf(0)
+    private var calendarRequest by mutableIntStateOf(0)
     private var healthRefresh by mutableIntStateOf(0)
     override fun onResume(){
         super.onResume()
@@ -75,12 +76,14 @@ class MainActivity : ComponentActivity() {
         healthRefresh++
         runCatching { AlarmEngine.reconcile(this) }
         runCatching { PrayerReminderScheduler.reschedule(this);PrayerWidgetProvider.refreshAll(this) }
+        runCatching { ir.clockapp.engine.calendar.PlannerReminderScheduler.changed(this) }
     }
     override fun onStop(){MusicPreviewGate.stop();super.onStop()}
     override fun onNewIntent(intent:Intent){
         super.onNewIntent(intent);setIntent(intent)
         if(intent.getBooleanExtra("open_clock",false))clockRequest++
         if(intent.getBooleanExtra("open_prayer",false))prayerRequest++
+        if(intent.getBooleanExtra("open_calendar",false))calendarRequest++
     }
     private fun openSetting(intent:Intent){
         try{startActivity(intent)}catch(_:Exception){
@@ -100,7 +103,9 @@ class MainActivity : ComponentActivity() {
             val custom by store.customPalette.collectAsState(initial=null)
             val scope=rememberCoroutineScope()
             val fa=settings.language==AppLanguage.FA
-            var routeName by rememberSaveable{mutableStateOf(if(intent.getBooleanExtra("open_prayer",false))ClockRoute.PRAYER.name else if(intent.getBooleanExtra("open_clock",false))ClockRoute.CLOCK.name else ClockRoute.ALARMS.name)}
+            var routeName by rememberSaveable{mutableStateOf(if(intent.getBooleanExtra("open_calendar",false))ClockRoute.CALENDAR.name else if(intent.getBooleanExtra("open_prayer",false))ClockRoute.PRAYER.name else if(intent.getBooleanExtra("open_clock",false))ClockRoute.CLOCK.name else ClockRoute.ALARMS.name)}
+            var calendarDate by rememberSaveable{mutableStateOf(intent.getStringExtra("calendar_date"))}
+            var prayerDate by rememberSaveable{mutableStateOf<String?>(null)}
             var permissionOrigin by rememberSaveable{mutableStateOf(ClockRoute.SETTINGS.name)}
             var settingsOrigin by rememberSaveable{mutableStateOf(ClockRoute.MORE.name)}
             var aboutOrigin by rememberSaveable{mutableStateOf(ClockRoute.SETTINGS.name)}
@@ -154,8 +159,9 @@ class MainActivity : ComponentActivity() {
             fun openPreferences(from:ClockRoute){settingsOrigin=from.name;go(ClockRoute.SETTINGS)}
             fun permissions(from:ClockRoute){permissionOrigin=from.name;go(ClockRoute.PERMISSIONS)}
             LaunchedEffect(clockRequest){if(clockRequest>0)go(ClockRoute.CLOCK)}
-            LaunchedEffect(prayerRequest){if(prayerRequest>0)go(ClockRoute.PRAYER)}
-            LaunchedEffect(fa,settings.setupSeen){if(settings.setupSeen&&PrayerStore.language(this@MainActivity,fa))PrayerWidgetProvider.refreshAll(this@MainActivity)}
+            LaunchedEffect(prayerRequest){if(prayerRequest>0){prayerDate=null;go(ClockRoute.PRAYER)}}
+            LaunchedEffect(calendarRequest){if(calendarRequest>0){calendarDate=intent.getStringExtra("calendar_date");go(ClockRoute.CALENDAR)}}
+            LaunchedEffect(fa,settings.setupSeen){if(settings.setupSeen&&PrayerStore.language(this@MainActivity,fa)){PrayerWidgetProvider.refreshAll(this@MainActivity);ir.clockapp.feature.widget.CalendarWidgetProvider.refreshAll(this@MainActivity)}}
             val notifications=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){refreshHealth()}
             val requestNotification={
                 if(Build.VERSION.SDK_INT>=33&&!health.notifications&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
@@ -230,16 +236,16 @@ class MainActivity : ComponentActivity() {
                                             DestinationCard(local(fa,"Timer & stopwatch","تایمر و کرنومتر"),
                                                 local(fa,"Countdown, laps and elapsed time","شمارش معکوس، دورها و زمان سپری‌شده"),Icons.Default.DateRange){go(ClockRoute.TIME_TOOLS)}
                                             DestinationCard(local(fa,"Prayer times","اوقات شرعی"),
-                                                local(fa,"Offline calculation, city and method","محاسبه آفلاین، انتخاب شهر و روش"),Icons.Default.DateRange){go(ClockRoute.PRAYER)}
+                                                local(fa,"Offline calculation, city and method","محاسبه آفلاین، انتخاب شهر و روش"),Icons.Default.DateRange){prayerDate=null;go(ClockRoute.PRAYER)}
                                             DestinationCard(local(fa,"Persian calendar","تقویم شمسی"),
-                                                local(fa,"Iranian holidays and selected occasions","تعطیلات ایران و مناسبت‌های منتخب"),Icons.Default.DateRange){go(ClockRoute.CALENDAR)}
+                                                local(fa,"Iranian holidays and selected occasions","تعطیلات ایران و مناسبت‌های منتخب"),Icons.Default.DateRange){calendarDate=null;go(ClockRoute.CALENDAR)}
                                             ClockScreen(fa)
                                             CreatorCredit()
 
                                         }
                                         ClockRoute.TIME_TOOLS->TimeTools(fa)
-                                        ClockRoute.PRAYER->PrayerScreen(fa)
-                                        ClockRoute.CALENDAR->CalendarScreen(fa){go(ClockRoute.PRAYER)}
+                                        ClockRoute.PRAYER->PrayerScreen(fa,prayerDate?.let{runCatching{java.time.LocalDate.parse(it)}.getOrNull()})
+                                        ClockRoute.CALENDAR->CalendarScreen(fa,calendarDate?.let{runCatching{java.time.LocalDate.parse(it)}.getOrNull()}){date->calendarDate=date.toString();prayerDate=date.toString();go(ClockRoute.PRAYER)}
                                         ClockRoute.MUSIC->MusicScreen(fa,musicDraft)
                                         ClockRoute.MORE->{
                                             SectionHeading(local(fa,"Make it yours","بیشتر"),local(fa,"Tools, insights and preferences","ابزارها، آمار و تنظیمات"))

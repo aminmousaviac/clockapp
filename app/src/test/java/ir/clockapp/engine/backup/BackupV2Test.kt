@@ -17,6 +17,17 @@ class BackupV2Test{
         val old=JSONObject(BackupCodec.encode(d)).apply{remove("savedThemes")}
         assertTrue(BackupCodec.decode(old.toString()).savedThemes.isEmpty())
     }
+    @Test fun plannerBackupRoundTrip(){
+        val day=java.time.LocalDate.of(2027,3,21)
+        val event=ir.clockapp.engine.calendar.PlannerEvent("event","Nowruz visit",day,repeat=ir.clockapp.engine.calendar.EventRepeat.YEARLY,reminders=setOf(1440))
+        val widget=ir.clockapp.engine.calendar.WidgetTemplate("calendar","Month",calendar=ir.clockapp.engine.calendar.CalendarWidgetOptions(layout=ir.clockapp.engine.calendar.CalendarWidgetLayout.MONTH))
+        val data=BackupData(AppSettings(),ClockOptions(),emptyList(),emptyList(),emptyList(),emptyList(),emptyList(),namedWidgetTemplates=listOf(widget),plannerEvents=listOf(event))
+        val raw=BackupCodec.encode(data)
+        val decoded=BackupCodec.decode(raw)
+        assertEquals(listOf(event),decoded.plannerEvents)
+        assertEquals(listOf(widget),decoded.namedWidgetTemplates)
+        assertTrue(BackupCodec.decode(JSONObject(raw).apply{remove("plannerEvents")}.toString()).plannerEvents.isEmpty())
+    }
     @Test fun widgetTemplatesBackupRoundTrip(){
         val clock=ir.clockapp.engine.calendar.WidgetTemplate("c","Clock",clock=ClockOptions(primaryZone="Asia/Tokyo"))
         val prayer=ir.clockapp.engine.calendar.WidgetTemplate("p","Prayer",prayer=ir.clockapp.engine.calendar.PrayerWidgetOptions(layout=ir.clockapp.engine.calendar.PrayerWidgetLayout.TABLE,opacity=55))

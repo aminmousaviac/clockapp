@@ -8,6 +8,9 @@ import ir.clockapp.engine.calendar.ClockOptionsStore
 import ir.clockapp.engine.calendar.WidgetProfiles
 import ir.clockapp.engine.calendar.WidgetTemplate
 import ir.clockapp.engine.calendar.WidgetTemplateCodec
+import ir.clockapp.engine.calendar.PlannerStore
+import ir.clockapp.engine.calendar.PlannerReminderScheduler
+import ir.clockapp.feature.widget.CalendarWidgetProvider
 import ir.clockapp.engine.challenge.*
 import ir.clockapp.engine.music.*
 import ir.clockapp.engine.smartwake.WakeStore
@@ -44,14 +47,15 @@ object BackupManager{
         val named=WidgetProfiles.templates(c)
         val activeClocks=FlipWidgetProvider.ids(c).map{id->WidgetTemplate(UUID.randomUUID().toString(),WidgetProfiles.name(c,id).ifBlank{"Clock #$id"},clock=ClockOptionsStore.read(c,FlipWidgetProvider.key(id)))}
         val activePrayers=PrayerWidgetProvider.ids(c).map{id->WidgetTemplate(UUID.randomUUID().toString(),WidgetProfiles.name(c,id).ifBlank{"Prayer #$id"},prayer=WidgetProfiles.prayer(c,id))}
-        val portable=(named+activeClocks+activePrayers).distinctBy{Triple(it.name,it.clock,it.prayer)}
+        val activeCalendars=CalendarWidgetProvider.ids(c).map{id->WidgetTemplate(UUID.randomUUID().toString(),WidgetProfiles.name(c,id).ifBlank{"Calendar #$id"},calendar=WidgetProfiles.calendar(c,id))}
+        val portable=(named+activeClocks+activePrayers+activeCalendars).distinctBy{it.copy(id="compare")}
         require(portable.size<=WidgetTemplateCodec.LIMIT){"Widget template backup limit"}
         val custom=(c.applicationContext as ClockApplication).settings.customPalette.first()
         val data=BackupData(settings,ClockOptionsStore.read(c),zones(c).getString("zones","Asia/Tehran,Europe/Berlin,America/New_York,Asia/Tokyo")!!.split(',').filter{it.isNotBlank()},
             legacy.map{a->
                 SavedAlarm(a,AlarmEngine.label(c,a.id),MusicStore.alarmPlaylist(c,a.id),ChallengeStore.config(c,"a_${a.id}"),a.id)},
             definitions.map{p->SavedProfile(p,ChallengeStore.config(c,"p_${p.id}"),ChallengeStore.config(c,"check_p_${p.id}"))},
-            MusicStore.playlists(c),ChallengeStore.targets(c),custom,ring,images,widgetStyles,ChallengeStore.playlists(c),(c.applicationContext as ClockApplication).settings.savedThemes.first(),looks,AlarmBehaviorStore.read(c),PrayerStore.read(c),PrayerStore.notices(c),(c.applicationContext as ClockApplication).settings.colorCollection.first(),portable)
+            MusicStore.playlists(c),ChallengeStore.targets(c),custom,ring,images,widgetStyles,ChallengeStore.playlists(c),(c.applicationContext as ClockApplication).settings.savedThemes.first(),looks,AlarmBehaviorStore.read(c),PrayerStore.read(c),PrayerStore.notices(c),(c.applicationContext as ClockApplication).settings.colorCollection.first(),portable,PlannerStore.events(c))
         val bytes=BackupCodec.encode(data).toByteArray(Charsets.UTF_8);require(bytes.size<=BackupCodec.MAX_BYTES)
         requireNotNull(c.contentResolver.openOutputStream(uri,"w")).use{it.write(bytes)}
     }
@@ -64,7 +68,7 @@ object BackupManager{
         BackupCodec.decode(out.toString("UTF-8"))
     }
     // Merge as new objects with new IDs. All imported alarms/profiles are disabled.
-    suspend fun restore(c:Context,d:BackupData,appearance:Boolean,behavior:Boolean=false,prayerSettings:Boolean=false,enablePrayerNotices:Boolean=false):RestoreResult=withContext(Dispatchers.IO){
+    suspend fun restore(c:Context,d:BackupData,appearance:Boolean,behavior:Boolean=false,prayerSettings:Boolean=false,enablePrayerNotices:Boolean=false,calendar:Boolean=false):RestoreResult=withContext(Dispatchers.IO){
         require(MusicStore.unlocked(c))
         var alarms=0;var profiles=0;var playlists=0;var qr=0;var missing=0;var failures=0
         var appearanceCount=0;var missingImages=0
@@ -99,7 +103,7 @@ object BackupManager{
         }
         val groupMap=mutableMapOf<String,String>()
         d.profiles.forEach{s->
-            val p=s.profile.copy(id=id(),alarm=s.profile.alarm.copy(enabled=false),playlistId=s.profile.playlistId?.let{playlistMap[it]},groupId=s.profile.groupId?.let{groupMap.getOrPut(it){id()}},onceDate=null,generation="",legacyAlarmId=null)
+            val p=s.profile.copy(id=id(),alarm=s.profile.alarm.copy(enabled=false),playlistId=s.profile.playlistId?.let{playlistMap[it]},groupId=s.profile.groupId?.let{groupMap.getOrPut(it){id()}},onceDate=s.profile.onceDate?.takeIf{s.profile.dateLocked},generation="",legacyAlarmId=null)
             runCatching{AlarmEngine.saveProfile(c,p,cfg(s.challenge),cfg(s.check))}
                 .onSuccess{profiles++;alarmMap[s.profile.id]=p.id;if(!it)failures++}.onFailure{failures++}
         }
@@ -118,6 +122,7 @@ object BackupManager{
             }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){failures++}
         }
         // Old backups omit these optional fields; do not overwrite existing preferences with defaults.
+        if(calendar)runCatching{PlannerStore.merge(c,d.plannerEvents);PlannerReminderScheduler.changed(c)}.onFailure{failures++}
         if(behavior)d.alarmBehavior?.let{v->runCatching{check(AlarmBehaviorStore.save(c,v))}.onFailure{failures++}}
         if(prayerSettings){
             d.prayer?.let{v->runCatching{PrayerStore.save(c,v)}.onFailure{failures++}}

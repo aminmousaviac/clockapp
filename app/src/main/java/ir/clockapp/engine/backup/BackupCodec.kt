@@ -23,7 +23,7 @@ data class SavedProfile(val profile:WakeProfile,val challenge:ChallengeConfig,va
 data class BackupData(val settings:AppSettings,val clock:ClockOptions,val zones:List<String>,val alarms:List<SavedAlarm>,
     val profiles:List<SavedProfile>,val playlists:List<Playlist>,val qr:List<QrTarget>,
     val custom:CustomPalette?=null,val ring:Map<String,RingAppearance> = emptyMap(),val images:Map<String,String> = emptyMap(),val widgetStyles:List<ClockOptions> = emptyList(),val challengePlaylists:List<ChallengePlaylist> = emptyList(),val savedThemes:List<SavedTheme> = emptyList(),val ringLooks:List<SavedRingLook> = emptyList(),
-    val alarmBehavior:AlarmBehaviorPreferences?=null,val prayer:PrayerSettings?=null,val prayerNotices:PrayerNoticeConfig?=null,val colorCollection:ColorCollection?=null,val namedWidgetTemplates:List<WidgetTemplate> = emptyList())
+    val alarmBehavior:AlarmBehaviorPreferences?=null,val prayer:PrayerSettings?=null,val prayerNotices:PrayerNoticeConfig?=null,val colorCollection:ColorCollection?=null,val namedWidgetTemplates:List<WidgetTemplate> = emptyList(),val plannerEvents:List<PlannerEvent> = emptyList())
 object BackupCodec{
     const val MAX_BYTES=10*1024*1024
     private fun array(items:Iterable<Any?>)=JSONArray().apply{items.forEach{put(it?:JSONObject.NULL)}}
@@ -66,14 +66,14 @@ object BackupCodec{
             .put("exceptions",array(p.exceptions.map{JSONObject().put("date",it.date.toString()).put("skip",it.skip)
                 .put("hour",it.hour?:JSONObject.NULL).put("minute",it.minute?:JSONObject.NULL)}))
             .put("challenge",cfg(s.challenge)).put("checkChallenge",cfg(s.check))
-            .put("groupId",p.groupId?:JSONObject.NULL).put("groupName",p.groupName).put("skipLimit",p.skipLimit)
+            .put("groupId",p.groupId?:JSONObject.NULL).put("groupName",p.groupName).put("skipLimit",p.skipLimit).put("fixedDate",p.onceDate?.takeIf{p.dateLocked}?.toString()?:JSONObject.NULL)
     }
     private fun profile(j:JSONObject):SavedProfile{
         val w=j.getJSONObject("window");val k=j.getJSONObject("checks");val e=j.getJSONArray("exceptions")
         val p=WakeProfile(text(j,"id"),text(j,"title"),text(j,"icon"),j.getInt("color"),alarm(j.getJSONObject("alarm")),
             WakeWindow(w.getInt("before"),w.getInt("after"),w.getInt("count"),w.getInt("min"),w.getInt("max"),optInt(w,"split"),w.getBoolean("vary"),w.getBoolean("hide")),
             WakeCheckConfig(k.getInt("count"),k.getInt("delay"),k.getInt("response")),nullable(j,"playlist"),nullable(j,"paused")?.let(LocalDate::parse),
-            read(e,1000){i->e.getJSONObject(i).let{WakeOverride(LocalDate.parse(text(it,"date")),it.getBoolean("skip"),optInt(it,"hour"),optInt(it,"minute"))}},j.getInt("seed"),if(j.has("groupId"))nullable(j,"groupId")else text(j,"id"),j.optString("groupName",text(j,"title")),skipLimit=j.optInt("skipLimit",3))
+            read(e,1000){i->e.getJSONObject(i).let{WakeOverride(LocalDate.parse(text(it,"date")),it.getBoolean("skip"),optInt(it,"hour"),optInt(it,"minute"))}},j.getInt("seed"),if(j.has("groupId"))nullable(j,"groupId")else text(j,"id"),j.optString("groupName",text(j,"title")),onceDate=nullable(j,"fixedDate")?.let(LocalDate::parse),skipLimit=j.optInt("skipLimit",3),dateLocked=!j.isNull("fixedDate"))
         require(WakePlanner.plan(p.window,Random(1))!=null)
         return SavedProfile(p,cfg(j.getJSONObject("challenge")),cfg(j.getJSONObject("checkChallenge")))
     }
@@ -96,7 +96,7 @@ object BackupCodec{
         .put("alarmBehavior",d.alarmBehavior?.let{JSONObject().put("quiet",it.qrQuietEnabled).put("seconds",it.qrQuietSeconds).put("volume",it.volumeKeyAction.name).put("restore",it.restoreLockScreen)}?:JSONObject.NULL)
         .put("prayer",d.prayer?.let(PrayerStore::encode)?:JSONObject.NULL)
         .put("prayerNotices",d.prayerNotices?.let(PrayerStore::encodeNotices)?:JSONObject.NULL)
-        .put("images",JSONObject(d.images)).put("widgetStyles",array(d.widgetStyles.map(::clock))).put("namedWidgetTemplates",WidgetTemplateCodec.encode(d.namedWidgetTemplates))
+        .put("images",JSONObject(d.images)).put("widgetStyles",array(d.widgetStyles.map(::clock))).put("namedWidgetTemplates",WidgetTemplateCodec.encode(d.namedWidgetTemplates)).put("plannerEvents",PlannerCodec.encodeAll(d.plannerEvents))
         .put("alarms",array(d.alarms.map{JSONObject().put("alarm",alarm(it.spec)).put("label",it.label)
             .put("playlist",it.playlist?:JSONObject.NULL).put("challenge",cfg(it.challenge)).put("sourceId",it.sourceId?:JSONObject.NULL)}))
         .put("profiles",array(d.profiles.map(::profile))).put("playlists",array(d.playlists.map(::playlist)))
@@ -140,6 +140,6 @@ object BackupCodec{
         }
         val prayer=j.optJSONObject("prayer")?.let(PrayerStore::decode)
         val notices=j.optJSONObject("prayerNotices")?.let(PrayerStore::decodeNotices)
-        return data.copy(namedWidgetTemplates=WidgetTemplateCodec.decode(j.optJSONArray("namedWidgetTemplates")?:JSONArray()),colorCollection=j.optJSONObject("colorCollection")?.let{ColorCollection(ColorCollection.decode(it.optString("recent"),12),ColorCollection.decode(it.optString("favorites"),48))},alarmBehavior=behavior,prayer=prayer,prayerNotices=notices,ringLooks=looks,custom=custom,ring=ring.toMap(),images=encoded,widgetStyles=read(widgets,30){clock(widgets.getJSONObject(it))},challengePlaylists=templates,savedThemes=SavedThemesCodec.decode((j.optJSONArray("savedThemes")?:JSONArray()).toString()))
+        return data.copy(plannerEvents=PlannerCodec.decodeAll(j.optJSONArray("plannerEvents")?:JSONArray()),namedWidgetTemplates=WidgetTemplateCodec.decode(j.optJSONArray("namedWidgetTemplates")?:JSONArray()),colorCollection=j.optJSONObject("colorCollection")?.let{ColorCollection(ColorCollection.decode(it.optString("recent"),12),ColorCollection.decode(it.optString("favorites"),48))},alarmBehavior=behavior,prayer=prayer,prayerNotices=notices,ringLooks=looks,custom=custom,ring=ring.toMap(),images=encoded,widgetStyles=read(widgets,30){clock(widgets.getJSONObject(it))},challengePlaylists=templates,savedThemes=SavedThemesCodec.decode((j.optJSONArray("savedThemes")?:JSONArray()).toString()))
     }
 }

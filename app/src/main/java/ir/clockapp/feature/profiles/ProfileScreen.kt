@@ -42,7 +42,7 @@ import ir.clockapp.feature.music.ChoiceMenu
     val first=members.firstOrNull()
     val source=members.firstOrNull{it.id==copyId}?:first
     val draft=members.firstOrNull{it.id==editing}?:newId?.let{id->
-        if(source!=null)source.copy(id=id,title=local(fa,"New alarm","زنگ جدید"),alarm=source.alarm.copy(enabled=false),onceDate=null,generation="",legacyAlarmId=null,exceptions=emptyList())
+        if(source!=null)source.copy(id=id,title=local(fa,"New alarm","زنگ جدید"),alarm=source.alarm.copy(enabled=false),onceDate=null,generation="",legacyAlarmId=null,dateLocked=false,exceptions=emptyList())
         else WakeProfile(id,local(fa,"Morning alarm","زنگ صبح"),icon,color,AlarmSpec(days=127),plainWindow(),groupId=groupId,groupName=groupName)
     }
     fun closeEditor(){editing=null;newId=null;copyId=null}
@@ -94,7 +94,7 @@ import ir.clockapp.feature.music.ChoiceMenu
             if(members.size>1)OutlinedButton(onClick={share=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Apply common settings from a schedule","اعمال تنظیمات مشترک از یک زنگ"))}
             OutlinedButton(onClick={
                 val id=freshId()
-                members.forEach{p->val copy=p.copy(id=freshId(),groupId=id,groupName=p.groupName+local(fa," copy"," کپی"),alarm=p.alarm.copy(enabled=false),onceDate=null,generation="",legacyAlarmId=null)
+                members.forEach{p->val copy=p.copy(id=freshId(),groupId=id,groupName=p.groupName+local(fa," copy"," کپی"),alarm=p.alarm.copy(enabled=false),onceDate=null,generation="",legacyAlarmId=null,dateLocked=false)
                     if(save(copy,ChallengeStore.config(c,"p_${p.id}"),ChallengeStore.config(c,"check_p_${p.id}")))
                         runCatching{RingAppearanceStore.copyOverride(c,RingAppearanceStore.alarm(p.id),RingAppearanceStore.alarm(copy.id))}
                 }

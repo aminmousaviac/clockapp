@@ -7,7 +7,7 @@ data class IranOccasion(val en:String,val fa:String,val holiday:Boolean=true){
 }
 /** Published annual dates, not a tabular lunar extrapolation. Fridays are separate. */
 object IranHolidays{
-    val supportedYears=setOf(1405,1406)
+    val supportedYears=HistoricalHolidays.years+setOf(1405,1406)
     private val holidays=mapOf(
         PersianDate(1405,1,1) to IranOccasion("Nowruz / Eid al-Fitr","نوروز و عید فطر"),
         PersianDate(1405,1,2) to IranOccasion("Nowruz / Eid al-Fitr","نوروز و عید فطر"),
@@ -64,6 +64,14 @@ object IranHolidays{
         PersianDate(1406,12,29) to IranOccasion("Oil nationalization","ملی شدن صنعت نفت")
     )
     private val selectedOccasions=mapOf(
+        125 to IranOccasion("Attar Day","روز عطار نیشابوری",false),
+        210 to IranOccasion("Persian Gulf Day","روز خلیج فارس",false),
+        410 to IranOccasion("Industry and mining day","روز صنعت و معدن",false),
+        517 to IranOccasion("Journalists day","روز خبرنگار",false),
+        601 to IranOccasion("Physicians day","روز پزشک",false),
+        605 to IranOccasion("Pharmacists day","روز داروساز",false),
+        824 to IranOccasion("Book day","روز کتاب و کتابخوانی",false),
+        1215 to IranOccasion("Tree planting day","روز درختکاری",false),
         201 to IranOccasion("Saadi Day","روز سعدی",false),
         212 to IranOccasion("Teachers' Day","روز معلم",false),
         225 to IranOccasion("Ferdowsi Day","روز فردوسی",false),
@@ -73,9 +81,9 @@ object IranHolidays{
         930 to IranOccasion("Yalda night","شب یلدا",false),
         1205 to IranOccasion("Engineers' Day","روز مهندس",false)
     )
-    fun official(p:PersianDate)=holidays[p]
+    fun official(p:PersianDate)=holidays[p]?:HistoricalHolidays.days[p]
     fun occasions(p:PersianDate)=listOfNotNull(official(p),selectedOccasions[p.month*100+p.day])
-    fun count(year:Int)=holidays.keys.count{it.year==year}
+    fun count(year:Int)=(holidays.keys+HistoricalHolidays.days.keys).count{it.year==year}
     fun monthGrid(year:Int,month:Int):List<PersianDate?>{
         val first=PersianCalendar.toGregorian(PersianDate(year,month,1))
         val leading=(first.dayOfWeek.value+1)%7 // Saturday 0, Friday 6

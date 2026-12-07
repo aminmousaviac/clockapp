@@ -29,10 +29,11 @@ data class WakeProfile(val id: String, val title: String, val icon: String = "wo
     val checks: WakeCheckConfig = WakeCheckConfig(), val playlistId: String? = null,
     val pausedUntil: LocalDate? = null, val exceptions: List<WakeOverride> = emptyList(),
     val seed: Int = Random.nextInt(), val groupId:String?=id, val groupName:String=title,
-    val onceDate:LocalDate?=null, val generation:String="", val skipLimit:Int=3, val legacyAlarmId:Long?=null) {
+    val onceDate:LocalDate?=null, val generation:String="", val skipLimit:Int=3, val legacyAlarmId:Long?=null,val dateLocked:Boolean=false) {
     init {
         require(id.isNotBlank() && title.isNotBlank())
         require(alarm.days in 0..127 && skipLimit in 0..10)
+        require(!dateLocked||(alarm.days==0&&onceDate!=null))
         require(groupId==null || groupId.isNotBlank())
         require(exceptions.map { it.date }.distinct().size == exceptions.size)
     }

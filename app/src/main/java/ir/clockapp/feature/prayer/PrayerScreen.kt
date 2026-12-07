@@ -53,12 +53,12 @@ private fun timeText(p:PrayerTime,date:LocalDate,zone:ZoneId,fa:Boolean):String{
         else->""
     }
 }
-@Composable fun PrayerScreen(fa:Boolean){
+@Composable fun PrayerScreen(fa:Boolean,initialDate:LocalDate?=null){
     val c=LocalContext.current
     var s by rememberSaveable(stateSaver=prayerSaver){mutableStateOf(PrayerStore.read(c))}
     var editing by rememberSaveable{mutableStateOf(false)}
     var reminders by rememberSaveable{mutableStateOf(false)}
-    var shift by rememberSaveable{mutableIntStateOf(0)}
+    var shift by rememberSaveable(initialDate){mutableIntStateOf(initialDate?.let{(it.toEpochDay()-LocalDate.now(s.place.zoneId).toEpochDay()).toInt()}?:0)}
     var error by rememberSaveable{mutableStateOf(false)}
     var now by remember{mutableStateOf(Instant.now())}
     LaunchedEffect(Unit){while(true){now=Instant.now();delay(1000)}}
@@ -82,14 +82,14 @@ private fun timeText(p:PrayerTime,date:LocalDate,zone:ZoneId,fa:Boolean):String{
         }
     }
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-        TextButton(onClick={shift=(shift-1).coerceAtLeast(-366)}){Text(local(fa,"Previous","قبلی"))}
+        TextButton(onClick={shift=(shift-1).coerceAtLeast((ir.clockapp.engine.calendar.PlannerDates.min.toEpochDay()-today.toEpochDay()).toInt())}){Text(local(fa,"Previous","قبلی"))}
         Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){
             Text(date.toString(),style=MaterialTheme.typography.titleMedium)
             if(fa)Text(ir.clockapp.engine.calendar.ClockFormat.date(date,ir.clockapp.engine.calendar.CalendarMode.PERSIAN,
                 ir.clockapp.engine.calendar.DateStyle.FULL,ir.clockapp.engine.calendar.ClockDigits.PERSIAN,true),style=MaterialTheme.typography.bodySmall)
             TextButton(onClick={shift=0}){Text(local(fa,"Today","امروز"))}
         }
-        TextButton(onClick={shift=(shift+1).coerceAtMost(366)}){Text(local(fa,"Next","بعدی"))}
+        TextButton(onClick={shift=(shift+1).coerceAtMost((ir.clockapp.engine.calendar.PlannerDates.max.toEpochDay()-today.toEpochDay()).toInt())}){Text(local(fa,"Next","بعدی"))}
     }
     OutlinedCard(Modifier.fillMaxWidth()){
         Column(Modifier.padding(12.dp)){

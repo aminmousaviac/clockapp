@@ -6,9 +6,10 @@ import org.json.JSONObject
 import java.util.UUID
 
 /** Widget IDs belong to the launcher. Backups contain portable snapshots, not host IDs. */
-data class WidgetTemplate(val id:String,val name:String,val clock:ClockOptions?=null,val prayer:PrayerWidgetOptions?=null){
-    init{require(id.isNotBlank()&&id.length<=200&&name.isNotBlank()&&name.length<=100);require((clock==null)!=(prayer==null))}
+data class WidgetTemplate(val id:String,val name:String,val clock:ClockOptions?=null,val prayer:PrayerWidgetOptions?=null,val calendar:CalendarWidgetOptions?=null){
+    init{require(id.isNotBlank()&&id.length<=200&&name.isNotBlank()&&name.length<=100);require(listOfNotNull(clock,prayer,calendar).size==1)}
     val isPrayer get()=prayer!=null
+    val kind get()=if(calendar!=null)2 else if(prayer!=null)1 else 0
 }
 object WidgetTemplateCodec{
     const val LIMIT=60
@@ -16,16 +17,16 @@ object WidgetTemplateCodec{
         require(items.size<=LIMIT&&items.map{it.id}.distinct().size==items.size)
         return JSONArray().apply{items.forEach{t->put(JSONObject().put("id",t.id).put("name",t.name)
             .put("clock",t.clock?.let(ClockOptionsStore::encode)?:JSONObject.NULL)
-            .put("prayer",t.prayer?.let(PrayerWidgetCodec::encode)?:JSONObject.NULL))}}
+            .put("prayer",t.prayer?.let(PrayerWidgetCodec::encode)?:JSONObject.NULL).put("calendar",t.calendar?.let(CalendarWidgetCodec::encode)?:JSONObject.NULL))}}
     }
     fun decode(a:JSONArray):List<WidgetTemplate>{
         require(a.length()<=LIMIT)
         return List(a.length()){i->a.getJSONObject(i).let{j->WidgetTemplate(j.getString("id"),j.getString("name"),
-            j.optJSONObject("clock")?.let(ClockOptionsStore::decode),j.optJSONObject("prayer")?.let(PrayerWidgetCodec::decode))}}
+            j.optJSONObject("clock")?.let(ClockOptionsStore::decode),j.optJSONObject("prayer")?.let(PrayerWidgetCodec::decode),j.optJSONObject("calendar")?.let(CalendarWidgetCodec::decode))}}
             .also{require(it.map{p->p.id}.distinct().size==it.size)}
     }
     fun merge(old:List<WidgetTemplate>,incoming:List<WidgetTemplate>):List<WidgetTemplate>{
-        val added=incoming.distinctBy{Triple(it.name,it.clock,it.prayer)}.filter{n->old.none{it.name==n.name&&it.clock==n.clock&&it.prayer==n.prayer}}
+        val added=incoming.distinctBy{it.copy(id="compare")}.filter{n->old.none{it.copy(id="compare")==n.copy(id="compare")}}
         require(old.size+added.size<=LIMIT){"Widget template library full"}
         return old+added.map{it.copy(id=UUID.randomUUID().toString())}
     }
@@ -39,7 +40,12 @@ object WidgetProfiles{
         require(id>0&&name.length<=100)
         check(prefs(c).edit().putString("name_$id",name.trim()).putString("prayer_$id",PrayerWidgetCodec.encode(o).toString()).commit())
     }
-    fun delete(c:Context,id:Int){prefs(c).edit().remove("name_$id").remove("prayer_$id").apply()}
+    fun calendar(c:Context,id:Int)=runCatching{CalendarWidgetCodec.decode(JSONObject(prefs(c).getString("calendar_$id","{}")!!))}.getOrDefault(CalendarWidgetOptions())
+    fun saveCalendar(c:Context,id:Int,name:String,o:CalendarWidgetOptions){
+        require(id>0&&name.length<=100)
+        check(prefs(c).edit().putString("name_$id",name.trim()).putString("calendar_$id",CalendarWidgetCodec.encode(o).toString()).commit())
+    }
+    fun delete(c:Context,id:Int){prefs(c).edit().remove("name_$id").remove("prayer_$id").remove("calendar_$id").apply()}
     fun templates(c:Context)=runCatching{WidgetTemplateCodec.decode(JSONArray(prefs(c).getString("templates","[]")!!))}.getOrDefault(emptyList())
     @Synchronized fun saveTemplate(c:Context,t:WidgetTemplate){
         val old=templates(c);val next=if(old.any{it.id==t.id})old.map{if(it.id==t.id)t else it}else old+t
