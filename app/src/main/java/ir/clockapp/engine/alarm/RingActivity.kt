@@ -48,26 +48,34 @@ class RingActivity : ComponentActivity() {
         cameraToken?.let{token->sendQuiet(token,false)}
         cameraToken=null
         RingUiState.activityVisible=false
+        interceptedVolumeKeys.clear()
         super.onPause()
     }
-    override fun dispatchKeyEvent(event:KeyEvent):Boolean{
-        if(event.keyCode!=KeyEvent.KEYCODE_VOLUME_UP&&event.keyCode!=KeyEvent.KEYCODE_VOLUME_DOWN)return super.dispatchKeyEvent(event)
+    private val interceptedVolumeKeys=mutableSetOf<Int>()
+    override fun onKeyDown(keyCode:Int,event:KeyEvent):Boolean{
+        if(keyCode!=KeyEvent.KEYCODE_VOLUME_UP&&keyCode!=KeyEvent.KEYCODE_VOLUME_DOWN)return super.onKeyDown(keyCode,event)
+        if(keyCode in interceptedVolumeKeys)return true
         val mode=AlarmBehaviorStore.read(this).volumeKeyAction
-        if(mode==VolumeKeyAction.SYSTEM)return super.dispatchKeyEvent(event)
-        val state=AlarmEngine.state(this);val o=state.active.firstOrNull()?:return super.dispatchKeyEvent(event)
-        val spec=state.alarms.firstOrNull{it.id==o.id}?:return super.dispatchKeyEvent(event)
+        if(mode==VolumeKeyAction.SYSTEM)return super.onKeyDown(keyCode,event)
+        val state=AlarmEngine.state(this);val o=state.active.firstOrNull()?:return super.onKeyDown(keyCode,event)
+        val spec=state.alarms.firstOrNull{it.id==o.id}?:return super.onKeyDown(keyCode,event)
         val visual=RingUiState.visual.value
-        if(spec.test||spec.timerDurationMs>0||visual.token!=o.token||!visual.audible)return super.dispatchKeyEvent(event)
-        if(event.action==KeyEvent.ACTION_DOWN&&event.repeatCount==0){
+        if(spec.test||spec.timerDurationMs>0||visual.token!=o.token||!visual.audible)return super.onKeyDown(keyCode,event)
+        if(event.repeatCount==0){
             val action=when(mode){
                 VolumeKeyAction.MUTE_TEMPORARY->RingService.VOLUME_MUTE
                 VolumeKeyAction.NEXT->RingService.VOLUME_NEXT
                 VolumeKeyAction.SNOOZE->RingService.VOLUME_SNOOZE
-                VolumeKeyAction.SYSTEM->return super.dispatchKeyEvent(event)
+                VolumeKeyAction.SYSTEM->return super.onKeyDown(keyCode,event)
             }
+            interceptedVolumeKeys.add(keyCode)
             command(o,action)
         }
         return true
+    }
+    override fun onKeyUp(keyCode:Int,event:KeyEvent):Boolean{
+        if(interceptedVolumeKeys.remove(keyCode))return true
+        return super.onKeyUp(keyCode,event)
     }
     private fun sendQuiet(token:String,active:Boolean){
         if(AlarmEngine.state(this).active.firstOrNull()?.token!=token)return
