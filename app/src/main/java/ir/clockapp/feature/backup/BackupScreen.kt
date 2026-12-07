@@ -43,6 +43,7 @@ import kotlinx.coroutines.launch
         AlertDialog(onDismissRequest={preview=null},title={Text(cl(fa,"Review import","بررسی بازیابی"))},text={
             Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text("${d.alarms.size} "+cl(fa,"alarms","زنگ")+" · ${d.profiles.size} "+cl(fa,"profiles","پروفایل")+" · ${d.playlists.size} "+cl(fa,"playlists","پلی‌لیست")+" · ${d.qr.size} QR")
+                Text("${d.challengePlaylists.size} "+cl(fa,"challenge playlists","پلی‌لیست چالش"))
                 Text(cl(fa,"Adds copies without deleting existing data. Imported alarms stay disabled. QR codes must be activated again; audio is matched only to unique local metadata (allow music access first). Missing files are skipped. Repeated import creates copies.",
                     "نسخه‌های جدید بدون حذف داده فعلی اضافه می‌شوند. زنگ‌های واردشده غیرفعال‌اند. QR دوباره فعال شود؛ آهنگ‌ها فقط با تطابق یکتای اطلاعات محلی بازیابی می‌شوند (ابتدا مجوز موسیقی بده). فایل‌های ناموجود رد می‌شوند. ورود دوباره نسخه تکراری می‌سازد."))
                 Row{Checkbox(appearance,{appearance=it});Text(cl(fa,"Restore themes, alarm appearance, widget styles and world clocks","بازیابی تم، ظاهر زنگ، ظاهر ویجت و ساعت جهانی"),Modifier.padding(top=12.dp))}
@@ -53,6 +54,7 @@ import kotlinx.coroutines.launch
                     val r=BackupManager.restore(c,d,appearance)
                     message=cl(fa,"Imported / failed items: ","تعداد موارد واردشده / ناموفق: ")+
                         "${r.alarms} "+cl(fa,"alarms","زنگ")+", ${r.profiles} "+cl(fa,"profiles","پروفایل")+", ${r.playlists} "+cl(fa,"playlists","پلی‌لیست")+", ${r.qr} QR; "+
+                        "${r.challengePlaylists} "+cl(fa,"challenge playlists","پلی‌لیست چالش")+"; "+
                         "${r.missingTracks} "+cl(fa,"unmatched tracks","آهنگ بدون تطابق")+"; ${r.failures} "+cl(fa,"failures","خطا")
                 }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){message=cl(fa,"Restore interrupted; some copies may already exist","بازیابی متوقف شد؛ ممکن است برخی نسخه‌ها اضافه شده باشند")}finally{busy=false}
             }

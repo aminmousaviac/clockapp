@@ -36,6 +36,19 @@ class BackupCodecTest{
         listOf("face","gap","corner","margin","animationMs").forEach{clock.remove(it)}
         assertEquals(d,BackupCodec.decode(current.toString()))
     }
+    @Test fun challengePlaylistRoundTrip(){
+        val template=ChallengePlaylist("p","Morning",ChallengeConfig(listOf(ChallengeKind.MATH,ChallengeKind.QR),
+            ChallengeMode.COMBINED,qrIds=listOf("q1","q2"),qrMode=QrMode.COUNT,qrCount=2))
+        val data=BackupData(AppSettings(setupSeen=true),ClockOptions(),emptyList(),
+            listOf(SavedAlarm(AlarmSpec(hour=7),"Alarm",null,template.snapshot())),emptyList(),emptyList(),emptyList(),
+            challengePlaylists=listOf(template))
+        val restored=BackupCodec.decode(BackupCodec.encode(data))
+        assertEquals(data.challengePlaylists,restored.challengePlaylists)
+        assertEquals(data.alarms,restored.alarms)
+        val legacy=org.json.JSONObject(BackupCodec.encode(data))
+        legacy.remove("challengePlaylists")
+        assertTrue(BackupCodec.decode(legacy.toString()).challengePlaylists.isEmpty())
+    }
     @Test fun qrRequiresActivation(){
         val q=QrTarget("q","Kitchen","clockapp:qr:v1:123e4567-e89b-12d3-a456-426614174000",true)
         val d=BackupData(AppSettings(),ClockOptions(),emptyList(),emptyList(),emptyList(),emptyList(),listOf(q))

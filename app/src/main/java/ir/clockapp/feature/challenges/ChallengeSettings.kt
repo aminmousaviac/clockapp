@@ -18,24 +18,30 @@ import kotlin.math.roundToInt
 import kotlin.random.Random
 
 @Composable fun ChallengeSettings(fa:Boolean,value:ChallengeConfig,onChange:(ChallengeConfig)->Unit,label:String=ct(fa,"Dismissal challenge","چالش قطع زنگ")){
+    val c=LocalContext.current
     var open by rememberSaveable{mutableStateOf(false)}
+    val source=value.sourcePlaylistId?.let{id->ChallengeStore.playlists(c).firstOrNull{it.id==id}}
     OutlinedCard(onClick={open=true},modifier=Modifier.fillMaxWidth()){
         Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
             Text(label,style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
+            if(value.sourcePlaylistId!=null){
+                Text(source?.name?:ct(fa,"Saved playlist copy","نسخه ذخیره‌شده پلی‌لیست"),style=MaterialTheme.typography.titleSmall)
+                if(source?.differsFrom(value)==true)Text(ct(fa,"Playlist updated — review before applying","نسخه جدید پلی‌لیست موجود است؛ پیش از اعمال بررسی کن"),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.bodySmall)
+            }
             ChallengeSummary(fa,value)
             Text(ct(fa,"Choose and configure challenges  ›","انتخاب و تنظیم چالش‌ها"),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelLarge)
         }
     }
-    if(open)ChallengeEditor(fa,value,onClose={open=false},onSave={onChange(it);open=false})
+    if(open)ChallengeChoice(fa,value,onClose={open=false},onChoose={onChange(it);open=false})
 }
-@Composable internal fun ChallengeEditor(fa:Boolean,initial:ChallengeConfig,onClose:()->Unit,onSave:(ChallengeConfig)->Unit){
+@Composable internal fun ChallengeEditor(fa:Boolean,initial:ChallengeConfig,onClose:()->Unit,onSave:(ChallengeConfig)->Unit,requireEnabled:Boolean=false){
     val c=LocalContext.current
     var cfg by rememberSaveable(stateSaver=ChallengeConfigSaver){mutableStateOf(ChallengeEditing.normalized(initial))}
     var page by rememberSaveable{mutableStateOf("select")}
     var discard by remember{mutableStateOf(false)}
     var targets by remember{mutableStateOf(ChallengeStore.targets(c))}
     val active=targets.filter{it.active}.mapTo(hashSetOf()){it.id}
-    val valid=ChallengeEditing.valid(cfg,active)
+    val valid=ChallengeEditing.valid(cfg,active)&&(!requireEnabled||cfg.enabled)
     val scroll=rememberScrollState()
     fun back(){
         when(page){

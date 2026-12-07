@@ -24,5 +24,7 @@ import ir.clockapp.engine.challenge.*
         Box(Modifier.weight(1f).fillMaxWidth()){PracticeContent(fa,practice){practicing=false}}
     }
     HorizontalDivider()
+    ChallengePlaylistLibrary(fa)
+    HorizontalDivider()
     QrWorkspace(fa)
 }

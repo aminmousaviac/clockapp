@@ -18,7 +18,7 @@ data class SavedAlarm(val spec:AlarmSpec,val label:String,val playlist:String?,v
 data class SavedProfile(val profile:WakeProfile,val challenge:ChallengeConfig,val check:ChallengeConfig)
 data class BackupData(val settings:AppSettings,val clock:ClockOptions,val zones:List<String>,val alarms:List<SavedAlarm>,
     val profiles:List<SavedProfile>,val playlists:List<Playlist>,val qr:List<QrTarget>,
-    val custom:CustomPalette?=null,val ring:Map<String,RingAppearance> = emptyMap(),val images:Map<String,String> = emptyMap(),val widgetStyles:List<ClockOptions> = emptyList())
+    val custom:CustomPalette?=null,val ring:Map<String,RingAppearance> = emptyMap(),val images:Map<String,String> = emptyMap(),val widgetStyles:List<ClockOptions> = emptyList(),val challengePlaylists:List<ChallengePlaylist> = emptyList())
 object BackupCodec{
     const val MAX_BYTES=10*1024*1024
     private fun array(items:Iterable<Any?>)=JSONArray().apply{items.forEach{put(it?:JSONObject.NULL)}}
@@ -89,6 +89,7 @@ object BackupCodec{
         .put("alarms",array(d.alarms.map{JSONObject().put("alarm",alarm(it.spec)).put("label",it.label)
             .put("playlist",it.playlist?:JSONObject.NULL).put("challenge",cfg(it.challenge)).put("sourceId",it.sourceId?:JSONObject.NULL)}))
         .put("profiles",array(d.profiles.map(::profile))).put("playlists",array(d.playlists.map(::playlist)))
+        .put("challengePlaylists",array(d.challengePlaylists.map{JSONObject().put("id",it.id).put("name",it.name).put("config",cfg(it.config))}))
         .put("qr",array(d.qr.map{JSONObject().put("id",it.id).put("name",it.name).put("token",it.token)})).toString()
     fun decode(raw:String):BackupData{
         require(raw.toByteArray(Charsets.UTF_8).size<=MAX_BYTES)
@@ -117,6 +118,9 @@ object BackupCodec{
         }
         val widgets=j.optJSONArray("widgetStyles")?:JSONArray()
         val custom=nullable(j,"custom")?.let{requireNotNull(CustomPalette.decode(it))}
-        return data.copy(custom=custom,ring=ring.toMap(),images=encoded,widgetStyles=read(widgets,30){clock(widgets.getJSONObject(it))})
+        val cp=j.optJSONArray("challengePlaylists")?:JSONArray()
+        val templates=read(cp,200){i->cp.getJSONObject(i).let{v->ChallengePlaylist(text(v,"id"),text(v,"name",100),cfg(v.getJSONObject("config")).copy(sourcePlaylistId=null))}}
+        require(templates.map{it.id}.distinct().size==templates.size)
+        return data.copy(custom=custom,ring=ring.toMap(),images=encoded,widgetStyles=read(widgets,30){clock(widgets.getJSONObject(it))},challengePlaylists=templates)
     }
 }

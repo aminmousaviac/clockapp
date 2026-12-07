@@ -17,7 +17,7 @@ import java.util.Base64
 import ir.clockapp.engine.ring.RingAppearanceStore
 import ir.clockapp.feature.widget.FlipWidgetProvider
 
-data class RestoreResult(val alarms:Int,val profiles:Int,val playlists:Int,val qr:Int,val missingTracks:Int,val failures:Int,val appearanceRestored:Int=0,val missingImages:Int=0)
+data class RestoreResult(val alarms:Int,val profiles:Int,val playlists:Int,val qr:Int,val missingTracks:Int,val failures:Int,val appearanceRestored:Int=0,val missingImages:Int=0,val challengePlaylists:Int=0)
 object BackupManager{
     private fun zones(c:Context)=c.getSharedPreferences("world_clock_v1",Context.MODE_PRIVATE)
     suspend fun export(c:Context,uri:Uri,includePhotos:Boolean=true)=withContext(Dispatchers.IO){
@@ -39,7 +39,7 @@ object BackupManager{
             legacy.map{a->
                 SavedAlarm(a,AlarmEngine.label(c,a.id),MusicStore.alarmPlaylist(c,a.id),ChallengeStore.config(c,"a_${a.id}"),a.id)},
             definitions.map{p->SavedProfile(p,ChallengeStore.config(c,"p_${p.id}"),ChallengeStore.config(c,"check_p_${p.id}"))},
-            MusicStore.playlists(c),ChallengeStore.targets(c),custom,ring,images,widgetStyles)
+            MusicStore.playlists(c),ChallengeStore.targets(c),custom,ring,images,widgetStyles,ChallengeStore.playlists(c))
         val bytes=BackupCodec.encode(data).toByteArray(Charsets.UTF_8);require(bytes.size<=BackupCodec.MAX_BYTES)
         requireNotNull(c.contentResolver.openOutputStream(uri,"w")).use{it.write(bytes)}
     }
@@ -74,7 +74,13 @@ object BackupManager{
             val copy=p.copy(id=id(),entries=entries)
             runCatching{MusicStore.save(c,copy)}.onSuccess{playlistMap[p.id]=copy.id;playlists++}.onFailure{failures++}
         }
-        fun cfg(v:ChallengeConfig)=v.copy(qrIds=v.qrIds.mapNotNull{qrMap[it]}.distinct())
+        val challengeMap=mutableMapOf<String,String>()
+        var challengePlaylists=0
+        fun cfg(v:ChallengeConfig)=v.copy(qrIds=v.qrIds.mapNotNull{qrMap[it]}.distinct(),sourcePlaylistId=v.sourcePlaylistId?.let{challengeMap[it]})
+        d.challengePlaylists.forEach{p->
+            val copy=p.copy(id=id(),config=cfg(p.config).copy(sourcePlaylistId=null))
+            runCatching{ChallengeStore.savePlaylist(c,copy)}.onSuccess{challengeMap[p.id]=copy.id;challengePlaylists++}.onFailure{failures++}
+        }
         d.alarms.forEach{a->
             runCatching{AlarmEngine.importDisabledAlarm(c,a.spec,a.label,a.playlist?.let{playlistMap[it]},cfg(a.challenge))}
                 .onSuccess{newId->alarms++;a.sourceId?.let{alarmMap["legacy-"+it]="legacy-"+newId}}.onFailure{failures++}
@@ -118,6 +124,6 @@ object BackupManager{
             }
             imageMap.values.forEach{RingAppearanceStore.discardUnused(c,it)}
         }
-        RestoreResult(alarms,profiles,playlists,qr,missing,failures,appearanceCount,missingImages)
+        RestoreResult(alarms,profiles,playlists,qr,missing,failures,appearanceCount,missingImages,challengePlaylists)
     }
 }

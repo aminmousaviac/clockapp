@@ -20,10 +20,10 @@ import ir.clockapp.core.designsystem.sepidehSafeContent
 import ir.clockapp.engine.challenge.*
 
 internal val ChallengeConfigSaver:Saver<ChallengeConfig,Any> = listSaver(
-    save={listOf(it.kinds.joinToString(","){k->k.name},it.mode.name,it.difficulty,it.rounds,it.steps,it.qrIds.joinToString(","),it.qrMode.name,ChallengeOverrides.encode(it.difficultyByKind),ChallengeOverrides.encode(it.roundsByKind),it.memoryGrid,it.memorySeconds,it.qrCount)},
+    save={listOf(it.kinds.joinToString(","){k->k.name},it.mode.name,it.difficulty,it.rounds,it.steps,it.qrIds.joinToString(","),it.qrMode.name,ChallengeOverrides.encode(it.difficultyByKind),ChallengeOverrides.encode(it.roundsByKind),it.memoryGrid,it.memorySeconds,it.qrCount,it.sourcePlaylistId?:"")},
     restore={a->ChallengeConfig((a[0] as String).split(",").filter{it.isNotBlank()}.map{ChallengeKind.valueOf(it)},ChallengeMode.valueOf(a[1] as String),
         a[2] as Int,a[3] as Int,a[4] as Int,(a[5] as String).split(",").filter{it.isNotBlank()},QrMode.valueOf(a[6] as String),
-        ChallengeOverrides.decode(a.getOrNull(7) as? String?:"",1..4),ChallengeOverrides.decode(a.getOrNull(8) as? String?:"",1..5),a.getOrNull(9) as? Int?:3,a.getOrNull(10) as? Int?:0,a.getOrNull(11) as? Int?:1)}
+        ChallengeOverrides.decode(a.getOrNull(7) as? String?:"",1..4),ChallengeOverrides.decode(a.getOrNull(8) as? String?:"",1..5),a.getOrNull(9) as? Int?:3,a.getOrNull(10) as? Int?:0,a.getOrNull(11) as? Int?:1,(a.getOrNull(12) as? String)?.takeIf{it.isNotBlank()})}
 )
 internal fun kindSymbol(k:ChallengeKind)=when(k){ChallengeKind.MATH->"123";ChallengeKind.MEMORY->"▦";ChallengeKind.PUZZLE->"▧";ChallengeKind.STEPS->"↗";ChallengeKind.TYPING->"Aa";ChallengeKind.QR->"▩"}
 internal fun kindHint(k:ChallengeKind,fa:Boolean)=when(k){

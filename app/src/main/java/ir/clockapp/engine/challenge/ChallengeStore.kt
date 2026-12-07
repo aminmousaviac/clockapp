@@ -17,6 +17,31 @@ object ChallengeStore {
         .put("difficulty",v.difficulty).put("rounds",v.rounds).put("steps",v.steps).put("qrIds",array(v.qrIds)).put("qrMode",v.qrMode.name),v)
     private fun decode(j:JSONObject)=ChallengeOverrides.read(j,ChallengeConfig(strings(j.getJSONArray("kinds")).map{ChallengeKind.valueOf(it)},ChallengeMode.valueOf(j.getString("mode")),
         j.getInt("difficulty"),j.getInt("rounds"),j.getInt("steps"),strings(j.getJSONArray("qrIds")),QrMode.valueOf(j.getString("qrMode"))))
+    @Synchronized fun playlists(c:Context):List<ChallengePlaylist>{
+        if(!MusicStore.unlocked(c))return emptyList()
+        val a=JSONArray(cp(c).getString("challenge_playlists","[]"))
+        return List(a.length()){i->a.getJSONObject(i).let{j->
+            ChallengePlaylist(j.getString("id"),j.getString("name"),decode(j.getJSONObject("config")).copy(sourcePlaylistId=null))
+        }}
+    }
+    private fun writePlaylists(c:Context,list:List<ChallengePlaylist>){
+        check(MusicStore.unlocked(c))
+        require(list.size<=200&&list.map{it.id}.distinct().size==list.size)
+        val a=JSONArray()
+        list.forEach{a.put(JSONObject().put("id",it.id).put("name",it.name).put("config",encode(it.config)))}
+        check(cp(c).edit().putString("challenge_playlists",a.toString()).commit())
+    }
+    @Synchronized fun savePlaylist(c:Context,p:ChallengePlaylist){
+        val old=playlists(c)
+        writePlaylists(c,if(old.any{it.id==p.id})old.map{if(it.id==p.id)p else it}else old+p)
+    }
+    @Synchronized fun deletePlaylist(c:Context,id:String){writePlaylists(c,playlists(c).filterNot{it.id==id})}
+    /** References are informational; existing alarm snapshots are never mutated by library edits. */
+    @Synchronized fun playlistUsage(c:Context,id:String):Int{
+        if(!MusicStore.unlocked(c))return 0
+        return cp(c).all.keys.filter{it.startsWith("a_")||it.startsWith("p_")||it.startsWith("check_p_")}
+            .count{config(c,it).sourcePlaylistId==id}
+    }
     @Synchronized fun config(c:Context,key:String):ChallengeConfig {
         if(!MusicStore.unlocked(c))return if(dp(c).getBoolean(key,false))ChallengeConfig(listOf(ChallengeKind.MATH))else ChallengeConfig()
         return runCatching { cp(c).getString(key,null)?.let{decode(JSONObject(it))}?:if(dp(c).getBoolean(key,false))ChallengeConfig(listOf(ChallengeKind.MATH))else ChallengeConfig() }
