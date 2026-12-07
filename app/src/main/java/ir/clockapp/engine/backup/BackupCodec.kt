@@ -23,7 +23,7 @@ data class SavedProfile(val profile:WakeProfile,val challenge:ChallengeConfig,va
 data class BackupData(val settings:AppSettings,val clock:ClockOptions,val zones:List<String>,val alarms:List<SavedAlarm>,
     val profiles:List<SavedProfile>,val playlists:List<Playlist>,val qr:List<QrTarget>,
     val custom:CustomPalette?=null,val ring:Map<String,RingAppearance> = emptyMap(),val images:Map<String,String> = emptyMap(),val widgetStyles:List<ClockOptions> = emptyList(),val challengePlaylists:List<ChallengePlaylist> = emptyList(),val savedThemes:List<SavedTheme> = emptyList(),val ringLooks:List<SavedRingLook> = emptyList(),
-    val alarmBehavior:AlarmBehaviorPreferences?=null,val prayer:PrayerSettings?=null,val prayerNotices:PrayerNoticeConfig?=null,val colorCollection:ColorCollection?=null)
+    val alarmBehavior:AlarmBehaviorPreferences?=null,val prayer:PrayerSettings?=null,val prayerNotices:PrayerNoticeConfig?=null,val colorCollection:ColorCollection?=null,val namedWidgetTemplates:List<WidgetTemplate> = emptyList())
 object BackupCodec{
     const val MAX_BYTES=10*1024*1024
     private fun array(items:Iterable<Any?>)=JSONArray().apply{items.forEach{put(it?:JSONObject.NULL)}}
@@ -96,7 +96,7 @@ object BackupCodec{
         .put("alarmBehavior",d.alarmBehavior?.let{JSONObject().put("quiet",it.qrQuietEnabled).put("seconds",it.qrQuietSeconds).put("volume",it.volumeKeyAction.name).put("restore",it.restoreLockScreen)}?:JSONObject.NULL)
         .put("prayer",d.prayer?.let(PrayerStore::encode)?:JSONObject.NULL)
         .put("prayerNotices",d.prayerNotices?.let(PrayerStore::encodeNotices)?:JSONObject.NULL)
-        .put("images",JSONObject(d.images)).put("widgetStyles",array(d.widgetStyles.map(::clock)))
+        .put("images",JSONObject(d.images)).put("widgetStyles",array(d.widgetStyles.map(::clock))).put("namedWidgetTemplates",WidgetTemplateCodec.encode(d.namedWidgetTemplates))
         .put("alarms",array(d.alarms.map{JSONObject().put("alarm",alarm(it.spec)).put("label",it.label)
             .put("playlist",it.playlist?:JSONObject.NULL).put("challenge",cfg(it.challenge)).put("sourceId",it.sourceId?:JSONObject.NULL)}))
         .put("profiles",array(d.profiles.map(::profile))).put("playlists",array(d.playlists.map(::playlist)))
@@ -140,6 +140,6 @@ object BackupCodec{
         }
         val prayer=j.optJSONObject("prayer")?.let(PrayerStore::decode)
         val notices=j.optJSONObject("prayerNotices")?.let(PrayerStore::decodeNotices)
-        return data.copy(colorCollection=j.optJSONObject("colorCollection")?.let{ColorCollection(ColorCollection.decode(it.optString("recent"),12),ColorCollection.decode(it.optString("favorites"),48))},alarmBehavior=behavior,prayer=prayer,prayerNotices=notices,ringLooks=looks,custom=custom,ring=ring.toMap(),images=encoded,widgetStyles=read(widgets,30){clock(widgets.getJSONObject(it))},challengePlaylists=templates,savedThemes=SavedThemesCodec.decode((j.optJSONArray("savedThemes")?:JSONArray()).toString()))
+        return data.copy(namedWidgetTemplates=WidgetTemplateCodec.decode(j.optJSONArray("namedWidgetTemplates")?:JSONArray()),colorCollection=j.optJSONObject("colorCollection")?.let{ColorCollection(ColorCollection.decode(it.optString("recent"),12),ColorCollection.decode(it.optString("favorites"),48))},alarmBehavior=behavior,prayer=prayer,prayerNotices=notices,ringLooks=looks,custom=custom,ring=ring.toMap(),images=encoded,widgetStyles=read(widgets,30){clock(widgets.getJSONObject(it))},challengePlaylists=templates,savedThemes=SavedThemesCodec.decode((j.optJSONArray("savedThemes")?:JSONArray()).toString()))
     }
 }

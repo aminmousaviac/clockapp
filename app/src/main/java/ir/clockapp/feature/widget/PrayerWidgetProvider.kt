@@ -4,7 +4,9 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.*
 import android.content.*
+import android.os.Build
 import android.os.SystemClock
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import ir.clockapp.MainActivity
@@ -18,6 +20,7 @@ import java.util.Locale
 class PrayerWidgetProvider:AppWidgetProvider(){
     override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){refreshAll(c)}
     override fun onAppWidgetOptionsChanged(c:Context,m:AppWidgetManager,id:Int,options:android.os.Bundle){refreshAll(c)}
+    override fun onDeleted(c:Context,ids:IntArray){ids.forEach{WidgetProfiles.delete(c,it)};refreshAll(c,ids.toSet())}
     override fun onDisabled(c:Context){c.getSystemService(AlarmManager::class.java).cancel(refreshIntent(c))}
     override fun onReceive(c:Context,intent:Intent){
         super.onReceive(c,intent)
@@ -27,47 +30,84 @@ class PrayerWidgetProvider:AppWidgetProvider(){
         private const val REFRESH="ir.clockapp.PRAYER_WIDGET_REFRESH"
         fun ids(c:Context)=AppWidgetManager.getInstance(c).getAppWidgetIds(ComponentName(c,PrayerWidgetProvider::class.java))
         private fun refreshIntent(c:Context)=PendingIntent.getBroadcast(c,712,Intent(c,PrayerWidgetProvider::class.java).setAction(REFRESH),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        fun refreshAll(c:Context){
-            if(!PrayerReminderScheduler.unlocked(c))return
-            val manager=AppWidgetManager.getInstance(c);val ids=ids(c)
-            val alarm=c.getSystemService(AlarmManager::class.java);val pi=refreshIntent(c);alarm.cancel(pi)
-            if(ids.isEmpty())return
-            val s=PrayerStore.read(c);val fa=PrayerStore.fa(c);val now=Instant.now()
+        internal data class Frame(val settings:PrayerSettings,val date:LocalDate,val day:PrayerDay,val next:PrayerTime?)
+        internal fun frame(now:Instant,s:PrayerSettings,events:Set<PrayerEvent>):Frame{
             val date=now.atZone(s.place.zoneId).toLocalDate()
-            val next=PrayerEngine.next(now,s)
-            val day=PrayerEngine.calculate(date,s)
-            val fmt=DateTimeFormatter.ofPattern("HH:mm",Locale.ROOT)
-            val open=PendingIntent.getActivity(c,713,Intent(c,MainActivity::class.java).putExtra("open_prayer",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            ids.forEach{id->
-                val v=RemoteViews(c.packageName,R.layout.prayer_widget)
-                v.setTextViewText(R.id.prayer_city,s.place.title(fa))
-                v.setTextViewText(R.id.prayer_date,ClockFormat.date(date,CalendarMode.PERSIAN,DateStyle.SHORT,if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN,fa))
-                val at=next?.at
-                if(at!=null&&next!=null){
-                    val label=PrayerLabels.name(next.event,fa)+(if(next.quality==PrayerQuality.ESTIMATED)if(fa)" · تخمینی" else " · est." else "")
-                    v.setTextViewText(R.id.prayer_next,label+"  "+at.atZone(s.place.zoneId).format(fmt))
-                    v.setViewVisibility(R.id.prayer_countdown,View.VISIBLE)
-                    v.setChronometer(R.id.prayer_countdown,SystemClock.elapsedRealtime()+(at.toEpochMilli()-now.toEpochMilli()).coerceAtLeast(0L),null,true)
-                    v.setChronometerCountDown(R.id.prayer_countdown,true)
-                }else{
-                    v.setTextViewText(R.id.prayer_next,if(fa)"وقت بعدی ناموجود" else "Next time unavailable")
-                    v.setViewVisibility(R.id.prayer_countdown,View.GONE)
+            return Frame(s,date,PrayerEngine.calculate(date,s),PrayerEngine.next(now,s,events))
+        }
+        fun refreshAll(c:Context,excluded:Set<Int> = emptySet()){
+            if(!PrayerReminderScheduler.unlocked(c))return
+            val manager=AppWidgetManager.getInstance(c);val ids=ids(c).filterNot{it in excluded}
+            val alarm=c.getSystemService(AlarmManager::class.java);val pi=refreshIntent(c)
+            if(ids.isEmpty()){alarm.cancel(pi);return}
+            val base=PrayerStore.read(c);val fa=PrayerStore.fa(c);val now=Instant.now()
+            val frames=mutableMapOf<Pair<PrayerSettings,Set<PrayerEvent>>,Frame>()
+            val deadlines=mutableListOf<Instant>()
+            ids.forEach{id->runCatching{
+                val o=WidgetProfiles.prayer(c,id);val s=o.settings(base)
+                val f=frames.getOrPut(s to o.nextEvents()){frame(now,s,o.nextEvents())}
+                val sizes=WidgetBounds.reported(c,id)
+                val v=when{
+                    Build.VERSION.SDK_INT>=31&&sizes.isNotEmpty()->RemoteViews(sizes.associateWith{size->render(c,id,o,f,now,fa,size.width,size.height)})
+                    sizes.size>=2->RemoteViews(render(c,id,o,f,now,fa,sizes[1].width,sizes[1].height),render(c,id,o,f,now,fa,sizes[0].width,sizes[0].height))
+                    else->{val size=sizes.firstOrNull();render(c,id,o,f,now,fa,size?.width?:180f,size?.height?:110f)}
                 }
-                val detail=listOf(PrayerEvent.FAJR,PrayerEvent.DHUHR,PrayerEvent.MAGHRIB).joinToString("  ·  "){e->
-                    val t=day[e];PrayerLabels.name(e,fa)+" "+(t.at?.atZone(s.place.zoneId)?.format(fmt)?: "—")+(if(t.quality==PrayerQuality.ESTIMATED)"*" else "")
-                }
-                v.setTextViewText(R.id.prayer_today,detail)
-                val height=manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,110)
-                v.setViewVisibility(R.id.prayer_today,if(height>=110)View.VISIBLE else View.GONE)
-                v.setOnClickPendingIntent(R.id.prayer_root,open);manager.updateAppWidget(id,v)
-            }
-            val midnight=date.plusDays(1).atStartOfDay(s.place.zoneId).toInstant()
-            val refresh=minOf(next?.at?:midnight,midnight).toEpochMilli()+1000
-            // No wakeup or per-second alarm: launcher Chronometer drives the display.
+                // Retry a failed host update at the next normal boundary as well.
+                deadlines+=PrayerWidgetPolicy.refreshAt(now,s,if(o.layout==PrayerWidgetLayout.TABLE)null else f.next?.at)
+                manager.updateAppWidget(id,v)
+            }.onFailure{android.util.Log.w("SepidehWidget","Prayer widget update failed",it)}}
+            alarm.cancel(pi)
+            val refresh=deadlines.minOrNull()?.toEpochMilli()?:now.plusSeconds(1800).toEpochMilli()
+            // Single non-wakeup boundary for all installed prayer widgets, never one alarm per second.
             if(PrayerReminderScheduler.exact(c)){
                 try{alarm.setExact(AlarmManager.RTC,refresh,pi);return}catch(_:SecurityException){}
             }
             alarm.set(AlarmManager.RTC,refresh,pi)
+        }
+        internal fun render(c:Context,id:Int,o:PrayerWidgetOptions,f:Frame,now:Instant,appFa:Boolean,width:Float,height:Float,preview:Boolean=false):RemoteViews{
+            val v=RemoteViews(c.packageName,R.layout.prayer_widget)
+            val fa=o.fa(appFa);val digits=o.digitMode(appFa);val s=f.settings
+            val g=PrayerWidgetSizing.calculate(width,height,o,c.resources.configuration.fontScale)
+            val fmt=DateTimeFormatter.ofPattern(if(o.twelve)"hh:mm a" else "HH:mm",Locale.ROOT)
+            fun time(t:PrayerTime):String{
+                val z=t.at?.atZone(s.place.zoneId)?:return "—"
+                val delta=z.toLocalDate().toEpochDay()-f.date.toEpochDay()
+                return ClockFormat.digits(z.format(fmt),digits)+(if(delta!=0L)if(delta>0)" +1" else " −1" else "")+(if(t.quality==PrayerQuality.ESTIMATED)"*" else "")
+            }
+            fun show(id:Int,visible:Boolean){v.setViewVisibility(id,if(visible)View.VISIBLE else View.GONE)}
+            fun text(id:Int,value:String,size:Float,color:Int){v.setTextViewText(id,value);v.setTextViewTextSize(id,TypedValue.COMPLEX_UNIT_SP,size);v.setTextColor(id,color)}
+            val ink=ClockColors.safe(o.foreground,o.background);val accent=ClockColors.safe(o.accent,o.background)
+            val bg=(o.background and 0xffffff) or ((o.opacity*255/100) shl 24)
+            v.setImageViewBitmap(R.id.prayer_bg,FlipWidgetProvider.rounded(bg,o.corner.toFloat(),width,height))
+            val pad=(g.padding*c.resources.displayMetrics.density).toInt()
+            v.setViewPadding(R.id.prayer_content,pad,pad,pad,pad)
+            text(R.id.prayer_city,s.place.title(fa),g.headerSp,ink);show(R.id.prayer_city,g.city)
+            text(R.id.prayer_date,ClockFormat.date(f.date,o.calendar,DateStyle.SHORT,digits,fa),g.headerSp,ink);show(R.id.prayer_date,g.date)
+            v.setString(R.id.prayer_clock,"setTimeZone",s.place.zone)
+            val format=if(o.twelve)"hh:mm a" else "HH:mm"
+            v.setCharSequence(R.id.prayer_clock,"setFormat12Hour",format);v.setCharSequence(R.id.prayer_clock,"setFormat24Hour",format)
+            v.setTextColor(R.id.prayer_clock,ink);v.setTextViewTextSize(R.id.prayer_clock,TypedValue.COMPLEX_UNIT_SP,g.countdownSp);show(R.id.prayer_clock,g.clock)
+            val next=f.next;val at=next?.at
+            text(R.id.prayer_next,if(next==null||at==null){if(fa)"وقت بعدی ناموجود" else "Next time unavailable"}else PrayerLabels.name(next.event,fa)+" · "+time(next),g.nextSp,accent)
+            show(R.id.prayer_next,g.next)
+            v.setTextColor(R.id.prayer_countdown,ink);v.setTextViewTextSize(R.id.prayer_countdown,TypedValue.COMPLEX_UNIT_SP,g.countdownSp)
+            if(at!=null&&g.countdown){
+                v.setChronometer(R.id.prayer_countdown,SystemClock.elapsedRealtime()+(at.toEpochMilli()-now.toEpochMilli()).coerceAtLeast(0L),null,true)
+                v.setChronometerCountDown(R.id.prayer_countdown,true)
+            }else v.setChronometer(R.id.prayer_countdown,SystemClock.elapsedRealtime(),null,false)
+            show(R.id.prayer_countdown,g.countdown&&at!=null)
+            val events=PrayerEvent.entries.filter{it in o.events}
+            val shown=events.take(g.detailRows)
+            val more=events.size-shown.size
+            val lines=shown.map{e->PrayerLabels.name(e,fa)+"  "+time(f.day[e])}
+            val detail=lines.mapIndexed{i,line->if(i==lines.lastIndex&&more>0)line+"  +"+ClockFormat.digits(more.toString(),digits)else line}.joinToString("\n")
+            text(R.id.prayer_today,detail,g.detailSp,ink);v.setInt(R.id.prayer_today,"setMaxLines",g.detailRows.coerceAtLeast(1));show(R.id.prayer_today,shown.isNotEmpty())
+            text(R.id.prayer_settings,if(fa)"تنظیمات ⚙" else "Settings ⚙",10f,ink)
+            if(preview)return v
+            val config=PendingIntent.getActivity(c,id,Intent(c,PrayerWidgetConfigActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val open=PendingIntent.getActivity(c,713,Intent(c,MainActivity::class.java).putExtra("open_prayer",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            v.setOnClickPendingIntent(R.id.prayer_root,open);v.setOnClickPendingIntent(R.id.prayer_settings,config)
+            return v
         }
     }
 }

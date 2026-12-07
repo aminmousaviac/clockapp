@@ -237,6 +237,7 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     HorizontalDivider()
     Column(Modifier.fillMaxWidth().tourHighlight(TourStep.CLOCK_WIDGET),verticalArrangement=Arrangement.spacedBy(8.dp)){
     Text(cl(fa,"Home-screen widget","ویجت صفحه اصلی"),style=MaterialTheme.typography.titleLarge)
+    OutlinedButton(onClick={ir.clockapp.feature.widget.openWidgetManager(c,fa)},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"My widgets · settings","ویجت‌های من · تنظیمات"))}
     Text(cl(fa,"Add a resizable widget. Choose local or world time and a second city in each widget's settings.","ویجت دیجیتال یا عقربه‌ای قابل تغییر اندازه را اضافه کن. در تنظیمات هر ویجت، ساعت محلی یا شهر دلخواه و ساعت دوم را انتخاب کن."))
     val manager=AppWidgetManager.getInstance(c)
     if(manager.isRequestPinAppWidgetSupported)Button(onClick={

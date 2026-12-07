@@ -32,7 +32,7 @@ import kotlin.math.min
 class FlipWidgetProvider:AppWidgetProvider(){
     override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){ids.forEach{update(c,it)};scheduleDate(c)}
     override fun onAppWidgetOptionsChanged(c:Context,m:AppWidgetManager,id:Int,options:Bundle){update(c,id)}
-    override fun onDeleted(c:Context,ids:IntArray){ids.forEach{ClockOptionsStore.delete(c,key(it))};scheduleDate(c)}
+    override fun onDeleted(c:Context,ids:IntArray){ids.forEach{ClockOptionsStore.delete(c,key(it));WidgetProfiles.delete(c,it)};scheduleDate(c)}
     override fun onDisabled(c:Context){c.getSystemService(AlarmManager::class.java).cancel(dateIntent(c))}
     override fun onReceive(c:Context,intent:Intent){
         super.onReceive(c,intent)
@@ -63,7 +63,7 @@ class FlipWidgetProvider:AppWidgetProvider(){
             val next=WidgetZones.nextMidnight(System.currentTimeMillis(),zones)
             runCatching{c.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next,dateIntent(c))}
         }
-        private fun rounded(color:Int,radius:Float,w:Float,h:Float):Bitmap{
+        internal fun rounded(color:Int,radius:Float,w:Float,h:Float):Bitmap{
             val scale=min(1f,256f/maxOf(w,h,1f))
             val bw=(w*scale).roundToInt().coerceAtLeast(1);val bh=(h*scale).roundToInt().coerceAtLeast(1)
             return Bitmap.createBitmap(bw,bh,Bitmap.Config.ARGB_8888).also{b->
@@ -74,19 +74,12 @@ class FlipWidgetProvider:AppWidgetProvider(){
             val m=AppWidgetManager.getInstance(c)
             if(id !in ids(c)||!c.getSystemService(UserManager::class.java).isUserUnlocked)return
             val o=ClockOptionsStore.read(c,key(id))
-            val bounds=m.getAppWidgetOptions(id)
-            val width=bounds.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,180).coerceAtLeast(90)
-            val height=bounds.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,110).coerceAtLeast(70)
+            val sizes=WidgetBounds.reported(c,id)
             val next=if(o.nextAlarm)nextVisibleAlarm(c)else null
-            @Suppress("DEPRECATION")
-            val sizes=if(Build.VERSION.SDK_INT>=31)bounds.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES).orEmpty().filter{it.width>0&&it.height>0}.distinct().take(6)else emptyList()
-            val v=if(Build.VERSION.SDK_INT>=31&&sizes.isNotEmpty()){
-                RemoteViews(sizes.associateWith{size->render(c,id,o,size.width,size.height,next)})
-            }else {
-                val maxWidth=bounds.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,width).coerceAtLeast(width)
-                val maxHeight=bounds.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,height).coerceAtLeast(height)
-                if(maxWidth>width||maxHeight>height)RemoteViews(render(c,id,o,maxWidth.toFloat(),height.toFloat(),next),render(c,id,o,width.toFloat(),maxHeight.toFloat(),next))
-                else render(c,id,o,width.toFloat(),height.toFloat(),next)
+            val v=when{
+                Build.VERSION.SDK_INT>=31&&sizes.isNotEmpty()->RemoteViews(sizes.associateWith{size->render(c,id,o,size.width,size.height,next)})
+                sizes.size>=2->RemoteViews(render(c,id,o,sizes[1].width,sizes[1].height,next),render(c,id,o,sizes[0].width,sizes[0].height,next))
+                else->{val size=sizes.firstOrNull();render(c,id,o,size?.width?:180f,size?.height?:110f,next)}
             }
             m.updateAppWidget(id,v)
         }

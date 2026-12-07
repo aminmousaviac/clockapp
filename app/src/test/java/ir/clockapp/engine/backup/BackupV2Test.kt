@@ -17,6 +17,14 @@ class BackupV2Test{
         val old=JSONObject(BackupCodec.encode(d)).apply{remove("savedThemes")}
         assertTrue(BackupCodec.decode(old.toString()).savedThemes.isEmpty())
     }
+    @Test fun widgetTemplatesBackupRoundTrip(){
+        val clock=ir.clockapp.engine.calendar.WidgetTemplate("c","Clock",clock=ClockOptions(primaryZone="Asia/Tokyo"))
+        val prayer=ir.clockapp.engine.calendar.WidgetTemplate("p","Prayer",prayer=ir.clockapp.engine.calendar.PrayerWidgetOptions(layout=ir.clockapp.engine.calendar.PrayerWidgetLayout.TABLE,opacity=55))
+        val data=BackupData(AppSettings(),ClockOptions(),emptyList(),emptyList(),emptyList(),emptyList(),emptyList(),namedWidgetTemplates=listOf(clock,prayer))
+        val raw=BackupCodec.encode(data)
+        assertEquals(data.namedWidgetTemplates,BackupCodec.decode(raw).namedWidgetTemplates)
+        assertTrue(BackupCodec.decode(JSONObject(raw).apply{remove("namedWidgetTemplates")}.toString()).namedWidgetTemplates.isEmpty())
+    }
     @Test fun personalColorsBackupRoundTrip(){
         val colors=ir.clockapp.core.designsystem.ColorCollection(listOf(0xff123456L),listOf(0xffabcdefL))
         val palette=ir.clockapp.core.designsystem.SavedTheme("one","Portable",CustomPalette(),0xff112233L)

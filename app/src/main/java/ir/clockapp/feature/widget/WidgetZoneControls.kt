@@ -12,9 +12,8 @@ import ir.clockapp.engine.calendar.*
 import ir.clockapp.feature.clock.cl
 import java.time.ZoneId
 
-@Composable internal fun WidgetZoneControls(o:ClockOptions,change:(ClockOptions)->Unit){
+@Composable internal fun WidgetZoneControls(o:ClockOptions,fa:Boolean=o.fa,change:(ClockOptions)->Unit){
     var picker by rememberSaveable{mutableStateOf(0)}
-    val fa=o.fa
     Text(cl(fa,"Widget time zone","منطقه زمانی ویجت"),style=MaterialTheme.typography.titleLarge)
     Text(cl(fa,"Each widget has its own city. Local follows the phone's time zone.","هر ویجت شهر مستقل دارد؛ ساعت محلی تابع منطقه زمانی گوشی است."),style=MaterialTheme.typography.bodySmall)
     OutlinedButton(onClick={picker=1},modifier=Modifier.fillMaxWidth()){

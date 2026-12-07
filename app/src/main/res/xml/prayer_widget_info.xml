@@ -3,4 +3,6 @@
     android:minWidth="150dp" android:minHeight="100dp" android:minResizeWidth="110dp" android:minResizeHeight="90dp"
     android:targetCellWidth="3" android:targetCellHeight="2" android:resizeMode="horizontal|vertical"
     android:initialLayout="@layout/prayer_widget" android:previewLayout="@layout/prayer_widget"
+    android:configure="ir.clockapp.feature.widget.PrayerWidgetConfigActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional"
     android:updatePeriodMillis="1800000" android:widgetCategory="home_screen"/>

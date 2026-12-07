@@ -22,6 +22,7 @@ import ir.clockapp.core.designsystem.sepidehSafeContent
 import ir.clockapp.core.model.AppTheme
 import ir.clockapp.engine.calendar.*
 import ir.clockapp.feature.clock.*
+import ir.clockapp.engine.prayer.PrayerStore
 
 class WidgetConfigActivity:ComponentActivity(){
     override fun onCreate(savedInstanceState:Bundle?){
@@ -30,48 +31,39 @@ class WidgetConfigActivity:ComponentActivity(){
         setResult(RESULT_CANCELED)
         if(id==AppWidgetManager.INVALID_APPWIDGET_ID||id !in FlipWidgetProvider.ids(this)){finish();return}
         enableEdgeToEdge()
+        val fa=intent.getBooleanExtra("ui_fa",PrayerStore.fa(this))
         setContent{
             var o by rememberSaveable(stateSaver=ClockOptionsSaver){mutableStateOf(ClockOptionsStore.read(this,FlipWidgetProvider.key(id)))}
-            var preview by rememberSaveable{mutableIntStateOf(1)}
+            var name by rememberSaveable{mutableStateOf(WidgetProfiles.name(this,id))}
             var error by remember{mutableStateOf(false)}
             ClockTheme(AppTheme.SYSTEM){
-                CompositionLocalProvider(LocalLayoutDirection provides if(o.fa)LayoutDirection.Rtl else LayoutDirection.Ltr){
+                CompositionLocalProvider(LocalLayoutDirection provides if(fa)LayoutDirection.Rtl else LayoutDirection.Ltr){
                     Surface(Modifier.fillMaxSize()){
                         Column(Modifier.fillMaxSize().sepidehSafeContent().verticalScroll(rememberScrollState()).padding(start=16.dp,end=16.dp,top=16.dp,bottom=32.dp),
                             verticalArrangement=Arrangement.spacedBy(10.dp)){
-                            Text(cl(o.fa,"Widget settings","تنظیمات ویجت"),style=MaterialTheme.typography.headlineMedium)
-                            Text(cl(o.fa,"Preview size","اندازه پیش‌نمایش"),style=MaterialTheme.typography.titleMedium)
-                            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                                listOf("2×2","3×2","4×2").forEachIndexed{i,label->FilterChip(preview==i,{preview=i},label={Text(label)})}
-                            }
-                            BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
-                                val width=minOf(maxWidth,listOf(150.dp,240.dp,320.dp)[preview])
-                                val height=listOf(110.dp,150.dp,180.dp)[preview]
-                                WidgetLivePreview(o,width.value,height.value,Modifier.width(width).height(height))
-                            }
-                            Text(cl(o.fa,"Live native preview using the widget renderer. The launcher controls actual size and may add padding. Compact layouts prioritize readability. Analog seconds and custom analog styles require Android 12+.","پیش‌نمایش زنده با همان موتور ویجت؛ اندازه واقعی و حاشیه تابع لانچر است. چیدمان کوچک خوانایی را در اولویت می‌گذارد. ثانیه‌شمار عقربه‌ای و سبک‌های اختصاصی آن به اندروید ۱۲ به بعد نیاز دارند."),style=MaterialTheme.typography.bodySmall)
-                            val templates=remember{ClockOptionsStore.widgetTemplates(this@WidgetConfigActivity)}
-                            if(templates.isNotEmpty()){
-                                Text(cl(o.fa,"Imported widget styles","ظاهرهای بازیابی‌شده ویجت"),style=MaterialTheme.typography.titleMedium)
-                                templates.forEachIndexed{i,t->OutlinedButton(onClick={o=t},modifier=Modifier.fillMaxWidth()){Text(cl(o.fa,"Apply saved widget style ${i+1}","اعمال ظاهر ذخیره‌شده ${i+1}"))}}
-                            }
-                            WidgetZoneControls(o){o=it}
-                            ClockControls(o.fa,o,{o=it},widget=true)
-                            WidgetAppearanceControls(o){o=it}
+                            Text(cl(fa,"Widget settings","تنظیمات ویجت"),style=MaterialTheme.typography.headlineMedium)
+                            OutlinedTextField(name,{name=it.take(100)},singleLine=true,label={Text(cl(fa,"Widget name (optional)","نام ویجت (اختیاری)"))},modifier=Modifier.fillMaxWidth())
+                            WidgetPreviewSizes(fa,id){w,h,m->WidgetLivePreview(o,w,h,m)}
+                            WidgetProfileControls(fa,id,clock=o){t->t.clock?.let{o=it}}
+                            WidgetZoneControls(o,fa){o=it}
+                            ClockControls(fa,o,{o=it},widget=true)
+                            WidgetAppearanceControls(o,fa){o=it}
                             if(!WidgetZones.analogAvailable(o,android.os.Build.VERSION.SDK_INT)&&o.face==ClockFaceStyle.ANALOG)
-                                Text(cl(o.fa,"World analog clocks require Android 12+. This widget will use digital time on this device.","ساعت عقربه‌ای شهرهای جهانی به اندروید ۱۲ یا بالاتر نیاز دارد؛ در این گوشی ساعت دیجیتال نمایش داده می‌شود."),style=MaterialTheme.typography.bodySmall)
-                            OutlinedButton(onClick={o=ClockOptions(fa=o.fa)},modifier=Modifier.fillMaxWidth()){Text(cl(o.fa,"Restore defaults","بازنشانی پیش‌فرض"))}
-                            if(error)Text(cl(o.fa,"Unable to save widget","ذخیره ویجت ناموفق"),color=MaterialTheme.colorScheme.error)
+                                Text(cl(fa,"World analog clocks require Android 12+. This widget will use digital time on this device.","ساعت عقربه‌ای شهرهای جهانی به اندروید ۱۲ یا بالاتر نیاز دارد؛ در این گوشی ساعت دیجیتال نمایش داده می‌شود."),style=MaterialTheme.typography.bodySmall)
+                            OutlinedButton(onClick={o=ClockOptions(fa=o.fa)},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Restore defaults","بازنشانی پیش‌فرض"))}
+                            if(error)Text(cl(fa,"Unable to save widget","ذخیره ویجت ناموفق"),color=MaterialTheme.colorScheme.error)
                             Button(onClick={
                                 runCatching{
+                                    require(id in FlipWidgetProvider.ids(this@WidgetConfigActivity))
                                     ClockOptionsStore.save(this@WidgetConfigActivity,o,FlipWidgetProvider.key(id))
+                                    WidgetProfiles.saveName(this@WidgetConfigActivity,id,name)
                                     FlipWidgetProvider.update(this@WidgetConfigActivity,id)
                                     FlipWidgetProvider.scheduleDate(this@WidgetConfigActivity)
                                 }.onSuccess{
                                     setResult(RESULT_OK,Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id));finish()
                                 }.onFailure{error=true}
-                            },modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(cl(o.fa,"Save widget","ذخیره ویجت"))}
-                            TextButton(onClick={finish()}){Text(cl(o.fa,"Cancel","انصراف"))}
+                            },modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(cl(fa,"Save widget","ذخیره ویجت"))}
+                            TextButton(onClick={finish()}){Text(cl(fa,"Cancel","انصراف"))}
                         }
                     }
                 }

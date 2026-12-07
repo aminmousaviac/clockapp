@@ -62,6 +62,10 @@
                 <action android:name="android.intent.action.DATE_CHANGED"/>
             </intent-filter>
         </receiver>
+        <activity android:name=".feature.widget.WidgetManagerActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
+        <activity android:name=".feature.widget.PrayerWidgetConfigActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/></intent-filter>
+        </activity>
         <receiver android:name=".feature.widget.PrayerWidgetProvider" android:exported="false" android:label="Sepideh · Prayer times">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/prayer_widget_info"/>

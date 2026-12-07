@@ -5,6 +5,9 @@ import android.net.Uri
 import ir.clockapp.ClockApplication
 import ir.clockapp.engine.alarm.AlarmEngine
 import ir.clockapp.engine.calendar.ClockOptionsStore
+import ir.clockapp.engine.calendar.WidgetProfiles
+import ir.clockapp.engine.calendar.WidgetTemplate
+import ir.clockapp.engine.calendar.WidgetTemplateCodec
 import ir.clockapp.engine.challenge.*
 import ir.clockapp.engine.music.*
 import ir.clockapp.engine.smartwake.WakeStore
@@ -38,12 +41,17 @@ object BackupManager{
             Base64.getEncoder().encodeToString(bytes)
         }
         val widgetStyles=(FlipWidgetProvider.ids(c).map{ClockOptionsStore.read(c,FlipWidgetProvider.key(it))}+ClockOptionsStore.widgetTemplates(c)).distinct().take(30)
+        val named=WidgetProfiles.templates(c)
+        val activeClocks=FlipWidgetProvider.ids(c).map{id->WidgetTemplate(UUID.randomUUID().toString(),WidgetProfiles.name(c,id).ifBlank{"Clock #$id"},clock=ClockOptionsStore.read(c,FlipWidgetProvider.key(id)))}
+        val activePrayers=PrayerWidgetProvider.ids(c).map{id->WidgetTemplate(UUID.randomUUID().toString(),WidgetProfiles.name(c,id).ifBlank{"Prayer #$id"},prayer=WidgetProfiles.prayer(c,id))}
+        val portable=(named+activeClocks+activePrayers).distinctBy{Triple(it.name,it.clock,it.prayer)}
+        require(portable.size<=WidgetTemplateCodec.LIMIT){"Widget template backup limit"}
         val custom=(c.applicationContext as ClockApplication).settings.customPalette.first()
         val data=BackupData(settings,ClockOptionsStore.read(c),zones(c).getString("zones","Asia/Tehran,Europe/Berlin,America/New_York,Asia/Tokyo")!!.split(',').filter{it.isNotBlank()},
             legacy.map{a->
                 SavedAlarm(a,AlarmEngine.label(c,a.id),MusicStore.alarmPlaylist(c,a.id),ChallengeStore.config(c,"a_${a.id}"),a.id)},
             definitions.map{p->SavedProfile(p,ChallengeStore.config(c,"p_${p.id}"),ChallengeStore.config(c,"check_p_${p.id}"))},
-            MusicStore.playlists(c),ChallengeStore.targets(c),custom,ring,images,widgetStyles,ChallengeStore.playlists(c),(c.applicationContext as ClockApplication).settings.savedThemes.first(),looks,AlarmBehaviorStore.read(c),PrayerStore.read(c),PrayerStore.notices(c),(c.applicationContext as ClockApplication).settings.colorCollection.first())
+            MusicStore.playlists(c),ChallengeStore.targets(c),custom,ring,images,widgetStyles,ChallengeStore.playlists(c),(c.applicationContext as ClockApplication).settings.savedThemes.first(),looks,AlarmBehaviorStore.read(c),PrayerStore.read(c),PrayerStore.notices(c),(c.applicationContext as ClockApplication).settings.colorCollection.first(),portable)
         val bytes=BackupCodec.encode(data).toByteArray(Charsets.UTF_8);require(bytes.size<=BackupCodec.MAX_BYTES)
         requireNotNull(c.contentResolver.openOutputStream(uri,"w")).use{it.write(bytes)}
     }
@@ -106,6 +114,7 @@ object BackupManager{
                 ClockOptionsStore.save(c,d.clock)
                 check(zones(c).edit().putString("zones",d.zones.joinToString(",")).commit())
                 ClockOptionsStore.saveWidgetTemplates(c,(ClockOptionsStore.widgetTemplates(c)+d.widgetStyles).distinct())
+                runCatching{WidgetProfiles.merge(c,d.namedWidgetTemplates)}.onFailure{failures++}
             }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){failures++}
         }
         // Old backups omit these optional fields; do not overwrite existing preferences with defaults.

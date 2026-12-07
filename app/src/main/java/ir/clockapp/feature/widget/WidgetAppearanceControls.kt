@@ -45,8 +45,7 @@ import kotlin.math.roundToInt
     )
 }
 
-@Composable internal fun WidgetAppearanceControls(o:ClockOptions,change:(ClockOptions)->Unit){
-    val fa=o.fa
+@Composable internal fun WidgetAppearanceControls(o:ClockOptions,fa:Boolean=o.fa,change:(ClockOptions)->Unit){
     Text(cl(fa,"Widget layouts","چیدمان ویجت"),style=MaterialTheme.typography.titleLarge)
     if(o.face!=ClockFaceStyle.ANALOG||!WidgetZones.analogAvailable(o,android.os.Build.VERSION.SDK_INT)){
         WidgetDigitalStyle.entries.forEach{style->

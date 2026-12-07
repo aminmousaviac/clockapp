@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
     var message by remember{mutableStateOf("")}
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
         if(uri!=null)scope.launch{busy=true;try{BackupManager.export(c,uri,photos);message=cl(fa,"Backup saved","پشتیبان ذخیره شد")}
-            catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){message=cl(fa,"Backup failed. If photos are large or missing, retry without photos (10 MB file limit).","پشتیبان‌گیری ناموفق بود. اگر تصاویر بزرگ یا ناموجودند، بدون تصاویر دوباره امتحان کن (حد فایل ۱۰ مگابایت).")}finally{busy=false}}
+            catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){message=cl(fa,"Backup failed. Check photo size/files (10 MB limit) and widget template count (60 portable snapshots).","پشتیبان‌گیری ناموفق بود. حجم و وجود تصاویر (حد ۱۰ مگابایت) و تعداد الگوهای ویجت (حد ۶۰ نمونه قابل بازیابی) را بررسی کن.")}finally{busy=false}}
     }
     val mediaPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
         message=if(granted)cl(fa,"Music access granted","مجوز موسیقی فعال شد")else cl(fa,"Music access denied; imports may skip tracks","مجوز موسیقی رد شد؛ ممکن است آهنگ‌ها وارد نشوند")
@@ -49,6 +49,7 @@ import kotlinx.coroutines.launch
             Column(Modifier.heightIn(max=420.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text("${d.alarms.size} "+cl(fa,"alarms","زنگ")+" · ${d.profiles.size} "+cl(fa,"profiles","پروفایل")+" · ${d.playlists.size} "+cl(fa,"playlists","پلی‌لیست")+" · ${d.qr.size} QR")
                 Text("${d.challengePlaylists.size} "+cl(fa,"challenge playlists","پلی‌لیست چالش"))
+                if(d.namedWidgetTemplates.isNotEmpty())Text("${d.namedWidgetTemplates.size} "+cl(fa,"portable widget templates","الگوی قابل بازیابی ویجت"))
                 Text(cl(fa,"Adds copies without deleting existing data. Imported alarms stay disabled. QR codes must be activated again; audio is matched only to unique local metadata (allow music access first). Missing files are skipped. Repeated import creates copies.",
                     "نسخه‌های جدید بدون حذف داده فعلی اضافه می‌شوند. زنگ‌های واردشده غیرفعال‌اند. QR دوباره فعال شود؛ آهنگ‌ها فقط با تطابق یکتای اطلاعات محلی بازیابی می‌شوند (ابتدا مجوز موسیقی بده). فایل‌های ناموجود رد می‌شوند. ورود دوباره نسخه تکراری می‌سازد."))
                 Row{Checkbox(appearance,{appearance=it});Text(cl(fa,"Restore themes, alarm appearance, widget styles and world clocks","بازیابی تم، ظاهر زنگ، ظاهر ویجت و ساعت جهانی"),Modifier.padding(top=12.dp))}
