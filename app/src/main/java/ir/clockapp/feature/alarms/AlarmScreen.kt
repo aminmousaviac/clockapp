@@ -23,6 +23,7 @@ import ir.clockapp.core.designsystem.*
 import ir.clockapp.engine.alarm.*
 import ir.clockapp.engine.challenge.*
 import ir.clockapp.engine.smartwake.*
+import ir.clockapp.engine.prayer.*
 import ir.clockapp.engine.music.MusicStore
 import ir.clockapp.feature.challenges.ChallengeSettings
 import ir.clockapp.feature.challenges.ChallengeConfigSaver
@@ -100,6 +101,8 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
     }
     Button(onClick={newId=freshId()},modifier=Modifier.fillMaxWidth().tourHighlight(TourStep.ALARM,TourStep.SMART).heightIn(min=52.dp)){Text(local(fa,"+ Add alarm","+ افزودن زنگ"))}
     OutlinedButton(onClick=onProfiles,modifier=Modifier.fillMaxWidth()){Text(local(fa,"Profiles & routines","پروفایل‌ها و برنامه‌ها"))}
+    ScheduleOverview(fa,all){editId=it}
+    BulkScheduleActions(fa,defs){feedback=it}
     if(feedback.isNotBlank())Text(feedback)
     if(all.isEmpty())Text(local(fa,"No alarms yet. Create your first alarm.","هنوز زنگی نداری؛ اولین زنگ را بساز."))
     all.sortedBy{it.alarm.hour*60+it.alarm.minute}.forEach{p->
@@ -111,6 +114,19 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
                 else AlarmEngine.saveProfile(c,p.copy(alarm=p.alarm.copy(enabled=value)),rearmOnce=value)
             }.onSuccess{feedback=if(it)local(fa,"Saved","ذخیره شد")else local(fa,"Scheduling failed","زمان‌بندی ناموفق");if(it&&value)countdownId=p.id}.onFailure{feedback=local(fa,"Could not change alarm","تغییر زنگ ناموفق")}
         },{delete=p})
+        Row{
+            TextButton(onClick={runCatching{AlarmEngine.duplicateProfile(c,p,p.title+local(fa," copy"," کپی"))}.onSuccess{feedback=local(fa,"Disabled copy saved","کپی غیرفعال ذخیره شد")}.onFailure{feedback=local(fa,"Copy failed","کپی ناموفق")}}){Text(local(fa,"Duplicate","کپی زنگ"))}
+            if(p.alarm.days!=0&&p.alarm.enabled&&p in defs){
+                val tomorrow=LocalDate.now(p.scheduleZone(ZoneId.systemDefault())).plusDays(1)
+                val skipped=p.exceptions.any{it.date==tomorrow&&it.skip}
+                val hasOtherOverride=p.exceptions.any{it.date==tomorrow&&!it.skip}
+                TextButton(enabled=!hasOtherOverride,onClick={
+                    val exceptions=p.exceptions.filterNot{it.date==tomorrow}
+                    runCatching{AlarmEngine.saveProfile(c,p.copy(exceptions=if(skipped)exceptions else exceptions+WakeOverride(tomorrow,true)))}
+                        .onSuccess{feedback=if(it)local(fa,"Tomorrow updated","برنامه فردا تغییر کرد")else local(fa,"Check scheduling","زمان‌بندی را بررسی کن")}.onFailure{feedback=local(fa,"Unable to save","ذخیره ناموفق")}
+                }){Text(if(skipped)local(fa,"Undo tomorrow skip","لغو رد فردا")else local(fa,"Skip tomorrow","رد زنگ فردا"))}
+            }
+        }
     }
     countdownId?.let{id->WakeCountdownNotice(fa,id,onDismiss={countdownId=null},onEdit={countdownId=null;editId=id})}
     nextEdit?.let{(p,date)->AlertDialog(onDismissRequest={nextEdit=null},title={Text(local(fa,"Edit next alarm","ویرایش زنگ بعدی"))},text={Text(date.toString())},
@@ -136,7 +152,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
             Row(verticalAlignment=Alignment.CenterVertically){
                 Column(Modifier.weight(1f)){
-                    Text(alarmTime(p.alarm),style=MaterialTheme.typography.displaySmall)
+                    Text(p.prayerRule?.let{PrayerLabels.name(it.event,fa)+" "+(if(it.offsetMinutes>0)"+"else"")+it.offsetMinutes+" min"}?:alarmTime(p.alarm),style=MaterialTheme.typography.displaySmall)
                     Text(p.title,style=MaterialTheme.typography.titleMedium)
                     Text(repeatLabel(p.alarm.days,fa)+(if(p.dateLocked)" · "+p.onceDate else ""),style=MaterialTheme.typography.bodySmall)
                     if(p.groupId!=null)Text(p.groupName,color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
@@ -158,7 +174,12 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
     val groups=remember{AlarmEngine.profiles(c).filter{it.groupId!=null}.distinctBy{it.groupId}}
     var hour by rememberSaveable(initial.id){mutableIntStateOf(initial.alarm.hour)}
     var minute by rememberSaveable(initial.id){mutableIntStateOf(initial.alarm.minute)}
-    val selectedFixedDate=fixedDate?:initial.onceDate?.takeIf{initial.dateLocked}
+    var dateChoice by rememberSaveable(initial.id){mutableStateOf((fixedDate?:initial.onceDate?.takeIf{initial.dateLocked})?.toString())}
+    val selectedFixedDate=dateChoice?.let(LocalDate::parse)
+    var holidayRaw by rememberSaveable(initial.id){mutableStateOf(WakeScheduleCodec.holiday(initial.holidayRule).toString())}
+    var prayerRaw by rememberSaveable(initial.id){mutableStateOf(initial.prayerRule?.let(WakeScheduleCodec::prayer)?.toString())}
+    val holiday=remember(holidayRaw){WakeScheduleCodec.holiday(org.json.JSONObject(holidayRaw))}
+    val prayer=remember(prayerRaw){WakeScheduleCodec.prayer(prayerRaw?.let{org.json.JSONObject(it)})}
     var days by rememberSaveable(initial.id){mutableIntStateOf(if(selectedFixedDate!=null)0 else initial.alarm.days)}
     var enabled by rememberSaveable(initial.id){mutableStateOf(if(fixedDate==null&&initial.alarm.days==0&&initial.onceDate!=null)AlarmEngine.isDefinitionEnabled(c,initial)else initial.alarm.enabled)}
     var smart by rememberSaveable(initial.id){mutableStateOf(initial.window.count>1)}
@@ -197,7 +218,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
     val musicRev by MusicStore.revision.collectAsState()
     val lists=remember(musicRev){MusicStore.playlists(c)}
     val window=if(!smart)plainWindow()else runCatching{WakeWindow(before,after,count,min,max,if(manual)split else null,vary,hide)}.getOrNull()
-    val previewDate=runCatching{Instant.ofEpochMilli(AlarmTimes.next(initial.alarm.copy(hour=hour,minute=minute,days=days),System.currentTimeMillis(),ZoneId.systemDefault())).atZone(ZoneId.systemDefault()).toLocalDate()}.getOrDefault(LocalDate.now())
+    val previewDate=selectedFixedDate?:runCatching{Instant.ofEpochMilli(AlarmTimes.next(initial.alarm.copy(hour=hour,minute=minute,days=days),System.currentTimeMillis(),ZoneId.systemDefault())).atZone(ZoneId.systemDefault()).toLocalDate()}.getOrDefault(LocalDate.now())
     val plan=window?.let{WakePlanner.plan(it,Random(seed.toLong() xor if(vary)previewDate.toEpochDay()else 0L))}
     val valid=name.isNotBlank()&&plan!=null&&(selectedFixedDate==null||!enabled||selectedFixedDate.atTime(hour,minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()>System.currentTimeMillis())
     fun save(){
@@ -206,7 +227,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
         onSave(initial.copy(title=name.trim(),groupId=group,groupName=owner?.groupName?:initial.groupName,icon=owner?.icon?:initial.icon,color=owner?.color?:initial.color,alarm=initial.alarm.copy(hour=hour,minute=minute,days=days,enabled=enabled,
             volume=volume,rampSeconds=ramp,vibrate=vibrate,snoozeMinutes=snooze,timeoutMinutes=timeout,builtInTone=builtIn),
             window=window!!,checks=WakeCheckConfig(if(checksOn)checks else 0,delay,response),playlistId=playlist,
-            pausedUntil=pause,exceptions=exceptions,seed=seed,skipLimit=skips,onceDate=selectedFixedDate?:initial.onceDate,dateLocked=selectedFixedDate!=null),challenge,checkChallenge)
+            pausedUntil=pause,exceptions=exceptions,seed=seed,skipLimit=skips,onceDate=selectedFixedDate?:initial.onceDate?.takeUnless{initial.dateLocked},dateLocked=selectedFixedDate!=null,holidayRule=if(days==0)HolidayRule()else holiday,prayerRule=prayer.takeIf{days!=0}),challenge,checkChallenge)
     }
     Row(verticalAlignment=Alignment.CenterVertically){
         TextButton(onClick=onCancel){Text(local(fa,"Cancel","انصراف"))};Spacer(Modifier.weight(1f))
@@ -217,7 +238,10 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
         Text(alarmTime(initial.alarm.copy(hour=hour,minute=minute)),style=MaterialTheme.typography.displayLarge)
     }
     OutlinedTextField(name,{name=it.take(100)},label={Text(local(fa,"Name","نام زنگ"))},singleLine=true,modifier=Modifier.fillMaxWidth())
-    if(selectedFixedDate!=null){Text(local(fa,"One-time alarm for ","زنگ یک‌بار برای ")+selectedFixedDate,style=MaterialTheme.typography.titleMedium)}else{
+    if(selectedFixedDate!=null){
+        OutlinedButton(enabled=fixedDate==null,onClick={datePick(c,selectedFixedDate){dateChoice=it.toString();days=0}}){Text(local(fa,"One-time date: ","تاریخ یک‌بار: ")+selectedFixedDate)}
+        if(fixedDate==null)TextButton(onClick={dateChoice=null;days=0}){Text(local(fa,"Use next occurrence instead","استفاده از نزدیک‌ترین نوبت"))}
+    }else{
     Text(local(fa,"Repeat days","روزهای تکرار"),style=MaterialTheme.typography.titleMedium)
     val dayNames=ir.clockapp.engine.calendar.WeekdayOrder.ordered(fa)
     // Row follows the layout direction: Saturday is rightmost in Persian.
@@ -239,6 +263,12 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
     }
     Text(repeatLabel(days,fa),style=MaterialTheme.typography.bodySmall)
     Row{TextButton(onClick={days=0}){Text(local(fa,"Once","یک‌بار"))};TextButton(onClick={days=127}){Text(local(fa,"Every day","همه روزها"))}}
+    TextButton(onClick={datePick(c,LocalDate.now().plusDays(1)){dateChoice=it.toString();days=0}}){Text(local(fa,"Choose exact date","انتخاب تاریخ مشخص"))}
+    }
+    if(days!=0){
+        var rulesOpen by rememberSaveable{mutableStateOf(initial.prayerRule!=null||initial.holidayRule.behavior!=HolidayBehavior.NORMAL)}
+        OutlinedButton(onClick={rulesOpen=!rulesOpen},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Holiday & prayer scheduling","زمان‌بندی تعطیلات و اوقات شرعی")+(if(rulesOpen)" −"else" +"))}
+        if(rulesOpen)ScheduleRules(fa,days,holiday,prayer,{holidayRaw=WakeScheduleCodec.holiday(it).toString()},{prayerRaw=it?.let(WakeScheduleCodec::prayer)?.toString()})
     }
     AlarmSoundCard(fa,initial.id,playlist,builtIn,lists){id,internal->playlist=id;builtIn=internal}
     HorizontalDivider()
@@ -273,7 +303,8 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
                     drawLine(muted,Offset(padding,size.height/2),Offset(size.width-padding,size.height/2),strokeWidth=2.dp.toPx())
                     plan.offsets.forEach{offset->drawCircle(if(offset==0)accent else muted,if(offset==0)7.dp.toPx()else 4.dp.toPx(),Offset(x(offset),size.height/2))}
                 }
-                Text(plan.offsets.joinToString(" · "){LocalTime.of(hour,minute).plusMinutes(it.toLong()).toString()},style=MaterialTheme.typography.titleMedium)
+                val previewCenter=if(days!=0&&prayer!=null)prayer.instant(previewDate)else previewDate.atTime(hour,minute).atZone(ZoneId.systemDefault()).toInstant()
+                Text(previewCenter?.let{center->plan.offsets.joinToString(" · "){displayAt(center.plusSeconds(it*60L).toEpochMilli(),fa)}}?:local(fa,"No prayer time available","وقت شرعی ناموجود"),style=MaterialTheme.typography.titleMedium)
                 Text(local(fa,"Preview for $previewDate; future daily patterns may differ.","پیش‌نمایش $previewDate؛ الگوی روزهای بعد ممکن است متفاوت باشد."),style=MaterialTheme.typography.bodySmall)
                 TextButton(onClick={seed=Random.nextInt()}){Text(local(fa,"Refresh preview","تولید مجدد پیش‌نمایش"))}
             }

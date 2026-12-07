@@ -30,7 +30,7 @@ object WakeStore {
                 List(e.length()){j->e.getJSONObject(j).let{v->WakeOverride(LocalDate.parse(v.getString("date")),v.getBoolean("skip"),
                     if(v.isNull("hour"))null else v.getInt("hour"),if(v.isNull("minute"))null else v.getInt("minute"))}},
                 p.getInt("seed"),if(p.has("groupId"))p.optString("groupId").takeIf{it.isNotBlank()}else id,
-                meta.optString("groupName",meta.optString("title","Wake-up")),date(p.optString("onceDate")),p.optString("generation"),p.optInt("skipLimit",3),p.optLong("legacyId").takeIf{it>0},p.optBoolean("dateLocked",false))
+                meta.optString("groupName",meta.optString("title","Wake-up")),date(p.optString("onceDate")),p.optString("generation"),p.optInt("skipLimit",3),p.optLong("legacyId").takeIf{it>0},p.optBoolean("dateLocked",false),WakeScheduleCodec.holiday(p.optJSONObject("holidayRule")),WakeScheduleCodec.prayer(p.optJSONObject("prayerRule")))
         }
     }
     private fun write(c:Context,profiles:List<WakeProfile>){
@@ -42,7 +42,7 @@ object WakeStore {
             a.put(JSONObject().put("id",p.id).put("hour",v.hour).put("minute",v.minute).put("days",v.days)
                 .put("enabled",v.enabled).put("volume",v.volume).put("ramp",v.rampSeconds).put("vibrate",v.vibrate)
                 .put("snooze",v.snoozeMinutes).put("timeout",v.timeoutMinutes).put("builtIn",v.builtInTone)
-                .put("groupId",p.groupId?:"").put("onceDate",p.onceDate?.toString()?:"").put("generation",p.generation).put("skipLimit",p.skipLimit).put("legacyId",p.legacyAlarmId?:0L).put("dateLocked",p.dateLocked)
+                .put("groupId",p.groupId?:"").put("onceDate",p.onceDate?.toString()?:"").put("generation",p.generation).put("skipLimit",p.skipLimit).put("legacyId",p.legacyAlarmId?:0L).put("dateLocked",p.dateLocked).put("holidayRule",WakeScheduleCodec.holiday(p.holidayRule)).put("prayerRule",p.prayerRule?.let(WakeScheduleCodec::prayer)?:JSONObject.NULL)
                 .put("seed",p.seed).put("paused",p.pausedUntil?.toString()?:"").put("exceptions",e)
                 .put("window",JSONObject().put("before",w.before).put("after",w.after).put("count",w.count)
                     .put("min",w.minGap).put("max",w.maxGap).put("split",w.manualBefore?:JSONObject.NULL)
@@ -71,7 +71,7 @@ object WakeStore {
                 val j=old.getJSONObject(i);j.optString("session")==session&&j.optInt("check")==index&&j.optString("outcome")==outcome
             })return
             val date=LocalDate.parse(session.substringAfterLast('/'))
-            val target=p.target(date)?.let{date.atTime(it).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()}
+            val target=p.targetInstant(date,java.time.ZoneId.systemDefault())?.toEpochMilli()
             val next=JSONArray()
             for(i in maxOf(0,old.length()-1999) until old.length())next.put(old.getJSONObject(i))
             next.put(JSONObject().put("profile",p.id).put("title",p.title).put("session",session)

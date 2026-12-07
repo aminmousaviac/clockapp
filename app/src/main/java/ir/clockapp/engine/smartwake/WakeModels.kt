@@ -29,23 +29,38 @@ data class WakeProfile(val id: String, val title: String, val icon: String = "wo
     val checks: WakeCheckConfig = WakeCheckConfig(), val playlistId: String? = null,
     val pausedUntil: LocalDate? = null, val exceptions: List<WakeOverride> = emptyList(),
     val seed: Int = Random.nextInt(), val groupId:String?=id, val groupName:String=title,
-    val onceDate:LocalDate?=null, val generation:String="", val skipLimit:Int=3, val legacyAlarmId:Long?=null,val dateLocked:Boolean=false) {
+    val onceDate:LocalDate?=null, val generation:String="", val skipLimit:Int=3, val legacyAlarmId:Long?=null,val dateLocked:Boolean=false,val holidayRule:HolidayRule=HolidayRule(),val prayerRule:PrayerWakeRule?=null) {
     init {
         require(id.isNotBlank() && title.isNotBlank())
         require(alarm.days in 0..127 && skipLimit in 0..10)
         require(!dateLocked||(alarm.days==0&&onceDate!=null))
+        require(prayerRule==null||alarm.days!=0)
         require(groupId==null || groupId.isNotBlank())
         require(exceptions.map { it.date }.distinct().size == exceptions.size)
     }
     fun session(date:LocalDate)=if(alarm.days==0) "$id/$generation/$date" else "$id/$date"
-    fun target(date: LocalDate): LocalTime? {
-        if (alarm.days==0 && date!=onceDate) return null
-        if (!alarm.enabled || pausedUntil?.let { date <= it } == true) return null
-        val override = exceptions.firstOrNull { it.date == date }
-        if (override?.skip == true) return null
-        if (alarm.days!=0 && override == null && (alarm.days and (1 shl (date.dayOfWeek.value - 1))) == 0) return null
-        return LocalTime.of(override?.hour ?: alarm.hour, override?.minute ?: alarm.minute)
+    fun scheduleZone(device:ZoneId)=prayerRule?.settings?.place?.zoneId?:device
+    /** Weekdays, exceptions and pauses use the schedule's local target date. */
+    fun targetInstant(date:LocalDate,device:ZoneId):java.time.Instant?{
+        if(alarm.days==0&&date!=onceDate)return null
+        if(!alarm.enabled||pausedUntil?.let{date<=it}==true)return null
+        val override=exceptions.firstOrNull{it.date==date}
+        if(override?.skip==true)return null
+        if(alarm.days!=0&&override==null&&(alarm.days and (1 shl(date.dayOfWeek.value-1)))==0)return null
+        val zone=scheduleZone(device)
+        if(override?.hour!=null)return date.atTime(override.hour,requireNotNull(override.minute)).atZone(zone).toInstant()
+        if(override==null&&holidayRule.applies(date)){
+            when(holidayRule.behavior){
+                HolidayBehavior.SKIP->return null
+                HolidayBehavior.ALTERNATE->return date.atTime(holidayRule.minuteOfDay/60,holidayRule.minuteOfDay%60).atZone(zone).toInstant()
+                HolidayBehavior.NORMAL->Unit
+            }
+        }
+        if(prayerRule!=null)return prayerRule.instant(date)
+        return date.atTime(alarm.hour,alarm.minute).atZone(zone).toInstant()
     }
+    fun target(date:LocalDate):LocalTime?=targetInstant(date,ZoneId.systemDefault())?.atZone(scheduleZone(ZoneId.systemDefault()))?.toLocalTime()
+
 }
 data class WakePlan(val offsets: List<Int>, val beforeCount: Int, val afterCount: Int)
 data class PlannedWake(val at: Long, val offset: Int)
@@ -88,9 +103,9 @@ object WakePlanner {
     fun offsets(profile:WakeProfile,date:LocalDate):WakePlan? =
         plan(profile.window,Random(profile.seed.toLong() xor if(profile.window.varyDaily)date.toEpochDay() else 0L))
     fun occurrences(profile:WakeProfile,date:LocalDate,zone:ZoneId):List<PlannedWake> {
-        val target=profile.target(date)?:return emptyList()
+        val target=profile.targetInstant(date,zone)?:return emptyList()
         val offsets=offsets(profile,date)?.offsets?:return emptyList()
-        val center=date.atTime(target).atZone(zone).toInstant().toEpochMilli()
+        val center=target.toEpochMilli()
         // Relative offsets use elapsed minutes, preserving gaps across DST and midnight.
         return offsets.map{PlannedWake(center+it*60_000L,it)}
     }

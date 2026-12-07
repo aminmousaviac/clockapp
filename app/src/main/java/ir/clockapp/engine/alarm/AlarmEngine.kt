@@ -262,14 +262,15 @@ object AlarmEngine {
             else {
                 val p=profiles[a.profileId]
                 val date=LocalDate.parse(requireNotNull(a.session).substringAfterLast('/'))
-                p!=null && p.alarm.enabled && (p.alarm.days!=0 || a.session==p.onceDate?.let{p.session(it)}) && (a.id in activeIds || a.nextAt>0 || a.snoozeAt>0 || (a.checkIndex==0 && date>=today.minusDays(1))) &&
+                p!=null && p.alarm.enabled && (p.alarm.days!=0 || a.session==p.onceDate?.let{p.session(it)}) && (a.id in activeIds || a.nextAt>0 || a.snoozeAt>0 || (a.checkIndex==0 && date>=today.minusDays(3))) &&
                     (a.checkIndex>0 || a.session !in s.closedSessions && !WakeStore.closed(c,requireNotNull(a.session)))
             }
         }.toMutableList()
         var id=s.nextId
         for(p in profiles.values) {
             if(!p.alarm.enabled)continue
-            val start=if(p.alarm.days==0)(p.onceDate?:continue) else maxOf(today.minusDays(1),p.pausedUntil?.plusDays(1)?:today.minusDays(1))
+            val localToday=Instant.ofEpochMilli(now).atZone(p.scheduleZone(zone)).toLocalDate()
+            val start=if(p.alarm.days==0)(p.onceDate?:continue) else maxOf(localToday.minusDays(2),p.pausedUntil?.plusDays(1)?:localToday.minusDays(2))
             var found=0
             for(i in 0..(if(p.alarm.days==0)0 else 370)) {
                 val date=start.plusDays(i.toLong())
@@ -303,7 +304,7 @@ object AlarmEngine {
             val changed=old==null||old.onceDate!=requested||old.alarm.hour!=p.alarm.hour||old.alarm.minute!=p.alarm.minute||old.window!=p.window||!old.alarm.enabled||rearmOnce
             if(p.alarm.enabled&&changed)require(requested.atTime(p.alarm.hour,p.alarm.minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()>System.currentTimeMillis()){"Dated alarm time has passed"}
             p.copy(onceDate=requested,dateLocked=true,generation=if(changed||p.generation.isBlank())java.util.UUID.randomUUID().toString()else p.generation)
-        }else if(p.alarm.days==0 && p.alarm.enabled && (old==null||!old.alarm.enabled||p.onceDate==null||old.alarm.days!=0||old.alarm.hour!=p.alarm.hour||old.alarm.minute!=p.alarm.minute||rearmOnce)){
+        }else if(p.alarm.days==0 && p.alarm.enabled && (old==null||!old.alarm.enabled||p.onceDate==null||old.alarm.days!=0||old.dateLocked||old.alarm.hour!=p.alarm.hour||old.alarm.minute!=p.alarm.minute||rearmOnce)){
             val zone=ZoneId.systemDefault()
             val date=Instant.ofEpochMilli(AlarmTimes.next(p.alarm,System.currentTimeMillis(),zone)).atZone(zone).toLocalDate()
             p.copy(onceDate=date,generation=java.util.UUID.randomUUID().toString())
@@ -314,6 +315,14 @@ object AlarmEngine {
         val onlyMetadata=old!=null && old.copy(title=prepared.title,icon=prepared.icon,color=prepared.color,groupId=prepared.groupId,groupName=prepared.groupName)==prepared
         if(!onlyMetadata)clearProfileSlots(c,p.id)
         return reconcile(c)
+    }
+    @Synchronized fun duplicateProfile(c:Context,p:WakeProfile,title:String):Boolean{
+        val copy=p.copy(id=java.util.UUID.randomUUID().toString(),title=title,alarm=p.alarm.copy(id=0,enabled=false,nextAt=0,snoozeAt=0),
+            onceDate=p.onceDate?.takeIf{p.dateLocked},generation="",legacyAlarmId=null)
+        val challenge=if(p.legacyAlarmId!=null&&profiles(c).none{it.id==p.id})ChallengeStore.config(c,"a_${p.legacyAlarmId}")else ChallengeStore.config(c,"p_${p.id}")
+        val ok=saveProfile(c,copy,challenge,ChallengeStore.config(c,"check_p_${p.id}"))
+        ir.clockapp.engine.ring.RingAppearanceStore.copyOverride(c,ir.clockapp.engine.ring.RingAppearanceStore.alarm(p.id),ir.clockapp.engine.ring.RingAppearanceStore.alarm(copy.id))
+        return ok
     }
     @Synchronized fun isDefinitionEnabled(c:Context,p:WakeProfile):Boolean{
         if(!p.alarm.enabled)return false

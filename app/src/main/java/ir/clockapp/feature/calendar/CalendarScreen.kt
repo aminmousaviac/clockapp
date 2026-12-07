@@ -137,7 +137,9 @@ import java.util.UUID
     }
     Button(onClick={exception=null;editing=PlannerEvent(UUID.randomUUID().toString(),"New event",date).copy(title=local(fa,"New event","رویداد جدید"))},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Add event","افزودن رویداد"))}
     Text(local(fa,"Planned alarms","زنگ‌های برنامه‌ریزی‌شده"),style=MaterialTheme.typography.titleLarge)
-    val targets=profiles.mapNotNull{p->p.target(date)?.let{t->if(!WakeStore.closed(c,p.session(date)))p to t else null}}
+    val zone=ZoneId.systemDefault()
+    val targets=profiles.flatMap{p->(-2L..2L).mapNotNull{delta->val d=date.plusDays(delta);val t=p.targetInstant(d,zone)
+        if(t!=null&&t.atZone(zone).toLocalDate()==date&&!WakeStore.closed(c,p.session(d)))p to t.atZone(zone).toLocalTime() else null}}
     targets.forEach{(p,t)->Text(p.title+" · "+t.toString()+(if(p.window.count>1)local(fa," · smart"," · هوشمند")else ""))}
     alarms.filter{a->a.enabled&&(a.days!=0&&(a.days and (1 shl (date.dayOfWeek.value-1)))!=0||a.days==0&&a.nextAt>0&&Instant.ofEpochMilli(a.nextAt).atZone(ZoneId.systemDefault()).toLocalDate()==date)}.forEach{a->Text(AlarmEngine.label(c,a.id)+" · "+eventTime(a.hour*60+a.minute))}
     OutlinedButton(enabled=date>=today,onClick={alarmId=UUID.randomUUID().toString()},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Create alarm for this date","ساخت زنگ برای این تاریخ"))}
