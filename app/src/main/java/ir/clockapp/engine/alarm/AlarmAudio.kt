@@ -31,6 +31,7 @@ internal class AlarmAudio(private val context: Context) {
     private val manager = context.getSystemService(AudioManager::class.java)
     private var generation = 0
     private var started = 0L
+    private var quiet = false
     private var spec: AlarmSpec? = null
     private val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
@@ -119,6 +120,7 @@ internal class AlarmAudio(private val context: Context) {
     }
 
     private fun level(): Float {
+        if(quiet)return 0f
         val a = spec ?: return 0f
         val ratio = if (a.rampSeconds == 0) 1f else
             ((SystemClock.elapsedRealtime() - started) / (a.rampSeconds * 1000f)).coerceIn(0.08f, 1f)
@@ -176,7 +178,7 @@ internal class AlarmAudio(private val context: Context) {
     // Final emergency audio path if MediaPlayer or storage is unavailable.
     private fun startTone(g: Int) {
         if (g != generation) return
-        runCatching {
+        if(!quiet)runCatching {
             tone?.release()
             tone = ToneGenerator(AudioManager.STREAM_ALARM, (level() * 100).toInt().coerceIn(1, 100))
             tone?.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 800)
@@ -185,7 +187,16 @@ internal class AlarmAudio(private val context: Context) {
     }
 
 
+    /** Keep source/track and ramp running; never modify system stream volume. */
+    fun setQuiet(value:Boolean){
+        quiet=value
+        if(value)runCatching{tone?.stopTone()}
+        runCatching{player?.setVolume(level(),level())}
+        runCatching{music?.volume(level())}
+    }
+
     fun stop() {
+        quiet=false
         generation++
         handler.removeCallbacksAndMessages(null)
         musicAttempt++

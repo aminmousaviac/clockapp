@@ -6,6 +6,9 @@ import android.os.Bundle
 import android.os.UserManager
 import android.os.SystemClock
 import android.view.WindowManager
+import android.view.KeyEvent
+import ir.clockapp.core.preferences.AlarmBehaviorStore
+import ir.clockapp.core.model.VolumeKeyAction
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -36,6 +39,40 @@ import kotlinx.coroutines.delay
 
 class RingActivity : ComponentActivity() {
     private var deliveredToken by mutableStateOf<String?>(null)
+    private var cameraToken:String?=null
+    override fun onResume(){
+        super.onResume();RingUiState.activityVisible=true
+        if(android.os.Build.VERSION.SDK_INT>=27)setShowWhenLocked(true)
+    }
+    override fun onPause(){
+        cameraToken?.let{token->sendQuiet(token,false)}
+        cameraToken=null
+        RingUiState.activityVisible=false
+        super.onPause()
+    }
+    override fun dispatchKeyEvent(event:KeyEvent):Boolean{
+        if(event.keyCode!=KeyEvent.KEYCODE_VOLUME_UP&&event.keyCode!=KeyEvent.KEYCODE_VOLUME_DOWN)return super.dispatchKeyEvent(event)
+        val mode=AlarmBehaviorStore.read(this).volumeKeyAction
+        if(mode==VolumeKeyAction.SYSTEM)return super.dispatchKeyEvent(event)
+        val state=AlarmEngine.state(this);val o=state.active.firstOrNull()?:return super.dispatchKeyEvent(event)
+        val spec=state.alarms.firstOrNull{it.id==o.id}?:return super.dispatchKeyEvent(event)
+        val visual=RingUiState.visual.value
+        if(spec.test||spec.timerDurationMs>0||visual.token!=o.token||!visual.audible)return super.dispatchKeyEvent(event)
+        if(event.action==KeyEvent.ACTION_DOWN&&event.repeatCount==0){
+            val action=when(mode){
+                VolumeKeyAction.MUTE_TEMPORARY->RingService.VOLUME_MUTE
+                VolumeKeyAction.NEXT->RingService.VOLUME_NEXT
+                VolumeKeyAction.SNOOZE->RingService.VOLUME_SNOOZE
+                VolumeKeyAction.SYSTEM->return super.dispatchKeyEvent(event)
+            }
+            command(o,action)
+        }
+        return true
+    }
+    private fun sendQuiet(token:String,active:Boolean){
+        if(AlarmEngine.state(this).active.firstOrNull()?.token!=token)return
+        runCatching{startService(Intent(this,RingService::class.java).setAction(if(active)RingService.QR_QUIET_BEGIN else RingService.QR_QUIET_END).setData(Uri.parse("clockapp://alarm/"+token)))}
+    }
     override fun onNewIntent(intent:Intent){
         super.onNewIntent(intent);setIntent(intent);deliveredToken=AlarmEngine.parse(intent.data)?.token
     }
@@ -134,12 +171,20 @@ class RingActivity : ComponentActivity() {
                                                     LinearProgressIndicator(progress={(ms/(spec.checkResponseSeconds*1000f).coerceAtLeast(1f)).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth())
                                                     Text(local(fa,"No response → alarm sounds again","بدون پاسخ ← زنگ دوباره به صدا درمی‌آید"),style=MaterialTheme.typography.bodySmall)
                                                 }
+                                                val quietMs=if(visual.token==current.token)(visual.quietUntilElapsed-elapsed).coerceAtLeast(0L)else 0L
+                                                if(quietMs>0){
+                                                    val quietSeconds=(quietMs+999)/1000
+                                                    Text(if(visual.quietKind==QuietKind.QR.name)local(fa,"QR scan: vibration only · $quietSeconds s","فرصت اسکن با لرزش · $quietSeconds ثانیه")else local(fa,"Temporary mute · $quietSeconds s","سکوت موقت · $quietSeconds ثانیه"),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.titleMedium)
+                                                }
                                                 if(requested&&!prompting){
                                                     if(!solved)ChallengeRunner(fa,cfg,onComplete={solved=true;complete(RingService.CONFIRM)},onStage={kind,result,duration->
                                                         ChallengeStore.record(this@RingActivity,ChallengeEvent(current.token,spec.profileId,kind,result,duration,System.currentTimeMillis()))
+                                                    },onQrCamera={active->
+                                                        if(active){cameraToken=current.token;sendQuiet(current.token,true)}
+                                                        else {if(cameraToken==current.token)cameraToken=null;sendQuiet(current.token,false)}
                                                     })
                                                     else RingPrimary(o,local(fa,"Retry confirmation","تلاش مجدد برای تأیید"),{complete(RingService.CONFIRM)})
-                                                    TextButton(onClick={requested=false;solved=false}){Text(local(fa,"Back","بازگشت"))}
+                                                    TextButton(onClick={sendQuiet(current.token,false);requested=false;solved=false}){Text(local(fa,"Back","بازگشت"))}
                                                 }else{
                                                     if((!spec.test||spec.checkIndex>0)&&spec.timerDurationMs==0L){
                                                         RingPrimary(o,if(prompting)local(fa,"Yes, I am awake","بله، بیدارم")else local(fa,"I am awake","بیدار شدم"),{request()})

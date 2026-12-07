@@ -1,6 +1,6 @@
 package ir.clockapp.core.model
 
-/** Version-stable, conservative defaults. Consumed by the ring engine only in U06. */
+/** Version-stable, conservative defaults for ring behavior. */
 enum class VolumeKeyAction { SYSTEM, MUTE_TEMPORARY, NEXT, SNOOZE }
 
 data class AlarmBehaviorPreferences(

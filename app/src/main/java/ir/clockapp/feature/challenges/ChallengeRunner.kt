@@ -42,7 +42,7 @@ fun kindName(k:ChallengeKind,fa:Boolean)=when(k){
 }
 
 @Composable
-fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStage:(ChallengeKind,String,Long)->Unit={ _, _, _ -> },practice:Boolean=false){
+fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStage:(ChallengeKind,String,Long)->Unit={ _, _, _ -> },practice:Boolean=false,onQrCamera:(Boolean)->Unit={}){
     val seed=rememberSaveable(config){Random.nextInt()}
     val sequence=remember(config,seed){config.sequence(Random(seed))}
     var index by rememberSaveable(config){mutableIntStateOf(0)}
@@ -60,7 +60,7 @@ fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStag
         onStage(kind,if(fallback)"FALLBACK_SOLVED" else "SOLVED",(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0))
         if(index+1>=sequence.size){done=true;onComplete()}else index++
     }
-    fun alternative(){if(!fallback&&!done&&index==stageIndex)askFallback=true}
+    fun alternative(){if(!fallback&&!done&&index==stageIndex){if(kind==ChallengeKind.QR)onQrCamera(false);askFallback=true}}
     if(askFallback)AlertDialog(onDismissRequest={askFallback=false},
         title={Text(ct(fa,"Use a math alternative?","از چالش ریاضی جایگزین استفاده شود؟"))},
         text={Text(ct(fa,"If the camera, printed code or step sensor is unavailable, you may solve a math problem instead. This does not skip the challenge.","اگر دوربین، کد چاپ‌شده یا حسگر قدم‌شمار در دسترس نیست، می‌توانی به‌جای آن مسئله ریاضی حل کنی. چالش حذف نمی‌شود."))},
@@ -80,7 +80,7 @@ fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStag
             ChallengeKind.PUZZLE->PuzzleStage(fa,config.difficultyFor(kind),practice,::success)
             ChallengeKind.TYPING->TypingStage(fa,config.difficultyFor(kind),practice,::success)
             ChallengeKind.STEPS->StepsStage(fa,config.steps,::success,::alternative)
-            ChallengeKind.QR->QrStage(fa,config,::success,::alternative)
+            ChallengeKind.QR->QrStage(fa,config,::success,::alternative,onQrCamera)
         }
     }
 }
@@ -176,7 +176,7 @@ private val MathQuestionSaver=listSaver<MathQuestion,Any>(
         TextButton(onClick=alternative){Text(ct(fa,"Sensor not working? Math alternative","حسگر کار نمی‌کند؟ جایگزین ریاضی"))}
     }
 }
-@Composable private fun QrStage(fa:Boolean,config:ChallengeConfig,done:()->Unit,alternative:()->Unit){
+@Composable private fun QrStage(fa:Boolean,config:ChallengeConfig,done:()->Unit,alternative:()->Unit,onCameraActive:(Boolean)->Unit){
     val c=LocalContext.current
     val targets=remember(config){ChallengeStore.targets(c).filter{it.active}.associateBy{it.id}}
     val seed=rememberSaveable{Random.nextInt()}
@@ -210,10 +210,10 @@ private val MathQuestionSaver=listSaver<MathQuestion,Any>(
             if(id!=null&&plan.accepts(id,scanned)){
                 wrong=false
                 scanned=ArrayList(scanned+id)
-                if(scanned.size==plan.required)done()
+                if(scanned.size==plan.required){onCameraActive(false);done()}
             }else if(id !in scanned)wrong=true
         }
-    },onUnavailable=alternative)
+    },onUnavailable=alternative,onCameraActive=onCameraActive)
     if(wrong)Text(ct(fa,"This code is not an allowed next scan.","این کد برای اسکن بعدی مجاز نیست."),color=MaterialTheme.colorScheme.error)
     TextButton(onClick=alternative){Text(ct(fa,"QR inaccessible? Math alternative","کد در دسترس نیست؟ جایگزین ریاضی"))}
 }

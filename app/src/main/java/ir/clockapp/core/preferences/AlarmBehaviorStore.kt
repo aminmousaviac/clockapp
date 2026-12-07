@@ -3,9 +3,7 @@ package ir.clockapp.core.preferences
 import android.content.Context
 import ir.clockapp.core.model.AlarmBehaviorPreferences
 
-/** Device-protected so a later direct-boot-aware alarm service can read it before unlock.
- *  No alarm scheduling, permissions or audio side effects. Not wired to ring behavior in U01.
- */
+/** Device-protected preferences and one-shot quiet budget; no alarm scheduling side effects. */
 object AlarmBehaviorStore {
     private fun prefs(c:Context)=c.applicationContext.createDeviceProtectedStorageContext()
         .getSharedPreferences("alarm_behavior_v1",Context.MODE_PRIVATE)

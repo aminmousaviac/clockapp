@@ -7,6 +7,11 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import android.os.SystemClock
+import androidx.core.content.ContextCompat
+import ir.clockapp.core.preferences.AlarmBehaviorStore
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -24,6 +29,17 @@ import ir.clockapp.engine.ring.*
 class RingService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var audio: AlarmAudio
+    private val quietHandler=Handler(Looper.getMainLooper())
+    private var quietKind:QuietKind?=null
+    private var quietUntil=0L
+    private val screenEvents=object:BroadcastReceiver(){
+        override fun onReceive(c:Context?,intent:Intent?){
+            when(intent?.action){
+                Intent.ACTION_SCREEN_OFF->endQuiet()
+                Intent.ACTION_SCREEN_ON->restoreScreen()
+            }
+        }
+    }
     private var wakeLock: PowerManager.WakeLock? = null
     private var current: Occurrence? = null
     private var promoted = false
@@ -38,6 +54,7 @@ class RingService : Service() {
         super.onCreate()
         audio = AlarmAudio(this)
         ensureChannels(this)
+        ContextCompat.registerReceiver(this,screenEvents,IntentFilter().apply{addAction(Intent.ACTION_SCREEN_OFF);addAction(Intent.ACTION_SCREEN_ON)},ContextCompat.RECEIVER_NOT_EXPORTED)
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         try {
@@ -45,6 +62,15 @@ class RingService : Service() {
             // Promote promptly even when a delivery is stale.
             when (intent?.action) {
                 AlarmReceiver.FIRE -> AlarmEngine.parse(intent.data)?.let { AlarmEngine.claim(this, it) }
+                QR_QUIET_BEGIN, VOLUME_MUTE -> AlarmEngine.parse(intent.data)?.let{o->beginQuiet(o,if(intent.action==QR_QUIET_BEGIN)QuietKind.QR else QuietKind.VOLUME)}
+                QR_QUIET_END -> AlarmEngine.parse(intent.data)?.let{o->if(current?.token==o.token&&quietKind==QuietKind.QR)endQuiet()}
+                VOLUME_NEXT, VOLUME_SNOOZE -> AlarmEngine.parse(intent.data)?.let{o->
+                    val pref=AlarmBehaviorStore.read(this).volumeKeyAction
+                    val snooze=intent.action==VOLUME_SNOOZE
+                    val expected=if(snooze)ir.clockapp.core.model.VolumeKeyAction.SNOOZE else ir.clockapp.core.model.VolumeKeyAction.NEXT
+                    if(audible&&current?.token==o.token&&pref==expected&&!AlarmEngine.skip(this,o.token,snooze))
+                        android.widget.Toast.makeText(this,"This action is unavailable · این اقدام مجاز نیست",android.widget.Toast.LENGTH_SHORT).show()
+                }
                 EMERGENCY -> AlarmEngine.parse(intent.data)?.let { o ->
                     val state=AlarmEngine.state(this)
                     val a=state.alarms.firstOrNull{it.id==o.id}
@@ -149,6 +175,7 @@ class RingService : Service() {
                 if(vibrator.hasVibrator())vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0,700,500,700,1200),0))
             }
         }
+        if(quietKind!=null&&SystemClock.elapsedRealtime()>=quietUntil)endQuiet()
         if (android.os.SystemClock.elapsedRealtime() >= expiresAt) {
             AlarmEngine.finish(this, next.token, AlarmOutcome.TIMED_OUT)
             refresh()
@@ -157,7 +184,56 @@ class RingService : Service() {
         }, 500)
     }
     private var expiresAt = 0L
+    private fun beginQuiet(o:Occurrence,kind:QuietKind){
+        val state=AlarmEngine.state(this)
+        val spec=state.alarms.firstOrNull{it.id==o.id}?:return
+        if(current?.token!=o.token||state.active.firstOrNull()?.token!=o.token)return
+        if(spec.test||spec.timerDurationMs>0)return
+        if(kind==QuietKind.QR&&(!ChallengeStore.forAlarm(this,spec).kinds.contains(ChallengeKind.QR)||!vibrator.hasVibrator()))return
+        val now=SystemClock.elapsedRealtime()
+        val seconds=QuietPolicy.duration(kind,AlarmBehaviorStore.read(this))
+        if(!QuietPolicy.eligible(audible,quietKind!=null,false,seconds,now,expiresAt))return
+        if(!QuietBudgetStore.consume(this,o.token,kind))return
+        quietKind=kind
+        quietUntil=QuietPolicy.deadline(now,expiresAt,seconds)
+        audio.setQuiet(true)
+        if(kind==QuietKind.QR)runCatching{
+            vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0,700,500,700,1200),0))
+        }
+        RingUiState.quiet(o.token,quietUntil,kind.name)
+        quietHandler.postDelayed({endQuiet()},(quietUntil-SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+    }
+    private fun endQuiet(){
+        val kind=quietKind?:return
+        quietHandler.removeCallbacksAndMessages(null)
+        quietKind=null;quietUntil=0L
+        audio.setQuiet(false)
+        val o=current?:return
+        RingUiState.quiet(o.token,0,null)
+        if(kind==QuietKind.QR){
+            val spec=AlarmEngine.state(this).alarms.firstOrNull{it.id==o.id}
+            if(spec?.vibrate!=true)runCatching{vibrator.cancel()}
+        }
+    }
+    /** A screen-on event is a single best-effort attempt, not a power-button override.
+     * Android may block background activity starts; the ongoing full-screen notification remains.
+     */
+    private fun restoreScreen(){
+        if(!AlarmBehaviorStore.read(this).restoreLockScreen||RingUiState.activityVisible)return
+        val o=current?:return
+        val state=AlarmEngine.state(this)
+        if(state.active.firstOrNull()?.token!=o.token)return
+        val spec=state.alarms.firstOrNull{it.id==o.id}?:return
+        runCatching{startActivity(screenIntent(o).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))}
+        runCatching{manager.notify(notificationId,notification(o,spec,!audible&&spec.checkIndex>0))}
+    }
+    private fun screenIntent(o:Occurrence)=Intent(this,RingActivity::class.java)
+        .setData(Uri.parse("clockapp://alarm/"+o.token))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+
     private fun stopPlayback() {
+        quietHandler.removeCallbacksAndMessages(null)
+        quietKind=null;quietUntil=0L
         current = null
         audible = false
         promptUntil = 0L
@@ -185,9 +261,7 @@ class RingService : Service() {
             .setCategory(Notification.CATEGORY_ALARM).setOngoing(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
         if (o != null) {
-            val screen = PendingIntent.getActivity(this, 0, Intent(this, RingActivity::class.java)
-                .setData(Uri.parse("clockapp://alarm/" + o.token))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            val screen = PendingIntent.getActivity(this, 0, screenIntent(o),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             b.setContentIntent(screen).setFullScreenIntent(screen, true)
             val gated=!prompting&&spec!=null&&ChallengeStore.forAlarm(this,spec).enabled
@@ -200,6 +274,7 @@ class RingService : Service() {
     }
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        runCatching{unregisterReceiver(screenEvents)}
         stopPlayback()
         super.onDestroy()
     }
@@ -224,5 +299,10 @@ class RingService : Service() {
         const val EMERGENCY = "ir.clockapp.EMERGENCY_STOP"
         const val CONFIRM = "ir.clockapp.CONFIRM_AWAKE"
         const val SNOOZE = "ir.clockapp.SNOOZE_ALARM"
+        const val QR_QUIET_BEGIN="ir.clockapp.QR_QUIET_BEGIN"
+        const val QR_QUIET_END="ir.clockapp.QR_QUIET_END"
+        const val VOLUME_MUTE="ir.clockapp.VOLUME_MUTE"
+        const val VOLUME_NEXT="ir.clockapp.VOLUME_NEXT"
+        const val VOLUME_SNOOZE="ir.clockapp.VOLUME_SNOOZE"
     }
 }

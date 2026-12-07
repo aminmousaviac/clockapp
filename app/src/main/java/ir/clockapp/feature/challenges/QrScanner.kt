@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.PlanarYUVLuminanceSource
@@ -34,11 +36,12 @@ import java.util.concurrent.Executors
 internal fun ct(fa:Boolean,en:String,ps:String)=if(fa)ps else en
 
 @Composable
-fun QrScanner(fa:Boolean,onScan:(String)->Unit,onUnavailable:()->Unit){
+fun QrScanner(fa:Boolean,onScan:(String)->Unit,onUnavailable:()->Unit,onCameraActive:(Boolean)->Unit={}){
     val c=LocalContext.current
     val owner=LocalLifecycleOwner.current
     val scan by rememberUpdatedState(onScan)
     val fail by rememberUpdatedState(onUnavailable)
+    val cameraActive by rememberUpdatedState(onCameraActive)
     var granted by remember{mutableStateOf(ContextCompat.checkSelfPermission(c,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)}
     var error by remember{mutableStateOf(false)}
     var retry by remember{mutableIntStateOf(0)}
@@ -61,6 +64,18 @@ fun QrScanner(fa:Boolean,onScan:(String)->Unit,onUnavailable:()->Unit){
         TextButton(enabled=camera?.cameraInfo?.hasFlashUnit()==true,onClick={val next=!torch;camera?.cameraControl?.enableTorch(next);torch=next}){Text(if(torch)ct(fa,"Light off","خاموش کردن نور")else ct(fa,"Light on","چراغ"))}
     }
     if(error){Text(ct(fa,"Camera unavailable.","دوربین در دسترس نیست."),color=MaterialTheme.colorScheme.error);Row{TextButton(onClick={error=false;retry++}){Text(ct(fa,"Retry camera","تلاش مجدد"))};TextButton(onClick=fail){Text(ct(fa,"Alternative / close","جایگزین / بستن"))}}}
+    DisposableEffect(owner,camera,error){
+        val ready=camera!=null&&!error
+        val observer=LifecycleEventObserver{_,event->
+            when(event){
+                Lifecycle.Event.ON_RESUME->if(ready)cameraActive(true)
+                Lifecycle.Event.ON_PAUSE,Lifecycle.Event.ON_STOP->if(ready)cameraActive(false)
+                else->Unit
+            }
+        }
+        if(ready)owner.lifecycle.addObserver(observer)
+        onDispose{if(ready){owner.lifecycle.removeObserver(observer);cameraActive(false)}}
+    }
     DisposableEffect(owner,view,retry){
         val executor=Executors.newSingleThreadExecutor()
         val main=ContextCompat.getMainExecutor(c)

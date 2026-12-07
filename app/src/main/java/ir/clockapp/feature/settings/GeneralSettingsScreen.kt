@@ -12,8 +12,8 @@ import ir.clockapp.LanguageOptions
 import ir.clockapp.core.model.AppLanguage
 import ir.clockapp.core.designsystem.*
 
-/** Only functional controls are exposed. Alarm-behavior options are introduced by U06. */
-@Composable fun GeneralSettingsScreen(fa:Boolean,onLanguage:(AppLanguage)->Unit,onAlarmHealth:()->Unit,onAbout:()->Unit){
+/** General preferences and links to dedicated behavior/health screens. */
+@Composable fun GeneralSettingsScreen(fa:Boolean,onLanguage:(AppLanguage)->Unit,onAlarmHealth:()->Unit,onAbout:()->Unit,onAlarmBehavior:()->Unit={}){
     SectionHeading(local(fa,"General settings","تنظیمات عمومی"),local(fa,"App-wide preferences and information.","تنظیمات و اطلاعات کلی برنامه."))
     ElevatedCard(modifier=Modifier.fillMaxWidth()){
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -22,6 +22,7 @@ import ir.clockapp.core.designsystem.*
             LanguageOptions(fa,onLanguage)
         }
     }
+    DestinationCard(local(fa,"Alarm behavior","رفتار بیدارباش"),local(fa,"QR silence, volume buttons and lock screen","سکوت QR، دکمه‌های صدا و صفحه قفل"),Icons.Default.Notifications,onAlarmBehavior)
     DestinationCard(local(fa,"Alarm health","سلامت و مجوزهای زنگ"),local(fa,"Permissions, battery settings and test alarm","مجوزها، تنظیمات باتری و زنگ آزمایشی"),Icons.Default.Notifications,onAlarmHealth)
     DestinationCard(local(fa,"About Sepideh","درباره سپیده"),local(fa,"Version, privacy and credits","نسخه، حریم خصوصی و سازنده"),Icons.Default.Info,onAbout)
 }

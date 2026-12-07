@@ -51,6 +51,7 @@ import androidx.lifecycle.ViewModelProvider
 import ir.clockapp.engine.music.MusicPreviewGate
 import ir.clockapp.feature.settings.AppearanceScreen
 import ir.clockapp.feature.settings.GeneralSettingsScreen
+import ir.clockapp.feature.settings.AlarmBehaviorScreen
 import ir.clockapp.feature.ring.RingAppearanceScreen
 import kotlinx.coroutines.launch
 
@@ -196,7 +197,8 @@ class MainActivity : ComponentActivity() {
                                             DestinationCard(local(fa,"About Sepideh","درباره سپیده"),local(fa,"Version, privacy policy and credits","نسخه، سیاست حریم خصوصی و سازنده"),Icons.Default.Info){aboutOrigin=ClockRoute.SETTINGS.name;go(ClockRoute.ABOUT)}
                                             CreatorCredit()
                                         }
-                                        ClockRoute.GENERAL->GeneralSettingsScreen(fa, onLanguage={scope.launch{store.language(it)}},onAlarmHealth={permissions(ClockRoute.GENERAL)},onAbout={aboutOrigin=ClockRoute.GENERAL.name;go(ClockRoute.ABOUT)})
+                                        ClockRoute.GENERAL->GeneralSettingsScreen(fa, onLanguage={scope.launch{store.language(it)}},onAlarmHealth={permissions(ClockRoute.GENERAL)},onAbout={aboutOrigin=ClockRoute.GENERAL.name;go(ClockRoute.ABOUT)},onAlarmBehavior={go(ClockRoute.ALARM_BEHAVIOR)})
+                                        ClockRoute.ALARM_BEHAVIOR->AlarmBehaviorScreen(fa)
                                         ClockRoute.APPEARANCE->AppearanceScreen(fa,settings.theme,{scope.launch{store.theme(it)}},{scope.launch{store.language(it)}},custom,{scope.launch{store.custom(it)}})
                                         ClockRoute.RING_APPEARANCE->RingAppearanceScreen(fa)
                                         ClockRoute.PERMISSIONS->Permissions(fa,health,requestNotification)
@@ -264,6 +266,7 @@ private fun routeTitle(r:ClockRoute,fa:Boolean)=when(r){
     ClockRoute.INSIGHTS->local(fa,"Insights","آمار")
     ClockRoute.SETTINGS->local(fa,"Settings","تنظیمات")
     ClockRoute.GENERAL->local(fa,"General settings","تنظیمات عمومی")
+    ClockRoute.ALARM_BEHAVIOR->local(fa,"Alarm behavior","رفتار بیدارباش")
     ClockRoute.APPEARANCE->local(fa,"Appearance","ظاهر")
     ClockRoute.RING_APPEARANCE->local(fa,"Alarm screen","ظاهر صفحه بیدارباش")
     ClockRoute.PERMISSIONS->local(fa,"Alarm health","سلامت زنگ")
