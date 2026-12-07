@@ -30,6 +30,7 @@ internal class AlarmAudio(private val context: Context) {
     private var focus: AudioFocusRequest? = null
     private val manager = context.getSystemService(AudioManager::class.java)
     private var generation = 0
+    private var rampTask:Runnable?=null
     private var started = 0L
     private var quiet = false
     private var spec: AlarmSpec? = null
@@ -138,15 +139,18 @@ internal class AlarmAudio(private val context: Context) {
             m.setWakeMode(context, PowerManager.PARTIAL_WAKE_LOCK)
             source(m)
             m.isLooping = true
+            val watchdog=Runnable{if(g==generation&&player===m)recover(g,fallback)}
             m.setOnPreparedListener {
+                handler.removeCallbacks(watchdog)
                 if (g == generation && player === it) {
                     try {
                         it.setVolume(level(), level()); it.start(); ramp(g)
                     } catch (e: Exception) { recover(g, fallback) }
                 }
             }
-            m.setOnErrorListener { _, _, _ -> recover(g, fallback); true }
+            m.setOnErrorListener { _, _, _ -> handler.removeCallbacks(watchdog);if(g==generation&&player===m)recover(g, fallback); true }
             m.prepareAsync()
+            handler.postDelayed(watchdog,5000)
             true
         } catch (e: Exception) {
             runCatching { p?.release() }; if (player === p) player = null
@@ -158,7 +162,8 @@ internal class AlarmAudio(private val context: Context) {
     private fun ramp(g: Int) {
         if (g != generation) return
         runCatching { player?.setVolume(level(), level()); music?.volume(level()) }
-        if (spec != null) handler.postDelayed({ ramp(g) }, 500)
+        rampTask?.let{handler.removeCallbacks(it)}
+        if(spec!=null){val task=Runnable{ramp(g)};rampTask=task;handler.postDelayed(task,500)}
     }
 
     private fun recover(g: Int, alreadyFallback: Boolean) {
@@ -198,6 +203,7 @@ internal class AlarmAudio(private val context: Context) {
     fun stop() {
         quiet=false
         generation++
+        rampTask=null
         handler.removeCallbacksAndMessages(null)
         musicAttempt++
         runCatching { music?.release() }; music = null; playlist = null; failedTracks.clear(); consecutiveFailures = 0; failureWindowStart = 0; occurrenceToken = ""

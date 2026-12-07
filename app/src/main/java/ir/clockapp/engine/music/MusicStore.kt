@@ -52,6 +52,15 @@ object MusicStore {
         val old = playlists(c)
         write(c, if (old.any { it.id == p.id }) old.map { if(it.id == p.id) p else it } else old + p)
     }
+    @Synchronized fun saveIfUnchanged(c:Context,previous:Playlist,next:Playlist){
+        require(previous.id==next.id)
+        check(playlists(c).firstOrNull{it.id==previous.id}==previous){"Playlist changed"}
+        save(c,next)
+    }
+    @Synchronized fun resetSelection(c:Context,id:String){
+        check(unlocked(c));require(playlists(c).any{it.id==id})
+        check(prefs(c).edit().remove("cursor_$id").commit());changes.value++
+    }
     @Synchronized fun delete(c: Context, id: String) {
         check(unlocked(c)); write(c, playlists(c).filterNot { it.id == id })
         prefs(c).edit().remove("cursor_$id").apply()

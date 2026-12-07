@@ -83,6 +83,11 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
     var saving by remember{mutableStateOf(false)}
     var discard by remember{mutableStateOf(false)}
     var delete by remember{mutableStateOf<Playlist?>(null)}
+    var audit by remember{mutableStateOf<Playlist?>(null)}
+    var merge by rememberSaveable{mutableStateOf(false)}
+    var reset by remember{mutableStateOf<Playlist?>(null)}
+    var audition by remember{mutableStateOf<Playlist?>(null)}
+    var listQuery by rememberSaveable{mutableStateOf("")}
     val launcher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted=it;refresh++}
     val owner=LocalLifecycleOwner.current
     DisposableEffect(owner,c){
@@ -129,9 +134,11 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
     if(!vm.editing){
         SectionHeading(mt(fa,"Your playlists","پلی‌لیست‌های من"),mt(fa,"Choose what plays when you wake up.","صدای بیداری‌ات را از آهنگ‌های گوشی انتخاب کن."))
         Button(onClick={vm.open(Playlist(UUID.randomUUID().toString(),mt(fa,"New playlist","پلی‌لیست جدید"),emptyList()),true);feedback=""},modifier=Modifier.fillMaxWidth().tourHighlight(TourStep.MUSIC).heightIn(min=52.dp)){Text(mt(fa,"+ New playlist","+ پلی‌لیست جدید"))}
+        OutlinedTextField(listQuery,{listQuery=it},label={Text(mt(fa,"Search playlists","جست‌وجوی پلی‌لیست‌ها"))},singleLine=true,modifier=Modifier.fillMaxWidth())
+        OutlinedButton(enabled=playlists.size>=2,onClick={merge=true},modifier=Modifier.fillMaxWidth()){Text(mt(fa,"Merge playlists","ادغام پلی‌لیست‌ها"))}
         if(loadingLists)LinearProgressIndicator(Modifier.fillMaxWidth())
         LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)){
-            items(playlists,key={it.id}){p->
+            items(playlists.filter{it.name.contains(listQuery,true)},key={it.id}){p->
                 ElevatedCard(onClick={vm.open(p,false);feedback=""},modifier=Modifier.fillMaxWidth()){
                     Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                         Text(p.name,style=MaterialTheme.typography.titleLarge)
@@ -142,6 +149,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
                             TextButton(onClick={vm.open(p.copy(id=UUID.randomUUID().toString(),name=p.name+mt(fa," copy"," کپی")),false)}){Text(mt(fa,"Duplicate","کپی"))}
                             TextButton(onClick={delete=p}){Text(mt(fa,"Delete","حذف"))}
                         }
+                        Row{TextButton(onClick={audit=p}){Text(mt(fa,"Check files","بررسی فایل‌ها"))};TextButton(enabled=p.entries.isNotEmpty(),onClick={audition=p}){Text(mt(fa,"Preview","پیش‌نمایش"))};TextButton(onClick={reset=p}){Text(mt(fa,"Reset order","بازنشانی ترتیب"))}}
                     }
                 }
             }
@@ -181,8 +189,12 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
     if(discard)AlertDialog(onDismissRequest={discard=false},title={Text(mt(fa,"Discard unsaved changes?","تغییرات ذخیره‌نشده حذف شوند؟"))},
         text={Text(mt(fa,"The saved playlist will not change.","پلی‌لیست ذخیره‌شده تغییری نمی‌کند."))},
         confirmButton={TextButton(onClick={discard=false;close()}){Text(mt(fa,"Discard","حذف تغییرات"))}},dismissButton={TextButton(onClick={discard=false}){Text(mt(fa,"Keep editing","ادامه ویرایش"))}})
+    if(merge)MergePlaylists(fa,playlists,{merge=false}){p->merge=false;vm.open(p,false)}
+    audit?.let{p->PlaylistAudit(fa,p){audit=null}}
+    audition?.let{p->PlaylistAudition(fa,p){audition=null}}
+    reset?.let{p->AlertDialog(onDismissRequest={reset=null},title={Text(mt(fa,"Reset playback selection?","تاریخچه انتخاب آهنگ بازنشانی شود؟"))},text={Text(mt(fa,"Only the playlist selection cursor resets. Wake history stays unchanged.","فقط ترتیب انتخاب آهنگ بازنشانی می‌شود؛ سابقه بیدارباش محفوظ است."))},confirmButton={TextButton(onClick={runCatching{MusicStore.resetSelection(c,p.id)}.onFailure{feedback=mt(fa,"Reset failed","بازنشانی ناموفق")};reset=null}){Text(mt(fa,"Reset","بازنشانی"))}},dismissButton={TextButton(onClick={reset=null}){Text(mt(fa,"Cancel","انصراف"))}})}
     delete?.let{p->AlertDialog(onDismissRequest={delete=null},title={Text(mt(fa,"Delete playlist?","پلی‌لیست حذف شود؟"))},
-        text={Text(p.name+"\n"+mt(fa,"Alarms using it will use fallback sound.","زنگ‌های متصل از صدای جایگزین استفاده می‌کنند."))},
+        text={val users=remember(p.id){playlistUsers(c,p.id)};Text(p.name+"\n"+mt(fa,"Alarms using it will use fallback sound.","زنگ‌های متصل از صدای جایگزین استفاده می‌کنند.")+"\n"+users.size+" · "+users.take(12).joinToString("، "))},
         confirmButton={TextButton(onClick={delete=null;scope.launch{
             try{withContext(Dispatchers.IO){MusicStore.delete(c,p.id)};feedback=mt(fa,"Deleted","حذف شد")}
             catch(e:CancellationException){throw e}catch(_:Exception){feedback=mt(fa,"Delete failed","حذف ناموفق")}

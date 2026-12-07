@@ -39,6 +39,7 @@ import java.util.Locale
     var section by rememberSaveable{mutableIntStateOf(0)}
     var loading by remember{mutableStateOf(true)}
     var report by remember{mutableStateOf<InsightReport?>(null)}
+    var timeline by remember{mutableStateOf<List<TimelineItem>>(emptyList())}
     var names by remember{mutableStateOf<Map<String,String>>(emptyMap())}
     var error by remember{mutableStateOf("")}
     var csv by remember{mutableStateOf("")}
@@ -56,9 +57,9 @@ import java.util.Locale
                 val n=w.associate{it.profileId to it.title}+a.mapNotNull{it.profileId}.distinct().associateWith{id->w.lastOrNull{it.profileId==id}?.title?:id}+AlarmEngine.profiles(c).associate{it.id to (if(it.groupId!=null)it.groupName+" · "+it.title else it.title)}
                 val since=if(period==0)0L else LocalDate.now().minusDays((period-1).toLong()).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
                 val r=InsightMath.report(a,w,MusicStore.playbackHistory(c),ChallengeStore.events(c),since,profile)
-                Triple(r,n,InsightExport.csv(a,w,since,profile))
+                Pair(Triple(r,n,InsightExport.csv(a,w,since,profile)),InsightTimeline.rows(a,w,since,profile,n))
             }
-            report=result.first;names=result.second;csv=result.third
+            report=result.first.first;names=result.first.second;csv=result.first.third;timeline=result.second
         }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){error=cl(fa,"Unable to read history","خواندن تاریخچه ناموفق بود")}finally{loading=false}
     }
     Text(cl(fa,"Wake-up insights","آمار بیدارباش"),style=MaterialTheme.typography.headlineMedium)
@@ -71,9 +72,9 @@ import java.util.Locale
     if(error.isNotBlank())Text(error)
     val r=report?:run{if(loading)LinearProgressIndicator(Modifier.fillMaxWidth());return}
     if(r.fired==0&&r.confirmedSessions==0&&r.missed==0)Text(cl(fa,"No recorded wake-up data yet.","هنوز داده بیدارباش ثبت نشده است."))
-    val sections=listOf(cl(fa,"Overview","خلاصه"),cl(fa,"History","روند"),cl(fa,"Music","موسیقی"),cl(fa,"Tasks","چالش‌ها"))
+    val sections=listOf(cl(fa,"Overview","خلاصه"),cl(fa,"History","روند"),cl(fa,"Music","موسیقی"),cl(fa,"Tasks","چالش‌ها"),cl(fa,"Events","رویدادها"))
     BoxWithConstraints(Modifier.fillMaxWidth()){
-        val columns=if(maxWidth<360.dp)2 else 4
+        val columns=if(maxWidth<360.dp)2 else 3
         Column(verticalArrangement=Arrangement.spacedBy(2.dp)){
             sections.withIndex().chunked(columns).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
                 row.forEach{(i,label)->FilterChip(section==i,{section=i},label={Text(label)},modifier=Modifier.weight(1f).heightIn(min=48.dp))}
@@ -133,6 +134,7 @@ import java.util.Locale
     r.challenges.forEach{v->Metric(kindName(v.kind,fa),"${v.solved} "+cl(fa,"solved","حل‌شده")+" · ${v.unavailable} "+cl(fa,"unavailable","ناموجود")+" · "+(v.medianSeconds?.let{String.format(Locale.ROOT,"%.0f s",it)}?:"—"))}
     if(r.challenges.isEmpty())Text(cl(fa,"No challenge results yet.","هنوز نتیجه چالشی ثبت نشده است."))
     }
+    if(section==4)TimelinePanel(fa,timeline,r)
     if(section==0){
     Text(cl(fa,"Local suggestions","پیشنهادهای محلی"),style=MaterialTheme.typography.titleLarge)
     if(r.suggestions.isEmpty())Text(cl(fa,"No rule-based suggestions for this selection.","برای این انتخاب پیشنهاد مبتنی بر قواعد وجود ندارد."))

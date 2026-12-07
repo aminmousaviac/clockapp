@@ -383,6 +383,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
         Toggle(fa,local(fa,"Built-in fallback sound","صدای داخلی پشتیبان"),builtIn){builtIn=it}
         Scale(local(fa,"Volume %","حجم صدا ٪"),volume,1,100){volume=it}
         Scale(local(fa,"Ramp seconds","افزایش تدریجی (ثانیه)"),ramp,0,120){ramp=it}
+        ir.clockapp.feature.music.AlarmSoundSample(fa,lists.firstOrNull{it.id==playlist},builtIn,volume,ramp)
         Toggle(fa,local(fa,"Vibration","لرزش"),vibrate){vibrate=it}
         Scale(local(fa,"Snooze minutes","تعویق (دقیقه)"),snooze,1,30){snooze=it}
         Scale(local(fa,"Auto stop minutes","توقف خودکار (دقیقه)"),timeout,1,120){timeout=it}
