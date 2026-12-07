@@ -1,0 +1,20 @@
+# D05 — Optional guide, accessibility and cross-screen consistency
+
+## Guide and onboarding
+Replaces the old six-step coach, route jumps, target borders, auto-scroll and progress bar with a standalone, dismissible native guide. Twelve independent topics explain what features do, where to find them and optional navigation. Search handles Persian/Arabic keyboard variants and half-space. Opening a topic never schedules an alarm, alters settings or requests permission; explicit links only navigate. Closing returns to the current screen unless a link was selected. Existing first-tour and release acknowledgement preference keys are retained, so upgrades do not reset setup or force the old tour. A first-run optional offer replaces automatic tour start. Release notes for 1.4 describe implemented changes without claiming device verification. External widget/notification entry closes the guide/offer. The initial setup shows only language and essential permission rows, with a visible missing-permission warning and error/retry handling for persistence; advanced diagnostics and actual test alarms remain in Alarm health.
+
+## Shared UI and accessibility
+- Controlled DisclosureHeader reused by independent disclosures and the alarm editor, with button role, expanded/collapsed state and minimum 56dp height. Removed old tutorial-specific modifiers and composition locals from alarm, clock, music, challenges and appearance.
+- Full-page editors explicitly use selected RTL/LTR direction, safe window/IME insets, existing 720dp content cap for header-bearing screens, natural wrapping of title. Full-screen ring preview remains unconstrained by this cap; no ring engine/renderer changes.
+- Calendar distinguishes selected day with a border in addition to surface color; screen-reader selection, today/holiday/event count and localized previous/next controls; mirrors arrows according to language. Seven-column grid stays compact, so touch width may be under 48dp on narrow phones; verify date picker fallback and accessibility at 320dp.
+- Shared color hue strip 48dp; individual sliders have accessible labels; palette grid switches to a single column on very narrow screens. Added labels to alarm, clock, ring and behavior switches and city/track/QR reorder controls. Existing visible text and underlying actions preserved.
+- Consistent route labels for Appearance & language and Backup & restore. New guide copy is bilingual and descriptive. Existing important safety/privacy warnings kept. No extra animation dependency or new navigation framework.
+
+## Source review, not runtime verification
+Reviewed navigation, settings, guide, alarm editor, calendar, clock, widget entry, music, challenge and shared controls against D01 design rules. This is a targeted source pass, not an exhaustive linguistic proof or native accessibility audit. Unit tests updated for independent guide topics and added for bilingual copy/search; not run per owner request. All F01–F08 and D01–D05 remain subject to cumulative build and regression testing.
+
+## Q01 handoff
+1. Compile/debug/release, unit tests and Android lint; repair all errors before signing. Confirm versionName 1.4.0, versionCode 22, same applicationId and existing signer; no INTERNET permission. Do not publish.
+2. Upgrade over signed 1.3.0 without uninstall, preserve actual user data, widgets, alarms, histories, custom appearance and backups. Verify all functionality in INTEGRATION_F08.md.
+3. Exercise first install, declined permissions, optional guide dismissal/reopening, update notes, explicit guide links, notification/widget deep links, back/discard and music draft, small screen and landscape with keyboard, system navigation and larger fonts. Check native RTL/LTR, contrast, TalkBack labels/selected states, real widget sizes and ring preview fidelity.
+4. Actual alarm reliability (reboot, Doze, permissions, lock screen, QR and motion, audio fallback, concurrent timers), calendar/prayer scheduling, backups and offline operation. Record failures honestly and prepare signed test APK only after passing build checks. Q02 addresses physical feedback; official release requires owner approval.

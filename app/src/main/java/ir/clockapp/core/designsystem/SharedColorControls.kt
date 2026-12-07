@@ -90,7 +90,7 @@ import kotlin.math.roundToInt
                             drawCircle(Color.White,radius,pos,style=Stroke(2.dp.toPx()))
                         }
                         val hueUpdate by rememberUpdatedState<(Float,Float)->Unit>({x,w->if(w>0)update(Hsv((x/w).coerceIn(0f,1f)*359.999f,s,v))})
-                        Canvas(Modifier.fillMaxWidth().height(34.dp).semantics{contentDescription=local(fa,"Touch hue strip","نوار لمسی طیف رنگ")}
+                        Canvas(Modifier.fillMaxWidth().height(48.dp).semantics{contentDescription=local(fa,"Touch hue strip","نوار لمسی طیف رنگ")}
                             .pointerInput(Unit){awaitEachGesture{
                                 val down=awaitFirstDown(requireUnconsumed=false)
                                 hueUpdate(down.position.x,size.width.toFloat());down.consume()
@@ -118,11 +118,11 @@ import kotlin.math.roundToInt
                     }
                     // Accessible keyboard/TalkBack controls also provide precise numerical adjustments.
                     Text(local(fa,"Hue","طیف رنگ")+" · "+h.roundToInt()+"°",style=MaterialTheme.typography.labelMedium)
-                    Slider(h,{update(Hsv(it,s,v))},valueRange=0f..359.999f)
+                    Slider(h,{update(Hsv(it,s,v))},valueRange=0f..359.999f,modifier=Modifier.semantics{contentDescription=local(fa,"Hue","طیف رنگ")})
                     Text(local(fa,"Saturation","اشباع")+" · "+(s*100).roundToInt()+"%",style=MaterialTheme.typography.labelMedium)
-                    Slider(s,{update(Hsv(h,it,v))},valueRange=0f..1f)
+                    Slider(s,{update(Hsv(h,it,v))},valueRange=0f..1f,modifier=Modifier.semantics{contentDescription=local(fa,"Saturation","اشباع")})
                     Text(local(fa,"Brightness","روشنایی")+" · "+(v*100).roundToInt()+"%",style=MaterialTheme.typography.labelMedium)
-                    Slider(v,{update(Hsv(h,s,it))},valueRange=0f..1f)
+                    Slider(v,{update(Hsv(h,s,it))},valueRange=0f..1f,modifier=Modifier.semantics{contentDescription=local(fa,"Brightness","روشنایی")})
                     ColorSwatches(local(fa,"Favorites","رنگ‌های محبوب"),collection.favorites,chosen,::choose)
                     ColorSwatches(local(fa,"Recent colors","رنگ‌های اخیر"),collection.recent,chosen,::choose)
                     if(error)Text(local(fa,"Unable to save color collection","ذخیره مجموعه رنگ ناموفق بود"),color=MaterialTheme.colorScheme.error)
@@ -153,7 +153,7 @@ import kotlin.math.roundToInt
 
 @Composable fun SharedPaletteGrid(fa:Boolean,presets:List<PalettePreset>,active:(PalettePreset)->Boolean={false},select:(PalettePreset)->Unit){
     BoxWithConstraints(Modifier.fillMaxWidth()){
-        val columns=if(maxWidth>=480.dp)3 else 2
+        val columns=if(maxWidth>=480.dp)3 else if(maxWidth>=250.dp)2 else 1
         Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
             presets.chunked(columns).forEach{row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 row.forEach{p->PaletteTile(if(fa)p.fa else p.en,p.colors,active(p),Modifier.weight(1f)){select(p)}}

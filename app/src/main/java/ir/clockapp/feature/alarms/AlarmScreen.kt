@@ -1,7 +1,5 @@
 package ir.clockapp.feature.alarms
 
-import ir.clockapp.core.navigation.TourStep
-import ir.clockapp.feature.onboarding.tourHighlight
 
 import android.app.TimePickerDialog
 import android.app.DatePickerDialog
@@ -10,8 +8,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
@@ -112,7 +108,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
             }
         }
     }
-    Button(onClick={newId=freshId()},modifier=Modifier.fillMaxWidth().tourHighlight(TourStep.ALARM,TourStep.SMART).heightIn(min=52.dp)){Text(local(fa,"+ Add alarm","+ افزودن زنگ"))}
+    Button(onClick={newId=freshId()},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"+ Add alarm","+ افزودن زنگ"))}
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
         TextButton(onClick=onProfiles,modifier=Modifier.weight(1f)){Text(local(fa,"Profiles","پروفایل‌ها"))}
         TextButton(onClick={management=!management},modifier=Modifier.weight(1f)){Text(local(fa,if(management)"Close tools"else"Manage alarms",if(management)"بستن مدیریت"else"مدیریت زنگ‌ها"))}
@@ -315,7 +311,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
         if(!valid)Text(if(plan==null)local(fa,"Adjust the smart wake-up window.","بازه یا تعداد زنگ‌های هوشمند را اصلاح کن.")else local(fa,"Choose a future date and time or save disabled.","تاریخ و ساعت آینده انتخاب کن یا زنگ را غیرفعال ذخیره کن."),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
         Button(enabled=valid,onClick={save()},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Save alarm","ذخیره زنگ"))}
     }){
-    OutlinedButton(onClick={TimePickerDialog(c,{_,h,m->hour=h;minute=m},hour,minute,true).show()},modifier=Modifier.fillMaxWidth().tourHighlight(TourStep.ALARM).heightIn(min=90.dp)){
+    OutlinedButton(onClick={TimePickerDialog(c,{_,h,m->hour=h;minute=m},hour,minute,true).show()},modifier=Modifier.fillMaxWidth().heightIn(min=90.dp)){
         Text(alarmTime(initial.alarm.copy(hour=hour,minute=minute)),style=MaterialTheme.typography.displayLarge)
     }
     if(days!=0&&prayer!=null)EditorSection(local(fa,"Prayer-relative alarm","زنگ وابسته به اوقات شرعی"),PrayerLabels.name(prayer.event,fa)+local(fa," (fixed time is not used)","؛ ساعت ثابت ملاک نیست"),more&&detail=="schedule"){more=true;detail="schedule";scrollToReadiness=true}
@@ -351,7 +347,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
     if(days==0&&(prayer!=null||holiday.behavior!=HolidayBehavior.NORMAL))Text(local(fa,"One-time alarms do not use prayer or holiday rules. Saving will remove these repeating rules.","زنگ یک‌بار از قواعد اوقات شرعی یا تعطیلات استفاده نمی‌کند؛ با ذخیره، این قواعد تکرار حذف می‌شوند."),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
     AlarmSoundCard(fa,initial.id,playlist,builtIn,lists){id,internal->playlist=id;builtIn=internal}
     HorizontalDivider()
-    Box(Modifier.fillMaxWidth().tourHighlight(TourStep.SMART)){
+    Box(Modifier.fillMaxWidth()){
         Toggle(fa,local(fa,"Smart wake-up","بیدارباش هوشمند"),smart){smart=it}
     }
     Text(local(fa,"Several alarms around your target time.","چند زنگ در بازه‌ای نزدیک ساعت هدف."),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -489,18 +485,11 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
     }
 }
 @Composable private fun EditorSection(title:String,summary:String,expanded:Boolean,onClick:()->Unit){
-    Row(Modifier.fillMaxWidth().heightIn(min=56.dp).clickable(onClick=onClick).padding(vertical=8.dp),
-        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        Column(Modifier.weight(1f)){
-            Text(title,style=MaterialTheme.typography.titleMedium)
-            if(summary.isNotBlank())Text(summary,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Icon(if(expanded)Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,contentDescription=null)
-    }
+    DisclosureHeader(title,summary,expanded,onClick)
 }
 private fun datePick(c:android.content.Context,d:LocalDate,cb:(LocalDate)->Unit){DatePickerDialog(c,{_,y,m,day->cb(LocalDate.of(y,m+1,day))},d.year,d.monthValue-1,d.dayOfMonth).show()}
 @Composable private fun Toggle(fa:Boolean,label:String,value:Boolean,onChange:(Boolean)->Unit){
-    Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){Text(label,Modifier.weight(1f));Switch(value,onChange)}
+    Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){Text(label,Modifier.weight(1f));Switch(value,onChange,modifier=Modifier.semantics{contentDescription=label})}
 }
 @Composable private fun Scale(label:String,value:Int,min:Int,max:Int,onChange:(Int)->Unit){
     Row(verticalAlignment=Alignment.CenterVertically){Text(label,Modifier.weight(1f));Text(value.toString(),style=MaterialTheme.typography.titleMedium)}

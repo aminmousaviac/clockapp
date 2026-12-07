@@ -1,7 +1,5 @@
 package ir.clockapp.feature.settings
 
-import ir.clockapp.core.navigation.TourStep
-import ir.clockapp.feature.onboarding.tourHighlight
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,7 +37,7 @@ import java.util.UUID
     Text(local(fa,"Themes","پوسته‌ها"),style=MaterialTheme.typography.titleLarge)
     val system=ClockPalettes.resolve(AppTheme.SYSTEM,isSystemInDarkTheme())
     val active=ClockPalettes.resolve(current,isSystemInDarkTheme()).theme
-    ThemeCard(system,local(fa,"Follow system","هماهنگ با سیستم"),custom==null&&current==AppTheme.SYSTEM,Modifier.fillMaxWidth().tourHighlight(TourStep.PERSONALIZE)){onTheme(AppTheme.SYSTEM)}
+    ThemeCard(system,local(fa,"Follow system","هماهنگ با سیستم"),custom==null&&current==AppTheme.SYSTEM,Modifier.fillMaxWidth()){onTheme(AppTheme.SYSTEM)}
     DisclosureSection(local(fa,"All themes","همه پوسته‌ها"),if(custom!=null)local(fa,"Custom theme","پوسته اختصاصی")else if(current==AppTheme.SYSTEM)local(fa,"Follow system","تابع سیستم")else ClockPalettes.choices.firstOrNull{it.theme==active}?.let{if(fa)it.faTitle else it.title}.orEmpty()){
     BoxWithConstraints(Modifier.fillMaxWidth()){
         val columns=if(maxWidth>=540.dp)3 else if(maxWidth>=300.dp)2 else 1

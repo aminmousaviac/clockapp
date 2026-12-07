@@ -16,6 +16,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -125,8 +127,8 @@ import kotlinx.coroutines.launch
                     if(selection!=null&&mode==QrMode.ALL&&q.id in selection){
                         val i=selection.indexOf(q.id)
                         Column{
-                            TextButton(onClick={onSelect(selection.toMutableList().apply{java.util.Collections.swap(this,i,i-1)})},enabled=i>0){Text("↑")}
-                            TextButton(onClick={onSelect(selection.toMutableList().apply{java.util.Collections.swap(this,i,i+1)})},enabled=i<selection.lastIndex){Text("↓")}
+                            TextButton(onClick={onSelect(selection.toMutableList().apply{java.util.Collections.swap(this,i,i-1)})},enabled=i>0,modifier=Modifier.semantics{contentDescription=ct(fa,"Move code up","انتقال کد به بالا")}){Text("↑")}
+                            TextButton(onClick={onSelect(selection.toMutableList().apply{java.util.Collections.swap(this,i,i+1)})},enabled=i<selection.lastIndex,modifier=Modifier.semantics{contentDescription=ct(fa,"Move code down","انتقال کد به پایین")}){Text("↓")}
                         }
                     }
                 }

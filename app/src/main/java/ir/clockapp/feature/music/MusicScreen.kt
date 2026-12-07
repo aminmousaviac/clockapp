@@ -1,7 +1,5 @@
 package ir.clockapp.feature.music
 
-import ir.clockapp.core.navigation.TourStep
-import ir.clockapp.feature.onboarding.tourHighlight
 
 import android.content.Intent
 import android.net.Uri
@@ -26,6 +24,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -138,7 +138,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
             TextButton(onClick={listSearch=!listSearch;if(!listSearch)listQuery=""}){Text(mt(fa,"Search","جست‌وجو"))}
             if(playlists.size>=2)TextButton(onClick={merge=true}){Text(mt(fa,"Merge","ادغام"))}
         }
-        Button(onClick={vm.open(Playlist(UUID.randomUUID().toString(),mt(fa,"New playlist","پلی‌لیست جدید"),emptyList()),true);feedback=""},modifier=Modifier.fillMaxWidth().tourHighlight(TourStep.MUSIC).heightIn(min=52.dp)){Text(mt(fa,"+ New playlist","+ پلی‌لیست جدید"))}
+        Button(onClick={vm.open(Playlist(UUID.randomUUID().toString(),mt(fa,"New playlist","پلی‌لیست جدید"),emptyList()),true);feedback=""},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"+ New playlist","+ پلی‌لیست جدید"))}
         if(listSearch)OutlinedTextField(listQuery,{listQuery=it},label={Text(mt(fa,"Search playlists","جست‌وجوی پلی‌لیست‌ها"))},singleLine=true,modifier=Modifier.fillMaxWidth())
         if(loadingLists)LinearProgressIndicator(Modifier.fillMaxWidth())
         LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)){
@@ -372,8 +372,8 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
                     }
                     if(!multi&&!reorder)TextButton(onClick={vm.edit(t.uri)},enabled=!saving){Text(mt(fa,"Edit","ویرایش"))}
                     if(reorder)Column{
-                        IconButton(onClick={vm.entries=PlaylistEditing.move(vm.entries,t.uri,-1)},enabled=!saving&&vm.entries.firstOrNull()?.track?.uri!=t.uri){Text("↑")}
-                        IconButton(onClick={vm.entries=PlaylistEditing.move(vm.entries,t.uri,1)},enabled=!saving&&vm.entries.lastOrNull()?.track?.uri!=t.uri){Text("↓")}
+                        IconButton(onClick={vm.entries=PlaylistEditing.move(vm.entries,t.uri,-1)},enabled=!saving&&vm.entries.firstOrNull()?.track?.uri!=t.uri,modifier=Modifier.semantics{contentDescription=mt(fa,"Move track up","انتقال آهنگ به بالا")}){Text("↑")}
+                        IconButton(onClick={vm.entries=PlaylistEditing.move(vm.entries,t.uri,1)},enabled=!saving&&vm.entries.lastOrNull()?.track?.uri!=t.uri,modifier=Modifier.semantics{contentDescription=mt(fa,"Move track down","انتقال آهنگ به پایین")}){Text("↓")}
                     }
                 }
             }

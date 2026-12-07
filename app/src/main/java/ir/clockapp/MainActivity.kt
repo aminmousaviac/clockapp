@@ -111,37 +111,23 @@ class MainActivity : ComponentActivity() {
             var permissionOrigin by rememberSaveable{mutableStateOf(ClockRoute.SETTINGS.name)}
             val route=ClockRoute.restore(routeName)
             fun go(r:ClockRoute){routeName=r.canonical.name}
-            var tourIndex by rememberSaveable{mutableIntStateOf(-1)}
-            var tourOrigin by rememberSaveable{mutableStateOf(ClockRoute.ALARMS.name)}
+            var guideOpen by rememberSaveable{mutableStateOf(false)}
+            var firstOffer by rememberSaveable{mutableStateOf(false)}
             var releaseOpen by rememberSaveable{mutableStateOf(false)}
             var offerHandled by rememberSaveable{mutableStateOf(false)}
-            val step=TourPolicy.step(tourIndex)
-            fun startTour(){
-                tourOrigin=route.name;releaseOpen=false;tourIndex=0;go(TourStep.ALARM.route)
-            }
-            fun endTour(){
-                tourIndex=-1
-                go(ClockRoute.restore(tourOrigin))
+            var setupSaving by remember{mutableStateOf(false)}
+            var setupError by rememberSaveable{mutableStateOf(false)}
+            fun acknowledgeGuide(){
                 scope.launch{
                     runCatching{store.completeTour(BuildConfig.VERSION_CODE)}.onFailure{
                         Toast.makeText(this@MainActivity,local(fa,"Could not save guide status","ذخیره وضعیت راهنما ناموفق بود"),Toast.LENGTH_SHORT).show()
                     }
                 }
             }
-            fun changeStep(delta:Int){
-                val next=TourPolicy.step(tourIndex+delta)
-                if(next==null){if(delta>0)endTour()}else{tourIndex=next.ordinal;go(next.route)}
+            fun startGuide(){
+                firstOffer=false;releaseOpen=false;guideOpen=true;acknowledgeGuide()
             }
-            LaunchedEffect(settings.setupSeen,tourStatus){
-                val status=tourStatus?:return@LaunchedEffect
-                if(!offerHandled&&step==null){
-                    when(TourPolicy.offer(status.setupSeen,status,BuildConfig.VERSION_CODE)){
-                        TourOffer.FIRST->{offerHandled=true;startTour()}
-                        TourOffer.UPDATE->{offerHandled=true;releaseOpen=true}
-                        TourOffer.NONE->Unit
-                    }
-                }
-            }
+            fun dismissFirst(){firstOffer=false;acknowledgeGuide()}
             fun dismissRelease(){
                 releaseOpen=false
                 scope.launch{
@@ -150,14 +136,25 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            LaunchedEffect(settings.setupSeen,tourStatus){
+                val status=tourStatus?:return@LaunchedEffect
+                if(settings.setupSeen&&!offerHandled&&!guideOpen){
+                    when(TourPolicy.offer(status.setupSeen,status,BuildConfig.VERSION_CODE)){
+                        TourOffer.FIRST->{offerHandled=true;firstOffer=true}
+                        TourOffer.UPDATE->{offerHandled=true;releaseOpen=true}
+                        TourOffer.NONE->Unit
+                    }
+                }
+            }
             fun back(){
                 go(if(route==ClockRoute.PERMISSIONS)ClockRoute.entries.firstOrNull{it.name==permissionOrigin}?.canonical?:ClockRoute.SETTINGS
                     else route.parent?:ClockRoute.ALARMS)
             }
             fun permissions(from:ClockRoute){permissionOrigin=from.name;go(ClockRoute.PERMISSIONS)}
-            LaunchedEffect(clockRequest){if(clockRequest>0)go(ClockRoute.CLOCK)}
-            LaunchedEffect(prayerRequest){if(prayerRequest>0){prayerDate=null;go(ClockRoute.PRAYER)}}
-            LaunchedEffect(calendarRequest){if(calendarRequest>0){calendarDate=intent.getStringExtra("calendar_date");go(ClockRoute.CALENDAR)}}
+            fun closeGuideForExternalEntry(){guideOpen=false;firstOffer=false;releaseOpen=false}
+            LaunchedEffect(clockRequest){if(clockRequest>0){closeGuideForExternalEntry();go(ClockRoute.CLOCK)}}
+            LaunchedEffect(prayerRequest){if(prayerRequest>0){closeGuideForExternalEntry();prayerDate=null;go(ClockRoute.PRAYER)}}
+            LaunchedEffect(calendarRequest){if(calendarRequest>0){closeGuideForExternalEntry();calendarDate=intent.getStringExtra("calendar_date");go(ClockRoute.CALENDAR)}}
             LaunchedEffect(fa,settings.setupSeen){if(settings.setupSeen&&PrayerStore.language(this@MainActivity,fa)){PrayerWidgetProvider.refreshAll(this@MainActivity);ir.clockapp.feature.widget.CalendarWidgetProvider.refreshAll(this@MainActivity)}}
             val notifications=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){refreshHealth()}
             val requestNotification={
@@ -171,8 +168,9 @@ class MainActivity : ComponentActivity() {
                     val musicEditing=!setup&&route==ClockRoute.MUSIC&&musicDraft.editing
                     val holder=rememberSaveableStateHolder()
                     BackHandler(enabled=!setup&&!musicEditing&&route!=ClockRoute.ALARMS){back()}
-                    if(!setup&&releaseOpen&&step==null)ReleaseGuide(fa,BuildConfig.VERSION_NAME,onTour={startTour()},onDismiss={dismissRelease()})
-                    TourScope(step?.takeIf{it.route==route},fa){
+                    if(!setup&&firstOffer&&!guideOpen)GuideOffer(fa,onOpen={startGuide()},onDismiss={dismissFirst()})
+                    if(!setup&&releaseOpen&&!guideOpen)ReleaseGuide(fa,BuildConfig.VERSION_NAME,onTour={startGuide()},onDismiss={dismissRelease()})
+                    if(!setup&&guideOpen)AppGuide(fa,onClose={guideOpen=false},onOpen={target->guideOpen=false;if(target==ClockRoute.PERMISSIONS)permissions(ClockRoute.SETTINGS)else{if(target==ClockRoute.PRAYER)prayerDate=null;go(target)}})
                     Scaffold(
                         containerColor=MaterialTheme.colorScheme.background,
                         contentWindowInsets=sepidehSystemInsets(),
@@ -190,10 +188,7 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         bottomBar={
-                            Column{
-                            if(!setup&&step!=null)Surface(Modifier.windowInsetsPadding(if(route.isRoot)WindowInsets(0,0,0,0)else sepidehSystemInsets().only(WindowInsetsSides.Bottom+WindowInsetsSides.Horizontal))){
-                                TourCoach(fa,step,route==step.route,{go(step.route)},{changeStep(-1)},{changeStep(1)},{endTour()})
-                            }
+
                             if(!setup&&!musicEditing&&route.isRoot)NavigationBar(containerColor=MaterialTheme.colorScheme.surface,windowInsets=sepidehSystemInsets().only(WindowInsetsSides.Bottom+WindowInsetsSides.Horizontal)){
                                 ClockRoute.tabs.forEach{tab->
                                     NavigationBarItem(selected=route.tab==tab,onClick={go(tab)},
@@ -207,7 +202,6 @@ class MainActivity : ComponentActivity() {
                                             unselectedTextColor=MaterialTheme.colorScheme.onSurfaceVariant))
                                 }
                             }
-                            }
                         }
                     ){padding->
                         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).sepidehSafeContent(),contentAlignment=Alignment.TopCenter){
@@ -217,11 +211,19 @@ class MainActivity : ComponentActivity() {
                                 Column((if(!setup&&route==ClockRoute.MUSIC)base else base.verticalScroll(scroll)).padding(horizontal=ClockSpacing.medium,vertical=ClockSpacing.section),
                                     verticalArrangement=Arrangement.spacedBy(if(route==ClockRoute.MUSIC)ClockSpacing.small else ClockSpacing.section)){
                                     if(setup){
-                                        SectionHeading(local(fa,"Make mornings yours","صبح را به سبک خودت شروع کن"),
-                                            local(fa,"Choose your language and enable essential alarm permissions.","زبان را انتخاب کن و مجوزهای ضروری زنگ را فعال کن."))
+                                        SectionHeading(local(fa,"Welcome","خوش آمدی"),local(fa,"Language and alarm permissions can also be changed later in Settings.","زبان و مجوزهای زنگ بعداً هم از تنظیمات قابل تغییرند."))
                                         LanguageOptions(fa){scope.launch{store.language(it)}}
-                                        Permissions(fa,health,requestNotification)
-                                        Button(onClick={scope.launch{store.finishSetup();go(ClockRoute.ALARMS)}},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+                                        Permissions(fa,health,requestNotification,initialSetup=true)
+                                        if(setupError)Text(local(fa,"Could not save setup. Try again.","ذخیره تنظیمات اولیه ناموفق بود؛ دوباره تلاش کن."),color=MaterialTheme.colorScheme.error)
+                                        Button(enabled=!setupSaving,onClick={
+                                            setupSaving=true;setupError=false
+                                            scope.launch{
+                                                try{store.finishSetup();go(ClockRoute.ALARMS)}
+                                                catch(e:kotlinx.coroutines.CancellationException){throw e}
+                                                catch(_:Exception){setupError=true}
+                                                finally{setupSaving=false}
+                                            }
+                                        },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
                                             Text(local(fa,"Continue to app","ورود به برنامه"))
                                         }
                                         CreatorCredit()
@@ -247,7 +249,7 @@ class MainActivity : ComponentActivity() {
                                         ClockRoute.INSIGHTS->InsightsScreen(fa)
                                         ClockRoute.SETTINGS,ClockRoute.GENERAL->SettingsDirectory(fa,
                                             onRoute={r->if(r==ClockRoute.PERMISSIONS)permissions(ClockRoute.SETTINGS)else go(r)},
-                                            onTour={startTour()},onWhatsNew={releaseOpen=true})
+                                            onTour={startGuide()},onWhatsNew={releaseOpen=true})
                                         ClockRoute.ALARM_BEHAVIOR->AlarmBehaviorScreen(fa)
                                         ClockRoute.APPEARANCE->AppearanceScreen(fa,settings.theme,{scope.launch{store.theme(it)}},{scope.launch{store.language(it)}},custom,{scope.launch{store.custom(it)}})
                                         ClockRoute.RING_APPEARANCE->RingAppearanceScreen(fa)
@@ -269,16 +271,19 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    }
                 }
             }
         }
     }
-    @Composable private fun Permissions(fa:Boolean,health:AlarmHealth,requestNotification:()->Unit){
+    @Composable private fun Permissions(fa:Boolean,health:AlarmHealth,requestNotification:()->Unit,initialSetup:Boolean=false){
         Text(local(fa,"Required permissions","مجوزهای ضروری"),style=MaterialTheme.typography.titleMedium)
         PermissionRow(fa,local(fa,"Exact alarms","زنگ دقیق"),health.exact){openSetting(AlarmHealthCheck.exactIntent(this))}
         PermissionRow(fa,local(fa,"Notifications","اعلان‌ها"),health.notifications,requestNotification)
         PermissionRow(fa,local(fa,"Full-screen alarm","نمایش تمام‌صفحه"),health.fullscreen){openSetting(AlarmHealthCheck.fullScreenIntent(this))}
+        if(initialSetup){
+            if(!health.exact||!health.notifications||!health.fullscreen)Text(local(fa,"Missing permissions may prevent alarms from appearing or ringing correctly.","نبود مجوزها ممکن است مانع نمایش یا اجرای درست زنگ شود."),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium)
+            return
+        }
         val notificationManager=getSystemService(NotificationManager::class.java)
         // Re-read the channel on return even if the global permission flags have not changed.
         val wakeChannelReady=remember(healthRefresh){notificationManager.getNotificationChannel(RingService.CHECK_CHANNEL)?.importance?.let{it>=NotificationManager.IMPORTANCE_HIGH}==true}
@@ -326,10 +331,10 @@ private fun routeTitle(r:ClockRoute,fa:Boolean)=when(r){
     ClockRoute.SETTINGS->local(fa,"Settings","تنظیمات")
     ClockRoute.GENERAL->local(fa,"General settings","تنظیمات عمومی")
     ClockRoute.ALARM_BEHAVIOR->local(fa,"Alarm behavior","رفتار بیدارباش")
-    ClockRoute.APPEARANCE->local(fa,"Appearance","ظاهر")
+    ClockRoute.APPEARANCE->local(fa,"Appearance & language","ظاهر و زبان")
     ClockRoute.RING_APPEARANCE->local(fa,"Alarm screen","ظاهر صفحه بیدارباش")
     ClockRoute.PERMISSIONS->local(fa,"Alarm health","سلامت زنگ")
-    ClockRoute.BACKUP->local(fa,"Backup","پشتیبان‌گیری")
+    ClockRoute.BACKUP->local(fa,"Backup & restore","پشتیبان‌گیری و بازیابی")
     ClockRoute.ABOUT->local(fa,"About Sepideh","درباره سپیده")
 }
 @Composable fun LanguageOptions(fa:Boolean,onChange:(AppLanguage)->Unit){

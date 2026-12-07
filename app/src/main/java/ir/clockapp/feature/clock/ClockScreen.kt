@@ -1,7 +1,5 @@
 package ir.clockapp.feature.clock
 
-import ir.clockapp.core.navigation.TourStep
-import ir.clockapp.feature.onboarding.tourHighlight
 
 import android.content.Intent
 import androidx.compose.animation.core.Animatable
@@ -224,7 +222,7 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     }
 }
 @Composable private fun ToggleClock(label:String,on:Boolean,change:(Boolean)->Unit){
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(label,Modifier.weight(1f));Switch(on,change)}
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(label,Modifier.weight(1f));Switch(on,change,modifier=Modifier.semantics{contentDescription=label})}
 }
 @Composable fun ClockScreen(fa:Boolean,onTimeTools:()->Unit){
     val c=LocalContext.current
@@ -245,7 +243,7 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     Column(Modifier.fillMaxWidth()){
         DestinationCard(cl(fa,"Timer & stopwatch","تایمر و کرنومتر"),"",Icons.Default.Notifications,onTimeTools)
         DestinationCard(cl(fa,"World clock","ساعت جهانی"),"",Icons.Default.Place){worlds=true}
-        Column(Modifier.fillMaxWidth().tourHighlight(TourStep.CLOCK_WIDGET)){
+        Column(Modifier.fillMaxWidth()){
             DestinationCard(cl(fa,"My widgets","ویجت‌های من"),cl(fa,"Add or edit widgets","افزودن و ویرایش ویجت‌ها"),Icons.Default.List){ir.clockapp.feature.widget.openWidgetManager(c,fa)}
         }
     }
@@ -283,8 +281,8 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
             Text(ClockFormat.two(ClockFormat.hour(z.hour,o.twelve),o.digits)+":"+ClockFormat.two(z.minute,o.digits)+(if(o.seconds)":"+ClockFormat.two(z.second,o.digits)else "")+(if(o.twelve)if(z.hour<12)" AM" else " PM" else ""),style=MaterialTheme.typography.titleLarge)
             Column{
                 if(reorder){
-                    TextButton(enabled=index>0,onClick={save(zones.toMutableList().apply{java.util.Collections.swap(this,index,index-1)})}){Text("↑")}
-                    TextButton(enabled=index<zones.lastIndex,onClick={save(zones.toMutableList().apply{java.util.Collections.swap(this,index,index+1)})}){Text("↓")}
+                    TextButton(enabled=index>0,onClick={save(zones.toMutableList().apply{java.util.Collections.swap(this,index,index-1)})},modifier=Modifier.semantics{contentDescription=cl(fa,"Move city up","انتقال شهر به بالا")}){Text("↑")}
+                    TextButton(enabled=index<zones.lastIndex,onClick={save(zones.toMutableList().apply{java.util.Collections.swap(this,index,index+1)})},modifier=Modifier.semantics{contentDescription=cl(fa,"Move city down","انتقال شهر به پایین")}){Text("↓")}
                     TextButton(onClick={save(zones-id)}){Text(cl(fa,"Remove","حذف"))}
                 }
             }

@@ -11,14 +11,12 @@ class TourPolicyTest{
         assertEquals(TourOffer.UPDATE,TourPolicy.offer(true,TourStatus(releaseSeen=21),22))
         assertEquals(TourOffer.NONE,TourPolicy.offer(true,TourStatus(releaseSeen=22),21))
     }
-    @Test fun sixOrderedSteps(){
-        assertEquals(6,TourStep.entries.size)
-        assertEquals(ClockRoute.ALARMS,TourPolicy.step(0)?.route)
-        assertEquals(ClockRoute.ALARMS,TourPolicy.step(1)?.route)
-        assertEquals(ClockRoute.CHALLENGES,TourPolicy.step(2)?.route)
-        assertEquals(ClockRoute.MUSIC,TourPolicy.step(3)?.route)
-        assertEquals(ClockRoute.CLOCK,TourPolicy.step(4)?.route)
-        assertEquals(ClockRoute.APPEARANCE,TourPolicy.step(5)?.route)
-        assertNull(TourPolicy.step(-1));assertNull(TourPolicy.step(6))
+    @Test fun guideTopicsAreIndependentAndReachable(){
+        assertEquals(12,GuideTopic.entries.size)
+        assertEquals(ClockRoute.ALARMS,GuideTopic.SMART.route)
+        assertEquals(ClockRoute.CALENDAR,GuideTopic.CALENDAR.route)
+        assertEquals(ClockRoute.PRAYER,GuideTopic.PRAYER.route)
+        assertEquals(ClockRoute.SETTINGS,GuideTopic.PERSONALIZE.route)
+        assertTrue(GuideTopic.entries.all{it.route.canonical==it.route})
     }
 }

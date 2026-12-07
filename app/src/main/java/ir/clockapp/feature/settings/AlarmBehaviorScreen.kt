@@ -7,6 +7,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import ir.clockapp.core.designsystem.*
 import ir.clockapp.core.model.*
 import ir.clockapp.core.preferences.AlarmBehaviorStore
@@ -26,7 +28,7 @@ import ir.clockapp.core.preferences.AlarmBehaviorStore
                     Text(local(fa,"Quiet QR scan","فرصت بی‌صدای اسکن QR"),style=MaterialTheme.typography.titleMedium)
                     Text(local(fa,"Vibration only while the camera is ready. Once per alarm occurrence; leaving the camera or screen ends the opportunity.","وقتی دوربین آماده است فقط لرزش فعال می‌شود. یک بار برای هر نوبت زنگ؛ خروج از دوربین یا خاموش شدن صفحه فرصت را پایان می‌دهد."),style=MaterialTheme.typography.bodySmall)
                 }
-                Switch(value.qrQuietEnabled,{save(value.copy(qrQuietEnabled=it))})
+                Switch(value.qrQuietEnabled,{save(value.copy(qrQuietEnabled=it))},modifier=Modifier.semantics{contentDescription=local(fa,"Quiet QR scan","فرصت بی‌صدای اسکن QR")})
             }
             if(value.qrQuietEnabled){
                 Text(local(fa,"Duration (seconds)","مدت فرصت (ثانیه)"),style=MaterialTheme.typography.labelLarge)
@@ -69,7 +71,7 @@ import ir.clockapp.core.preferences.AlarmBehaviorStore
                 Text(local(fa,"Restore alarm screen","بازیابی صفحه بیدارباش"),style=MaterialTheme.typography.titleMedium)
                 Text(local(fa,"Try to restore the active alarm when the display turns on. Android and device permissions may restrict this. The alarm notification remains available.","با روشن شدن نمایشگر، برای بازگشت صفحه زنگ فعال تلاش می‌شود. محدودیت‌های اندروید و مجوز دستگاه ممکن است مانع شوند؛ اعلان زنگ در دسترس می‌ماند."),style=MaterialTheme.typography.bodySmall)
             }
-            Switch(value.restoreLockScreen,{save(value.copy(restoreLockScreen=it))})
+            Switch(value.restoreLockScreen,{save(value.copy(restoreLockScreen=it))},modifier=Modifier.semantics{contentDescription=local(fa,"Restore alarm screen","بازیابی صفحه بیدارباش")})
         }
     if(error)Text(local(fa,"Could not save settings. Try again.","ذخیره تنظیمات ناموفق بود؛ دوباره تلاش کن."),color=MaterialTheme.colorScheme.error)
 }

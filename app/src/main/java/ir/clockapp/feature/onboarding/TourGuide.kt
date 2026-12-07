@@ -1,97 +1,80 @@
 package ir.clockapp.feature.onboarding
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import ir.clockapp.core.designsystem.local
+import ir.clockapp.core.designsystem.*
 import ir.clockapp.core.navigation.*
-import kotlinx.coroutines.delay
+import ir.clockapp.feature.challenges.ChallengeFullPage
 
-val LocalTourStep=staticCompositionLocalOf<TourStep?>{null}
-private val LocalTourFa=staticCompositionLocalOf{false}
-
-@Composable fun TourScope(step:TourStep?,fa:Boolean,content:@Composable ()->Unit){
-    CompositionLocalProvider(LocalTourStep provides step,LocalTourFa provides fa,content=content)
+internal data class GuideCopy(val title:String,val path:String,val description:String)
+internal fun guideCopy(topic:GuideTopic,fa:Boolean):GuideCopy{
+    fun t(en:String,ps:String)=local(fa,en,ps)
+    return when(topic){
+        GuideTopic.ALARMS->GuideCopy(t("Alarms","زنگ‌ها"),t("Alarms → Add alarm","زنگ‌ها ← افزودن زنگ"),t("A regular alarm needs a time. Repeat days, name and sound are optional. The switch beside each saved alarm controls whether it rings. Its menu includes copying, skipping tomorrow when applicable, and deleting.","برای یک زنگ معمولی، تعیین ساعت کافی است. تکرار، نام و صدا اختیاری‌اند. کلید کنار هر زنگ وضعیت فعال بودن آن را نشان می‌دهد. منوی همان زنگ برای کپی، رد زنگ فردا در صورت امکان و حذف است."))
+        GuideTopic.SMART->GuideCopy(t("Smart wake-up","بیدارباش هوشمند"),t("Alarms → Add or edit alarm → Smart wake-up / More settings","زنگ‌ها ← افزودن یا ویرایش ← بیدارباش هوشمند / تنظیمات بیشتر"),t("Smart wake-up distributes alarms around a target time. The editor shows the proposed schedule. More settings contains wake checks, holiday rules, prayer-relative scheduling for repeating alarms and temporary pauses.","بیدارباش هوشمند چند زنگ را در بازه‌ای نزدیک ساعت هدف تنظیم می‌کند. پیش‌نمایش، زمان‌بندی پیشنهادی را نشان می‌دهد. بررسی مجدد بیداری، قواعد تعطیلات، زنگ تکراری وابسته به اوقات شرعی و توقف موقت در تنظیمات بیشتر قرار دارند."))
+        GuideTopic.CHALLENGES->GuideCopy(t("Challenges","چالش‌ها"),t("More → Challenges; alarm editor → More settings","بیشتر ← چالش‌ها؛ ویرایش زنگ ← تنظیمات بیشتر"),t("Math, memory, puzzles, steps, typing and QR are available. Practice never rings or changes an alarm. Saved sets can be reused. QR codes become available after a matching activation scan; camera or motion permission is needed for applicable tasks.","ریاضی، حافظه، پازل، قدم‌زدن، تایپ و QR در دسترس‌اند. تمرین، زنگی تنظیم یا قطع نمی‌کند. مجموعه‌های ذخیره‌شده قابل استفاده مجددند. کد QR پس از اسکن فعال‌سازی قابل انتخاب است؛ چالش‌های مربوط به دوربین یا حرکت به مجوز آن نیاز دارند."))
+        GuideTopic.MUSIC->GuideCopy(t("Music","موسیقی"),t("More → Music; alarm editor → Alarm sound","بیشتر ← موسیقی؛ ویرایش زنگ ← صدای زنگ"),t("A playlist uses audio stored on the phone. Playback order and clip ranges are optional. The preview plays a sample; file checks help repair missing tracks. Alarms use a fallback sound when assigned media is unavailable.","پلی‌لیست از آهنگ‌های روی گوشی ساخته می‌شود. ترتیب پخش و بازه آهنگ اختیاری‌اند. پخش نمونه برای شنیدن صداست و بررسی فایل‌ها به جایگزینی آهنگ ناموجود کمک می‌کند. در صورت نبود فایل، زنگ از صدای جایگزین استفاده می‌کند."))
+        GuideTopic.CLOCK_WIDGET->GuideCopy(t("Clock & widgets","ساعت و ویجت‌ها"),t("Clock → Personalize / My widgets","ساعت ← شخصی‌سازی / ویجت‌های من"),t("The clock supports digital, flip and analog faces. The widget manager covers clock, prayer and calendar widgets; each installed widget has its own appearance and options. Adding and removing widgets is controlled by the phone's launcher.","ساعت با نمایش دیجیتال، ورقه‌ای و عقربه‌ای در دسترس است. مرکز ویجت‌ها شامل ساعت، اوقات شرعی و تقویم است؛ هر ویجت نصب‌شده تنظیمات و ظاهر خودش را دارد. افزودن و حذف ویجت به امکانات صفحه اصلی گوشی بستگی دارد."))
+        GuideTopic.TIME_TOOLS->GuideCopy(t("Time tools","ابزارهای زمان"),t("Clock → Timer & stopwatch / World clock","ساعت ← تایمر و کرنومتر / ساعت جهانی"),t("Several timers can run independently. Common durations can be saved. The stopwatch records laps and saved sessions. World clock displays other cities and converts time between zones.","چند تایمر می‌توانند مستقل از هم اجرا شوند و زمان‌های پرکاربرد قابل ذخیره‌اند. کرنومتر زمان دورها و جلسات ذخیره‌شده را نگه می‌دارد. ساعت جهانی، زمان شهرهای دیگر و تبدیل ساعت میان مناطق زمانی را نشان می‌دهد."))
+        GuideTopic.CALENDAR->GuideCopy(t("Calendar & events","تقویم و رویدادها"),t("Calendar","تقویم"),t("The calendar has month, year and agenda views. A selected date shows personal events, occasions and planned alarms. Events support recurring dates and optional reminders. Published holiday coverage is indicated in calendar options.","تقویم سه نمای ماه، سال و برنامه‌ها دارد. تاریخ انتخاب‌شده، رویدادها، مناسبت‌ها و زنگ‌های آن روز را نشان می‌دهد. رویدادها می‌توانند تکرار و یادآوری داشته باشند. پوشش تعطیلات منتشرشده در گزینه‌های تقویم مشخص است."))
+        GuideTopic.PRAYER->GuideCopy(t("Prayer times","اوقات شرعی"),t("Calendar → Prayer times","تقویم ← اوقات شرعی"),t("Prayer times are calculated offline for the selected city and method. The timetable and reminders are separate options. Estimated or unavailable times are marked; calculations may differ from local published times.","اوقات شرعی بر اساس شهر و روش انتخاب‌شده، آفلاین محاسبه می‌شوند. جدول اوقات و یادآوری‌ها گزینه‌های جداگانه‌اند. زمان‌های برآوردی یا ناموجود مشخص می‌شوند و ممکن است محاسبات با اوقات منتشرشده محلی تفاوت داشته باشند."))
+        GuideTopic.PERSONALIZE->GuideCopy(t("Appearance & behavior","ظاهر و رفتار زنگ"),t("More → Settings","بیشتر ← تنظیمات"),t("App language and theme are separate from the alarm screen. Alarm appearance can apply to all alarms, a profile or an individual alarm. Alarm behavior includes QR quiet time, volume keys and lock-screen recovery.","زبان و پوسته برنامه مستقل از ظاهر بیدارباش‌اند. ظاهر بیدارباش می‌تواند برای همه زنگ‌ها، یک پروفایل یا یک زنگ اختصاصی باشد. رفتار زنگ شامل فرصت بی‌صدای QR، دکمه‌های صدا و بازیابی صفحه قفل است."))
+        GuideTopic.HEALTH->GuideCopy(t("Alarm health","سلامت زنگ"),t("More → Settings → Alarm health","بیشتر ← تنظیمات ← سلامت زنگ"),t("Exact alarm, notification and full-screen permissions affect alarm delivery. Battery restrictions may also interfere. The test alarm checks actual behavior on this phone; diagnostics alone cannot guarantee ringing.","مجوز زنگ دقیق، اعلان و نمایش تمام‌صفحه بر اجرای زنگ اثر دارند. محدودیت باتری نیز ممکن است مانع شود. زنگ آزمایشی برای بررسی رفتار واقعی گوشی است؛ عیب‌یابی به‌تنهایی تضمین پخش زنگ نیست."))
+        GuideTopic.BACKUP->GuideCopy(t("Backup & restore","پشتیبان‌گیری و بازیابی"),t("More → Settings → Backup & restore","بیشتر ← تنظیمات ← پشتیبان‌گیری و بازیابی"),t("Backup files are local and unencrypted. Restore is selective; imported alarms are disabled and QR codes need activation again. Audio files and wake history are not included.","فایل پشتیبان محلی و بدون رمزنگاری است. بازیابی انتخابی است؛ زنگ‌های واردشده غیرفعال‌اند و QR به فعال‌سازی مجدد نیاز دارد. فایل صوتی و تاریخچه بیدارباش در پشتیبان نیستند."))
+        GuideTopic.HISTORY->GuideCopy(t("Wake-up history","تاریخچه بیدارباش"),t("More → Wake-up history","بیشتر ← تاریخچه بیدارباش"),t("History summarizes recorded confirmations, timing, music and challenges. It is not a measurement of sleep. Filters and CSV export are available; suggestions never change alarms automatically.","تاریخچه، تأییدهای ثبت‌شده، زمان‌بندی، موسیقی و چالش‌ها را خلاصه می‌کند؛ اندازه‌گیری خواب نیست. فیلتر و خروجی CSV در دسترس‌اند و پیشنهادها خودکار زنگ‌ها را تغییر نمی‌دهند."))
+    }
 }
-
-/** Applies to real controls only. It never replaces their click handlers. */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-@Composable fun Modifier.tourHighlight(vararg steps:TourStep):Modifier{
-    val step=LocalTourStep.current
-    if(step==null||step !in steps)return this
-    val fa=LocalTourFa.current
-    val requester=remember{BringIntoViewRequester()}
-    LaunchedEffect(step){delay(120);requester.bringIntoView()}
-    return this.bringIntoViewRequester(requester)
-        .border(3.dp,MaterialTheme.colorScheme.primary,MaterialTheme.shapes.medium)
-        .padding(4.dp).semantics{stateDescription=local(fa,"Tutorial target","بخش موردنظر راهنما")}
+/** Match both Persian and Arabic keyboard variants, including half-spaces. */
+private fun guideSearchKey(s:String)=s.trim().replace('ي','ی').replace('ك','ک').replace('\u200c',' ').replace(Regex("\\s+")," ")
+internal fun guideMatches(copy:GuideCopy,query:String):Boolean{
+    val q=guideSearchKey(query)
+    return q.isBlank()||listOf(copy.title,copy.path,copy.description).any{guideSearchKey(it).contains(q,ignoreCase=true)}
 }
-private fun title(s:TourStep,fa:Boolean)=when(s){
-    TourStep.ALARM->local(fa,"Create your first alarm","اولین زنگت را بساز")
-    TourStep.SMART->local(fa,"Smart wake-up","بیدارباش هوشمند")
-    TourStep.CHALLENGES->local(fa,"Challenges and QR","چالش‌ها و QR")
-    TourStep.MUSIC->local(fa,"Choose your morning music","موسیقی بیداری")
-    TourStep.CLOCK_WIDGET->local(fa,"Clock and widgets","ساعت و ویجت")
-    TourStep.PERSONALIZE->local(fa,"Make Sepideh yours","سپیده را شخصی‌سازی کن")
-}
-private fun description(s:TourStep,fa:Boolean)=when(s){
-    TourStep.ALARM->local(fa,"Tap Add alarm, choose time, repeat days and sound. Save only if you want a real alarm.","افزودن زنگ را بزن، ساعت، روزهای تکرار و صدا را انتخاب کن. فقط اگر زنگ واقعی می‌خواهی ذخیره کن.")
-    TourStep.SMART->local(fa,"In an alarm editor, turn on Smart wake-up. Choose minutes before/after the target, number and gaps; preview the schedule. Advanced settings also offer wake checks.","در تنظیم زنگ، بیدارباش هوشمند را روشن کن. دقایق قبل و بعد، تعداد و فاصله زنگ‌ها را تعیین و پیش‌نمایش را بررسی کن. بررسی بیداری هم در تنظیمات پیشرفته است.")
-    TourStep.CHALLENGES->local(fa,"Practice math, memory, puzzles, steps, typing or QR without ringing. Save reusable challenge playlists here; select one in any alarm.","ریاضی، حافظه، پازل، قدم‌زدن، تایپ یا QR را بدون زنگ تمرین کن. پلی‌لیست‌های چالش را همین‌جا بساز و در زنگ‌ها انتخاب کن.")
-    TourStep.MUSIC->local(fa,"Create a playlist from local audio, choose full tracks or clips and preview. Then select it in an alarm.","از آهنگ‌های گوشی پلی‌لیست بساز، آهنگ کامل یا بخش دلخواه را انتخاب و پیش‌شنوی کن؛ بعد آن را برای زنگ انتخاب کن.")
-    TourStep.CLOCK_WIDGET->local(fa,"My widgets opens the manager for adding and editing clock, prayer and calendar widgets. Each widget keeps its own settings.","بخش «ویجت‌های من» برای افزودن و ویرایش ویجت ساعت، اوقات شرعی و تقویم است. هر ویجت تنظیمات خودش را دارد.")
-    TourStep.PERSONALIZE->local(fa,"Explore themes and language. Alarm appearance and alarm behavior have their own settings pages.","تم‌ها و زبان را بررسی کن. ظاهر صفحه بیدارباش و رفتار زنگ، تنظیمات مستقل دارند.")
-}
-@Composable fun TourCoach(fa:Boolean,step:TourStep,onTarget:Boolean,onGo:()->Unit,onPrevious:()->Unit,onNext:()->Unit,onSkip:()->Unit){
-    var expanded by remember(step){mutableStateOf(true)}
-    Surface(color=MaterialTheme.colorScheme.surfaceContainerHigh,tonalElevation=4.dp,shadowElevation=4.dp){
-        Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=6.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-                Text(local(fa,"Step ${step.ordinal+1} of ${TourStep.entries.size}","قدم ${step.ordinal+1} از ${TourStep.entries.size}"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
-                TextButton(onClick={expanded=!expanded},contentPadding=PaddingValues(0.dp)){Text(if(expanded)local(fa,"Collapse","جمع کردن")else local(fa,"Expand","باز کردن"))}
-            }
-            LinearProgressIndicator(progress={(step.ordinal+1f)/TourStep.entries.size},modifier=Modifier.fillMaxWidth())
-            if(expanded){
-                Column(Modifier.heightIn(max=100.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(3.dp)){
-                    Text(title(step,fa),style=MaterialTheme.typography.titleMedium)
-                    Text(description(step,fa),style=MaterialTheme.typography.bodySmall)
-                    if(!onTarget)TextButton(onClick=onGo){Text(local(fa,"Go to this step","رفتن به صفحه این مرحله"))}
+@Composable fun AppGuide(fa:Boolean,onClose:()->Unit,onOpen:(ClockRoute)->Unit){
+    var query by rememberSaveable{mutableStateOf("")}
+    val topics=GuideTopic.entries.map{it to guideCopy(it,fa)}.filter{(_,copy)->guideMatches(copy,query)}
+    ChallengeFullPage(local(fa,"Sepideh guide","راهنمای سپیده"),fa,onClose){
+        ScrollActionPage(Modifier.weight(1f),actions={
+            OutlinedButton(onClick=onClose,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"Close guide","بستن راهنما"))}
+        }){
+            Text(local(fa,"Explore any topic. No tasks to complete and no settings are changed by the guide.","راهنما برای آشنایی با امکانات سپیده است؛ مرحله اجباری ندارد و تنظیمات را تغییر نمی‌دهد."),style=MaterialTheme.typography.bodyMedium)
+            OutlinedTextField(query,{query=it.take(100)},singleLine=true,label={Text(local(fa,"Search guide","جست‌وجو در راهنما"))},modifier=Modifier.fillMaxWidth())
+            if(topics.isEmpty())Text(local(fa,"No matching topics.","موضوعی پیدا نشد."))
+            topics.forEach{(topic,copy)->key(topic.name){
+                DisclosureSection(copy.title,copy.path){
+                    Text(copy.description,style=MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick={onOpen(topic.route)},modifier=Modifier.heightIn(min=48.dp)){Text(local(fa,"Open section","رفتن به این بخش"))}
                 }
-            }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                TextButton(onClick=onSkip,modifier=Modifier.weight(1f),contentPadding=PaddingValues(0.dp)){Text(local(fa,"Skip tour","رد کردن راهنما"))}
-                if(step.ordinal>0)OutlinedButton(onClick=onPrevious,modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=4.dp)){Text(local(fa,"Previous","قبلی"))}
-                Button(onClick=onNext,modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=4.dp)){Text(if(step==TourStep.entries.last())local(fa,"Finish","پایان")else local(fa,"Next","بعدی"))}
-            }
+                HorizontalDivider()
+            }}
         }
     }
 }
+@Composable fun GuideOffer(fa:Boolean,onOpen:()->Unit,onDismiss:()->Unit){
+    AlertDialog(onDismissRequest=onDismiss,title={Text(local(fa,"Welcome to Sepideh","به سپیده خوش آمدی"))},
+        text={Text(local(fa,"The guide explains alarms, clock, calendar and other features. It is also available in Settings.","راهنما کاربرد زنگ‌ها، ساعت، تقویم و سایر امکانات را توضیح می‌دهد. هر زمان از تنظیمات هم در دسترس است."))},
+        confirmButton={TextButton(onClick=onOpen){Text(local(fa,"View guide","مشاهده راهنما"))}},
+        dismissButton={TextButton(onClick=onDismiss){Text(local(fa,"Not now","فعلاً نه"))}})
+}
 @Composable fun ReleaseGuide(fa:Boolean,version:String,onTour:()->Unit,onDismiss:()->Unit){
     AlertDialog(onDismissRequest=onDismiss,title={Text(local(fa,"What's new in Sepideh $version","تازه‌های سپیده $version"))},
-        text={Column(Modifier.heightIn(max=280.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            val items=if(version=="1.3.0")listOf(
-                local(fa,"Local and world-clock widgets, independent styles and live preview.","ویجت ساعت محلی و جهانی، ظاهر مستقل و پیش‌نمایش زنده."),
-                local(fa,"Six QR modes and reusable challenge playlists.","شش روش اسکن QR و پلی‌لیست‌های قابل استفاده مجدد چالش."),
-                local(fa,"Optional quiet QR scan, volume key actions and alarm screen recovery.","فرصت بی‌صدای QR، عملکرد دکمه‌های صدا و بازیابی صفحه بیدارباش."),
-                local(fa,"Interactive guide, available any time from Settings.","راهنمای تعاملی با امکان اجرای مجدد از تنظیمات."),
-                local(fa,"24 app palettes, spectrum editor and named personal themes.","۲۴ تم برنامه، انتخاب طیف رنگ و تم‌های شخصی نام‌دار."),
-                local(fa,"Full-screen alarm preview, custom looks and photo effects.","پیش‌نمایش تمام‌صفحه زنگ، ظاهرهای شخصی و جلوه‌های تصویر."),
-                local(fa,"Offline prayer times for 61 cities, manual coordinates, seven methods and a prayer widget.","اوقات شرعی آفلاین برای ۶۱ شهر، مختصات دستی، هفت روش و ویجت مذهبی."),
-                local(fa,"Persian calendar with published 1405–1406 holidays and optional prayer notifications.","تقویم شمسی با تعطیلات منتشرشده ۱۴۰۵ و ۱۴۰۶ و یادآوری اختیاری اوقات شرعی."),
-                local(fa,"Extended backup options; imported alarms stay disabled.","گزینه‌های کامل‌تر پشتیبان‌گیری؛ زنگ‌های واردشده غیرفعال می‌مانند.")
-            )else listOf(local(fa,"Explore the current clock, alarms, challenges and settings in the interactive guide.","ساعت، زنگ‌ها، چالش‌ها و تنظیمات نسخه فعلی را در راهنمای تعاملی بررسی کن."))
+        text={Column(Modifier.heightIn(max=320.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            val items=if(version.startsWith("1.4"))listOf(
+                local(fa,"Four main tabs and simpler alarm and playlist editors.","چهار بخش اصلی و ساخت ساده‌تر زنگ و پلی‌لیست."),
+                local(fa,"Personal calendar events, recurring schedules and dated alarms.","رویدادهای شخصی، برنامه‌های تکرارشونده و زنگ تاریخ‌دار."),
+                local(fa,"Independent clock, prayer and calendar widgets in one manager.","مدیریت یکپارچه ویجت‌های ساعت، اوقات شرعی و تقویم با تنظیمات مستقل."),
+                local(fa,"Multiple timers, stopwatch archives and world-time conversion.","چند تایمر مستقل، آرشیو کرنومتر و تبدیل ساعت جهانی."),
+                local(fa,"Expanded prayer timetable, custom colors and alarm screen options.","جدول اوقات شرعی، رنگ‌های اختصاصی و تنظیمات بیشتر ظاهر بیدارباش."),
+                local(fa,"Selective backup, file repair, wake history and local diagnostics.","بازیابی انتخابی، اصلاح فایل‌های موسیقی، تاریخچه بیدارباش و عیب‌یابی محلی.")
+            )else listOf(local(fa,"Clock, alarms, challenges and settings are described in the guide.","ساعت، زنگ‌ها، چالش‌ها و تنظیمات در راهنمای سپیده توضیح داده شده‌اند."))
             items.forEach{Text("• "+it,style=MaterialTheme.typography.bodyMedium)}
-            Text(local(fa,"The guide does not change or schedule alarms on its own.","راهنما به‌خودی‌خود زنگی تنظیم یا تغییر نمی‌دهد."),style=MaterialTheme.typography.bodySmall)
         }},
-        confirmButton={TextButton(onClick=onTour){Text(local(fa,"Start guide","شروع راهنما"))}},
-        dismissButton={TextButton(onClick=onDismiss){Text(local(fa,"Not now","فعلاً نه"))}})
+        confirmButton={TextButton(onClick=onTour){Text(local(fa,"View guide","مشاهده راهنما"))}},
+        dismissButton={TextButton(onClick=onDismiss){Text(local(fa,"Close","بستن"))}})
 }

@@ -1,7 +1,5 @@
 package ir.clockapp.feature.challenges
 
-import ir.clockapp.core.navigation.TourStep
-import ir.clockapp.feature.onboarding.tourHighlight
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -24,7 +22,7 @@ import ir.clockapp.engine.challenge.*
     }
     holder.SaveableStateProvider(tab){
         when(tab){
-            0->Column(Modifier.fillMaxWidth().tourHighlight(TourStep.CHALLENGES),verticalArrangement=Arrangement.spacedBy(12.dp)){
+            0->Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Text(ct(fa,"Practice without ringing","تمرین بدون پخش زنگ"),style=MaterialTheme.typography.titleMedium)
                 ChallengeSettings(fa,practice,{practice=it},ct(fa,"Practice tasks","چالش‌های تمرینی"))
                 Button(enabled=practice.enabled,onClick={practicing=true},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Start practice","شروع تمرین"))}

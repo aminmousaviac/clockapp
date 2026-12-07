@@ -1,7 +1,9 @@
 package ir.clockapp.feature.calendar
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -56,7 +58,6 @@ import java.util.UUID
     alarmId?.let{id->
         val now=LocalTime.now().plusMinutes(5)
         val initial=remember(id){WakeProfile(id,local(fa,"Calendar alarm","زنگ تقویم"),alarm=AlarmSpec(hour=if(date==today)now.hour else 7,minute=if(date==today)now.minute else 0,days=0),window=plainWindow(),groupId=null,onceDate=date,dateLocked=true)}
-        BackHandler{alarmId=null}
         key(id){LaunchedEffect(id){status=""};DefinitionEditor(fa,initial,ChallengeConfig(),ChallengeConfig(),onCancel={alarmId=null},onSave={p,ch,ck->
             runCatching{AlarmEngine.saveProfile(c,p,ch,ck,fixedDate=date)}.onSuccess{ok->
                 status=if(ok)local(fa,"Alarm saved for selected date","زنگ برای تاریخ انتخاب‌شده ذخیره شد")else local(fa,"Saved; check alarm permissions","ذخیره شد؛ مجوزهای زنگ را بررسی کن")
@@ -72,9 +73,11 @@ import java.util.UUID
     }
     TabRow(selectedTabIndex=mode){listOf(local(fa,"Month","ماه"),local(fa,"Year","سال"),local(fa,"Agenda","برنامه‌ها")).forEachIndexed{i,title->Tab(mode==i,{mode=i},text={Text(title)})}}
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-        TextButton(onClick={select(PlannerDates.moveMonth(date,if(mode==1)-12 else -1,solar))}){Text("‹")}
+        TextButton(onClick={select(PlannerDates.moveMonth(date,if(mode==1)-12 else -1,solar))},
+            modifier=Modifier.heightIn(min=48.dp).semantics{contentDescription=if(mode==1)local(fa,"Previous year","سال قبل")else local(fa,"Previous month","ماه قبل")}){Text(if(fa)"›"else"‹")}
         OutlinedButton(onClick={pick=true},modifier=Modifier.weight(1f)){Text(monthTitle(date,solar,fa)+" ▾")}
-        TextButton(onClick={select(PlannerDates.moveMonth(date,if(mode==1)12 else 1,solar))}){Text("›")}
+        TextButton(onClick={select(PlannerDates.moveMonth(date,if(mode==1)12 else 1,solar))},
+            modifier=Modifier.heightIn(min=48.dp).semantics{contentDescription=if(mode==1)local(fa,"Next year","سال بعد")else local(fa,"Next month","ماه بعد")}){Text(if(fa)"‹"else"›")}
     }
     val p=PersianCalendar.fromGregorian(date)
     if(p.year !in IranHolidays.supportedYears)Text(local(fa,"No complete annual holiday dataset for this year.","داده کامل تعطیلات رسمی این سال در دسترس نیست."),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
@@ -171,8 +174,14 @@ import java.util.UUID
                     val p=PersianCalendar.fromGregorian(d);val holiday=IranHolidays.official(p)!=null||d.dayOfWeek==DayOfWeek.FRIDAY
                     val personal=events.filter{it.occurs(d)}
                     val label=ClockFormat.digits((if(solar)p.day else d.dayOfMonth).toString(),digits)
-                    Surface(Modifier.weight(1f).heightIn(min=48.dp).clickable{select(d)}.semantics{contentDescription=ClockFormat.date(d,CalendarMode.BOTH,DateStyle.FULL,digits,fa)},
-                        color=if(d==date)MaterialTheme.colorScheme.primaryContainer else if(d==today)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,shape=MaterialTheme.shapes.small){
+                    Surface(Modifier.weight(1f).heightIn(min=48.dp).clickable(role=Role.Button){select(d)}.semantics{
+                        selected=d==date
+                        contentDescription=ClockFormat.date(d,CalendarMode.BOTH,DateStyle.FULL,digits,fa)+
+                            (if(d==today)local(fa,", today","، امروز")else "")+
+                            (if(holiday)local(fa,", holiday","، تعطیل")else "")+
+                            (if(personal.isNotEmpty())local(fa,", ${personal.size} events","، ${personal.size} رویداد")else "")
+                    },color=if(d==date)MaterialTheme.colorScheme.primaryContainer else if(d==today)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+                        border=if(d==date)BorderStroke(2.dp,MaterialTheme.colorScheme.primary)else null,shape=MaterialTheme.shapes.small){
                         Column(Modifier.padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally){
                             Text(label,color=if(holiday)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                             if(personal.isNotEmpty())Text("•",color=Color(personal.first().color),style=MaterialTheme.typography.labelSmall)

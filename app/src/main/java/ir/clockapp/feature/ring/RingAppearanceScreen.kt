@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import ir.clockapp.core.designsystem.*
 import ir.clockapp.engine.alarm.AlarmEngine
 import ir.clockapp.engine.challenge.*
@@ -187,5 +189,5 @@ private data class Target(val key:String,val title:String,val group:String?=null
     Slider(value.toFloat(),{change(it.roundToInt())},valueRange=min.toFloat()..max.toFloat())
 }
 @Composable private fun SwitchRow(label:String,value:Boolean,change:(Boolean)->Unit){
-    Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){Text(label,Modifier.weight(1f));Switch(value,change)}
+    Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){Text(label,Modifier.weight(1f));Switch(value,change,modifier=Modifier.semantics{contentDescription=label})}
 }

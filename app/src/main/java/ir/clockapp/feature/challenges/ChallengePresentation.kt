@@ -14,6 +14,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import ir.clockapp.core.designsystem.ClockSpacing
 import android.view.WindowManager
 import androidx.core.view.WindowCompat
 import ir.clockapp.core.designsystem.sepidehSafeContent
@@ -59,14 +62,19 @@ internal fun difficultyTitle(level:Int,fa:Boolean)=when(level){1->ct(fa,"Easy","
             WindowCompat.setDecorFitsSystemWindows(w,false)
             w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }}
+        CompositionLocalProvider(LocalLayoutDirection provides if(fa)LayoutDirection.Rtl else LayoutDirection.Ltr){
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
-            Column(Modifier.fillMaxSize().sepidehSafeContent(dialog=true).padding(start=16.dp,end=16.dp,top=8.dp,bottom=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Box(Modifier.fillMaxSize().sepidehSafeContent(dialog=true),contentAlignment=Alignment.TopCenter){
+            val width=if(showHeader)Modifier.widthIn(max=ClockSpacing.contentMax)else Modifier
+            Column(width.fillMaxWidth().fillMaxHeight().padding(start=16.dp,end=16.dp,top=8.dp,bottom=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 if(showHeader)Row(verticalAlignment=Alignment.CenterVertically){
                     TextButton(onClick=onBack,modifier=Modifier.heightIn(min=48.dp)){Text(ct(fa,"Back","بازگشت"))}
-                    Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
                 }
                 content()
             }
+            }
+        }
         }
     }
 }
