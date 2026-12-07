@@ -1,5 +1,8 @@
 package ir.clockapp.feature.challenges
 
+import ir.clockapp.core.navigation.TourStep
+import ir.clockapp.feature.onboarding.tourHighlight
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -13,7 +16,7 @@ import ir.clockapp.engine.challenge.*
     var practice by rememberSaveable(stateSaver=ChallengeConfigSaver){mutableStateOf(ChallengeConfig(listOf(ChallengeKind.MATH)))}
     var practicing by rememberSaveable{mutableStateOf(false)}
     SectionHeading(ct(fa,"Challenge center","مرکز چالش‌ها"),ct(fa,"Practice your wake-up tasks or manage QR codes.","چالش‌های بیدارباش را تمرین کن یا کدهای QR را مدیریت کن."))
-    ElevatedCard(Modifier.fillMaxWidth()){
+    ElevatedCard(Modifier.fillMaxWidth().tourHighlight(TourStep.CHALLENGES)){
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Text(ct(fa,"Practice without an alarm","تمرین بدون زنگ"),style=MaterialTheme.typography.titleLarge)
             ChallengeSettings(fa,practice,{practice=it},ct(fa,"Choose and configure practice challenges","انتخاب و تنظیم چالش‌های تمرینی"))

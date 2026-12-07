@@ -1,5 +1,8 @@
 package ir.clockapp.feature.alarms
 
+import ir.clockapp.core.navigation.TourStep
+import ir.clockapp.feature.onboarding.tourHighlight
+
 import android.app.TimePickerDialog
 import android.app.DatePickerDialog
 import androidx.activity.compose.BackHandler
@@ -95,7 +98,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
             }
         }
     }
-    Button(onClick={newId=freshId()},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"+ Add alarm","+ افزودن زنگ"))}
+    Button(onClick={newId=freshId()},modifier=Modifier.fillMaxWidth().tourHighlight(TourStep.ALARM,TourStep.SMART).heightIn(min=52.dp)){Text(local(fa,"+ Add alarm","+ افزودن زنگ"))}
     OutlinedButton(onClick=onProfiles,modifier=Modifier.fillMaxWidth()){Text(local(fa,"Profiles & routines","پروفایل‌ها و برنامه‌ها"))}
     if(feedback.isNotBlank())Text(feedback)
     if(all.isEmpty())Text(local(fa,"No alarms yet. Create your first alarm.","هنوز زنگی نداری؛ اولین زنگ را بساز."))
@@ -209,7 +212,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
         Button(enabled=valid,onClick={save()}){Text(local(fa,"Save","ذخیره"))}
     }
     SectionHeading(local(fa,"Alarm settings","تنظیم زنگ"),local(fa,"Choose a time. Advanced settings are optional.","ساعت را انتخاب کن؛ تنظیمات پیشرفته اختیاری‌اند."))
-    OutlinedButton(onClick={TimePickerDialog(c,{_,h,m->hour=h;minute=m},hour,minute,true).show()},modifier=Modifier.fillMaxWidth().heightIn(min=90.dp)){
+    OutlinedButton(onClick={TimePickerDialog(c,{_,h,m->hour=h;minute=m},hour,minute,true).show()},modifier=Modifier.fillMaxWidth().tourHighlight(TourStep.ALARM).heightIn(min=90.dp)){
         Text(alarmTime(initial.alarm.copy(hour=hour,minute=minute)),style=MaterialTheme.typography.displayLarge)
     }
     OutlinedTextField(name,{name=it.take(100)},label={Text(local(fa,"Name","نام زنگ"))},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -236,7 +239,9 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
     Row{TextButton(onClick={days=0}){Text(local(fa,"Once","یک‌بار"))};TextButton(onClick={days=127}){Text(local(fa,"Every day","همه روزها"))}}
     AlarmSoundCard(fa,initial.id,playlist,builtIn,lists){id,internal->playlist=id;builtIn=internal}
     HorizontalDivider()
-    Toggle(fa,local(fa,"Smart wake-up","بیدارباش هوشمند"),smart){smart=it}
+    Box(Modifier.fillMaxWidth().tourHighlight(TourStep.SMART)){
+        Toggle(fa,local(fa,"Smart wake-up","بیدارباش هوشمند"),smart){smart=it}
+    }
     Text(local(fa,"Optional: several alarms before and after the target time.","اختیاری: چند زنگ قبل و بعد از ساعت هدف."),style=MaterialTheme.typography.bodySmall)
     if(smart){
         OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){

@@ -1,5 +1,8 @@
 package ir.clockapp.feature.music
 
+import ir.clockapp.core.navigation.TourStep
+import ir.clockapp.feature.onboarding.tourHighlight
+
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -125,7 +128,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
     BackHandler(enabled=vm.editing){back()}
     if(!vm.editing){
         SectionHeading(mt(fa,"Your playlists","پلی‌لیست‌های من"),mt(fa,"Choose what plays when you wake up.","صدای بیداری‌ات را از آهنگ‌های گوشی انتخاب کن."))
-        Button(onClick={vm.open(Playlist(UUID.randomUUID().toString(),mt(fa,"New playlist","پلی‌لیست جدید"),emptyList()),true);feedback=""},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"+ New playlist","+ پلی‌لیست جدید"))}
+        Button(onClick={vm.open(Playlist(UUID.randomUUID().toString(),mt(fa,"New playlist","پلی‌لیست جدید"),emptyList()),true);feedback=""},modifier=Modifier.fillMaxWidth().tourHighlight(TourStep.MUSIC).heightIn(min=52.dp)){Text(mt(fa,"+ New playlist","+ پلی‌لیست جدید"))}
         if(loadingLists)LinearProgressIndicator(Modifier.fillMaxWidth())
         LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)){
             items(playlists,key={it.id}){p->

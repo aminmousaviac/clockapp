@@ -34,7 +34,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import ir.clockapp.core.designsystem.*
-import ir.clockapp.core.navigation.ClockRoute
+import ir.clockapp.core.navigation.*
+import ir.clockapp.feature.onboarding.*
 import ir.clockapp.core.model.*
 import ir.clockapp.core.permissions.*
 import ir.clockapp.engine.alarm.AlarmEngine
@@ -87,6 +88,7 @@ class MainActivity : ComponentActivity() {
         val musicDraft=ViewModelProvider(this)[MusicDraftModel::class.java]
         setContent{
             val settings by store.values.collectAsState(initial=AppSettings())
+            val tourStatus by store.tourStatus.collectAsState(initial=null as TourStatus?)
             val custom by store.customPalette.collectAsState(initial=null)
             val scope=rememberCoroutineScope()
             val fa=settings.language==AppLanguage.FA
@@ -96,6 +98,45 @@ class MainActivity : ComponentActivity() {
             var aboutOrigin by rememberSaveable{mutableStateOf(ClockRoute.SETTINGS.name)}
             val route=runCatching{ClockRoute.valueOf(routeName)}.getOrDefault(ClockRoute.ALARMS)
             fun go(r:ClockRoute){routeName=r.name}
+            var tourIndex by rememberSaveable{mutableIntStateOf(-1)}
+            var tourOrigin by rememberSaveable{mutableStateOf(ClockRoute.ALARMS.name)}
+            var releaseOpen by rememberSaveable{mutableStateOf(false)}
+            var offerHandled by rememberSaveable{mutableStateOf(false)}
+            val step=TourPolicy.step(tourIndex)
+            fun startTour(){
+                tourOrigin=route.name;releaseOpen=false;tourIndex=0;go(TourStep.ALARM.route)
+            }
+            fun endTour(){
+                tourIndex=-1
+                go(runCatching{ClockRoute.valueOf(tourOrigin)}.getOrDefault(ClockRoute.ALARMS))
+                scope.launch{
+                    runCatching{store.completeTour(BuildConfig.VERSION_CODE)}.onFailure{
+                        Toast.makeText(this@MainActivity,local(fa,"Could not save guide status","ذخیره وضعیت راهنما ناموفق بود"),Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            fun changeStep(delta:Int){
+                val next=TourPolicy.step(tourIndex+delta)
+                if(next==null){if(delta>0)endTour()}else{tourIndex=next.ordinal;go(next.route)}
+            }
+            LaunchedEffect(settings.setupSeen,tourStatus){
+                val status=tourStatus?:return@LaunchedEffect
+                if(!offerHandled&&step==null){
+                    when(TourPolicy.offer(status.setupSeen,status,BuildConfig.VERSION_CODE)){
+                        TourOffer.FIRST->{offerHandled=true;startTour()}
+                        TourOffer.UPDATE->{offerHandled=true;releaseOpen=true}
+                        TourOffer.NONE->Unit
+                    }
+                }
+            }
+            fun dismissRelease(){
+                releaseOpen=false
+                scope.launch{
+                    runCatching{store.acknowledgeRelease(BuildConfig.VERSION_CODE)}.onFailure{
+                        Toast.makeText(this@MainActivity,local(fa,"Could not save update status","ذخیره وضعیت معرفی نسخه ناموفق بود"),Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
             fun back(){
                 go(if(route==ClockRoute.PERMISSIONS)runCatching{ClockRoute.valueOf(permissionOrigin)}.getOrDefault(ClockRoute.SETTINGS)
                     else if(route==ClockRoute.SETTINGS)runCatching{ClockRoute.valueOf(settingsOrigin)}.getOrDefault(ClockRoute.MORE)
@@ -117,6 +158,8 @@ class MainActivity : ComponentActivity() {
                     val musicEditing=!setup&&route==ClockRoute.MUSIC&&musicDraft.editing
                     val holder=rememberSaveableStateHolder()
                     BackHandler(enabled=!setup&&route!=ClockRoute.ALARMS){back()}
+                    if(!setup&&releaseOpen&&step==null)ReleaseGuide(fa,BuildConfig.VERSION_NAME,onTour={startTour()},onDismiss={dismissRelease()})
+                    TourScope(step?.takeIf{it.route==route},fa){
                     Scaffold(
                         containerColor=MaterialTheme.colorScheme.background,
                         contentWindowInsets=sepidehSystemInsets(),
@@ -141,12 +184,16 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         bottomBar={
+                            Column{
+                            if(!setup&&step!=null)TourCoach(fa,step,route==step.route,{go(step.route)},{changeStep(-1)},{changeStep(1)},{endTour()})
                             if(!setup&&!musicEditing)NavigationBar(containerColor=MaterialTheme.colorScheme.surface,windowInsets=sepidehSystemInsets().only(WindowInsetsSides.Bottom+WindowInsetsSides.Horizontal)){
                                 ClockRoute.tabs.forEach{tab->
                                     NavigationBarItem(selected=route.tab==tab,onClick={go(tab)},
                                         icon={Icon(when(tab){ClockRoute.ALARMS->Icons.Default.Notifications;ClockRoute.CLOCK->Icons.Default.DateRange;ClockRoute.MUSIC->Icons.Default.PlayArrow;else->Icons.Default.MoreVert},contentDescription=null)},
                                         label={Text(routeTitle(tab,fa),maxLines=1)})
                                 }
+                            }
+                            if(!setup&&musicEditing&&step!=null)Spacer(Modifier.windowInsetsPadding(sepidehSystemInsets().only(WindowInsetsSides.Bottom)))
                             }
                         }
                     ){padding->
@@ -197,7 +244,7 @@ class MainActivity : ComponentActivity() {
                                             DestinationCard(local(fa,"About Sepideh","درباره سپیده"),local(fa,"Version, privacy policy and credits","نسخه، سیاست حریم خصوصی و سازنده"),Icons.Default.Info){aboutOrigin=ClockRoute.SETTINGS.name;go(ClockRoute.ABOUT)}
                                             CreatorCredit()
                                         }
-                                        ClockRoute.GENERAL->GeneralSettingsScreen(fa, onLanguage={scope.launch{store.language(it)}},onAlarmHealth={permissions(ClockRoute.GENERAL)},onAbout={aboutOrigin=ClockRoute.GENERAL.name;go(ClockRoute.ABOUT)},onAlarmBehavior={go(ClockRoute.ALARM_BEHAVIOR)})
+                                        ClockRoute.GENERAL->GeneralSettingsScreen(fa, onLanguage={scope.launch{store.language(it)}},onAlarmHealth={permissions(ClockRoute.GENERAL)},onAbout={aboutOrigin=ClockRoute.GENERAL.name;go(ClockRoute.ABOUT)},onAlarmBehavior={go(ClockRoute.ALARM_BEHAVIOR)},onTour={startTour()},onWhatsNew={releaseOpen=true})
                                         ClockRoute.ALARM_BEHAVIOR->AlarmBehaviorScreen(fa)
                                         ClockRoute.APPEARANCE->AppearanceScreen(fa,settings.theme,{scope.launch{store.theme(it)}},{scope.launch{store.language(it)}},custom,{scope.launch{store.custom(it)}})
                                         ClockRoute.RING_APPEARANCE->RingAppearanceScreen(fa)
@@ -218,6 +265,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                    }
                     }
                 }
             }

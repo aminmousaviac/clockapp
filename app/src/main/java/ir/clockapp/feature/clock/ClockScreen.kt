@@ -1,5 +1,8 @@
 package ir.clockapp.feature.clock
 
+import ir.clockapp.core.navigation.TourStep
+import ir.clockapp.feature.onboarding.tourHighlight
+
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
@@ -239,6 +242,7 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
         runCatching{ClockOptionsStore.save(c,draft)}.onSuccess{o=draft;settings=false;saveError=false}.onFailure{saveError=true}
     },error=saveError)
     HorizontalDivider()
+    Column(Modifier.fillMaxWidth().tourHighlight(TourStep.CLOCK_WIDGET),verticalArrangement=Arrangement.spacedBy(8.dp)){
     Text(cl(fa,"Home-screen widget","ویجت صفحه اصلی"),style=MaterialTheme.typography.titleLarge)
     Text(cl(fa,"Add a resizable widget. Choose local or world time and a second city in each widget's settings.","ویجت دیجیتال یا عقربه‌ای قابل تغییر اندازه را اضافه کن. در تنظیمات هر ویجت، ساعت محلی یا شهر دلخواه و ساعت دوم را انتخاب کن."))
     val manager=AppWidgetManager.getInstance(c)
@@ -246,6 +250,7 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
         manager.requestPinAppWidget(ComponentName(c,FlipWidgetProvider::class.java),null,null)
     }){Text(cl(fa,"Add widget","افزودن ویجت"))}
     else Text(cl(fa,"Long-press home screen → Widgets → Sepideh.","صفحه اصلی را نگه دار ← ویجت‌ها ← سپیده"))
+    }
     HorizontalDivider()
     OutlinedButton(onClick={worlds=!worlds},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"World clock","ساعت جهانی"))}
     if(worlds)ir.clockapp.feature.challenges.ChallengeFullPage(cl(fa,"World clock","ساعت جهانی"),fa,{worlds=false}){
