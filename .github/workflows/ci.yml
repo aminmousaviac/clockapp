@@ -25,6 +25,13 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+      - name: Upload public SDK signing utility for local owner signing
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-sdk-apksigner-35
+          path: ${{ env.ANDROID_HOME }}/build-tools/35.0.0/lib/apksigner.jar
+          if-no-files-found: error
+          retention-days: 7
       # Debug cache is branch scoped and may rotate. Never use it for production.
       - name: Restore test signing key
         uses: actions/cache@v4
