@@ -37,6 +37,7 @@ import kotlinx.coroutines.delay
     val holder=rememberSaveableStateHolder()
     holder.SaveableStateProvider(tab){if(tab==0)TimerScreen(fa)else StopwatchScreen(fa)}
 }
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable private fun TimerScreen(fa:Boolean){
     val c=LocalContext.current
     val rev by AlarmEngine.revision.collectAsState()
