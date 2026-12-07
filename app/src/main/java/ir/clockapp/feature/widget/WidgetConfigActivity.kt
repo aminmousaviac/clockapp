@@ -46,9 +46,10 @@ class WidgetConfigActivity:ComponentActivity(){
                             }
                             BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
                                 val width=minOf(maxWidth,listOf(150.dp,240.dp,320.dp)[preview])
-                                FlipFace(o.copy(face=if(o.face==ClockFaceStyle.ANALOG)ClockFaceStyle.ANALOG else ClockFaceStyle.CLEAN,animationMs=0,dateStyle=if(preview==0)DateStyle.SHORT else o.dateStyle),modifier=Modifier.width(width),showNext=true,widgetPreview=true)
+                                val height=listOf(110.dp,150.dp,180.dp)[preview]
+                                WidgetLivePreview(o,width.value,height.value,Modifier.width(width).height(height))
                             }
-                            Text(cl(o.fa,"Illustrative preview. The launcher controls actual size and live digits. Both calendars appear without a repeated weekday; compact layouts use shorter dates. Digital and analog faces are live; seconds and custom analog styles require Android 12+.","پیش‌نمایش تقریبی است؛ اندازه واقعی و اعداد زنده تابع لانچر هستند. در ابعاد کوچک تاریخ کوتاه می‌شود. ساعت دیجیتال و عقربه‌ای زنده‌اند؛ ثانیه‌شمار و شخصی‌سازی ساعت عقربه‌ای به اندروید ۱۲ به بعد نیاز دارند."),style=MaterialTheme.typography.bodySmall)
+                            Text(cl(o.fa,"Live native preview using the widget renderer. The launcher controls actual size and may add padding. Compact layouts prioritize readability. Analog seconds and custom analog styles require Android 12+.","پیش‌نمایش زنده با همان موتور ویجت؛ اندازه واقعی و حاشیه تابع لانچر است. چیدمان کوچک خوانایی را در اولویت می‌گذارد. ثانیه‌شمار عقربه‌ای و سبک‌های اختصاصی آن به اندروید ۱۲ به بعد نیاز دارند."),style=MaterialTheme.typography.bodySmall)
                             val templates=remember{ClockOptionsStore.widgetTemplates(this@WidgetConfigActivity)}
                             if(templates.isNotEmpty()){
                                 Text(cl(o.fa,"Imported widget styles","ظاهرهای بازیابی‌شده ویجت"),style=MaterialTheme.typography.titleMedium)
@@ -56,6 +57,7 @@ class WidgetConfigActivity:ComponentActivity(){
                             }
                             WidgetZoneControls(o){o=it}
                             ClockControls(o.fa,o,{o=it},widget=true)
+                            WidgetAppearanceControls(o){o=it}
                             if(!WidgetZones.analogAvailable(o,android.os.Build.VERSION.SDK_INT)&&o.face==ClockFaceStyle.ANALOG)
                                 Text(cl(o.fa,"World analog clocks require Android 12+. This widget will use digital time on this device.","ساعت عقربه‌ای شهرهای جهانی به اندروید ۱۲ یا بالاتر نیاز دارد؛ در این گوشی ساعت دیجیتال نمایش داده می‌شود."),style=MaterialTheme.typography.bodySmall)
                             OutlinedButton(onClick={o=ClockOptions(fa=o.fa)},modifier=Modifier.fillMaxWidth()){Text(cl(o.fa,"Restore defaults","بازنشانی پیش‌فرض"))}

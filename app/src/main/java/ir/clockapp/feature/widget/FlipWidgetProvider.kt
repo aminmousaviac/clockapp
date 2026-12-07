@@ -90,7 +90,7 @@ class FlipWidgetProvider:AppWidgetProvider(){
             }
             m.updateAppWidget(id,v)
         }
-        private fun render(c:Context,id:Int,o:ClockOptions,width:Float,height:Float,next:Long?):RemoteViews{
+        internal fun render(c:Context,id:Int,o:ClockOptions,width:Float,height:Float,next:Long?,preview:Boolean=false):RemoteViews{
             val v=RemoteViews(c.packageName,R.layout.flip_widget)
             val metrics=c.resources.displayMetrics
             fun px(dp:Int)=(dp*metrics.density).roundToInt()
@@ -101,7 +101,27 @@ class FlipWidgetProvider:AppWidgetProvider(){
             val primary=WidgetZones.primary(o)
             val secondary=WidgetZones.secondary(o)
             val analog=o.face==ClockFaceStyle.ANALOG&&WidgetZones.analogAvailable(o,Build.VERSION.SDK_INT)
-            v.setViewVisibility(R.id.widget_time,if(analog)View.GONE else View.VISIBLE)
+            val unified=!analog&&o.widgetDigitalStyle!=WidgetDigitalStyle.TILES
+            v.setViewVisibility(R.id.widget_time,if(analog||unified)View.GONE else View.VISIBLE)
+            v.setViewVisibility(R.id.widget_unified,if(unified)View.VISIBLE else View.GONE)
+            if(unified){
+                val minimal=o.widgetDigitalStyle==WidgetDigitalStyle.MINIMAL
+                v.setViewVisibility(R.id.widget_unified_bg,if(minimal)View.GONE else View.VISIBLE)
+                if(!minimal)v.setImageViewBitmap(R.id.widget_unified_bg,rounded(o.panel,o.corner.toFloat(),width-2*g.padding,g.tileHeight))
+                val format=(if(o.twelve)"hh:mm" else "HH:mm")+(if(o.seconds)":ss" else "")
+                v.setString(R.id.widget_unified_time,"setTimeZone",WidgetZones.valid(o.primaryZone))
+                v.setCharSequence(R.id.widget_unified_time,"setFormat12Hour",format)
+                v.setCharSequence(R.id.widget_unified_time,"setFormat24Hour",format)
+                v.setTextColor(R.id.widget_unified_time,ClockColors.safe(o.foreground,if(minimal)o.background else o.panel))
+                v.setTextViewTextSize(R.id.widget_unified_time,TypedValue.COMPLEX_UNIT_SP,g.unifiedDigitSp)
+                val gravity=when(o.widgetAlignment){
+                    WidgetTextAlignment.CENTER->android.view.Gravity.CENTER
+                    WidgetTextAlignment.START->android.view.Gravity.CENTER_VERTICAL or (if(o.fa)android.view.Gravity.RIGHT else android.view.Gravity.LEFT)
+                    WidgetTextAlignment.END->android.view.Gravity.CENTER_VERTICAL or (if(o.fa)android.view.Gravity.LEFT else android.view.Gravity.RIGHT)
+                }
+                v.setInt(R.id.widget_unified_time,"setGravity",gravity)
+                v.setViewPadding(R.id.widget_unified_time,px(6),0,px(6),0)
+            }
             v.setViewVisibility(R.id.widget_analog,if(analog)View.VISIBLE else View.GONE)
             if(analog&&Build.VERSION.SDK_INT>=31){
                 v.setString(R.id.widget_analog,"setTimeZone",WidgetZones.valid(o.primaryZone))
@@ -114,7 +134,7 @@ class FlipWidgetProvider:AppWidgetProvider(){
             }
             val panel=rounded(o.panel,o.corner.toFloat(),g.tileWidth,g.tileHeight)
             val clockIds=listOf(R.id.widget_hour,R.id.widget_minute,R.id.widget_second)
-            if(!analog)listOf(R.id.widget_hour_bg,R.id.widget_minute_bg,R.id.widget_second_bg).forEach{v.setImageViewBitmap(it,panel)}
+            if(!analog&&!unified)listOf(R.id.widget_hour_bg,R.id.widget_minute_bg,R.id.widget_second_bg).forEach{v.setImageViewBitmap(it,panel)}
             listOf(R.id.widget_hour_panel,R.id.widget_minute_panel,R.id.widget_second_panel).forEachIndexed{i,p->
                 val last=if(o.seconds)2 else 1
                 v.setViewPadding(p,if(i==0)0 else px(g.gap/2),0,if(i==last)0 else px(g.gap-g.gap/2),0)
@@ -151,12 +171,14 @@ class FlipWidgetProvider:AppWidgetProvider(){
             v.setViewVisibility(R.id.widget_date,if(o.date)View.VISIBLE else View.GONE)
             v.setViewVisibility(R.id.widget_next,if(next!=null&&g.showNext)View.VISIBLE else View.GONE)
             if(next!=null&&g.showNext)v.setTextViewText(R.id.widget_next,(if(o.fa)"زنگ بعدی: "else "Next: ")+ClockFormat.digits(Instant.ofEpochMilli(next).atZone(ZoneId.systemDefault()).let{z->WeekdayOrder.full(z.dayOfWeek.value-1,o.fa)+" "+z.format(DateTimeFormatter.ofPattern(if(o.twelve)"hh:mm a"else "HH:mm"))},o.digits))
+            if(preview)return v
             val config=PendingIntent.getActivity(c,id,Intent(c,WidgetConfigActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             v.setOnClickPendingIntent(R.id.widget_analog,config)
             v.setOnClickPendingIntent(R.id.widget_zone,config);v.setOnClickPendingIntent(R.id.widget_secondary_row,config)
             v.setOnClickPendingIntent(R.id.widget_settings,config);v.setOnClickPendingIntent(R.id.widget_date,config)
-            v.setOnClickPendingIntent(R.id.widget_time,PendingIntent.getActivity(c,0,Intent(c,MainActivity::class.java).putExtra("open_clock",true),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            val openClock=PendingIntent.getActivity(c,0,Intent(c,MainActivity::class.java).putExtra("open_clock",true),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            v.setOnClickPendingIntent(R.id.widget_time,openClock);v.setOnClickPendingIntent(R.id.widget_unified_time,openClock)
             return v
         }
     }

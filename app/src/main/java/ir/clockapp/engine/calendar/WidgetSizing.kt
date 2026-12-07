@@ -2,7 +2,7 @@ package ir.clockapp.engine.calendar
 
 import kotlin.math.min
 data class WidgetSizing(val padding:Int,val gap:Int,val digitSp:Float,val footerSp:Float,
-    val dateLines:Int,val shortDate:Boolean,val showNext:Boolean,val footerHeight:Int,val tileWidth:Float,val tileHeight:Float,val showZone:Boolean=false,val showSecondary:Boolean=false){
+    val dateLines:Int,val shortDate:Boolean,val showNext:Boolean,val footerHeight:Int,val tileWidth:Float,val tileHeight:Float,val showZone:Boolean=false,val showSecondary:Boolean=false,val unifiedDigitSp:Float=digitSp){
     companion object{
         fun calculate(width:Float,height:Float,o:ClockOptions,fontScale:Float=1f):WidgetSizing{
             val w=width.coerceAtLeast(90f);val h=height.coerceAtLeast(70f)
@@ -21,8 +21,10 @@ data class WidgetSizing(val padding:Int,val gap:Int,val digitSp:Float,val footer
             val n=if(o.seconds)3 else 2
             val tw=((w-2*pad-gap*(n-1))/n).coerceAtLeast(12f)
             val th=(h-2*pad-footer-lines*line-am-(if(zone)line else 0f)-(if(secondary)line else 0f)-4).coerceAtLeast(12f)
-            val size=min(tw*.75f,th*.72f).div(scale).coerceIn(9f,112f)
-            return WidgetSizing(pad,gap,size,fs,lines,short,next,footer,tw,th,zone,secondary)
+            val size=min(tw*.75f,th*.72f).div(scale).coerceIn(9f,112f)*o.widgetDigitScale/100f
+            val chars=if(o.seconds)8 else 5
+            val unified=min((w-2*pad-12).coerceAtLeast(12f)/(chars*.60f),th*.72f).div(scale).coerceIn(8f,112f)*o.widgetDigitScale/100f
+            return WidgetSizing(pad,gap,size,fs,lines,short,next,footer,tw,th,zone,secondary,unified)
         }
     }
 }

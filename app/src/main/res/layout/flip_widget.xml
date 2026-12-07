@@ -19,6 +19,10 @@
     <TextView android:id="@+id/widget_second_seam" android:layout_width="match_parent" android:layout_height="1dp" android:visibility="gone" android:layout_gravity="center" android:background="#15151A" android:importantForAccessibility="no"/>
 </FrameLayout>
         </LinearLayout>
+        <FrameLayout android:id="@+id/widget_unified" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:visibility="gone">
+            <ImageView android:id="@+id/widget_unified_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+            <TextClock android:id="@+id/widget_unified_time" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:layoutDirection="ltr" android:fontFamily="sans-serif-condensed" android:textStyle="bold" android:includeFontPadding="false" android:format12Hour="HH:mm" android:format24Hour="HH:mm" android:textSize="42sp" android:textColor="#FFFFFF"/>
+        </FrameLayout>
         <AnalogClock android:id="@+id/widget_analog" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:visibility="gone" android:dial="@drawable/analog_dial" android:hand_hour="@drawable/analog_hour" android:hand_minute="@drawable/analog_minute"/>
         <TextClock android:id="@+id/widget_ampm" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textSize="11sp" android:includeFontPadding="false" android:format12Hour="a" android:format24Hour="a" android:visibility="gone"/>
         <TextView android:id="@+id/widget_zone" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:visibility="gone" android:textSize="11sp"/>
