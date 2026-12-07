@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/prayer_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center" android:padding="10dp" android:background="@drawable/prayer_widget_bg">
+    <TextView android:id="@+id/prayer_city" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center" android:textColor="#E7FFF2" android:textSize="15sp" android:textStyle="bold" android:maxLines="1"/>
+    <TextView android:id="@+id/prayer_date" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center" android:textColor="#C5E5D2" android:textSize="12sp" android:maxLines="1"/>
+    <TextView android:id="@+id/prayer_next" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center" android:textColor="#9BE4B1" android:textSize="16sp" android:textStyle="bold" android:maxLines="2"/>
+    <Chronometer android:id="@+id/prayer_countdown" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center" android:textColor="#FFFFFF" android:textSize="20sp" android:maxLines="1"/>
+    <TextView android:id="@+id/prayer_today" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center" android:textColor="#E7FFF2" android:textSize="11sp" android:maxLines="3"/>
+</LinearLayout>

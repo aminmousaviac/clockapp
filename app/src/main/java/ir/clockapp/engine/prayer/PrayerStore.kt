@@ -19,4 +19,21 @@ object PrayerStore{
     }
     fun read(c:Context)=runCatching{prefs(c).getString("settings",null)?.let{decode(JSONObject(it))}}.getOrNull()?:PrayerSettings()
     fun save(c:Context,s:PrayerSettings){check(prefs(c).edit().putString("settings",encode(s).toString()).commit())}
+    fun encodeNotices(n:PrayerNoticeConfig)=JSONObject().put("estimated",n.allowEstimated)
+        .put("lead",JSONObject().apply{n.lead.forEach{(e,m)->put(e.name,m)}})
+    fun decodeNotices(j:JSONObject):PrayerNoticeConfig{
+        val lead=j.optJSONObject("lead")?:JSONObject()
+        return PrayerNoticeConfig(PrayerEvent.entries.filter{lead.has(it.name)}.associateWith{lead.getInt(it.name)},j.optBoolean("estimated",false))
+    }
+    fun notices(c:Context)=runCatching{decodeNotices(JSONObject(prefs(c).getString("notices","{}")!!))}.getOrDefault(PrayerNoticeConfig())
+    fun saveNotices(c:Context,n:PrayerNoticeConfig){check(prefs(c).edit().putString("notices",encodeNotices(n).toString()).commit())}
+    fun fa(c:Context)=prefs(c).getBoolean("display_fa",false)
+    fun language(c:Context,fa:Boolean):Boolean{
+        if(fa==this.fa(c))return false
+        return prefs(c).edit().putBoolean("display_fa",fa).commit()
+    }
+    fun planned(c:Context)=prefs(c).getLong("planned",0)
+    fun setPlanned(c:Context,at:Long){check(prefs(c).edit().putLong("planned",at).commit())}
+    fun delivered(c:Context,n:PrayerNotice)=prefs(c).getLong("delivered_"+n.event.name,Long.MIN_VALUE)>=n.prayerAt.toEpochMilli()
+    fun markDelivered(c:Context,n:PrayerNotice)=prefs(c).edit().putLong("delivered_"+n.event.name,n.prayerAt.toEpochMilli()).commit()
 }

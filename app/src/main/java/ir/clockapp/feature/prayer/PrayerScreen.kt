@@ -15,6 +15,7 @@ import ir.clockapp.core.designsystem.*
 import ir.clockapp.engine.prayer.*
 import ir.clockapp.feature.challenges.ChallengeFullPage
 import ir.clockapp.feature.music.ChoiceMenu
+import ir.clockapp.feature.widget.PrayerWidgetProvider
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.time.*
@@ -56,6 +57,7 @@ private fun timeText(p:PrayerTime,date:LocalDate,zone:ZoneId,fa:Boolean):String{
     val c=LocalContext.current
     var s by rememberSaveable(stateSaver=prayerSaver){mutableStateOf(PrayerStore.read(c))}
     var editing by rememberSaveable{mutableStateOf(false)}
+    var reminders by rememberSaveable{mutableStateOf(false)}
     var shift by rememberSaveable{mutableIntStateOf(0)}
     var error by rememberSaveable{mutableStateOf(false)}
     var now by remember{mutableStateOf(Instant.now())}
@@ -103,11 +105,14 @@ private fun timeText(p:PrayerTime,date:LocalDate,zone:ZoneId,fa:Boolean):String{
             }
         }
     }
-    Text(local(fa,"Astronomical estimates; local official timetables may differ. Verify religious observance with your trusted local authority. No reminders are scheduled by this screen.",
-        "اوقات برآورد نجومی هستند و ممکن است با تقویم رسمی محل تفاوت داشته باشند. برای عمل شرعی با مرجع معتبر محل تطبیق بده. این صفحه یادآوری تنظیم نمی‌کند."),style=MaterialTheme.typography.bodySmall)
+    OutlinedButton(onClick={reminders=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Prayer reminders","تنظیم یادآوری اوقات شرعی"))}
+    PrayerWidgetButton(fa)
+    if(reminders)PrayerReminderSettings(fa){reminders=false}
+    Text(local(fa,"Astronomical estimates; local official timetables may differ. Verify religious observance with your trusted local authority.",
+        "اوقات برآورد نجومی هستند و ممکن است با تقویم رسمی محل تفاوت داشته باشند. برای عمل شرعی با مرجع معتبر محل تطبیق بده."),style=MaterialTheme.typography.bodySmall)
     if(error)Text(local(fa,"Settings could not be saved.","ذخیره تنظیمات ناموفق بود."),color=MaterialTheme.colorScheme.error)
     if(editing)PrayerEditor(fa,s,{editing=false}){value->
-        runCatching{PrayerStore.save(c,value)}.onSuccess{s=value;shift=0;editing=false;error=false}.onFailure{error=true;editing=false}
+        runCatching{PrayerStore.save(c,value);PrayerReminderScheduler.reschedule(c);PrayerWidgetProvider.refreshAll(c)}.onSuccess{s=value;shift=0;editing=false;error=false}.onFailure{error=true;editing=false}
     }
 }
 @Composable private fun PrayerEditor(fa:Boolean,initial:PrayerSettings,onClose:()->Unit,onSave:(PrayerSettings)->Unit){
