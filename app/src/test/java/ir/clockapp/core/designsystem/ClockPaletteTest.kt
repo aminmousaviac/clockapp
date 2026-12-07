@@ -3,7 +3,7 @@ import ir.clockapp.core.model.AppTheme
 import org.junit.Assert.*
 import org.junit.Test
 class ClockPaletteTest{
-    @Test fun allThemesResolve(){AppTheme.entries.forEach{ClockPalettes.resolve(it,true);ClockPalettes.resolve(it,false)};assertEquals(12,ClockPalettes.choices.size)}
+    @Test fun allThemesResolve(){AppTheme.entries.forEach{ClockPalettes.resolve(it,true);ClockPalettes.resolve(it,false)};assertEquals(24,ClockPalettes.choices.size)}
     @Test fun contrast(){
         ClockPalettes.choices.forEach{p->
             for((a,b) in listOf(p.onSurface to p.surface,p.onSurface to p.background,p.onPrimary to p.primary,p.muted to p.surface,p.error to p.surface,p.onError to p.error))

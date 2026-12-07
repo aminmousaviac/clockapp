@@ -24,7 +24,19 @@ object ClockPalettes {
         light(AppTheme.SAND,"Sand","شنی",0xFFF0E9DA,0xFFFFFAF1,0xFF8A5827,0xFF392D20),
         dark(AppTheme.MONOCHROME,"Monochrome","تک‌رنگ",0xFF171717,0xFF303030,0xFFD4D4D4,0xFFFFFFFF),
         light(AppTheme.ARCTIC,"Arctic","قطبی",0xFFEFF9FA,0xFFFFFFFF,0xFF006B76,0xFF143239),
-        dark(AppTheme.EMERALD,"Emerald","زمرد",0xFF09251F,0xFF164438,0xFF54E8AD,0xFFE8FFF6)
+        dark(AppTheme.EMERALD,"Emerald","زمرد",0xFF09251F,0xFF164438,0xFF54E8AD,0xFFE8FFF6),
+        dark(AppTheme.AURORA,"Aurora","شفق قطبی",0xFF101D2E,0xFF21413E,0xFF8BF0CD,0xFFE4FFF6),
+        dark(AppTheme.GALAXY,"Galaxy","کهکشان",0xFF151023,0xFF37264D,0xFFD8B8FF,0xFFF3EBFF),
+        dark(AppTheme.DESERT,"Desert sunrise","طلوع کویری",0xFF30231D,0xFF513329,0xFFFFC58D,0xFFFFF1DF),
+        dark(AppTheme.SAKURA,"Sakura","ساکورا",0xFF302030,0xFF4F3043,0xFFFFB8D3,0xFFFFEEF5),
+        dark(AppTheme.ROYAL,"Royal blue","آبی سلطنتی",0xFF0B1535,0xFF243965,0xFFAAC9FF,0xFFECF3FF),
+        dark(AppTheme.COFFEE,"Coffee","قهوه",0xFF241D18,0xFF49382D,0xFFF2CAA3,0xFFFFF2E2),
+        dark(AppTheme.NEON,"Neon","نئون",0xFF080B11,0xFF163330,0xFF64F9C6,0xFFE6FFF5),
+        light(AppTheme.MIST,"Morning mist","مه صبحگاهی",0xFFDDE5EB,0xFFF2F6F9,0xFF34546D,0xFF203746),
+        dark(AppTheme.OLIVE,"Olive","زیتونی",0xFF20271B,0xFF354025,0xFFD3E79A,0xFFF0F5DE),
+        dark(AppTheme.CORAL,"Coral","مرجانی",0xFF38232A,0xFF532D36,0xFFFFB6A9,0xFFFFEEE8),
+        dark(AppTheme.ICE,"Ice","یخی",0xFF132837,0xFF284857,0xFFACEAFF,0xFFE6FAFF),
+        dark(AppTheme.GRAPHITE,"Graphite","گرافیت",0xFF161616,0xFF343434,0xFFE1E1E1,0xFFF5F5F5)
     )
     fun resolve(theme:AppTheme,systemDark:Boolean):ClockPalette {
         val key=when(theme){

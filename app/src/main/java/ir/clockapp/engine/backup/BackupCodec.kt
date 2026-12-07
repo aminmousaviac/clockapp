@@ -9,6 +9,8 @@ import ir.clockapp.core.model.*
 import org.json.*
 import ir.clockapp.engine.ring.*
 import ir.clockapp.core.designsystem.CustomPalette
+import ir.clockapp.core.designsystem.SavedTheme
+import ir.clockapp.core.designsystem.SavedThemesCodec
 import java.util.Base64
 import java.time.LocalDate
 import java.time.ZoneId
@@ -18,7 +20,7 @@ data class SavedAlarm(val spec:AlarmSpec,val label:String,val playlist:String?,v
 data class SavedProfile(val profile:WakeProfile,val challenge:ChallengeConfig,val check:ChallengeConfig)
 data class BackupData(val settings:AppSettings,val clock:ClockOptions,val zones:List<String>,val alarms:List<SavedAlarm>,
     val profiles:List<SavedProfile>,val playlists:List<Playlist>,val qr:List<QrTarget>,
-    val custom:CustomPalette?=null,val ring:Map<String,RingAppearance> = emptyMap(),val images:Map<String,String> = emptyMap(),val widgetStyles:List<ClockOptions> = emptyList(),val challengePlaylists:List<ChallengePlaylist> = emptyList())
+    val custom:CustomPalette?=null,val ring:Map<String,RingAppearance> = emptyMap(),val images:Map<String,String> = emptyMap(),val widgetStyles:List<ClockOptions> = emptyList(),val challengePlaylists:List<ChallengePlaylist> = emptyList(),val savedThemes:List<SavedTheme> = emptyList())
 object BackupCodec{
     const val MAX_BYTES=10*1024*1024
     private fun array(items:Iterable<Any?>)=JSONArray().apply{items.forEach{put(it?:JSONObject.NULL)}}
@@ -84,6 +86,7 @@ object BackupCodec{
         .put("settings",JSONObject().put("language",d.settings.language.name).put("theme",d.settings.theme.name))
         .put("clock",clock(d.clock)).put("zones",array(d.zones))
         .put("custom",d.custom?.encode()?:JSONObject.NULL)
+        .put("savedThemes",JSONArray(SavedThemesCodec.encode(d.savedThemes)))
         .put("ring",array(d.ring.map{(key,value)->JSONObject().put("key",key).put("value",RingAppearanceStore.encode(value))}))
         .put("images",JSONObject(d.images)).put("widgetStyles",array(d.widgetStyles.map(::clock)))
         .put("alarms",array(d.alarms.map{JSONObject().put("alarm",alarm(it.spec)).put("label",it.label)
@@ -121,6 +124,6 @@ object BackupCodec{
         val cp=j.optJSONArray("challengePlaylists")?:JSONArray()
         val templates=read(cp,200){i->cp.getJSONObject(i).let{v->ChallengePlaylist(text(v,"id"),text(v,"name",100),cfg(v.getJSONObject("config")).copy(sourcePlaylistId=null))}}
         require(templates.map{it.id}.distinct().size==templates.size)
-        return data.copy(custom=custom,ring=ring.toMap(),images=encoded,widgetStyles=read(widgets,30){clock(widgets.getJSONObject(it))},challengePlaylists=templates)
+        return data.copy(custom=custom,ring=ring.toMap(),images=encoded,widgetStyles=read(widgets,30){clock(widgets.getJSONObject(it))},challengePlaylists=templates,savedThemes=SavedThemesCodec.decode((j.optJSONArray("savedThemes")?:JSONArray()).toString()))
     }
 }

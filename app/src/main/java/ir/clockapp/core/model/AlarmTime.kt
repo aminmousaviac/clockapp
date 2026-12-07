@@ -12,7 +12,7 @@ data class AlarmTime(val hour: Int, val minute: Int) {
     }
 }
 // Keep legacy identifiers for persisted settings and version-1 backups.
-enum class AppTheme { SYSTEM, DARK, LIGHT, AMOLED, BLUE, GREEN, MIDNIGHT, OCEAN, FOREST, LAVENDER, SUNRISE, ROSE, NORDIC, SAND, MONOCHROME, ARCTIC, EMERALD }
+enum class AppTheme { SYSTEM, DARK, LIGHT, AMOLED, BLUE, GREEN, MIDNIGHT, OCEAN, FOREST, LAVENDER, SUNRISE, ROSE, NORDIC, SAND, MONOCHROME, ARCTIC, EMERALD, AURORA, GALAXY, DESERT, SAKURA, ROYAL, COFFEE, NEON, MIST, OLIVE, CORAL, ICE, GRAPHITE }
 enum class AppLanguage { EN, FA }
 data class AppSettings(
     val language: AppLanguage = AppLanguage.EN,

@@ -6,6 +6,9 @@ import androidx.datastore.preferences.preferencesDataStore
 import ir.clockapp.core.model.*
 import ir.clockapp.core.navigation.TourStatus
 import ir.clockapp.core.designsystem.CustomPalette
+import ir.clockapp.core.designsystem.SavedTheme
+import ir.clockapp.core.designsystem.SavedThemesCodec
+import java.util.UUID
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import java.io.IOException
@@ -16,6 +19,20 @@ class SettingsStore(context: Context) {
     private val language = stringPreferencesKey("language")
     private val theme = stringPreferencesKey("theme")
     private val custom = stringPreferencesKey("custom_palette")
+    private val savedThemeKey=stringPreferencesKey("saved_themes_v1")
+    private fun themes(p:Preferences)=SavedThemesCodec.decode(p[savedThemeKey]?:"[]")
+    val savedThemes=store.data.catch{if(it is IOException)emit(emptyPreferences())else throw it}.map{themes(it)}
+    suspend fun saveTheme(value:SavedTheme,apply:Boolean=false){store.edit{
+        val old=themes(it)
+        val next=if(old.any{p->p.id==value.id})old.map{p->if(p.id==value.id)value else p}else old+value
+        it[savedThemeKey]=SavedThemesCodec.encode(next)
+        if(apply)it[custom]=value.palette.encode()
+    }}
+    suspend fun deleteTheme(id:String){store.edit{it[savedThemeKey]=SavedThemesCodec.encode(themes(it).filterNot{p->p.id==id})}}
+    suspend fun mergeThemes(items:List<SavedTheme>){store.edit{
+        val old=themes(it)
+        it[savedThemeKey]=SavedThemesCodec.encode(old+items.map{p->p.copy(id=UUID.randomUUID().toString())})
+    }}
     val customPalette=store.data.catch{if(it is IOException)emit(emptyPreferences())else throw it}.map{it[custom]?.let{raw->CustomPalette.decode(raw)}}
     suspend fun custom(value:CustomPalette?){store.edit{if(value==null)it.remove(custom)else it[custom]=value.encode()}}
     private val setup = booleanPreferencesKey("setup_seen")
