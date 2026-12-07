@@ -1,0 +1,27 @@
+package ir.clockapp.feature.settings
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import ir.clockapp.LanguageOptions
+import ir.clockapp.core.model.AppLanguage
+import ir.clockapp.core.designsystem.*
+
+/** Only functional controls are exposed. Alarm-behavior options are introduced by U06. */
+@Composable fun GeneralSettingsScreen(fa:Boolean,onLanguage:(AppLanguage)->Unit,onAlarmHealth:()->Unit,onAbout:()->Unit){
+    SectionHeading(local(fa,"General settings","تنظیمات عمومی"),local(fa,"App-wide preferences and information.","تنظیمات و اطلاعات کلی برنامه."))
+    ElevatedCard(modifier=Modifier.fillMaxWidth()){
+        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Text(local(fa,"App language","زبان برنامه"),style=MaterialTheme.typography.titleMedium)
+            Text(local(fa,"Choose the interface language. This does not change alarm times.","زبان رابط را انتخاب کن؛ ساعت زنگ‌ها تغییر نمی‌کند."),style=MaterialTheme.typography.bodySmall)
+            LanguageOptions(fa,onLanguage)
+        }
+    }
+    DestinationCard(local(fa,"Alarm health","سلامت و مجوزهای زنگ"),local(fa,"Permissions, battery settings and test alarm","مجوزها، تنظیمات باتری و زنگ آزمایشی"),Icons.Default.Notifications,onAlarmHealth)
+    DestinationCard(local(fa,"About Sepideh","درباره سپیده"),local(fa,"Version, privacy and credits","نسخه، حریم خصوصی و سازنده"),Icons.Default.Info,onAbout)
+}

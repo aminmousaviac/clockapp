@@ -50,6 +50,7 @@ import ir.clockapp.feature.music.MusicDraftModel
 import androidx.lifecycle.ViewModelProvider
 import ir.clockapp.engine.music.MusicPreviewGate
 import ir.clockapp.feature.settings.AppearanceScreen
+import ir.clockapp.feature.settings.GeneralSettingsScreen
 import ir.clockapp.feature.ring.RingAppearanceScreen
 import kotlinx.coroutines.launch
 
@@ -91,11 +92,13 @@ class MainActivity : ComponentActivity() {
             var routeName by rememberSaveable{mutableStateOf(if(intent.getBooleanExtra("open_clock",false))ClockRoute.CLOCK.name else ClockRoute.ALARMS.name)}
             var permissionOrigin by rememberSaveable{mutableStateOf(ClockRoute.SETTINGS.name)}
             var settingsOrigin by rememberSaveable{mutableStateOf(ClockRoute.MORE.name)}
+            var aboutOrigin by rememberSaveable{mutableStateOf(ClockRoute.SETTINGS.name)}
             val route=runCatching{ClockRoute.valueOf(routeName)}.getOrDefault(ClockRoute.ALARMS)
             fun go(r:ClockRoute){routeName=r.name}
             fun back(){
                 go(if(route==ClockRoute.PERMISSIONS)runCatching{ClockRoute.valueOf(permissionOrigin)}.getOrDefault(ClockRoute.SETTINGS)
                     else if(route==ClockRoute.SETTINGS)runCatching{ClockRoute.valueOf(settingsOrigin)}.getOrDefault(ClockRoute.MORE)
+                    else if(route==ClockRoute.ABOUT)runCatching{ClockRoute.valueOf(aboutOrigin)}.getOrDefault(ClockRoute.SETTINGS)
                     else route.parent?:ClockRoute.ALARMS)
             }
             fun openPreferences(from:ClockRoute){settingsOrigin=from.name;go(ClockRoute.SETTINGS)}
@@ -170,9 +173,7 @@ class MainActivity : ComponentActivity() {
                                                 local(fa,"Countdown, laps and elapsed time","شمارش معکوس، دورها و زمان سپری‌شده"),Icons.Default.DateRange){go(ClockRoute.TIME_TOOLS)}
                                             ClockScreen(fa)
                                             CreatorCredit()
-                                            HorizontalDivider()
-                                            Text(local(fa,"Privacy policy","سیاست حریم خصوصی"),style=MaterialTheme.typography.titleLarge)
-                                            Text(androidx.compose.ui.res.stringResource(if(fa)R.string.privacy_policy_fa else R.string.privacy_policy_en),style=MaterialTheme.typography.bodyMedium)
+
                                         }
                                         ClockRoute.TIME_TOOLS->TimeTools(fa)
                                         ClockRoute.MUSIC->MusicScreen(fa,musicDraft)
@@ -180,20 +181,22 @@ class MainActivity : ComponentActivity() {
                                             SectionHeading(local(fa,"Make it yours","بیشتر"),local(fa,"Tools, insights and preferences","ابزارها، آمار و تنظیمات"))
                                             DestinationCard(local(fa,"Challenges & QR","چالش‌ها و QR"),local(fa,"Practice, create and activate codes","تمرین چالش، ساخت و فعال‌سازی کد"),Icons.Default.Build){go(ClockRoute.CHALLENGES)}
                                             DestinationCard(local(fa,"Wake-up insights","آمار بیدارباش"),local(fa,"Review your recorded wake-up history","بررسی تاریخچه بیدارباش"),Icons.Default.Info){go(ClockRoute.INSIGHTS)}
-                                            DestinationCard(local(fa,"Settings","تنظیمات"),local(fa,"Appearance, permissions and backup","ظاهر، مجوزها و پشتیبان‌گیری"),Icons.Default.Settings){openPreferences(ClockRoute.MORE)}
+                                            DestinationCard(local(fa,"Settings","تنظیمات"),local(fa,"General, appearance, permissions and backup","عمومی، ظاهر، مجوزها و پشتیبان‌گیری"),Icons.Default.Settings){openPreferences(ClockRoute.MORE)}
                                             CreatorCredit()
                                         }
                                         ClockRoute.CHALLENGES->ChallengeTools(fa)
                                         ClockRoute.INSIGHTS->InsightsScreen(fa)
                                         ClockRoute.SETTINGS->{
-                                            SectionHeading(local(fa,"Preferences","تنظیمات برنامه"))
+                                            SectionHeading(local(fa,"Preferences","تنظیمات برنامه"),local(fa,"Personalize Sepideh without changing existing alarms.","سپیده را بدون تغییر زنگ‌های فعلی شخصی‌سازی کن."))
+                                            DestinationCard(local(fa,"General settings","تنظیمات عمومی"),local(fa,"Language and app preferences","زبان و تنظیمات کلی برنامه"),Icons.Default.Settings){go(ClockRoute.GENERAL)}
                                             DestinationCard(local(fa,"Appearance & language","ظاهر و زبان"),local(fa,"Themes and interface language","پوسته‌ها و زبان رابط"),Icons.Default.Settings){go(ClockRoute.APPEARANCE)}
                                             DestinationCard(local(fa,"Alarm screen","ظاهر صفحه بیدارباش"),local(fa,"Background, clock and button design","تصویر، ساعت و طراحی دکمه‌ها"),Icons.Default.Notifications){go(ClockRoute.RING_APPEARANCE)}
                                             DestinationCard(local(fa,"Alarm health","سلامت زنگ"),local(fa,"Permissions and test alarm","مجوزها و زنگ آزمایشی"),Icons.Default.Notifications){permissions(ClockRoute.SETTINGS)}
                                             DestinationCard(local(fa,"Backup & restore","پشتیبان‌گیری و بازیابی"),local(fa,"Save or import your configuration","ذخیره یا بازیابی تنظیمات"),Icons.Default.Build){go(ClockRoute.BACKUP)}
-                                            DestinationCard(local(fa,"About Sepideh","درباره سپیده"),local(fa,"Version and credits","نسخه و سازنده"),Icons.Default.Info){go(ClockRoute.ABOUT)}
+                                            DestinationCard(local(fa,"About Sepideh","درباره سپیده"),local(fa,"Version, privacy policy and credits","نسخه، سیاست حریم خصوصی و سازنده"),Icons.Default.Info){aboutOrigin=ClockRoute.SETTINGS.name;go(ClockRoute.ABOUT)}
                                             CreatorCredit()
                                         }
+                                        ClockRoute.GENERAL->GeneralSettingsScreen(fa, onLanguage={scope.launch{store.language(it)}},onAlarmHealth={permissions(ClockRoute.GENERAL)},onAbout={aboutOrigin=ClockRoute.GENERAL.name;go(ClockRoute.ABOUT)})
                                         ClockRoute.APPEARANCE->AppearanceScreen(fa,settings.theme,{scope.launch{store.theme(it)}},{scope.launch{store.language(it)}},custom,{scope.launch{store.custom(it)}})
                                         ClockRoute.RING_APPEARANCE->RingAppearanceScreen(fa)
                                         ClockRoute.PERMISSIONS->Permissions(fa,health,requestNotification)
@@ -204,6 +207,9 @@ class MainActivity : ComponentActivity() {
                                             Text(local(fa,"An offline clock and smart alarm.","ساعت و بیدارباش هوشمند آفلاین."))
                                             Text(local(fa,"Typeface: Vazirmatn (SIL Open Font License 1.1).","فونت: وزیرمتن، با مجوز SIL Open Font License 1.1."))
                                             CreatorCredit()
+                                            HorizontalDivider()
+                                            Text(local(fa,"Privacy policy","سیاست حریم خصوصی"),style=MaterialTheme.typography.titleLarge)
+                                            Text(androidx.compose.ui.res.stringResource(if(fa)R.string.privacy_policy_fa else R.string.privacy_policy_en),style=MaterialTheme.typography.bodyMedium)
                                         }
                                     }
                                     if(setup||route!=ClockRoute.MUSIC)Spacer(Modifier.height(16.dp))
@@ -257,11 +263,12 @@ private fun routeTitle(r:ClockRoute,fa:Boolean)=when(r){
     ClockRoute.CHALLENGES->local(fa,"Challenges","چالش‌ها")
     ClockRoute.INSIGHTS->local(fa,"Insights","آمار")
     ClockRoute.SETTINGS->local(fa,"Settings","تنظیمات")
+    ClockRoute.GENERAL->local(fa,"General settings","تنظیمات عمومی")
     ClockRoute.APPEARANCE->local(fa,"Appearance","ظاهر")
     ClockRoute.RING_APPEARANCE->local(fa,"Alarm screen","ظاهر صفحه بیدارباش")
     ClockRoute.PERMISSIONS->local(fa,"Alarm health","سلامت زنگ")
     ClockRoute.BACKUP->local(fa,"Backup","پشتیبان‌گیری")
-    ClockRoute.ABOUT->local(fa,"About","درباره برنامه")
+    ClockRoute.ABOUT->local(fa,"About Sepideh","درباره سپیده")
 }
 @Composable fun LanguageOptions(fa:Boolean,onChange:(AppLanguage)->Unit){
     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
