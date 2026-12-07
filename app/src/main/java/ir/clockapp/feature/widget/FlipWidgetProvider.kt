@@ -53,7 +53,7 @@ class FlipWidgetProvider:AppWidgetProvider(){
         private fun dateIntent(c:Context)=PendingIntent.getBroadcast(c,0,Intent(c,FlipWidgetProvider::class.java).setAction(DATE_REFRESH),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         fun scheduleDate(c:Context){
-            if(ids(c).isEmpty())return
+            if(ids(c).isEmpty()||!c.getSystemService(UserManager::class.java).isUserUnlocked)return
             // No per-minute alarms. TextClock is maintained by the host. Date refresh is best effort.
             val device=ZoneId.systemDefault()
             val zones=ids(c).flatMap{id->
@@ -104,7 +104,7 @@ class FlipWidgetProvider:AppWidgetProvider(){
             v.setViewVisibility(R.id.widget_time,if(analog)View.GONE else View.VISIBLE)
             v.setViewVisibility(R.id.widget_analog,if(analog)View.VISIBLE else View.GONE)
             if(analog&&Build.VERSION.SDK_INT>=31){
-                v.setString(R.id.widget_analog,"setTimeZone",primary.id)
+                v.setString(R.id.widget_analog,"setTimeZone",WidgetZones.valid(o.primaryZone))
                 val ink=ColorStateList.valueOf(ClockColors.safe(o.foreground,o.panel))
                 v.setIcon(R.id.widget_analog,"setDial",Icon.createWithBitmap(AnalogDial.bitmap(o)))
                 v.setColorStateList(R.id.widget_analog,"setHourHandTintList",ink)
@@ -124,12 +124,12 @@ class FlipWidgetProvider:AppWidgetProvider(){
                 v.setViewVisibility(it,View.GONE)
             }
             clockIds.zip(listOf(if(o.twelve)"hh" else "HH","mm","ss")).forEach{(view,format)->
-                v.setString(view,"setTimeZone",primary.id)
+                v.setString(view,"setTimeZone",WidgetZones.valid(o.primaryZone))
                 v.setCharSequence(view,"setFormat12Hour",format);v.setCharSequence(view,"setFormat24Hour",format)
                 v.setTextColor(view,ClockColors.safe(o.foreground,o.panel));v.setTextViewTextSize(view,TypedValue.COMPLEX_UNIT_SP,g.digitSp)
             }
             v.setViewVisibility(R.id.widget_second_panel,if(o.seconds)View.VISIBLE else View.GONE)
-            v.setString(R.id.widget_ampm,"setTimeZone",primary.id)
+            v.setString(R.id.widget_ampm,"setTimeZone",WidgetZones.valid(o.primaryZone))
             v.setViewVisibility(R.id.widget_ampm,if(o.twelve)View.VISIBLE else View.GONE)
             val fg=ClockColors.safe(o.foreground,o.background)
             listOf(R.id.widget_ampm,R.id.widget_settings,R.id.widget_date,R.id.widget_next,R.id.widget_zone,R.id.widget_secondary_city,R.id.widget_secondary_time).forEach{v.setTextColor(it,fg)}

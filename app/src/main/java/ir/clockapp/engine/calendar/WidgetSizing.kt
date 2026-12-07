@@ -12,7 +12,7 @@ data class WidgetSizing(val padding:Int,val gap:Int,val digitSp:Float,val footer
             val footer=24
             val zone=o.primaryZone!=null
             val secondary=o.secondaryZone!=null&&o.secondaryZone!=o.primaryZone&&w>=135&&h>=110
-            val next=o.nextAlarm&&w>=150&&h>=if(secondary)155 else 115
+            val next=o.nextAlarm&&w>=150&&h>=(if(secondary)155 else 115)
             val fs=when{w<160||h<110->10f;!next&&h>=145&&w>=205->16f;!next&&h>=125->14f;else->12f}
             val line=(fs*1.35f*scale).coerceAtLeast(13f)
             val short=h<135||w<205

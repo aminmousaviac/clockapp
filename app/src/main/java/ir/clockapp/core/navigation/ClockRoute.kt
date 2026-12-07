@@ -6,7 +6,7 @@ enum class ClockRoute {
     val tab:ClockRoute get()=when(this){
         PROFILES->ALARMS
         TIME_TOOLS->CLOCK
-        CHALLENGES,INSIGHTS,SETTINGS,APPEARANCE,RING_APPEARANCE,PERMISSIONS,BACKUP,ABOUT->MORE
+        CHALLENGES,INSIGHTS,SETTINGS,GENERAL,APPEARANCE,RING_APPEARANCE,PERMISSIONS,BACKUP,ABOUT->MORE
         else->this
     }
     val parent:ClockRoute? get()=when(this){
