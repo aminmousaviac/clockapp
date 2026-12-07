@@ -70,6 +70,7 @@ import java.util.UUID
         AlertDialog(onDismissRequest={pendingId=null},title={Text(p.name)},
             text={Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
                 ChallengeSummary(fa,p.config)
+                ChallengeReadinessControls(fa,p.config)
                 Text(ct(fa,"Replace this draft with the shown snapshot? Other alarms are not changed.","نسخه نمایش‌داده‌شده جایگزین تنظیمات این پیش‌نویس شود؟ سایر زنگ‌ها تغییر نمی‌کنند."))
             }},confirmButton={TextButton(onClick={
                 pendingId=null

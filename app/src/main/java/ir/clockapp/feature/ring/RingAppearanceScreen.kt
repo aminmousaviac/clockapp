@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import ir.clockapp.core.designsystem.*
 import ir.clockapp.engine.alarm.AlarmEngine
+import ir.clockapp.engine.challenge.*
 import ir.clockapp.engine.ring.*
 import ir.clockapp.feature.music.ChoiceMenu
 import kotlinx.coroutines.Dispatchers
@@ -75,7 +76,14 @@ private data class Target(val key:String,val title:String,val group:String?=null
     if(scopeKey!=RingAppearanceStore.DEFAULT)Text(if(saved==null)local(fa,"Using inherited appearance","در حال استفاده از ظاهر مشترک")else local(fa,"Custom appearance enabled","ظاهر اختصاصی فعال است"),style=MaterialTheme.typography.labelMedium)
     RingSample(fa,o)
     Button(enabled=!busy,onClick={preview=true},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Open full-screen preview","پیش‌نمایش تمام‌صفحه"))}
-    if(preview)RingPreview(fa,o){preview=false}
+    if(preview){
+        val id=scopeKey.removePrefix("alarm:")
+        val p=AlarmEngine.profiles(c).firstOrNull{it.id==id||scopeKey==RingAppearanceStore.group(it.groupId.orEmpty())}
+        val legacy=id.removePrefix("legacy-").toLongOrNull()?.takeIf{scopeKey.startsWith("alarm:legacy-")}
+        val cfg=if(p!=null)ChallengeStore.config(c,"p_${p.id}")else if(legacy!=null)ChallengeStore.config(c,"a_$legacy")else ChallengeConfig()
+        val check=p?.let{ChallengeStore.config(c,"check_p_${it.id}")}?:ChallengeConfig()
+        RingPreview(fa,o,cfg,check,p?.title?:legacy?.let{AlarmEngine.label(c,it)}.orEmpty(),p?.greeting,p?.alarm?.snoozeMinutes?:5,p?.skipLimit?:3,p?.checks?.responseSeconds?:60,(p?.window?.count?:1)-1,(p?.window?.count?:1)>1){preview=false}
+    }
     Text(local(fa,"Saved alarm looks","ظاهرهای ذخیره‌شده بیدارباش"),style=MaterialTheme.typography.titleMedium)
     Text(local(fa,"Apply a copy to this draft, then save. Other alarms do not change.","یک نسخه را به این پیش‌نویس اعمال و سپس ذخیره کن؛ سایر زنگ‌ها تغییر نمی‌کنند."),style=MaterialTheme.typography.bodySmall)
     OutlinedButton(enabled=!busy&&looks.size<RingAppearanceStore.LOOK_LIMIT,onClick={lookId="";lookName=""},modifier=Modifier.fillMaxWidth()){Text(local(fa,"+ Save draft as a look","+ ذخیره پیش‌نویس به‌عنوان ظاهر"))}
@@ -142,6 +150,11 @@ private data class Target(val key:String,val title:String,val group:String?=null
     ChoiceMenu(o.buttonLayout,RingButtonLayout.entries.toList(),{if(it==RingButtonLayout.STACKED)local(fa,"Stacked","زیر هم")else local(fa,"Compact","فشرده")}){o=o.copy(buttonLayout=it)}
     Text(local(fa,"Challenge display","نمایش چالش"),style=MaterialTheme.typography.titleSmall)
     ChoiceMenu(o.challengeLayout,RingChallengeLayout.entries.toList(),{if(it==RingChallengeLayout.WITH_CLOCK)local(fa,"With clock","همراه ساعت")else local(fa,"Focused challenge","تمرکز روی چالش")}){o=o.copy(challengeLayout=it)}
+    GreetingControls(fa,o.greeting,false){it?.let{o=o.copy(greeting=it)}}
+    Adjust(local(fa,"Greeting size","اندازه عنوان"),o.titleSize,14,36){o=o.copy(titleSize=it)}
+    Adjust(local(fa,"Button height","ارتفاع دکمه"),o.buttonSize,52,88){o=o.copy(buttonSize=it)}
+    Adjust(local(fa,"Button text size","اندازه متن دکمه"),o.buttonTextSize,14,24){o=o.copy(buttonTextSize=it)}
+    SwitchRow(local(fa,"Show alarm name","نمایش نام زنگ"),o.labelVisible){o=o.copy(labelVisible=it)}
     SwitchRow(local(fa,"Show greeting / title","نمایش عنوان و خوشامدگویی"),o.titleVisible){o=o.copy(titleVisible=it)}
     SwitchRow(local(fa,"Show date","نمایش تاریخ"),o.date){o=o.copy(date=it)}
     SwitchRow(local(fa,"Show music","نمایش موسیقی"),o.track){o=o.copy(track=it)}

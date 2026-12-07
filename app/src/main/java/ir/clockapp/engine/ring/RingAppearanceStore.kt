@@ -29,7 +29,7 @@ object RingAppearanceStore {
         .put("dim",o.dim).put("zoom",o.zoom).put("x",o.panX).put("y",o.panY).put("style",o.style.name)
         .put("position",o.position.name).put("font",o.font.name).put("size",o.size).put("rounded",o.rounded)
         .put("date",o.date).put("track",o.track).put("remaining",o.remaining)
-        .put("blur",o.blur).put("buttonLayout",o.buttonLayout.name).put("challengeLayout",o.challengeLayout.name).put("titleVisible",o.titleVisible)
+        .put("blur",o.blur).put("buttonLayout",o.buttonLayout.name).put("challengeLayout",o.challengeLayout.name).put("titleVisible",o.titleVisible).put("greeting",encodeGreeting(o.greeting)).put("titleSize",o.titleSize).put("buttonSize",o.buttonSize).put("buttonTextSize",o.buttonTextSize).put("labelVisible",o.labelVisible)
     fun decode(j:JSONObject)=RingAppearance(AppTheme.valueOf(j.optString("theme","MIDNIGHT")),
         j.color("bg"),j.color("fg"),j.color("button"),j.optString("image").takeUnless{it.isBlank()||it=="null"},
         j.optInt("dim",45),j.optInt("zoom",100),j.optInt("x",0),j.optInt("y",0),
@@ -37,7 +37,9 @@ object RingAppearanceStore {
         RingClockFont.valueOf(j.optString("font","APP")),j.optInt("size",72),j.optBoolean("rounded",true),
         j.optBoolean("date",true),j.optBoolean("track",true),j.optBoolean("remaining",true),
         j.optInt("blur",0),RingButtonLayout.valueOf(j.optString("buttonLayout","STACKED")),
-        RingChallengeLayout.valueOf(j.optString("challengeLayout","WITH_CLOCK")),j.optBoolean("titleVisible",true))
+        RingChallengeLayout.valueOf(j.optString("challengeLayout","WITH_CLOCK")),j.optBoolean("titleVisible",true),decodeGreeting(j.optJSONObject("greeting")),j.optInt("titleSize",20),j.optInt("buttonSize",60),j.optInt("buttonTextSize",16),j.optBoolean("labelVisible",true))
+    fun encodeGreeting(g:RingGreeting)=JSONObject().put("mode",g.mode.name).put("title",g.title).put("message",g.message)
+    fun decodeGreeting(j:JSONObject?)=if(j==null)RingGreeting()else RingGreeting(GreetingMode.valueOf(j.optString("mode","DEFAULT")),j.optString("title"),j.optString("message"))
     const val LOOK_LIMIT=100
     private fun lookKey(id:String)="look:"+id
     fun encodeLook(v:SavedRingLook)=JSONObject().put("id",v.id).put("name",v.name).put("appearance",encode(v.appearance))

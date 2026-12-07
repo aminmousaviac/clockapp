@@ -17,10 +17,12 @@ data class RingAppearance(
     val font:RingClockFont=RingClockFont.APP,val size:Int=72,val rounded:Boolean=true,
     val date:Boolean=true,val track:Boolean=true,val remaining:Boolean=true,
     val blur:Int=0,val buttonLayout:RingButtonLayout=RingButtonLayout.STACKED,
-    val challengeLayout:RingChallengeLayout=RingChallengeLayout.WITH_CLOCK,val titleVisible:Boolean=true
+    val challengeLayout:RingChallengeLayout=RingChallengeLayout.WITH_CLOCK,val titleVisible:Boolean=true,
+    val greeting:RingGreeting=RingGreeting(),val titleSize:Int=20,val buttonSize:Int=60,val buttonTextSize:Int=16,val labelVisible:Boolean=true
 ){
     init {
         require(dim in 0..85&&zoom in 100..250&&panX in -100..100&&panY in -100..100&&size in 40..100&&blur in 0..24)
+        require(titleSize in 14..36&&buttonSize in 52..88&&buttonTextSize in 14..24)
         require(image==null||image.matches(Regex("[a-f0-9-]{36}\\.jpg")))
         require(listOfNotNull(background,foreground,button).all{it in 0xFF000000L..0xFFFFFFFFL})
     }

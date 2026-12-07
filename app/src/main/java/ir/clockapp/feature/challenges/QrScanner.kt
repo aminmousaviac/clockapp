@@ -48,6 +48,8 @@ fun QrScanner(fa:Boolean,onScan:(String)->Unit,onUnavailable:()->Unit,onCameraAc
     var camera by remember{mutableStateOf<Camera?>(null)}
     var torch by remember{mutableStateOf(false)}
     val launcher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted=it;if(!it)error=true}
+    val revision=rememberResumeRevision()
+    LaunchedEffect(revision){granted=ContextCompat.checkSelfPermission(c,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED}
     if(!granted){
         Text(ct(fa,"Camera permission is needed for QR scanning.","برای اسکن QR مجوز دوربین لازم است."))
         Button(onClick={launcher.launch(Manifest.permission.CAMERA)}){Text(ct(fa,"Allow camera","مجوز دوربین"))}

@@ -134,8 +134,7 @@ class RingActivity : ComponentActivity() {
                                 val ms=if(spec.checkIndex<=0)0L else if(visual.token==current.token)
                                     (visual.deadlineElapsed-elapsed).coerceAtLeast(0L) else AlarmEngine.promptRemaining(this@RingActivity,current,spec)
                                 val prompting=spec.checkIndex>0&&ms>0&&!(visual.token==current.token&&visual.audible)
-                                val seconds=(ms+999)/1000
-                                val cfg=remember(current.token,prompting){if(prompting)ChallengeConfig()else ChallengeStore.forAlarm(this@RingActivity,spec)}
+                                                                val cfg=remember(current.token,prompting){if(prompting)ChallengeConfig()else ChallengeStore.forAlarm(this@RingActivity,spec)}
                                 var requested by remember{mutableStateOf(false)}
                                 var solved by remember{mutableStateOf(false)}
                                 var emergency by remember{mutableStateOf(false)}
@@ -144,7 +143,7 @@ class RingActivity : ComponentActivity() {
                                 val count=state.alarms.count{it.session!=null&&it.session==spec.session&&it.checkIndex==0&&it.nextAt>0}
                                 val label=AlarmEngine.label(this@RingActivity,current.id)
                                 val subtitle=buildList{
-                                    if(spec.test)add(local(fa,"Test","آزمایشی"))else if(label.isNotBlank())add(label)
+                                    if(spec.test)add(local(fa,"Test","آزمایشی"))else if(o.labelVisible&&label.isNotBlank())add(label)
                                     if(o.remaining&&spec.session!=null&&spec.checkIndex==0)add(local(fa,"$count alarms left","$count زنگ باقی‌مانده"))
                                     if(spec.checkIndex>0&&!spec.test)add(local(fa,"Check ${spec.checkIndex} of ${p?.checks?.count?:spec.checkIndex}","بررسی ${spec.checkIndex} از ${p?.checks?.count?:spec.checkIndex}"))
                                 }.joinToString(" · ")
@@ -159,15 +158,13 @@ class RingActivity : ComponentActivity() {
                                     else {requested=true;solved=false}
                                 }
                                 fun complete(action:String){ChallengeGate.grant(current.token,action);command(current,action)}
-                                RingScreenLayout(o,ringTime(now),ringDate(fa,now),title,subtitle,requested&&!prompting){
+                                val greeting=if(spec.timerDurationMs==0L&&spec.checkIndex==0)(p?.greeting?:o.greeting).resolve(title)else title to null
+                                RingScreenLayout(o,ringTime(now),ringDate(fa,now),greeting.first,subtitle,requested&&!prompting,message=greeting.second){
                                                 val track=visual.track?.takeIf{visual.token==current.token}
                                                 if(o.track&&!prompting&&track!=null)Text("♫  "+track,color=Color(o.inkOn(o.bg)),textAlign=TextAlign.Center)
                                                 if(state.active.size>1)Text(local(fa,"${state.active.size-1} other alarms queued","${state.active.size-1} زنگ دیگر در صف"),style=MaterialTheme.typography.bodySmall)
                                                 if(prompting){
-                                                    Text(local(fa,"Confirm before the countdown ends.","پیش از پایان مهلت، بیداری را تأیید کن."),textAlign=TextAlign.Center)
-                                                    Text(String.format(java.util.Locale.ROOT,"%02d:%02d",seconds/60,seconds%60),style=MaterialTheme.typography.displaySmall)
-                                                    LinearProgressIndicator(progress={(ms/(spec.checkResponseSeconds*1000f).coerceAtLeast(1f)).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth())
-                                                    Text(local(fa,"No response → alarm sounds again","بدون پاسخ ← زنگ دوباره به صدا درمی‌آید"),style=MaterialTheme.typography.bodySmall)
+                                                    RingPrompt(fa,ms,spec.checkResponseSeconds)
                                                 }
                                                 val quietMs=if(visual.token==current.token)(visual.quietUntilElapsed-elapsed).coerceAtLeast(0L)else 0L
                                                 if(quietMs>0){
@@ -185,8 +182,7 @@ class RingActivity : ComponentActivity() {
                                                     TextButton(onClick={sendQuiet(current.token,false);requested=false;solved=false}){Text(local(fa,"Back","بازگشت"))}
                                                 }else{
                                                     if((!spec.test||spec.checkIndex>0)&&spec.timerDurationMs==0L){
-                                                        RingPrimary(o,if(prompting)local(fa,"Yes, I am awake","بله، بیدارم")else local(fa,"I am awake","بیدار شدم"),{request()})
-                                                        if(!prompting&&cfg.enabled)Text(local(fa,"Complete the selected challenge","چالش انتخاب‌شده را انجام بده"),style=MaterialTheme.typography.bodySmall)
+                                                        RingConfirmAction(fa,o,prompting,cfg.enabled,::request)
                                                         if(!prompting&&p!=null&&spec.checkIndex<p.checks.count)Text(local(fa,"Next check ${p.checks.delayMinutes} min after confirmation","بررسی بعدی ${p.checks.delayMinutes} دقیقه پس از تأیید"),style=MaterialTheme.typography.bodySmall)
                                                     }
                                                     RingSkipActions(o,

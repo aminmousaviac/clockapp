@@ -7,6 +7,7 @@ import android.app.TimePickerDialog
 import android.app.DatePickerDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.material3.*
@@ -29,6 +30,12 @@ import ir.clockapp.feature.challenges.ChallengeSettings
 import ir.clockapp.feature.challenges.ChallengeConfigSaver
 import ir.clockapp.feature.ring.RingAppearanceEditor
 import ir.clockapp.engine.ring.RingAppearanceStore
+import ir.clockapp.engine.ring.RingGreeting
+import ir.clockapp.feature.ring.GreetingControls
+import ir.clockapp.feature.ring.RingPreview
+import ir.clockapp.feature.challenges.AlarmReadinessPanel
+import ir.clockapp.feature.challenges.PracticeContent
+import ir.clockapp.feature.challenges.ChallengeFullPage
 import ir.clockapp.feature.music.ChoiceMenu
 import java.time.*
 import java.time.format.DateTimeFormatter
@@ -220,15 +227,45 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
     val window=if(!smart)plainWindow()else runCatching{WakeWindow(before,after,count,min,max,if(manual)split else null,vary,hide)}.getOrNull()
     val previewDate=selectedFixedDate?:runCatching{Instant.ofEpochMilli(AlarmTimes.next(initial.alarm.copy(hour=hour,minute=minute,days=days),System.currentTimeMillis(),ZoneId.systemDefault())).atZone(ZoneId.systemDefault()).toLocalDate()}.getOrDefault(LocalDate.now())
     val plan=window?.let{WakePlanner.plan(it,Random(seed.toLong() xor if(vary)previewDate.toEpochDay()else 0L))}
+    var greetingRaw by rememberSaveable(initial.id){mutableStateOf(initial.greeting?.let(RingAppearanceStore::encodeGreeting)?.toString())}
+    val greeting=remember(greetingRaw){greetingRaw?.let{RingAppearanceStore.decodeGreeting(org.json.JSONObject(it))}}
+    var greetingOpen by rememberSaveable{mutableStateOf(initial.greeting!=null)}
+    var visualPreview by rememberSaveable{mutableStateOf(false)}
+    var practice by rememberSaveable{mutableIntStateOf(0)}
+    var readiness by rememberSaveable{mutableStateOf(false)}
+    var readinessWarning by remember{mutableStateOf<List<String>>(emptyList())}
     val valid=name.isNotBlank()&&plan!=null&&(selectedFixedDate==null||!enabled||selectedFixedDate.atTime(hour,minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()>System.currentTimeMillis())
-    fun save(){
+    fun save(acknowledged:Boolean=false){
         if(!valid)return
+        if(enabled&&!acknowledged){
+            val health=ir.clockapp.core.permissions.AlarmHealthCheck.read(c)
+            val issues=buildList{
+                if(!health.exact)add(local(fa,"Exact alarm access missing","مجوز زنگ دقیق داده نشده"))
+                if(!health.notifications)add(local(fa,"Notifications disabled","اعلان‌ها غیرفعال‌اند"))
+                if(!health.fullscreen)add(local(fa,"Full-screen alarm access missing","مجوز نمایش تمام‌صفحه داده نشده"))
+                val checks=ir.clockapp.core.permissions.ChallengeReadiness.read(c,challenge)+(if(checksOn)ir.clockapp.core.permissions.ChallengeReadiness.read(c,checkChallenge)else emptySet())
+                checks.forEach{add(ir.clockapp.feature.challenges.issueText(fa,it))}
+                if(playlist!=null&&(!ir.clockapp.engine.music.LocalMusic.allowed(c)||lists.none{it.id==playlist&&it.entries.isNotEmpty()}))add(local(fa,"Music permission or playlist unavailable","مجوز موسیقی یا پلی‌لیست در دسترس نیست"))
+            }.distinct()
+            if(issues.isNotEmpty()){readinessWarning=issues;return}
+        }
         val owner=groups.firstOrNull{it.groupId==group}
         onSave(initial.copy(title=name.trim(),groupId=group,groupName=owner?.groupName?:initial.groupName,icon=owner?.icon?:initial.icon,color=owner?.color?:initial.color,alarm=initial.alarm.copy(hour=hour,minute=minute,days=days,enabled=enabled,
             volume=volume,rampSeconds=ramp,vibrate=vibrate,snoozeMinutes=snooze,timeoutMinutes=timeout,builtInTone=builtIn),
             window=window!!,checks=WakeCheckConfig(if(checksOn)checks else 0,delay,response),playlistId=playlist,
-            pausedUntil=pause,exceptions=exceptions,seed=seed,skipLimit=skips,onceDate=selectedFixedDate?:initial.onceDate?.takeUnless{initial.dateLocked},dateLocked=selectedFixedDate!=null,holidayRule=if(days==0)HolidayRule()else holiday,prayerRule=prayer.takeIf{days!=0}),challenge,checkChallenge)
+            pausedUntil=pause,exceptions=exceptions,seed=seed,skipLimit=skips,onceDate=selectedFixedDate?:initial.onceDate?.takeUnless{initial.dateLocked},dateLocked=selectedFixedDate!=null,holidayRule=if(days==0)HolidayRule()else holiday,prayerRule=prayer.takeIf{days!=0},greeting=greeting),challenge,checkChallenge)
     }
+    if(readinessWarning.isNotEmpty())AlertDialog(onDismissRequest={readinessWarning=emptyList()},title={Text(local(fa,"Alarm readiness needs attention","آمادگی زنگ نیاز به بررسی دارد"))},text={
+        Column(Modifier.heightIn(max=300.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())){
+            readinessWarning.forEach{Text("• "+it)}
+            Text(local(fa,"You can review permissions, save disabled, or explicitly continue. Hardware fallback is available; scheduling may still fail.","می‌توانی مجوزها را بررسی کنی، غیرفعال ذخیره کنی یا با آگاهی ادامه دهی. جایگزین سخت‌افزار وجود دارد؛ زمان‌بندی ممکن است همچنان ناموفق باشد."))
+        }
+    },confirmButton={TextButton(onClick={readinessWarning=emptyList();save(true)}){Text(local(fa,"Save anyway","ذخیره با وجود هشدار"))}},dismissButton={
+        Column{
+            TextButton(onClick={readinessWarning=emptyList();readiness=true}){Text(local(fa,"Review readiness","بررسی آمادگی"))}
+            TextButton(onClick={readinessWarning=emptyList();enabled=false;save(true)}){Text(local(fa,"Save disabled","ذخیره غیرفعال"))}
+        }
+    })
     Row(verticalAlignment=Alignment.CenterVertically){
         TextButton(onClick=onCancel){Text(local(fa,"Cancel","انصراف"))};Spacer(Modifier.weight(1f))
         Button(enabled=valid,onClick={save()}){Text(local(fa,"Save","ذخیره"))}
@@ -311,6 +348,19 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
         }}
     }
     ChallengeSettings(fa,challenge,{challenge=it})
+    if(challenge.enabled)OutlinedButton(onClick={practice=1},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Practice this alarm's challenge","تمرین چالش همین زنگ"))}
+    OutlinedButton(onClick={greetingOpen=!greetingOpen},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Greeting and message","متن خوشامدگویی زنگ")+(if(greetingOpen)" −"else" +"))}
+    if(greetingOpen)GreetingControls(fa,greeting,true){greetingRaw=it?.let(RingAppearanceStore::encodeGreeting)?.toString()}
+    OutlinedButton(onClick={visualPreview=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Full-screen alarm preview","پیش‌نمایش تمام‌صفحه زنگ"))}
+    if(visualPreview){
+        val appearance=RingAppearanceStore.resolve(c,RingAppearanceStore.alarm(initial.id),group?.let(RingAppearanceStore::group))
+        RingPreview(fa,appearance,challenge,checkChallenge,name,greeting,snooze,skips,response,(window?.count?:1)-1,smart){visualPreview=false}
+    }
+    OutlinedButton(onClick={readiness=!readiness},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Check alarm readiness","بررسی آمادگی اجرای زنگ")+(if(readiness)" −"else" +"))}
+    if(readiness)AlarmReadinessPanel(fa,challenge,checkChallenge,playlist,checksOn)
+    if(practice!=0)ChallengeFullPage(local(fa,"Practice only","فقط تمرین"),fa,{practice=0}){
+        Box(Modifier.weight(1f).fillMaxWidth()){PracticeContent(fa,if(practice==2)checkChallenge.takeIf{it.enabled}?:challenge else challenge){practice=0}}
+    }
     if(challenge.enabled)Text(local(fa,"The last alarm requires the selected challenge. Emergency exit remains available.","زنگ آخر به چالش انتخاب‌شده نیاز دارد؛ خروج اضطراری در دسترس است."),style=MaterialTheme.typography.bodySmall)
     OutlinedCard(onClick={more=!more},modifier=Modifier.fillMaxWidth()){
         Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically){
@@ -352,6 +402,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
         Scale(local(fa,"Response seconds","مهلت پاسخ (ثانیه)"),response,15,300){response=it}
         Text(local(fa,"A silent prompt appears first. No reply triggers audio and the challenge below; if none is selected, the original alarm challenge applies.","ابتدا پیام بی‌صدا می‌آید؛ اگر پاسخ ندهی زنگ و چالش زیر فعال می‌شود. بدون انتخاب چالش، چالش اصلی زنگ اعمال می‌شود."),style=MaterialTheme.typography.bodySmall)
         ChallengeSettings(fa,checkChallenge,{checkChallenge=it},local(fa,"Challenge after missed check","چالش پس از بررسی بی‌پاسخ"))
+        if(checkChallenge.enabled||challenge.enabled)OutlinedButton(onClick={practice=2},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Practice wake-check challenge","تمرین چالش بررسی بیداری"))}
         OutlinedButton(onClick={runCatching{AlarmEngine.test(c,true)}.onSuccess{ok->android.widget.Toast.makeText(c,if(ok)local(fa,"Test in 15 seconds; lock screen if desired.","آزمون ۱۵ ثانیه دیگر؛ در صورت تمایل گوشی را قفل کن.")else local(fa,"Check exact alarm permission","مجوز زنگ دقیق را بررسی کن"),android.widget.Toast.LENGTH_LONG).show()}.onFailure{android.widget.Toast.makeText(c,local(fa,"Test failed","آزمون ناموفق"),android.widget.Toast.LENGTH_LONG).show()}}){Text(local(fa,"Try wake-check prompt","آزمایش پیام بررسی بیداری"))}
     }
     if(days!=0){

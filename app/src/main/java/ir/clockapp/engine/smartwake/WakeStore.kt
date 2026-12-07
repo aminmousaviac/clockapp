@@ -30,7 +30,7 @@ object WakeStore {
                 List(e.length()){j->e.getJSONObject(j).let{v->WakeOverride(LocalDate.parse(v.getString("date")),v.getBoolean("skip"),
                     if(v.isNull("hour"))null else v.getInt("hour"),if(v.isNull("minute"))null else v.getInt("minute"))}},
                 p.getInt("seed"),if(p.has("groupId"))p.optString("groupId").takeIf{it.isNotBlank()}else id,
-                meta.optString("groupName",meta.optString("title","Wake-up")),date(p.optString("onceDate")),p.optString("generation"),p.optInt("skipLimit",3),p.optLong("legacyId").takeIf{it>0},p.optBoolean("dateLocked",false),WakeScheduleCodec.holiday(p.optJSONObject("holidayRule")),WakeScheduleCodec.prayer(p.optJSONObject("prayerRule")))
+                meta.optString("groupName",meta.optString("title","Wake-up")),date(p.optString("onceDate")),p.optString("generation"),p.optInt("skipLimit",3),p.optLong("legacyId").takeIf{it>0},p.optBoolean("dateLocked",false),WakeScheduleCodec.holiday(p.optJSONObject("holidayRule")),WakeScheduleCodec.prayer(p.optJSONObject("prayerRule")),meta.optJSONObject("greeting")?.let{ir.clockapp.engine.ring.RingAppearanceStore.decodeGreeting(it)})
         }
     }
     private fun write(c:Context,profiles:List<WakeProfile>){
@@ -55,7 +55,7 @@ object WakeStore {
         check(MusicStore.unlocked(c));require(WakePlanner.offsets(p,LocalDate.now())!=null)
         val old=profiles(c)
         check(cp(c).edit().putString("p_${p.id}",JSONObject().put("title",p.title).put("icon",p.icon)
-            .put("color",p.color).put("groupName",p.groupName).put("playlist",p.playlistId?:"").toString()).commit())
+            .put("color",p.color).put("groupName",p.groupName).put("playlist",p.playlistId?:"").put("greeting",p.greeting?.let(ir.clockapp.engine.ring.RingAppearanceStore::encodeGreeting)?:JSONObject.NULL).toString()).commit())
         write(c,old.filterNot{it.id==p.id}+p)
     }
     @Synchronized fun delete(c:Context,id:String){

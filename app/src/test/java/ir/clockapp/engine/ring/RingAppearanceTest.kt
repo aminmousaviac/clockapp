@@ -26,6 +26,16 @@ class RingAppearanceTest{
         val legacy=RingAppearanceStore.encode(RingAppearance()).apply{listOf("blur","buttonLayout","challengeLayout","titleVisible").forEach{remove(it)}}
         assertEquals(RingAppearance(),RingAppearanceStore.decode(legacy))
     }
+    @Test fun greetingAndLayoutRoundTrip(){
+        val g=RingGreeting(GreetingMode.CUSTOM,"University","Have a good day")
+        assertEquals("University" to "Have a good day",g.resolve("Good morning"))
+        assertEquals("Good morning" to null,RingGreeting().resolve("Good morning"))
+        assertEquals("" to null,RingGreeting(GreetingMode.HIDDEN).resolve("Good morning"))
+        val o=RingAppearance(greeting=g,titleSize=30,buttonSize=80,buttonTextSize=22,labelVisible=false)
+        assertEquals(o,RingAppearanceStore.decode(RingAppearanceStore.encode(o)))
+        val old=RingAppearanceStore.encode(RingAppearance()).apply{listOf("greeting","titleSize","buttonSize","buttonTextSize","labelVisible").forEach{remove(it)}}
+        assertEquals(RingAppearance(),RingAppearanceStore.decode(old))
+    }
     @Test fun timeout(){assertEquals(30000L,WakePromptPolicy.remainingMs(0,30,999));assertEquals(20000L,WakePromptPolicy.remainingMs(1000,30,11000));assertEquals(0L,WakePromptPolicy.remainingMs(1000,30,31000));assertTrue(WakePromptPolicy.silent(1000,30,30999));assertFalse(WakePromptPolicy.silent(1000,30,31000))}
     @Test fun emergencyDelay(){assertFalse(WakePromptPolicy.emergencyReady(1000,5999));assertTrue(WakePromptPolicy.emergencyReady(1000,6000))}
 }

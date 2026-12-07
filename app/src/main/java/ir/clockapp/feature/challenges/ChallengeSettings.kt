@@ -32,6 +32,7 @@ import kotlin.random.Random
             Text(ct(fa,"Choose and configure challenges  ›","انتخاب و تنظیم چالش‌ها"),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelLarge)
         }
     }
+    if(value.enabled)ChallengeReadinessControls(fa,value)
     if(open)ChallengeChoice(fa,value,onClose={open=false},onChoose={onChange(it);open=false})
 }
 @Composable internal fun ChallengeEditor(fa:Boolean,initial:ChallengeConfig,onClose:()->Unit,onSave:(ChallengeConfig)->Unit,requireEnabled:Boolean=false){
@@ -130,6 +131,7 @@ import kotlin.random.Random
                                         Stepper(ct(fa,"Steps per round","قدم در هر دور"),cfg.steps,5,200,5){cfg=cfg.copy(steps=it)}
                                         Slider(cfg.steps.toFloat(),{cfg=cfg.copy(steps=it.roundToInt())},valueRange=5f..200f)
                                         Text(ct(fa,"Requires a supported sensor and motion permission.","به حسگر سازگار و مجوز فعالیت حرکتی نیاز دارد."),style=MaterialTheme.typography.bodySmall)
+                                        ChallengeReadinessControls(fa,cfg.copy(kinds=listOf(k),mode=ChallengeMode.SINGLE))
                                     }
                                     ChallengeKind.QR->{
                                         Text(cfg.qrIds.map{id->targets.firstOrNull{it.id==id}?.name?:ct(fa,"Missing code","کد ناموجود")}.joinToString(" · ").ifBlank{ct(fa,"No code selected","هنوز کدی انتخاب نشده")})
@@ -138,6 +140,7 @@ import kotlin.random.Random
                                         if(cfg.qrMode==QrMode.COUNT)Text(ct(fa,"Required distinct scans: ${cfg.qrCount}","تعداد اسکن متفاوت لازم: ${cfg.qrCount}"))
                                         OutlinedButton(onClick={page="qr"},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(ct(fa,"Choose / create / activate QR","انتخاب، ساخت و فعال‌سازی QR"))}
                                         if(!valid)Text(ct(fa,"Choose enough activated QR codes before saving.","پیش از ذخیره، به تعداد کافی کد فعال انتخاب کن."),color=MaterialTheme.colorScheme.error)
+                                        ChallengeReadinessControls(fa,cfg.copy(kinds=listOf(k),mode=ChallengeMode.SINGLE))
                                     }
                                     else->Unit
                                 }

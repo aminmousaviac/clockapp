@@ -11,6 +11,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -42,7 +43,7 @@ fun kindName(k:ChallengeKind,fa:Boolean)=when(k){
 }
 
 @Composable
-fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStage:(ChallengeKind,String,Long)->Unit={ _, _, _ -> },practice:Boolean=false,onQrCamera:(Boolean)->Unit={}){
+fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStage:(ChallengeKind,String,Long)->Unit={ _, _, _ -> },practice:Boolean=false,onQrCamera:(Boolean)->Unit={},visualPreview:Boolean=false){
     val seed=rememberSaveable(config){Random.nextInt()}
     val sequence=remember(config,seed){config.sequence(Random(seed))}
     var index by rememberSaveable(config){mutableIntStateOf(0)}
@@ -79,8 +80,8 @@ fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStag
             ChallengeKind.MEMORY->MemoryStage(fa,config.difficultyFor(kind),config.memoryGrid,config.memorySeconds,practice,::success)
             ChallengeKind.PUZZLE->PuzzleStage(fa,config.difficultyFor(kind),practice,::success)
             ChallengeKind.TYPING->TypingStage(fa,config.difficultyFor(kind),practice,::success)
-            ChallengeKind.STEPS->StepsStage(fa,config.steps,::success,::alternative)
-            ChallengeKind.QR->QrStage(fa,config,::success,::alternative,onQrCamera)
+            ChallengeKind.STEPS->if(visualPreview)HardwarePreview(fa,kind,config,::success)else StepsStage(fa,config.steps,::success,::alternative)
+            ChallengeKind.QR->if(visualPreview)HardwarePreview(fa,kind,config,::success)else QrStage(fa,config,::success,::alternative,onQrCamera)
         }
     }
 }
@@ -151,6 +152,8 @@ private val MathQuestionSaver=listSaver<MathQuestion,Any>(
     val counter=remember{sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)}
     var granted by remember{mutableStateOf(Build.VERSION.SDK_INT<29||ContextCompat.checkSelfPermission(c,Manifest.permission.ACTIVITY_RECOGNITION)==PackageManager.PERMISSION_GRANTED)}
     val launcher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted=it}
+    val revision=rememberResumeRevision()
+    LaunchedEffect(revision){granted=Build.VERSION.SDK_INT<29||ContextCompat.checkSelfPermission(c,Manifest.permission.ACTIVITY_RECOGNITION)==PackageManager.PERMISSION_GRANTED}
     var steps by remember{mutableIntStateOf(0)}
     var failed by remember{mutableStateOf(false)}
     val sensor=detector?:counter
@@ -216,4 +219,24 @@ private val MathQuestionSaver=listSaver<MathQuestion,Any>(
     },onUnavailable=alternative,onCameraActive=onCameraActive)
     if(wrong)Text(ct(fa,"This code is not an allowed next scan.","این کد برای اسکن بعدی مجاز نیست."),color=MaterialTheme.colorScheme.error)
     TextButton(onClick=alternative){Text(ct(fa,"QR inaccessible? Math alternative","کد در دسترس نیست؟ جایگزین ریاضی"))}
+}
+
+@Composable private fun HardwarePreview(fa:Boolean,kind:ChallengeKind,config:ChallengeConfig,done:()->Unit){
+    if(kind==ChallengeKind.STEPS){
+        Text("0 / ${config.steps}",style=MaterialTheme.typography.headlineLarge)
+        LinearProgressIndicator(progress={0f},modifier=Modifier.fillMaxWidth())
+        Text(ct(fa,"Walk safely in an unobstructed area.","در محیط امن و بدون مانع قدم بزن."))
+    }else{
+        val c=LocalContext.current
+        val targets=remember(config){ChallengeStore.targets(c).filter{it.active}.associateBy{it.id}}
+        val plan=remember(config,targets){QrPlan.create(config,targets.keys,Random(19))}
+        ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){
+            Text(qrModeTitle(config.qrMode,fa))
+            Text("0 / ${plan?.required?:0}",style=MaterialTheme.typography.titleLarge)
+            plan?.ids?.forEach{id->Text("○ "+targets.getValue(id).name)}
+        }}
+        Box(Modifier.fillMaxWidth().height(180.dp).then(Modifier.background(androidx.compose.ui.graphics.Color.DarkGray)),contentAlignment=Alignment.Center){Text(ct(fa,"Camera preview placeholder","نمای نمونه دوربین"),color=androidx.compose.ui.graphics.Color.White)}
+    }
+    Text(ct(fa,"Visual preview only. Sensors and camera are not started; practice the actual task from challenge settings.","فقط پیش‌نمایش ظاهری؛ حسگر و دوربین فعال نیستند. تمرین واقعی در تنظیمات چالش در دسترس است."),style=MaterialTheme.typography.bodySmall)
+    OutlinedButton(onClick=done,modifier=Modifier.fillMaxWidth()){Text(ct(fa,"Next preview stage","مرحله بعدی پیش‌نمایش"))}
 }

@@ -60,7 +60,7 @@ import java.util.Locale
             photo=loaded
         }
     }
-    BoxWithConstraints(modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(Color(o.bg))){
+    BoxWithConstraints(modifier.fillMaxWidth().clip(androidx.compose.ui.graphics.RectangleShape).background(Color(o.bg))){
         val img=photo
         if(img!=null){
             val zoom=o.zoom/100f
@@ -75,7 +75,7 @@ import java.util.Locale
         content()
     }
 }
-@Composable fun RingClock(o:RingAppearance,time:String,date:String?,title:String,subtitle:String?=null,modifier:Modifier=Modifier){
+@Composable fun RingClock(o:RingAppearance,time:String,date:String?,title:String,subtitle:String?=null,modifier:Modifier=Modifier,message:String?=null){
     val color=Color(o.inkOn(o.bg))
     val font=when(o.font){RingClockFont.APP->MaterialTheme.typography.displayLarge.fontFamily;RingClockFont.SYSTEM->FontFamily.SansSerif;RingClockFont.MONO->FontFamily.Monospace}
     val clockStyle=MaterialTheme.typography.displayLarge.copy(fontFamily=font,fontSize=o.size.sp,
@@ -84,7 +84,8 @@ import java.util.Locale
     Column(modifier.fillMaxWidth().background(Color(o.bg).copy(alpha=if(o.image==null)0f else 1f),MaterialTheme.shapes.large).padding(10.dp),
         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
         if(o.date&&date!=null)Text(date,color=color,style=MaterialTheme.typography.bodyMedium,textAlign=TextAlign.Center)
-        if(o.titleVisible)Text(title,color=color,style=MaterialTheme.typography.titleMedium,textAlign=TextAlign.Center)
+        if(o.titleVisible&&title.isNotBlank())Text(title,color=color,style=MaterialTheme.typography.titleMedium.copy(fontSize=o.titleSize.sp),textAlign=TextAlign.Center)
+        if(o.titleVisible&&!message.isNullOrBlank())Text(message,color=color,style=MaterialTheme.typography.bodyMedium,textAlign=TextAlign.Center)
         if(o.style==RingClockStyle.FLIP){
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr){
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
@@ -101,30 +102,30 @@ import java.util.Locale
             val available=maxWidth.value/(density.fontScale.coerceAtLeast(1f)*3.25f)
             Text(time,color=color,style=clockStyle.copy(fontSize=minOf(o.size.toFloat(),available.coerceAtLeast(26f)).sp),textAlign=TextAlign.Center,maxLines=1,softWrap=false)
         }
-        subtitle?.let{Text(it,color=color,style=MaterialTheme.typography.bodyMedium,textAlign=TextAlign.Center)}
+        subtitle?.takeIf{it.isNotBlank()}?.let{Text(it,color=color,style=MaterialTheme.typography.bodyMedium,textAlign=TextAlign.Center)}
     }
 }
 @Composable fun RingPrimary(o:RingAppearance,label:String,action:()->Unit,enabled:Boolean=true){
-    Button(onClick=action,enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=60.dp),
+    Button(onClick=action,enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=o.buttonSize.dp),
         shape=ringButtonShape(o),
         colors=ButtonDefaults.buttonColors(containerColor=Color(o.accent),contentColor=Color(o.inkOn(o.accent,0xFF102030)))){
-        Text(label,style=MaterialTheme.typography.titleMedium,textAlign=TextAlign.Center)
+        Text(label,style=MaterialTheme.typography.titleMedium.copy(fontSize=o.buttonTextSize.sp),textAlign=TextAlign.Center)
     }
 }
 fun ringButtonShape(o:RingAppearance)=RoundedCornerShape(if(o.rounded)28.dp else 8.dp)
 @Composable fun RingSecondary(o:RingAppearance,label:String,action:()->Unit,modifier:Modifier=Modifier){
-    OutlinedButton(onClick=action,modifier=modifier.heightIn(min=52.dp),shape=ringButtonShape(o),
-        colors=ButtonDefaults.outlinedButtonColors(contentColor=Color(o.inkOn(o.bg,o.accent)))){Text(label,textAlign=TextAlign.Center)}
+    OutlinedButton(onClick=action,modifier=modifier.heightIn(min=maxOf(52,o.buttonSize-8).dp),shape=ringButtonShape(o),
+        colors=ButtonDefaults.outlinedButtonColors(contentColor=Color(o.inkOn(o.bg,o.accent)))){Text(label,textAlign=TextAlign.Center,fontSize=o.buttonTextSize.sp)}
 }
 /** Shared real/preview layout; actions are supplied only by the caller. */
-@Composable fun RingScreenLayout(o:RingAppearance,time:String,date:String?,title:String,subtitle:String?,challenge:Boolean,modifier:Modifier=Modifier,dialog:Boolean=false,content:@Composable ColumnScope.()->Unit){
+@Composable fun RingScreenLayout(o:RingAppearance,time:String,date:String?,title:String,subtitle:String?,challenge:Boolean,modifier:Modifier=Modifier,dialog:Boolean=false,message:String?=null,content:@Composable ColumnScope.()->Unit){
     BoxWithConstraints(modifier.fillMaxSize().sepidehSafeContent(dialog=dialog)){
         val focused=challenge&&o.challengeLayout==RingChallengeLayout.FOCUSED
         val headerHeight=if(challenge)(maxHeight*.12f).coerceIn(48.dp,100.dp)else(maxHeight*.36f).coerceIn(100.dp,310.dp)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start=16.dp,end=16.dp,top=12.dp,bottom=28.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             if(!focused)Box(Modifier.fillMaxWidth().heightIn(min=headerHeight),contentAlignment=when(o.position){
                 RingClockPosition.TOP->Alignment.TopCenter;RingClockPosition.CENTER->Alignment.Center;RingClockPosition.BOTTOM->Alignment.BottomCenter
-            }){RingClock(o,time,date,title,subtitle)}
+            }){RingClock(o,time,date,title,subtitle,message=message)}
             Surface(color=Color(o.bg),shape=MaterialTheme.shapes.large){
                 Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp),horizontalAlignment=Alignment.CenterHorizontally,content=content)
             }
@@ -150,7 +151,8 @@ fun ringButtonShape(o:RingAppearance)=RoundedCornerShape(if(o.rounded)28.dp else
                 Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=when(o.position){
                     RingClockPosition.TOP->Alignment.TopCenter;RingClockPosition.CENTER->Alignment.Center;RingClockPosition.BOTTOM->Alignment.BottomCenter
                 }){
-                    RingClock(o,"07:10",local(fa,"Friday, 4 December","جمعه، ۱۳ آذر"),local(fa,"Good morning","صبح بخیر"),if(o.remaining)local(fa,"Alarm 4 of 7","زنگ ۴ از ۷")else null)
+                    val greeting=o.greeting.resolve(local(fa,"Good morning","صبح بخیر"))
+                    RingClock(o,"07:10",local(fa,"Friday, 4 December","جمعه، ۱۳ آذر"),greeting.first,if(o.remaining)local(fa,"Alarm 4 of 7","زنگ ۴ از ۷")else null,message=greeting.second)
                 }
                 Surface(shape=MaterialTheme.shapes.large,color=Color(o.bg)){
                     Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -170,3 +172,15 @@ fun ringDate(fa:Boolean,now:Long):String {
     else date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM",Locale.ENGLISH))
 }
 fun ringTime(at:Long):String=Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm",Locale.ROOT))
+
+@Composable fun RingPrompt(fa:Boolean,ms:Long,totalSeconds:Int){
+    val seconds=(ms+999)/1000
+    Text(local(fa,"Confirm before the countdown ends.","پیش از پایان مهلت، بیداری را تأیید کن."),textAlign=TextAlign.Center)
+    Text(String.format(Locale.ROOT,"%02d:%02d",seconds/60,seconds%60),style=MaterialTheme.typography.displaySmall)
+    LinearProgressIndicator(progress={(ms/(totalSeconds*1000f).coerceAtLeast(1f)).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth())
+    Text(local(fa,"No response → alarm sounds again","بدون پاسخ ← زنگ دوباره به صدا درمی‌آید"),style=MaterialTheme.typography.bodySmall)
+}
+@Composable fun RingConfirmAction(fa:Boolean,o:RingAppearance,prompting:Boolean,challenge:Boolean,action:()->Unit){
+    RingPrimary(o,if(prompting)local(fa,"Yes, I am awake","بله، بیدارم")else local(fa,"I am awake","بیدار شدم"),action)
+    if(!prompting&&challenge)Text(local(fa,"Complete the selected challenge","چالش انتخاب‌شده را انجام بده"),style=MaterialTheme.typography.bodySmall)
+}
