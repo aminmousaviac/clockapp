@@ -65,14 +65,14 @@ internal fun cl(fa:Boolean,en:String,ps:String)=if(fa)ps else en
 @Composable fun FlipFace(o:ClockOptions,modifier:Modifier=Modifier,showNext:Boolean=true,widgetPreview:Boolean=false){
     val c=LocalContext.current
     val now=clockNow(o.seconds)
-    val z=Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
+    val z=Instant.ofEpochMilli(now).atZone(if(widgetPreview)WidgetZones.primary(o)else ZoneId.systemDefault())
     val hour=ClockFormat.two(ClockFormat.hour(z.hour,o.twelve),o.digits)
     val minute=ClockFormat.two(z.minute,o.digits)
     val alpha=o.opacity/100f
     val ink=ClockColors.safe(o.foreground,o.background)
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape((o.corner+4).dp)).background(Color(o.background).copy(alpha=alpha)).padding(o.margin.dp),
         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)){
-        if(o.face==ClockFaceStyle.ANALOG)AnalogFace(o,z,Modifier.widthIn(max=360.dp).fillMaxWidth().aspectRatio(1f))
+        if(o.face==ClockFaceStyle.ANALOG&&(!widgetPreview||WidgetZones.analogAvailable(o,android.os.Build.VERSION.SDK_INT)))AnalogFace(o,z,Modifier.widthIn(max=360.dp).fillMaxWidth().aspectRatio(1f))
         else CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr){
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(o.gap.dp)){
                 FlipTile(hour,o,Modifier.weight(1f))
@@ -83,6 +83,11 @@ internal fun cl(fa:Boolean,en:String,ps:String)=if(fa)ps else en
         if(o.twelve)Text(if(z.hour<12)cl(o.fa,"AM","قبل‌ازظهر")else cl(o.fa,"PM","بعدازظهر"),color=Color(ink))
         if(o.date)Text(if(widgetPreview)ClockFormat.widgetDate(z.toLocalDate(),o,if(o.calendar==CalendarMode.BOTH)2 else 1,o.dateStyle==DateStyle.SHORT)else ClockFormat.date(z.toLocalDate(),o.calendar,o.dateStyle,o.digits,o.fa),color=Color(ink),
             style=MaterialTheme.typography.titleMedium,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+        if(widgetPreview&&o.primaryZone!=null)Text(WidgetZones.title(z.zone.id,o.fa),color=Color(ink))
+        if(widgetPreview)WidgetZones.secondary(o)?.let{zone->
+            val second=Instant.ofEpochMilli(now).atZone(zone)
+            Text(WidgetZones.title(zone.id,o.fa)+" · "+ClockFormat.digits(second.format(DateTimeFormatter.ofPattern(if(o.twelve)"hh:mm a" else "HH:mm")),o.digits),color=Color(ink),style=MaterialTheme.typography.bodyMedium)
+        }
         if(o.nextAlarm&&showNext){
             val rev by ir.clockapp.engine.alarm.AlarmEngine.revision.collectAsState()
             val next=remember(rev,now/60_000){nextVisibleAlarm(c)}
@@ -235,7 +240,7 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     },error=saveError)
     HorizontalDivider()
     Text(cl(fa,"Home-screen widget","ویجت صفحه اصلی"),style=MaterialTheme.typography.titleLarge)
-    Text(cl(fa,"Add a resizable digital or analog widget. Tap its date/settings to choose the face independently.","ویجت دیجیتال یا عقربه‌ای قابل تغییر اندازه را اضافه کن. برای انتخاب مستقل نوع ساعت روی تاریخ یا تنظیمات بزن."))
+    Text(cl(fa,"Add a resizable widget. Choose local or world time and a second city in each widget's settings.","ویجت دیجیتال یا عقربه‌ای قابل تغییر اندازه را اضافه کن. در تنظیمات هر ویجت، ساعت محلی یا شهر دلخواه و ساعت دوم را انتخاب کن."))
     val manager=AppWidgetManager.getInstance(c)
     if(manager.isRequestPinAppWidgetSupported)Button(onClick={
         manager.requestPinAppWidget(ComponentName(c,FlipWidgetProvider::class.java),null,null)

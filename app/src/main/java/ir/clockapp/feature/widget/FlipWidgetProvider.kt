@@ -32,7 +32,7 @@ import kotlin.math.min
 class FlipWidgetProvider:AppWidgetProvider(){
     override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){ids.forEach{update(c,it)};scheduleDate(c)}
     override fun onAppWidgetOptionsChanged(c:Context,m:AppWidgetManager,id:Int,options:Bundle){update(c,id)}
-    override fun onDeleted(c:Context,ids:IntArray){ids.forEach{ClockOptionsStore.delete(c,key(it))}}
+    override fun onDeleted(c:Context,ids:IntArray){ids.forEach{ClockOptionsStore.delete(c,key(it))};scheduleDate(c)}
     override fun onDisabled(c:Context){c.getSystemService(AlarmManager::class.java).cancel(dateIntent(c))}
     override fun onReceive(c:Context,intent:Intent){
         super.onReceive(c,intent)
@@ -55,7 +55,12 @@ class FlipWidgetProvider:AppWidgetProvider(){
         fun scheduleDate(c:Context){
             if(ids(c).isEmpty())return
             // No per-minute alarms. TextClock is maintained by the host. Date refresh is best effort.
-            val next=LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val device=ZoneId.systemDefault()
+            val zones=ids(c).flatMap{id->
+                val o=ClockOptionsStore.read(c,key(id))
+                listOfNotNull(WidgetZones.primary(o,device),WidgetZones.secondary(o,device))
+            }+device
+            val next=WidgetZones.nextMidnight(System.currentTimeMillis(),zones)
             runCatching{c.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next,dateIntent(c))}
         }
         private fun rounded(color:Int,radius:Float,w:Float,h:Float):Bitmap{
@@ -93,10 +98,13 @@ class FlipWidgetProvider:AppWidgetProvider(){
             v.setViewPadding(R.id.widget_content,px(g.padding),px(g.padding),px(g.padding),px(g.padding))
             val bg=(o.background and 0xffffff) or ((o.opacity*255/100) shl 24)
             v.setImageViewBitmap(R.id.widget_bg,rounded(bg,(o.corner+4).toFloat(),width,height))
-            val analog=o.face==ClockFaceStyle.ANALOG
+            val primary=WidgetZones.primary(o)
+            val secondary=WidgetZones.secondary(o)
+            val analog=o.face==ClockFaceStyle.ANALOG&&WidgetZones.analogAvailable(o,Build.VERSION.SDK_INT)
             v.setViewVisibility(R.id.widget_time,if(analog)View.GONE else View.VISIBLE)
             v.setViewVisibility(R.id.widget_analog,if(analog)View.VISIBLE else View.GONE)
             if(analog&&Build.VERSION.SDK_INT>=31){
+                v.setString(R.id.widget_analog,"setTimeZone",primary.id)
                 val ink=ColorStateList.valueOf(ClockColors.safe(o.foreground,o.panel))
                 v.setIcon(R.id.widget_analog,"setDial",Icon.createWithBitmap(AnalogDial.bitmap(o)))
                 v.setColorStateList(R.id.widget_analog,"setHourHandTintList",ink)
@@ -116,15 +124,28 @@ class FlipWidgetProvider:AppWidgetProvider(){
                 v.setViewVisibility(it,View.GONE)
             }
             clockIds.zip(listOf(if(o.twelve)"hh" else "HH","mm","ss")).forEach{(view,format)->
+                v.setString(view,"setTimeZone",primary.id)
                 v.setCharSequence(view,"setFormat12Hour",format);v.setCharSequence(view,"setFormat24Hour",format)
                 v.setTextColor(view,ClockColors.safe(o.foreground,o.panel));v.setTextViewTextSize(view,TypedValue.COMPLEX_UNIT_SP,g.digitSp)
             }
             v.setViewVisibility(R.id.widget_second_panel,if(o.seconds)View.VISIBLE else View.GONE)
+            v.setString(R.id.widget_ampm,"setTimeZone",primary.id)
             v.setViewVisibility(R.id.widget_ampm,if(o.twelve)View.VISIBLE else View.GONE)
             val fg=ClockColors.safe(o.foreground,o.background)
-            listOf(R.id.widget_ampm,R.id.widget_settings,R.id.widget_date,R.id.widget_next).forEach{v.setTextColor(it,fg)}
-            listOf(R.id.widget_ampm,R.id.widget_date,R.id.widget_next).forEach{v.setTextViewTextSize(it,TypedValue.COMPLEX_UNIT_SP,g.footerSp)}
-            val date=runCatching{ClockFormat.widgetDate(LocalDate.now(),o,g.dateLines,g.shortDate)}.getOrDefault(LocalDate.now().toString())
+            listOf(R.id.widget_ampm,R.id.widget_settings,R.id.widget_date,R.id.widget_next,R.id.widget_zone,R.id.widget_secondary_city,R.id.widget_secondary_time).forEach{v.setTextColor(it,fg)}
+            listOf(R.id.widget_ampm,R.id.widget_date,R.id.widget_next,R.id.widget_zone,R.id.widget_secondary_city,R.id.widget_secondary_time).forEach{v.setTextViewTextSize(it,TypedValue.COMPLEX_UNIT_SP,g.footerSp)}
+            val today=WidgetZones.date(System.currentTimeMillis(),primary)
+            val date=runCatching{ClockFormat.widgetDate(today,o,g.dateLines,g.shortDate)}.getOrDefault(today.toString())
+            v.setViewVisibility(R.id.widget_zone,if(g.showZone)View.VISIBLE else View.GONE)
+            v.setTextViewText(R.id.widget_zone,WidgetZones.title(primary.id,o.fa))
+            v.setViewVisibility(R.id.widget_secondary_row,if(secondary!=null&&g.showSecondary)View.VISIBLE else View.GONE)
+            if(secondary!=null&&g.showSecondary){
+                val pattern=if(o.twelve)"hh:mm a" else "HH:mm"
+                v.setTextViewText(R.id.widget_secondary_city,WidgetZones.title(secondary.id,o.fa))
+                v.setString(R.id.widget_secondary_time,"setTimeZone",secondary.id)
+                v.setCharSequence(R.id.widget_secondary_time,"setFormat12Hour",pattern)
+                v.setCharSequence(R.id.widget_secondary_time,"setFormat24Hour",pattern)
+            }
             v.setTextViewText(R.id.widget_date,date)
             v.setInt(R.id.widget_date,"setMaxLines",g.dateLines.coerceAtLeast(1))
             v.setViewVisibility(R.id.widget_date,if(o.date)View.VISIBLE else View.GONE)
@@ -133,6 +154,7 @@ class FlipWidgetProvider:AppWidgetProvider(){
             val config=PendingIntent.getActivity(c,id,Intent(c,WidgetConfigActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             v.setOnClickPendingIntent(R.id.widget_analog,config)
+            v.setOnClickPendingIntent(R.id.widget_zone,config);v.setOnClickPendingIntent(R.id.widget_secondary_row,config)
             v.setOnClickPendingIntent(R.id.widget_settings,config);v.setOnClickPendingIntent(R.id.widget_date,config)
             v.setOnClickPendingIntent(R.id.widget_time,PendingIntent.getActivity(c,0,Intent(c,MainActivity::class.java).putExtra("open_clock",true),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             return v

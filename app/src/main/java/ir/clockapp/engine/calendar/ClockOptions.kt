@@ -21,7 +21,8 @@ data class ClockOptions(
     val opacity:Int=100,
     val face:ClockFaceStyle=ClockFaceStyle.FLIP,
     val gap:Int=6,val corner:Int=12,val margin:Int=6,val animationMs:Int=440,
-    val analogStyle:AnalogStyle=AnalogStyle.SEPIDEH
+    val analogStyle:AnalogStyle=AnalogStyle.SEPIDEH,
+    val primaryZone:String?=null,val secondaryZone:String?=null
 ){init{require(opacity in 0..100&&gap in 2..12&&corner in 0..24&&margin in 2..12&&animationMs in listOf(0,250,440,700))}}
 object ClockOptionsStore{
     private fun prefs(c:Context)=c.applicationContext.getSharedPreferences("clock_display_v1",Context.MODE_PRIVATE)
@@ -34,11 +35,13 @@ object ClockOptionsStore{
             runCatching{ClockFaceStyle.valueOf(j.optString("face","FLIP"))}.getOrDefault(ClockFaceStyle.FLIP),
             j.optInt("gap",6).coerceIn(2,12),j.optInt("corner",12).coerceIn(0,24),j.optInt("margin",6).coerceIn(2,12),
             j.optInt("animationMs",440).takeIf{it in listOf(0,250,440,700)}?:440,
-            runCatching{AnalogStyle.valueOf(j.optString("analogStyle","SEPIDEH"))}.getOrDefault(AnalogStyle.SEPIDEH))
+            runCatching{AnalogStyle.valueOf(j.optString("analogStyle","SEPIDEH"))}.getOrDefault(AnalogStyle.SEPIDEH),
+            WidgetZones.valid(j.optString("primaryZone").takeIf{it.isNotBlank()}),WidgetZones.valid(j.optString("secondaryZone").takeIf{it.isNotBlank()}))
     fun encode(value:ClockOptions)=JSONObject().put("calendar",value.calendar.name).put("digits",value.digits.name).put("style",value.dateStyle.name)
             .put("twelve",value.twelve).put("seconds",value.seconds).put("date",value.date).put("nextAlarm",value.nextAlarm)
             .put("fa",value.fa).put("fg",value.foreground).put("panel",value.panel).put("bg",value.background).put("opacity",value.opacity)
             .put("face",value.face.name).put("gap",value.gap).put("corner",value.corner).put("margin",value.margin).put("animationMs",value.animationMs).put("analogStyle",value.analogStyle.name)
+            .put("primaryZone",WidgetZones.valid(value.primaryZone)?:JSONObject.NULL).put("secondaryZone",WidgetZones.valid(value.secondaryZone)?:JSONObject.NULL)
     fun save(c:Context,value:ClockOptions,key:String="clock"){
         check(prefs(c).edit().putString(key,encode(value).toString()).commit())
     }

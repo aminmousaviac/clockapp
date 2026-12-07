@@ -54,7 +54,10 @@ class WidgetConfigActivity:ComponentActivity(){
                                 Text(cl(o.fa,"Imported widget styles","ظاهرهای بازیابی‌شده ویجت"),style=MaterialTheme.typography.titleMedium)
                                 templates.forEachIndexed{i,t->OutlinedButton(onClick={o=t},modifier=Modifier.fillMaxWidth()){Text(cl(o.fa,"Apply saved widget style ${i+1}","اعمال ظاهر ذخیره‌شده ${i+1}"))}}
                             }
+                            WidgetZoneControls(o){o=it}
                             ClockControls(o.fa,o,{o=it},widget=true)
+                            if(!WidgetZones.analogAvailable(o,android.os.Build.VERSION.SDK_INT)&&o.face==ClockFaceStyle.ANALOG)
+                                Text(cl(o.fa,"World analog clocks require Android 12+. This widget will use digital time on this device.","ساعت عقربه‌ای شهرهای جهانی به اندروید ۱۲ یا بالاتر نیاز دارد؛ در این گوشی ساعت دیجیتال نمایش داده می‌شود."),style=MaterialTheme.typography.bodySmall)
                             OutlinedButton(onClick={o=ClockOptions(fa=o.fa)},modifier=Modifier.fillMaxWidth()){Text(cl(o.fa,"Restore defaults","بازنشانی پیش‌فرض"))}
                             if(error)Text(cl(o.fa,"Unable to save widget","ذخیره ویجت ناموفق"),color=MaterialTheme.colorScheme.error)
                             Button(onClick={
