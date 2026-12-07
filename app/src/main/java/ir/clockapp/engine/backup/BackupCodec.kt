@@ -8,6 +8,7 @@ import ir.clockapp.engine.calendar.*
 import ir.clockapp.core.model.*
 import org.json.*
 import ir.clockapp.engine.ring.*
+import ir.clockapp.engine.prayer.*
 import ir.clockapp.core.designsystem.CustomPalette
 import ir.clockapp.core.designsystem.SavedTheme
 import ir.clockapp.core.designsystem.SavedThemesCodec
@@ -20,7 +21,8 @@ data class SavedAlarm(val spec:AlarmSpec,val label:String,val playlist:String?,v
 data class SavedProfile(val profile:WakeProfile,val challenge:ChallengeConfig,val check:ChallengeConfig)
 data class BackupData(val settings:AppSettings,val clock:ClockOptions,val zones:List<String>,val alarms:List<SavedAlarm>,
     val profiles:List<SavedProfile>,val playlists:List<Playlist>,val qr:List<QrTarget>,
-    val custom:CustomPalette?=null,val ring:Map<String,RingAppearance> = emptyMap(),val images:Map<String,String> = emptyMap(),val widgetStyles:List<ClockOptions> = emptyList(),val challengePlaylists:List<ChallengePlaylist> = emptyList(),val savedThemes:List<SavedTheme> = emptyList(),val ringLooks:List<SavedRingLook> = emptyList())
+    val custom:CustomPalette?=null,val ring:Map<String,RingAppearance> = emptyMap(),val images:Map<String,String> = emptyMap(),val widgetStyles:List<ClockOptions> = emptyList(),val challengePlaylists:List<ChallengePlaylist> = emptyList(),val savedThemes:List<SavedTheme> = emptyList(),val ringLooks:List<SavedRingLook> = emptyList(),
+    val alarmBehavior:AlarmBehaviorPreferences?=null,val prayer:PrayerSettings?=null,val prayerNotices:PrayerNoticeConfig?=null)
 object BackupCodec{
     const val MAX_BYTES=10*1024*1024
     private fun array(items:Iterable<Any?>)=JSONArray().apply{items.forEach{put(it?:JSONObject.NULL)}}
@@ -89,6 +91,9 @@ object BackupCodec{
         .put("savedThemes",JSONArray(SavedThemesCodec.encode(d.savedThemes)))
         .put("ring",array(d.ring.map{(key,value)->JSONObject().put("key",key).put("value",RingAppearanceStore.encode(value))}))
         .put("ringLooks",array(d.ringLooks.map(RingAppearanceStore::encodeLook)))
+        .put("alarmBehavior",d.alarmBehavior?.let{JSONObject().put("quiet",it.qrQuietEnabled).put("seconds",it.qrQuietSeconds).put("volume",it.volumeKeyAction.name).put("restore",it.restoreLockScreen)}?:JSONObject.NULL)
+        .put("prayer",d.prayer?.let(PrayerStore::encode)?:JSONObject.NULL)
+        .put("prayerNotices",d.prayerNotices?.let(PrayerStore::encodeNotices)?:JSONObject.NULL)
         .put("images",JSONObject(d.images)).put("widgetStyles",array(d.widgetStyles.map(::clock)))
         .put("alarms",array(d.alarms.map{JSONObject().put("alarm",alarm(it.spec)).put("label",it.label)
             .put("playlist",it.playlist?:JSONObject.NULL).put("challenge",cfg(it.challenge)).put("sourceId",it.sourceId?:JSONObject.NULL)}))
@@ -128,6 +133,11 @@ object BackupCodec{
         val lookArray=j.optJSONArray("ringLooks")?:JSONArray()
         val looks=read(lookArray,RingAppearanceStore.LOOK_LIMIT){RingAppearanceStore.decodeLook(lookArray.getJSONObject(it))}
         require(looks.map{it.id}.distinct().size==looks.size)
-        return data.copy(ringLooks=looks,custom=custom,ring=ring.toMap(),images=encoded,widgetStyles=read(widgets,30){clock(widgets.getJSONObject(it))},challengePlaylists=templates,savedThemes=SavedThemesCodec.decode((j.optJSONArray("savedThemes")?:JSONArray()).toString()))
+        val behavior=j.optJSONObject("alarmBehavior")?.let{b->
+            AlarmBehaviorPreferences.decode(b.optBoolean("quiet",false),b.optInt("seconds",15),b.optString("volume","SYSTEM"),b.optBoolean("restore",true))
+        }
+        val prayer=j.optJSONObject("prayer")?.let(PrayerStore::decode)
+        val notices=j.optJSONObject("prayerNotices")?.let(PrayerStore::decodeNotices)
+        return data.copy(alarmBehavior=behavior,prayer=prayer,prayerNotices=notices,ringLooks=looks,custom=custom,ring=ring.toMap(),images=encoded,widgetStyles=read(widgets,30){clock(widgets.getJSONObject(it))},challengePlaylists=templates,savedThemes=SavedThemesCodec.decode((j.optJSONArray("savedThemes")?:JSONArray()).toString()))
     }
 }

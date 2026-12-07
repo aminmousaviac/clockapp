@@ -16,6 +16,9 @@ import java.util.UUID
 import java.util.Base64
 import ir.clockapp.engine.ring.RingAppearanceStore
 import ir.clockapp.feature.widget.FlipWidgetProvider
+import ir.clockapp.feature.widget.PrayerWidgetProvider
+import ir.clockapp.engine.prayer.*
+import ir.clockapp.core.preferences.AlarmBehaviorStore
 
 data class RestoreResult(val alarms:Int,val profiles:Int,val playlists:Int,val qr:Int,val missingTracks:Int,val failures:Int,val appearanceRestored:Int=0,val missingImages:Int=0,val challengePlaylists:Int=0)
 object BackupManager{
@@ -40,7 +43,7 @@ object BackupManager{
             legacy.map{a->
                 SavedAlarm(a,AlarmEngine.label(c,a.id),MusicStore.alarmPlaylist(c,a.id),ChallengeStore.config(c,"a_${a.id}"),a.id)},
             definitions.map{p->SavedProfile(p,ChallengeStore.config(c,"p_${p.id}"),ChallengeStore.config(c,"check_p_${p.id}"))},
-            MusicStore.playlists(c),ChallengeStore.targets(c),custom,ring,images,widgetStyles,ChallengeStore.playlists(c),(c.applicationContext as ClockApplication).settings.savedThemes.first(),looks)
+            MusicStore.playlists(c),ChallengeStore.targets(c),custom,ring,images,widgetStyles,ChallengeStore.playlists(c),(c.applicationContext as ClockApplication).settings.savedThemes.first(),looks,AlarmBehaviorStore.read(c),PrayerStore.read(c),PrayerStore.notices(c))
         val bytes=BackupCodec.encode(data).toByteArray(Charsets.UTF_8);require(bytes.size<=BackupCodec.MAX_BYTES)
         requireNotNull(c.contentResolver.openOutputStream(uri,"w")).use{it.write(bytes)}
     }
@@ -53,7 +56,7 @@ object BackupManager{
         BackupCodec.decode(out.toString("UTF-8"))
     }
     // Merge as new objects with new IDs. All imported alarms/profiles are disabled.
-    suspend fun restore(c:Context,d:BackupData,appearance:Boolean):RestoreResult=withContext(Dispatchers.IO){
+    suspend fun restore(c:Context,d:BackupData,appearance:Boolean,behavior:Boolean=false,prayerSettings:Boolean=false,enablePrayerNotices:Boolean=false):RestoreResult=withContext(Dispatchers.IO){
         require(MusicStore.unlocked(c))
         var alarms=0;var profiles=0;var playlists=0;var qr=0;var missing=0;var failures=0
         var appearanceCount=0;var missingImages=0
@@ -100,6 +103,13 @@ object BackupManager{
                 check(zones(c).edit().putString("zones",d.zones.joinToString(",")).commit())
                 ClockOptionsStore.saveWidgetTemplates(c,(ClockOptionsStore.widgetTemplates(c)+d.widgetStyles).distinct())
             }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){failures++}
+        }
+        // Old backups omit these optional fields; do not overwrite existing preferences with defaults.
+        if(behavior)d.alarmBehavior?.let{v->runCatching{check(AlarmBehaviorStore.save(c,v))}.onFailure{failures++}}
+        if(prayerSettings){
+            d.prayer?.let{v->runCatching{PrayerStore.save(c,v)}.onFailure{failures++}}
+            if(enablePrayerNotices)d.prayerNotices?.let{v->runCatching{PrayerStore.saveNotices(c,v)}.onFailure{failures++}}
+            runCatching{PrayerReminderScheduler.reschedule(c);PrayerWidgetProvider.refreshAll(c)}.onFailure{failures++}
         }
         if(appearance){
             val imageMap=mutableMapOf<String,String?>()

@@ -3,6 +3,8 @@ package ir.clockapp.feature.backup
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -17,6 +19,9 @@ import kotlinx.coroutines.launch
     var busy by remember{mutableStateOf(false)}
     var preview by remember{mutableStateOf<BackupData?>(null)}
     var appearance by remember{mutableStateOf(true)}
+    var behavior by remember{mutableStateOf(false)}
+    var prayer by remember{mutableStateOf(false)}
+    var notices by remember{mutableStateOf(false)}
     var photos by remember{mutableStateOf(true)}
     var message by remember{mutableStateOf("")}
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
@@ -27,7 +32,7 @@ import kotlinx.coroutines.launch
         message=if(granted)cl(fa,"Music access granted","مجوز موسیقی فعال شد")else cl(fa,"Music access denied; imports may skip tracks","مجوز موسیقی رد شد؛ ممکن است آهنگ‌ها وارد نشوند")
     }
     val importFile=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
-        if(uri!=null)scope.launch{busy=true;try{preview=BackupManager.read(c,uri);message=""}
+        if(uri!=null)scope.launch{busy=true;try{preview=BackupManager.read(c,uri);behavior=false;prayer=false;notices=false;message=""}
             catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){message=cl(fa,"Invalid, unsupported or oversized backup","فایل پشتیبان نامعتبر، ناسازگار یا بیش از اندازه است")}finally{busy=false}}
     }
     Text(cl(fa,"Backup & restore","پشتیبان‌گیری و بازیابی"),style=MaterialTheme.typography.titleLarge)
@@ -41,17 +46,20 @@ import kotlinx.coroutines.launch
     if(message.isNotBlank())Text(message)
     preview?.let{d->
         AlertDialog(onDismissRequest={preview=null},title={Text(cl(fa,"Review import","بررسی بازیابی"))},text={
-            Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Column(Modifier.heightIn(max=420.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text("${d.alarms.size} "+cl(fa,"alarms","زنگ")+" · ${d.profiles.size} "+cl(fa,"profiles","پروفایل")+" · ${d.playlists.size} "+cl(fa,"playlists","پلی‌لیست")+" · ${d.qr.size} QR")
                 Text("${d.challengePlaylists.size} "+cl(fa,"challenge playlists","پلی‌لیست چالش"))
                 Text(cl(fa,"Adds copies without deleting existing data. Imported alarms stay disabled. QR codes must be activated again; audio is matched only to unique local metadata (allow music access first). Missing files are skipped. Repeated import creates copies.",
                     "نسخه‌های جدید بدون حذف داده فعلی اضافه می‌شوند. زنگ‌های واردشده غیرفعال‌اند. QR دوباره فعال شود؛ آهنگ‌ها فقط با تطابق یکتای اطلاعات محلی بازیابی می‌شوند (ابتدا مجوز موسیقی بده). فایل‌های ناموجود رد می‌شوند. ورود دوباره نسخه تکراری می‌سازد."))
                 Row{Checkbox(appearance,{appearance=it});Text(cl(fa,"Restore themes, alarm appearance, widget styles and world clocks","بازیابی تم، ظاهر زنگ، ظاهر ویجت و ساعت جهانی"),Modifier.padding(top=12.dp))}
+                if(d.alarmBehavior!=null)Row{Checkbox(behavior,{behavior=it});Text(cl(fa,"Restore alarm behavior (volume keys, quiet QR, lock screen)","بازیابی رفتار زنگ (ولوم، سکوت QR، صفحه قفل)"),Modifier.padding(top=12.dp))}
+                if(d.prayer!=null||d.prayerNotices!=null)Row{Checkbox(prayer,{prayer=it;if(!it)notices=false});Text(cl(fa,"Restore prayer city and calculation settings","بازیابی شهر و روش محاسبه اوقات شرعی"),Modifier.padding(top=12.dp))}
+                if(d.prayerNotices!=null&&prayer)Row{Checkbox(notices,{notices=it});Text(cl(fa,"Replace and activate saved prayer notifications","جایگزینی و فعال‌سازی اعلان‌های مذهبی ذخیره‌شده"),Modifier.padding(top=12.dp))}
             }
         },confirmButton={TextButton(onClick={
             preview=null;busy=true;scope.launch{
                 try{
-                    val r=BackupManager.restore(c,d,appearance)
+                    val r=BackupManager.restore(c,d,appearance,behavior,prayer,notices)
                     message=cl(fa,"Imported / failed items: ","تعداد موارد واردشده / ناموفق: ")+
                         "${r.alarms} "+cl(fa,"alarms","زنگ")+", ${r.profiles} "+cl(fa,"profiles","پروفایل")+", ${r.playlists} "+cl(fa,"playlists","پلی‌لیست")+", ${r.qr} QR; "+
                         "${r.challengePlaylists} "+cl(fa,"challenge playlists","پلی‌لیست چالش")+"; "+

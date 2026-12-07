@@ -17,6 +17,18 @@ class BackupV2Test{
         val old=JSONObject(BackupCodec.encode(d)).apply{remove("savedThemes")}
         assertTrue(BackupCodec.decode(old.toString()).savedThemes.isEmpty())
     }
+    @Test fun u12SettingsAndLegacyAbsence(){
+        val behavior=ir.clockapp.core.model.AlarmBehaviorPreferences(true,20,ir.clockapp.core.model.VolumeKeyAction.NEXT,false)
+        val prayer=ir.clockapp.engine.prayer.PrayerSettings(method=ir.clockapp.engine.prayer.PrayerMethod.JAFARI)
+        val notices=ir.clockapp.engine.prayer.PrayerNoticeConfig(mapOf(ir.clockapp.engine.prayer.PrayerEvent.FAJR to 15))
+        val data=BackupData(AppSettings(),ClockOptions(),emptyList(),emptyList(),emptyList(),emptyList(),emptyList(),alarmBehavior=behavior,prayer=prayer,prayerNotices=notices)
+        val raw=BackupCodec.encode(data)
+        val decoded=BackupCodec.decode(raw)
+        assertEquals(behavior,decoded.alarmBehavior);assertEquals(prayer,decoded.prayer);assertEquals(notices,decoded.prayerNotices)
+        val legacy=JSONObject(raw).apply{listOf("alarmBehavior","prayer","prayerNotices").forEach{remove(it)}}
+        val old=BackupCodec.decode(legacy.toString())
+        assertNull(old.alarmBehavior);assertNull(old.prayer);assertNull(old.prayerNotices)
+    }
     @Test fun v2AndLegacy(){
         val d=BackupData(AppSettings(),ClockOptions(),emptyList(),emptyList(),emptyList(),emptyList(),emptyList(),
             CustomPalette(),mapOf("default" to RingAppearance(dim=20)),emptyMap(),listOf(ClockOptions(gap=8)))

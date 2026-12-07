@@ -82,7 +82,12 @@ private fun description(s:TourStep,fa:Boolean)=when(s){
                 local(fa,"Local and world-clock widgets, independent styles and live preview.","ویجت ساعت محلی و جهانی، ظاهر مستقل و پیش‌نمایش زنده."),
                 local(fa,"Six QR modes and reusable challenge playlists.","شش روش اسکن QR و پلی‌لیست‌های قابل استفاده مجدد چالش."),
                 local(fa,"Optional quiet QR scan, volume key actions and alarm screen recovery.","فرصت بی‌صدای QR، عملکرد دکمه‌های صدا و بازیابی صفحه بیدارباش."),
-                local(fa,"Interactive guide, available any time from General settings.","راهنمای تعاملی با امکان اجرای مجدد از تنظیمات عمومی.")
+                local(fa,"Interactive guide, available any time from General settings.","راهنمای تعاملی با امکان اجرای مجدد از تنظیمات عمومی."),
+                local(fa,"24 app palettes, spectrum editor and named personal themes.","۲۴ تم برنامه، انتخاب طیف رنگ و تم‌های شخصی نام‌دار."),
+                local(fa,"Full-screen alarm preview, custom looks and photo effects.","پیش‌نمایش تمام‌صفحه زنگ، ظاهرهای شخصی و جلوه‌های تصویر."),
+                local(fa,"Offline prayer times for 61 cities, manual coordinates, seven methods and a prayer widget.","اوقات شرعی آفلاین برای ۶۱ شهر، مختصات دستی، هفت روش و ویجت مذهبی."),
+                local(fa,"Persian calendar with published 1405–1406 holidays and optional prayer notifications.","تقویم شمسی با تعطیلات منتشرشده ۱۴۰۵ و ۱۴۰۶ و یادآوری اختیاری اوقات شرعی."),
+                local(fa,"Extended backup options; imported alarms stay disabled.","گزینه‌های کامل‌تر پشتیبان‌گیری؛ زنگ‌های واردشده غیرفعال می‌مانند.")
             )else listOf(local(fa,"Explore the current clock, alarms, challenges and settings in the interactive guide.","ساعت، زنگ‌ها، چالش‌ها و تنظیمات نسخه فعلی را در راهنمای تعاملی بررسی کن."))
             items.forEach{Text("• "+it,style=MaterialTheme.typography.bodyMedium)}
             Text(local(fa,"The guide does not change or schedule alarms on its own.","راهنما به‌خودی‌خود زنگی تنظیم یا تغییر نمی‌دهد."),style=MaterialTheme.typography.bodySmall)
