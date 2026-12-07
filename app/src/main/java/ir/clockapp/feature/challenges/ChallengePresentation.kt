@@ -20,10 +20,10 @@ import ir.clockapp.core.designsystem.sepidehSafeContent
 import ir.clockapp.engine.challenge.*
 
 internal val ChallengeConfigSaver:Saver<ChallengeConfig,Any> = listSaver(
-    save={listOf(it.kinds.joinToString(","){k->k.name},it.mode.name,it.difficulty,it.rounds,it.steps,it.qrIds.joinToString(","),it.qrMode.name,ChallengeOverrides.encode(it.difficultyByKind),ChallengeOverrides.encode(it.roundsByKind),it.memoryGrid,it.memorySeconds)},
+    save={listOf(it.kinds.joinToString(","){k->k.name},it.mode.name,it.difficulty,it.rounds,it.steps,it.qrIds.joinToString(","),it.qrMode.name,ChallengeOverrides.encode(it.difficultyByKind),ChallengeOverrides.encode(it.roundsByKind),it.memoryGrid,it.memorySeconds,it.qrCount)},
     restore={a->ChallengeConfig((a[0] as String).split(",").filter{it.isNotBlank()}.map{ChallengeKind.valueOf(it)},ChallengeMode.valueOf(a[1] as String),
         a[2] as Int,a[3] as Int,a[4] as Int,(a[5] as String).split(",").filter{it.isNotBlank()},QrMode.valueOf(a[6] as String),
-        ChallengeOverrides.decode(a.getOrNull(7) as? String?:"",1..4),ChallengeOverrides.decode(a.getOrNull(8) as? String?:"",1..5),a.getOrNull(9) as? Int?:3,a.getOrNull(10) as? Int?:0)}
+        ChallengeOverrides.decode(a.getOrNull(7) as? String?:"",1..4),ChallengeOverrides.decode(a.getOrNull(8) as? String?:"",1..5),a.getOrNull(9) as? Int?:3,a.getOrNull(10) as? Int?:0,a.getOrNull(11) as? Int?:1)}
 )
 internal fun kindSymbol(k:ChallengeKind)=when(k){ChallengeKind.MATH->"123";ChallengeKind.MEMORY->"▦";ChallengeKind.PUZZLE->"▧";ChallengeKind.STEPS->"↗";ChallengeKind.TYPING->"Aa";ChallengeKind.QR->"▩"}
 internal fun kindHint(k:ChallengeKind,fa:Boolean)=when(k){
@@ -35,7 +35,22 @@ internal fun kindHint(k:ChallengeKind,fa:Boolean)=when(k){
     ChallengeKind.QR->ct(fa,"Scan your activated code","کد فعال‌شده خودت را اسکن کن")
 }
 internal fun modeTitle(m:ChallengeMode,fa:Boolean)=when(m){ChallengeMode.SINGLE->ct(fa,"One challenge","یک چالش");ChallengeMode.RANDOM->ct(fa,"Random","تصادفی");ChallengeMode.COMBINED->ct(fa,"Combined","ترکیبی")}
-internal fun qrModeTitle(m:QrMode,fa:Boolean)=when(m){QrMode.ONE->ct(fa,"One code","یک کد");QrMode.RANDOM->ct(fa,"Random code","کد تصادفی");QrMode.ALL->ct(fa,"All in order","همه به ترتیب")}
+internal fun qrModeTitle(m:QrMode,fa:Boolean)=when(m){
+    QrMode.ONE->ct(fa,"One fixed code","یک کد ثابت")
+    QrMode.ANY->ct(fa,"Any selected code","یکی از کدهای منتخب")
+    QrMode.RANDOM->ct(fa,"Random selected code","یک کد به انتخاب تصادفی سپیده")
+    QrMode.ALL_UNORDERED->ct(fa,"All, any order","همه کدها، بدون ترتیب")
+    QrMode.ALL->ct(fa,"All in order","همه کدها، به ترتیب مشخص")
+    QrMode.COUNT->ct(fa,"A number of distinct codes","تعداد مشخصی از کدها")
+}
+internal fun qrModeHint(m:QrMode,fa:Boolean)=when(m){
+    QrMode.ONE->ct(fa,"Scan the single chosen location.","فقط کد محل انتخاب‌شده را اسکن کن.")
+    QrMode.ANY->ct(fa,"You choose any one of the selected locations at wake-up.","هنگام بیداری، هر یک از محل‌های منتخب را خودت انتخاب کن.")
+    QrMode.RANDOM->ct(fa,"Sepideh chooses one selected location at the start of each QR stage.","سپیده ابتدای هر مرحله QR یکی از محل‌های منتخب را تعیین می‌کند.")
+    QrMode.ALL_UNORDERED->ct(fa,"Scan every selected code once, in any order.","همه کدهای منتخب را یک بار، با هر ترتیبی اسکن کن.")
+    QrMode.ALL->ct(fa,"Scan every selected code in the displayed order.","همه کدهای منتخب را دقیقاً به ترتیب تعیین‌شده اسکن کن.")
+    QrMode.COUNT->ct(fa,"Scan the chosen number of different selected codes, in any order.","تعداد تعیین‌شده از کدهای متفاوت منتخب را با هر ترتیبی اسکن کن.")
+}
 internal fun difficultyTitle(level:Int,fa:Boolean)=when(level){1->ct(fa,"Easy","آسان");2->ct(fa,"Medium","متوسط");3->ct(fa,"Hard","سخت");else->ct(fa,"Very hard","خیلی سخت")}
 @Composable internal fun ChallengeFullPage(title:String,fa:Boolean,onBack:()->Unit,showHeader:Boolean=true,content:@Composable ColumnScope.()->Unit){
     Dialog(onDismissRequest=onBack,properties=DialogProperties(usePlatformDefaultWidth=false,dismissOnClickOutside=false,decorFitsSystemWindows=false)){
@@ -66,7 +81,11 @@ internal fun difficultyTitle(level:Int,fa:Boolean)=when(level){1->ct(fa,"Easy","
             if(c.mode!=ChallengeMode.RANDOM)add(ct(fa,"${c.roundsFor(k)} rounds","${c.roundsFor(k)} دور"))
             if(k==ChallengeKind.MEMORY)add("${c.memoryGrid}×${c.memoryGrid} · "+ct(fa,"${Challenges.memoryDisplaySeconds(c.difficultyFor(k),c.memorySeconds)} s","${Challenges.memoryDisplaySeconds(c.difficultyFor(k),c.memorySeconds)} ثانیه"))
             if(k==ChallengeKind.STEPS)add(ct(fa,"${c.steps} steps","${c.steps} قدم"))
-            if(k==ChallengeKind.QR)add(ct(fa,"${c.qrIds.size} codes","${c.qrIds.size} کد"))
+            if(k==ChallengeKind.QR){
+                add(qrModeTitle(c.qrMode,fa))
+                add(ct(fa,"${c.qrIds.size} selected","${c.qrIds.size} کد منتخب"))
+                if(c.qrMode==QrMode.COUNT)add(ct(fa,"${c.qrCount} scans per round","${c.qrCount} اسکن در هر دور"))
+            }
         }
         if(details.isNotEmpty())Text(kindName(k,fa)+": "+details.joinToString(" · "),style=MaterialTheme.typography.bodySmall)
     }

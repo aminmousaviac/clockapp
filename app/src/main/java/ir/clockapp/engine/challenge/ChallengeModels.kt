@@ -4,7 +4,8 @@ import kotlin.random.Random
 
 enum class ChallengeKind { MATH, MEMORY, PUZZLE, STEPS, TYPING, QR }
 enum class ChallengeMode { SINGLE, RANDOM, COMBINED }
-enum class QrMode { ONE, RANDOM, ALL }
+// Keep legacy enum names: ALL is ordered, ONE is a fixed target.
+enum class QrMode { ONE, RANDOM, ALL, ANY, ALL_UNORDERED, COUNT }
 data class ChallengeConfig(
     val kinds: List<ChallengeKind> = emptyList(),
     val mode: ChallengeMode = ChallengeMode.SINGLE,
@@ -16,11 +17,12 @@ data class ChallengeConfig(
     val difficultyByKind: Map<ChallengeKind,Int> = emptyMap(),
     val roundsByKind: Map<ChallengeKind,Int> = emptyMap(),
     val memoryGrid:Int=3,
-    val memorySeconds:Int=0
+    val memorySeconds:Int=0,
+    val qrCount:Int=1
 ) {
     init {
         require(kinds.distinct().size == kinds.size && difficulty in 1..4 && rounds in 1..5 && steps in 5..200)
-        require(qrIds.distinct().size == qrIds.size)
+        require(qrIds.distinct().size == qrIds.size && qrCount in 1..100)
         require(difficultyByKind.values.all{it in 1..4} && roundsByKind.values.all{it in 1..5})
         require(memoryGrid in 3..5 && memorySeconds in 0..15)
     }

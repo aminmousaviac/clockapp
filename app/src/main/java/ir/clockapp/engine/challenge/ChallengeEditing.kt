@@ -14,7 +14,8 @@ object ChallengeEditing {
             qrIds=if(config.qrMode==QrMode.ONE)config.qrIds.take(1)else config.qrIds)
     fun valid(config:ChallengeConfig,activeIds:Set<String>):Boolean {
         val c=normalized(config)
-        return ChallengeKind.QR !in c.kinds || (c.qrIds.isNotEmpty()&&c.qrIds.all{it in activeIds})
+        return ChallengeKind.QR !in c.kinds || (c.qrIds.isNotEmpty()&&c.qrIds.all{it in activeIds}&&
+            (c.qrMode!=QrMode.COUNT||c.qrCount<=c.qrIds.size))
     }
     fun toggleQr(ids:List<String>,id:String,mode:QrMode):List<String> =
         if(id in ids)ids-id else if(mode==QrMode.ONE)listOf(id)else ids+id

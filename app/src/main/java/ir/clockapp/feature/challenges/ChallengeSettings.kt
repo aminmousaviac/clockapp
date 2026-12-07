@@ -48,7 +48,7 @@ import kotlin.random.Random
         when(page){
             "qr"->Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
                 QrWorkspace(fa,selection=cfg.qrIds,mode=cfg.qrMode,onMode={m->cfg=ChallengeEditing.normalized(cfg.copy(qrMode=m))},
-                    onSelect={ids->cfg=cfg.copy(qrIds=ids)},onTargets={targets=it})
+                    onSelect={ids->cfg=cfg.copy(qrIds=ids)},onTargets={targets=it},count=cfg.qrCount,onCount={cfg=cfg.copy(qrCount=it)})
                 Button(onClick={targets=ChallengeStore.targets(c);page="select"},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Return to settings","بازگشت به تنظیمات چالش"))}
                 Spacer(Modifier.height(32.dp))
             }
@@ -128,8 +128,10 @@ import kotlin.random.Random
                                     ChallengeKind.QR->{
                                         Text(cfg.qrIds.map{id->targets.firstOrNull{it.id==id}?.name?:ct(fa,"Missing code","کد ناموجود")}.joinToString(" · ").ifBlank{ct(fa,"No code selected","هنوز کدی انتخاب نشده")})
                                         Text(qrModeTitle(cfg.qrMode,fa),style=MaterialTheme.typography.bodySmall)
+                                        Text(qrModeHint(cfg.qrMode,fa),style=MaterialTheme.typography.bodySmall)
+                                        if(cfg.qrMode==QrMode.COUNT)Text(ct(fa,"Required distinct scans: ${cfg.qrCount}","تعداد اسکن متفاوت لازم: ${cfg.qrCount}"))
                                         OutlinedButton(onClick={page="qr"},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(ct(fa,"Choose / create / activate QR","انتخاب، ساخت و فعال‌سازی QR"))}
-                                        if(!valid)Text(ct(fa,"Choose activated QR codes before saving.","پیش از ذخیره، کدهای فعال را انتخاب کن."),color=MaterialTheme.colorScheme.error)
+                                        if(!valid)Text(ct(fa,"Choose enough activated QR codes before saving.","پیش از ذخیره، به تعداد کافی کد فعال انتخاب کن."),color=MaterialTheme.colorScheme.error)
                                     }
                                     else->Unit
                                 }

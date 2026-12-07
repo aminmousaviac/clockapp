@@ -178,23 +178,42 @@ private val MathQuestionSaver=listSaver<MathQuestion,Any>(
 }
 @Composable private fun QrStage(fa:Boolean,config:ChallengeConfig,done:()->Unit,alternative:()->Unit){
     val c=LocalContext.current
-    val targets=remember{val available=ChallengeStore.targets(c).filter{it.active}.associateBy{it.id};config.qrIds.mapNotNull{available[it]}}
+    val targets=remember(config){ChallengeStore.targets(c).filter{it.active}.associateBy{it.id}}
     val seed=rememberSaveable{Random.nextInt()}
-    val chosen=remember(targets,seed){when(config.qrMode){QrMode.ONE->targets.takeIf{it.firstOrNull()?.id==config.qrIds.firstOrNull()}?.take(1).orEmpty();QrMode.RANDOM->listOfNotNull(targets.randomOrNull(Random(seed)));QrMode.ALL->targets.takeIf{it.size==config.qrIds.size}.orEmpty()}}
-    var index by rememberSaveable{mutableIntStateOf(0)}
+    val plan=remember(config,targets,seed){QrPlan.create(config,targets.keys,Random(seed))}
+    var scanned by rememberSaveable{mutableStateOf(arrayListOf<String>())}
     var wrong by remember{mutableStateOf(false)}
-    if(chosen.isEmpty()){
-        Text(ct(fa,"No active QR target is available.","کد QR فعال در دسترس نیست."))
+    if(plan==null){
+        Text(ct(fa,"Not enough active QR targets are available for this mode.","کد QR فعال کافی برای این روش در دسترس نیست."))
         Button(onClick=alternative){Text(ct(fa,"Use math instead","چالش ریاضی جایگزین"))}
         return
     }
-    if(index>=chosen.size)return
-    val target=chosen[index]
-    ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(target.name,style=MaterialTheme.typography.titleLarge);Text(ct(fa,"Scan code ${index+1} of ${chosen.size}","اسکن کد ${index+1} از ${chosen.size}"))}}
-    LinearProgressIndicator(progress={index.toFloat()/chosen.size},modifier=Modifier.fillMaxWidth())
+    val progress=scanned.size
+    if(progress>=plan.required)return
+    val remaining=plan.remaining(scanned)
+    val next=if(plan.ordered||plan.ids.size==1)remaining.firstOrNull()else null
+    ElevatedCard(Modifier.fillMaxWidth()){
+        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            Text(qrModeTitle(config.qrMode,fa),style=MaterialTheme.typography.labelLarge)
+            Text(ct(fa,"$progress / ${plan.required} codes scanned","$progress از ${plan.required} کد اسکن شد"),style=MaterialTheme.typography.titleLarge)
+            if(next!=null)Text(targets.getValue(next).name,style=MaterialTheme.typography.headlineSmall)
+            else Text(ct(fa,"Scan any remaining selected code.","یکی از کدهای باقی‌مانده را اسکن کن."))
+            plan.ids.forEach{id->
+                Text((if(id in scanned)"✓ " else "○ ")+targets.getValue(id).name,style=MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+    LinearProgressIndicator(progress={progress.toFloat()/plan.required},modifier=Modifier.fillMaxWidth())
     QrScanner(fa,onScan={value->
-        if(index<chosen.size&&value==chosen[index].token){wrong=false;index++;if(index==chosen.size)done()}else wrong=true
+        if(scanned.size<plan.required){
+            val id=targets.values.firstOrNull{it.token==value}?.id
+            if(id!=null&&plan.accepts(id,scanned)){
+                wrong=false
+                scanned=ArrayList(scanned+id)
+                if(scanned.size==plan.required)done()
+            }else if(id !in scanned)wrong=true
+        }
     },onUnavailable=alternative)
-    if(wrong)Text(ct(fa,"Wrong QR code","کد اشتباه است"),color=MaterialTheme.colorScheme.error)
+    if(wrong)Text(ct(fa,"This code is not an allowed next scan.","این کد برای اسکن بعدی مجاز نیست."),color=MaterialTheme.colorScheme.error)
     TextButton(onClick=alternative){Text(ct(fa,"QR inaccessible? Math alternative","کد در دسترس نیست؟ جایگزین ریاضی"))}
 }

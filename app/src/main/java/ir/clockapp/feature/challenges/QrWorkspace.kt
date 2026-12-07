@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 
 /** Shared QR manager used both inside an alarm challenge and in the central tools page. */
 @Composable internal fun QrWorkspace(fa:Boolean,selection:List<String>?=null,mode:QrMode=QrMode.ONE,
-    onMode:(QrMode)->Unit={},onSelect:(List<String>)->Unit={},onTargets:(List<QrTarget>)->Unit={}){
+    onMode:(QrMode)->Unit={},onSelect:(List<String>)->Unit={},onTargets:(List<QrTarget>)->Unit={},count:Int=1,onCount:(Int)->Unit={}){
     val c=LocalContext.current
     val scope=rememberCoroutineScope()
     var targets by remember{mutableStateOf(ChallengeStore.targets(c))}
@@ -49,11 +49,42 @@ import kotlinx.coroutines.launch
         }else exportId=null
     }
     Text(ct(fa,"Wake-up QR codes","کدهای QR بیدارباش"),style=MaterialTheme.typography.headlineSmall)
-    Text(ct(fa,"1. Create a code  2. Print and place it safely  3. Scan to activate  4. Select it for your alarm.",
-        "۱. کد بساز   ۲. چاپ و در محل امن نصب کن   ۳. اسکن و فعال کن   ۴. برای زنگ انتخاب کن."),style=MaterialTheme.typography.bodyMedium)
+    ElevatedCard(Modifier.fillMaxWidth()){
+        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Text(ct(fa,"How to set up a wake-up code","راهنمای آماده‌سازی کد بیدارباش"),style=MaterialTheme.typography.titleMedium)
+            listOf(
+                ct(fa,"Name a safe location and create its QR.","نام یک محل امن را وارد کن و کد بساز."),
+                ct(fa,"Save the PDF, print at 100%, and attach it in that location.","PDF را ذخیره کن، در اندازه واقعی چاپ کن و در آن محل نصب کن."),
+                ct(fa,"Tap Activate, allow camera access, and scan the matching print.","فعال‌سازی را بزن، مجوز دوربین بده و همان کد چاپی را اسکن کن."),
+                ct(fa,"Choose active codes for an alarm and try them in Practice.","کدهای فعال را برای زنگ انتخاب کن و در بخش تمرین آزمایش کن.")
+            ).forEachIndexed{i,step->Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                Text("${i+1}",style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary)
+                Text(step,Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
+            }}
+        }
+    }
     if(selection!=null){
         Text(ct(fa,"Scan behavior","روش اسکن"),style=MaterialTheme.typography.titleMedium)
-        ChoiceMenu(mode,QrMode.entries,{qrModeTitle(it,fa)},onMode)
+        listOf(QrMode.ONE,QrMode.ANY,QrMode.RANDOM,QrMode.ALL_UNORDERED,QrMode.ALL,QrMode.COUNT).forEach{option->
+            OutlinedCard(onClick={onMode(option)},modifier=Modifier.fillMaxWidth()){
+                Row(Modifier.padding(8.dp),verticalAlignment=Alignment.CenterVertically){
+                    RadioButton(mode==option,null)
+                    Column(Modifier.weight(1f).padding(start=8.dp)){
+                        Text(qrModeTitle(option,fa),style=MaterialTheme.typography.titleSmall)
+                        Text(qrModeHint(option,fa),style=MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+        if(mode==QrMode.COUNT){
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                Text(ct(fa,"Required scans per round","تعداد اسکن در هر دور"),Modifier.weight(1f))
+                OutlinedButton(onClick={onCount(count-1)},enabled=count>1,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(48.dp)){Text("−")}
+                Text(count.toString(),Modifier.padding(horizontal=8.dp),style=MaterialTheme.typography.titleLarge)
+                OutlinedButton(onClick={onCount(count+1)},enabled=count<selection.size.coerceAtMost(100),contentPadding=PaddingValues(0.dp),modifier=Modifier.size(48.dp)){Text("+")}
+            }
+            if(count>selection.size)Text(ct(fa,"Select more codes or reduce the required count.","کدهای بیشتری انتخاب کن یا تعداد لازم را کاهش بده."),color=MaterialTheme.colorScheme.error)
+        }
         Text(ct(fa,"${selection.size} codes selected","${selection.size} کد انتخاب شده"),style=MaterialTheme.typography.labelLarge)
         if(mode==QrMode.ALL)Text(ct(fa,"Scan all codes in the order shown. Use arrows to reorder.","همه کدها را به ترتیب نمایش‌داده‌شده اسکن کن؛ با فلش‌ها ترتیب را تغییر بده."),style=MaterialTheme.typography.bodySmall)
         val missing=selection.filter{id->targets.none{it.id==id&&it.active}}
@@ -104,7 +135,7 @@ import kotlinx.coroutines.launch
             }
         }
     }
-    if(targets.isEmpty())Text(ct(fa,"No QR codes yet.","هنوز کد QR نداری."))
+    if(targets.isEmpty())Text(ct(fa,"No QR codes yet. Create your first location above.","هنوز کد QR نداری؛ اولین محل را در بالا بساز."))
     Text(ct(fa,"A copy of the QR also works; this is a wake-up aid, not proof of physical location.","تصویر کپی کد نیز کار می‌کند؛ QR ابزار بیدارباش است، نه احراز موقعیت مکانی."),style=MaterialTheme.typography.bodySmall)
     targets.firstOrNull{it.id==detailId}?.let{q->
         ChallengeFullPage(ct(fa,"Print your code","چاپ کد"),fa,{if(!exporting)detailId=null}){
