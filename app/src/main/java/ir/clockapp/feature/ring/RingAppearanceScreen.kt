@@ -109,20 +109,14 @@ private data class Target(val key:String,val title:String,val group:String?=null
         }){Text(local(fa,"Delete","حذف"))}},dismissButton={TextButton(onClick={deleteId=null}){Text(local(fa,"Cancel","انصراف"))}})}
 
     Text(local(fa,"Theme","تم"),style=MaterialTheme.typography.titleMedium)
-    ClockPalettes.choices.chunked(3).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
-        row.forEach{p->OutlinedCard(onClick={o=o.copy(theme=p.theme,background=null,foreground=null,button=null)},modifier=Modifier.weight(1f)){
-            Column(Modifier.padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                Box(Modifier.fillMaxWidth().height(22.dp).background(Color(p.background),MaterialTheme.shapes.small)){
-                    Box(Modifier.fillMaxWidth(.45f).height(22.dp).background(Color(p.primary),MaterialTheme.shapes.small))
-                }
-                Text((if(o.theme==p.theme)"✓ "else "")+(if(fa)p.faTitle else p.title),style=MaterialTheme.typography.labelSmall)
-            }
-        }}
-        repeat(3-row.size){Spacer(Modifier.weight(1f))}
-    }}
-    ColorField(local(fa,"Background color","رنگ پس‌زمینه"),o.background){o=o.copy(background=it)}
-    ColorField(local(fa,"Clock/text color","رنگ ساعت و متن"),o.foreground){o=o.copy(foreground=it)}
-    ColorField(local(fa,"Button color","رنگ دکمه"),o.button){o=o.copy(button=it)}
+    fun applyPalette(p:PaletteColors){o=o.copy(background=p.background,foreground=p.text(),button=p.accent)}
+    SharedPaletteGrid(fa,PaletteCatalog.all,active={p->o.bg==p.colors.background&&o.accent==p.colors.accent&&o.requestedInk==p.colors.text()}){p->
+        if(p.theme!=null)o=o.copy(theme=p.theme,background=null,foreground=null,button=null)else applyPalette(p.colors)
+    }
+    SharedPaletteLibrary(fa,PaletteColors(o.bg,o.palette.surface,o.accent,o.requestedInk),::applyPalette)
+    SharedColorField(fa,local(fa,"Background color","رنگ پس‌زمینه"),o.background,o.palette.background,{o=o.copy(background=it)},allowReset=true)
+    SharedColorField(fa,local(fa,"Clock/text color","رنگ ساعت و متن"),o.foreground,o.palette.onSurface,{o=o.copy(foreground=it)},allowReset=true)
+    SharedColorField(fa,local(fa,"Button color","رنگ دکمه"),o.button,o.palette.primary,{o=o.copy(button=it)},allowReset=true)
     Text(local(fa,"Low-contrast text colors are automatically adjusted for readability.","رنگ متن کم‌کنتراست برای خوانایی خودکار اصلاح می‌شود."),style=MaterialTheme.typography.bodySmall)
     HorizontalDivider()
     Text(local(fa,"Gallery background","تصویر گالری"),style=MaterialTheme.typography.titleMedium)
@@ -166,14 +160,6 @@ private data class Target(val key:String,val title:String,val group:String?=null
         }.onFailure{message=local(fa,"Reset failed","بازنشانی ناموفق")}
     },modifier=Modifier.fillMaxWidth()){Text(local(fa,"Reset / use inherited appearance","بازنشانی / استفاده از ظاهر مشترک"))}
     if(message.isNotBlank())Text(message)
-}
-@Composable private fun ColorField(label:String,value:Long?,change:(Long?)->Unit){
-    var raw by remember(value){mutableStateOf(value?.let{String.format(java.util.Locale.ROOT,"%06X",it and 0xFFFFFF)}?:"")}
-    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        OutlinedTextField(raw,{v->raw=v.filter{it.isDigit()||it.uppercaseChar() in 'A'..'F'}.take(6);if(raw.length==6)raw.toLongOrNull(16)?.let{change(it or 0xFF000000L)}},
-            label={Text(label)},placeholder={Text("RRGGBB")},singleLine=true,modifier=Modifier.weight(1f))
-        TextButton(onClick={raw="";change(null)}){Text("↺")}
-    }
 }
 @Composable private fun Adjust(label:String,value:Int,min:Int,max:Int,change:(Int)->Unit){
     Row{Text(label,Modifier.weight(1f));Text(value.toString())}

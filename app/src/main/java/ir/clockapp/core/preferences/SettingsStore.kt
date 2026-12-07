@@ -8,6 +8,7 @@ import ir.clockapp.core.navigation.TourStatus
 import ir.clockapp.core.designsystem.CustomPalette
 import ir.clockapp.core.designsystem.SavedTheme
 import ir.clockapp.core.designsystem.SavedThemesCodec
+import ir.clockapp.core.designsystem.ColorCollection
 import java.util.UUID
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -20,6 +21,17 @@ class SettingsStore(context: Context) {
     private val theme = stringPreferencesKey("theme")
     private val custom = stringPreferencesKey("custom_palette")
     private val savedThemeKey=stringPreferencesKey("saved_themes_v1")
+    private val recentColorKey=stringPreferencesKey("recent_colors_v1")
+    private val favoriteColorKey=stringPreferencesKey("favorite_colors_v1")
+    private fun colors(p:Preferences)=ColorCollection(ColorCollection.decode(p[recentColorKey],12),ColorCollection.decode(p[favoriteColorKey],48))
+    val colorCollection=store.data.catch{if(it is IOException)emit(emptyPreferences())else throw it}.map{colors(it)}
+    suspend fun recordColor(c:Long){store.edit{it[recentColorKey]=ColorCollection.encode(colors(it).used(c).recent)}}
+    suspend fun toggleFavoriteColor(c:Long){store.edit{it[favoriteColorKey]=ColorCollection.encode(colors(it).toggle(c).favorites)}}
+    suspend fun mergeColors(value:ColorCollection){store.edit{
+        val old=colors(it)
+        it[recentColorKey]=ColorCollection.encode((old.recent+value.recent).distinct().take(12))
+        it[favoriteColorKey]=ColorCollection.encode((old.favorites+value.favorites).distinct().take(48))
+    }}
     private fun themes(p:Preferences)=SavedThemesCodec.decode(p[savedThemeKey]?:"[]")
     val savedThemes=store.data.catch{if(it is IOException)emit(emptyPreferences())else throw it}.map{themes(it)}
     suspend fun saveTheme(value:SavedTheme,apply:Boolean=false){store.edit{
@@ -31,7 +43,9 @@ class SettingsStore(context: Context) {
     suspend fun deleteTheme(id:String){store.edit{it[savedThemeKey]=SavedThemesCodec.encode(themes(it).filterNot{p->p.id==id})}}
     suspend fun mergeThemes(items:List<SavedTheme>){store.edit{
         val old=themes(it)
-        it[savedThemeKey]=SavedThemesCodec.encode(old+items.map{p->p.copy(id=UUID.randomUUID().toString())})
+        val unique=items.filter{incoming->old.none{it.name==incoming.name&&it.palette==incoming.palette&&it.ink==incoming.ink}}.distinctBy{Triple(it.name,it.palette,it.ink)}
+        require(old.size+unique.size<=SavedThemesCodec.LIMIT){"Personal palette library is full"}
+        it[savedThemeKey]=SavedThemesCodec.encode(old+unique.map{p->p.copy(id=UUID.randomUUID().toString())})
     }}
     val customPalette=store.data.catch{if(it is IOException)emit(emptyPreferences())else throw it}.map{it[custom]?.let{raw->CustomPalette.decode(raw)}}
     suspend fun custom(value:CustomPalette?){store.edit{if(value==null)it.remove(custom)else it[custom]=value.encode()}}

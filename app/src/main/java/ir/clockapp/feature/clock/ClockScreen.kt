@@ -43,6 +43,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import ir.clockapp.engine.calendar.*
+import ir.clockapp.core.designsystem.PaletteCatalog
+import ir.clockapp.core.designsystem.PaletteColors
+import ir.clockapp.core.designsystem.SharedPaletteGrid
+import ir.clockapp.core.designsystem.SharedPaletteLibrary
+import ir.clockapp.core.designsystem.SharedColorField
 import ir.clockapp.feature.music.ChoiceMenu
 import ir.clockapp.feature.widget.FlipWidgetProvider
 import kotlinx.coroutines.delay
@@ -192,25 +197,13 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
         ChoiceMenu(o.analogStyle,AnalogStyle.entries,{when(it){AnalogStyle.SEPIDEH->cl(fa,"Sepideh","سپیده");AnalogStyle.MINIMAL->cl(fa,"Minimal","مینیمال");AnalogStyle.CLASSIC->cl(fa,"Classic","کلاسیک");AnalogStyle.AMOLED->"AMOLED"}}){change(AnalogDial.preset(o,it))}
         if(widget&&android.os.Build.VERSION.SDK_INT<31)Text(cl(fa,"Older Android versions use the default analog dial without seconds.","در اندروید قدیمی، صفحه عقربه‌ای پیش‌فرض و بدون ثانیه‌شمار نمایش داده می‌شود."),style=MaterialTheme.typography.bodySmall)
     }
-    ClockColors.presets.chunked(3).forEach{group->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-        group.forEach{p->OutlinedCard(onClick={change(o.copy(foreground=p.onSurface.toInt(),panel=p.surface.toInt(),background=p.background.toInt()))},modifier=Modifier.weight(1f)){
-            Column(Modifier.padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                Box(Modifier.fillMaxWidth().height(36.dp).background(Color(p.background),RoundedCornerShape(6.dp)),contentAlignment=Alignment.Center){
-                    Text("07:20",color=Color(p.onSurface),style=MaterialTheme.typography.titleMedium)
-                }
-                Text(if(fa)p.faTitle else p.title,style=MaterialTheme.typography.labelSmall)
-            }
-        }}
-        repeat(3-group.size){Spacer(Modifier.weight(1f))}
-    }}
-    var fg by remember(o.foreground){mutableStateOf(String.format(java.util.Locale.ROOT,"%06X",o.foreground and 0xffffff))}
-    var panel by remember(o.panel){mutableStateOf(String.format(java.util.Locale.ROOT,"%06X",o.panel and 0xffffff))}
-    var bg by remember(o.background){mutableStateOf(String.format(java.util.Locale.ROOT,"%06X",o.background and 0xffffff))}
-    fun parse(s:String)=s.takeIf{it.length==6}?.toLongOrNull(16)?.let{(it or 0xff000000L).toInt()}
-    OutlinedTextField(fg,{fg=it.take(6)},label={Text(cl(fa,"Digit color HEX","رنگ اعداد HEX"))},singleLine=true)
-    OutlinedTextField(panel,{panel=it.take(6)},label={Text(cl(fa,"Panel color HEX","رنگ صفحه HEX"))},singleLine=true)
-    OutlinedTextField(bg,{bg=it.take(6)},label={Text(cl(fa,"Background HEX","رنگ پس‌زمینه HEX"))},singleLine=true)
-    TextButton(enabled=parse(fg)!=null&&parse(panel)!=null&&parse(bg)!=null,onClick={change(o.copy(foreground=parse(fg)!!,panel=parse(panel)!!,background=parse(bg)!!))}){Text(cl(fa,"Apply colors","اعمال رنگ‌ها"))}
+    Text(cl(fa,"Color palettes","پالت‌های رنگی"),style=MaterialTheme.typography.titleMedium)
+    fun applyPalette(p:PaletteColors){change(o.copy(background=p.background.toInt(),panel=p.custom().blendedSurface.toInt(),foreground=p.text().toInt()))}
+    SharedPaletteGrid(fa,PaletteCatalog.all,active={p->o.background==p.colors.background.toInt()&&o.panel==p.colors.surface.toInt()&&ClockColors.safe(o.foreground,o.panel)==ClockColors.safe(p.colors.text().toInt(),o.panel)}){applyPalette(it.colors)}
+    SharedPaletteLibrary(fa,PaletteColors(PaletteCatalog.opaque(o.background),PaletteCatalog.opaque(o.panel),PaletteCatalog.opaque(o.foreground),PaletteCatalog.opaque(o.foreground)),::applyPalette)
+    SharedColorField(fa,cl(fa,"Digit color","رنگ اعداد"),PaletteCatalog.opaque(o.foreground),PaletteCatalog.opaque(o.foreground),{it?.let{change(o.copy(foreground=it.toInt()))}})
+    SharedColorField(fa,cl(fa,"Panel color","رنگ صفحه"),PaletteCatalog.opaque(o.panel),PaletteCatalog.opaque(o.panel),{it?.let{change(o.copy(panel=it.toInt()))}})
+    SharedColorField(fa,cl(fa,"Background color","رنگ پس‌زمینه"),PaletteCatalog.opaque(o.background),PaletteCatalog.opaque(o.background),{it?.let{change(o.copy(background=it.toInt()))}})
     Text(cl(fa,"Background opacity: ","شفافیت پس‌زمینه: ")+o.opacity+"%")
     Slider(o.opacity.toFloat(),{change(o.copy(opacity=it.roundToInt()))},valueRange=0f..100f)
     Text(cl(fa,"Tile gap: ","فاصله پنل‌ها: ")+o.gap)

@@ -17,6 +17,17 @@ class BackupV2Test{
         val old=JSONObject(BackupCodec.encode(d)).apply{remove("savedThemes")}
         assertTrue(BackupCodec.decode(old.toString()).savedThemes.isEmpty())
     }
+    @Test fun personalColorsBackupRoundTrip(){
+        val colors=ir.clockapp.core.designsystem.ColorCollection(listOf(0xff123456L),listOf(0xffabcdefL))
+        val palette=ir.clockapp.core.designsystem.SavedTheme("one","Portable",CustomPalette(),0xff112233L)
+        val data=BackupData(AppSettings(),ClockOptions(),emptyList(),emptyList(),emptyList(),emptyList(),emptyList(),
+            savedThemes=listOf(palette),colorCollection=colors)
+        val raw=BackupCodec.encode(data)
+        val restored=BackupCodec.decode(raw)
+        assertEquals(colors,restored.colorCollection)
+        assertEquals(listOf(palette),restored.savedThemes)
+        assertNull(BackupCodec.decode(JSONObject(raw).apply{remove("colorCollection")}.toString()).colorCollection)
+    }
     @Test fun u12SettingsAndLegacyAbsence(){
         val behavior=ir.clockapp.core.model.AlarmBehaviorPreferences(true,20,ir.clockapp.core.model.VolumeKeyAction.NEXT,false)
         val prayer=ir.clockapp.engine.prayer.PrayerSettings(method=ir.clockapp.engine.prayer.PrayerMethod.JAFARI)

@@ -10,7 +10,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import ir.clockapp.core.designsystem.*
@@ -51,16 +50,16 @@ private fun parse(s:String)=s.takeIf{it.length==6}?.toLongOrNull(16)?.or(0xff000
             Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
                 names.forEachIndexed{i,n->FilterChip(target==i,{target=i},label={Text(n)},modifier=Modifier.weight(1f))}
             }
-            key(target){SpectrumPicker(fa,current,::change)}
+            key(target){
+                SharedColorField(fa,names[target],parse(current),initial.primary,{it?.let{change(hex(it))}})
+            }
             Text(local(fa,"Card opacity: $opacity%","شفافیت رنگ کارت: $opacity٪"),style=MaterialTheme.typography.titleSmall)
             Slider(value=opacity.toFloat(),onValueChange={opacity=it.toInt().coerceIn(20,100)},valueRange=20f..100f)
             Text(local(fa,"Card color blends with the app background; contrast is corrected automatically.","رنگ کارت با پس‌زمینه برنامه ترکیب می‌شود؛ کنتراست برای خوانایی خودکار اصلاح می‌شود."),style=MaterialTheme.typography.bodySmall)
             if(draft!=null&&(draft.resolve().surface!=draft.blendedSurface||draft.resolve().primary!=draft.primary))Text(local(fa,"Some colors were adjusted in the preview for readability.","بعضی رنگ‌ها در پیش‌نمایش برای خوانایی اصلاح شده‌اند."),color=MaterialTheme.colorScheme.primary)
             OutlinedButton(onClick={presets=!presets},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Start from a preset","شروع از پالت آماده")+(if(presets)" −"else" +"))}
-            if(presets)ClockPalettes.choices.chunked(2).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                row.forEach{p->OutlinedButton(onClick={use(CustomPalette(p.background,p.surface,p.primary))},modifier=Modifier.weight(1f)){Text(if(fa)p.faTitle else p.title)}}
-                if(row.size==1)Spacer(Modifier.weight(1f))
-            }}
+            if(presets)SharedPaletteGrid(fa,PaletteCatalog.all){use(it.colors.custom())}
+            SharedPaletteLibrary(fa,PaletteColors.from(draft?:initial),{use(it.custom())},allowSave=false)
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 OutlinedButton(onClick={use(initial)},modifier=Modifier.weight(1f)){Text(local(fa,"Undo edits","لغو تغییرات"))}
                 OutlinedButton(onClick={use(CustomPalette())},modifier=Modifier.weight(1f)){Text(local(fa,"Default colors","رنگ‌های اولیه"))}
@@ -68,34 +67,4 @@ private fun parse(s:String)=s.takeIf{it.length==6}?.toLongOrNull(16)?.or(0xff000
         }
         Button(enabled=draft!=null,onClick={draft?.let(onSave)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Save custom theme","ذخیره تم دلخواه"))}
     }
-}
-@Composable private fun SpectrumPicker(fa:Boolean,hexValue:String,onChange:(String)->Unit){
-    val initial=ColorMath.hsv(parse(hexValue)?:0xff8bc5ffL)
-    var h by rememberSaveable{mutableFloatStateOf(initial.hue)}
-    var s by rememberSaveable{mutableFloatStateOf(initial.saturation)}
-    var v by rememberSaveable{mutableFloatStateOf(initial.value)}
-    LaunchedEffect(hexValue){
-        val next=parse(hexValue)
-        if(next!=null&&next!=ColorMath.argb(Hsv(h,s,v))){val hsv=ColorMath.hsv(next);h=hsv.hue;s=hsv.saturation;v=hsv.value}
-    }
-    fun emit(){onChange(hex(ColorMath.argb(Hsv(h,s,v))))}
-    val hueColor=Color(ColorMath.argb(Hsv(h,1f,1f)))
-    val chosen=Color(ColorMath.argb(Hsv(h,s,v)))
-    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-        Box(Modifier.size(54.dp).background(chosen,RoundedCornerShape(12.dp)))
-        OutlinedTextField(hexValue,{raw->
-            val next=raw.filter{it in '0'..'9'||it.uppercaseChar() in 'A'..'F'}.take(6)
-            parse(next)?.let{val hsv=ColorMath.hsv(it);h=hsv.hue;s=hsv.saturation;v=hsv.value}
-            onChange(next)
-        },label={Text("HEX #")},isError=parse(hexValue)==null,singleLine=true,modifier=Modifier.weight(1f))
-    }
-    Text(local(fa,"Hue","طیف رنگ"))
-    Box(Modifier.fillMaxWidth().height(14.dp).background(Brush.horizontalGradient(listOf(Color.Red,Color.Yellow,Color.Green,Color.Cyan,Color.Blue,Color.Magenta,Color.Red)),RoundedCornerShape(7.dp)))
-    Slider(h,{h=it;emit()},valueRange=0f..360f)
-    Text(local(fa,"Saturation","اشباع رنگ"))
-    Box(Modifier.fillMaxWidth().height(14.dp).background(Brush.horizontalGradient(listOf(Color.White,hueColor)),RoundedCornerShape(7.dp)))
-    Slider(s,{s=it;emit()},valueRange=0f..1f)
-    Text(local(fa,"Brightness","روشنایی"))
-    Box(Modifier.fillMaxWidth().height(14.dp).background(Brush.horizontalGradient(listOf(Color.Black,Color(ColorMath.argb(Hsv(h,s,1f))))),RoundedCornerShape(7.dp)))
-    Slider(v,{v=it;emit()},valueRange=0f..1f)
 }

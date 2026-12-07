@@ -113,6 +113,7 @@ import ir.clockapp.feature.music.ChoiceMenu
         OutlinedTextField(groupName,{groupName=it.take(100)},label={Text(local(fa,"Name","نام پروفایل"))},singleLine=true)
         ChoiceMenu(icon,listOf("work","university","holiday","sport","study","custom"),{when(it){"work"->local(fa,"Work","کاری");"university"->local(fa,"University","دانشگاه");"holiday"->local(fa,"Holiday","تعطیل");"sport"->local(fa,"Sport","ورزش");"study"->local(fa,"Study","مطالعه");else->local(fa,"Custom","دلخواه")}}){icon=it}
         Row{listOf(0xFF7861C7,0xFF4779B9,0xFF3B927A,0xFFC58B48,0xFFAD5A77).forEach{x->FilterChip(color==x.toInt(),{color=x.toInt()},label={Text("●",color=Color(x))})}}
+        ir.clockapp.core.designsystem.SharedColorField(fa,local(fa,"Custom profile color","رنگ دلخواه پروفایل"),ir.clockapp.core.designsystem.PaletteCatalog.opaque(color),0xff7861c7L,{it?.let{color=it.toInt()}})
     }},confirmButton={TextButton(enabled=groupName.isNotBlank(),onClick={
         if(create){groupId=freshId();newId=freshId()}else members.forEach{save(it.copy(groupName=groupName.trim(),icon=icon,color=color))}
         create=false;rename=false

@@ -69,24 +69,4 @@ import kotlin.math.roundToInt
         Slider(o.widgetDigitScale.toFloat(),{change(o.copy(widgetDigitScale=it.roundToInt()))},valueRange=70f..100f)
         Text(cl(fa,"100% is the largest adaptive size that fits the widget.","۱۰۰٪ بزرگ‌ترین اندازه تطبیقی است؛ با تغییر ابعاد ویجت تنظیم می‌شود."),style=MaterialTheme.typography.bodySmall)
     }
-    HorizontalDivider()
-    Text(cl(fa,"12 new widget palettes","۱۲ پالت جدید ویجت"),style=MaterialTheme.typography.titleLarge)
-    WidgetPalettes.choices.chunked(2).forEach{group->
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            group.forEach{palette->
-                val active=o.background==palette.background&&o.panel==palette.panel&&o.foreground==ClockColors.safe(palette.ink,palette.panel)
-                OutlinedCard(onClick={change(palette.apply(o))},modifier=Modifier.weight(1f)){
-                    Column(Modifier.padding(8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                        Box(Modifier.fillMaxWidth().height(64.dp).background(Color(palette.background),RoundedCornerShape(8.dp)),contentAlignment=Alignment.Center){
-                            Text("06:30",color=Color(ClockColors.safe(palette.ink,palette.panel)),style=MaterialTheme.typography.titleLarge,modifier=Modifier.background(Color(palette.panel),RoundedCornerShape(6.dp)).padding(horizontal=8.dp,vertical=5.dp))
-                        }
-                        Row(verticalAlignment=Alignment.CenterVertically){
-                            Text(if(fa)palette.fa else palette.en,Modifier.weight(1f),style=MaterialTheme.typography.labelLarge)
-                            if(active)Text("✓",color=MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                }
-            }
-        }
-    }
 }

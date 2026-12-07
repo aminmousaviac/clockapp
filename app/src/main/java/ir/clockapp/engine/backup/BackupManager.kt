@@ -43,7 +43,7 @@ object BackupManager{
             legacy.map{a->
                 SavedAlarm(a,AlarmEngine.label(c,a.id),MusicStore.alarmPlaylist(c,a.id),ChallengeStore.config(c,"a_${a.id}"),a.id)},
             definitions.map{p->SavedProfile(p,ChallengeStore.config(c,"p_${p.id}"),ChallengeStore.config(c,"check_p_${p.id}"))},
-            MusicStore.playlists(c),ChallengeStore.targets(c),custom,ring,images,widgetStyles,ChallengeStore.playlists(c),(c.applicationContext as ClockApplication).settings.savedThemes.first(),looks,AlarmBehaviorStore.read(c),PrayerStore.read(c),PrayerStore.notices(c))
+            MusicStore.playlists(c),ChallengeStore.targets(c),custom,ring,images,widgetStyles,ChallengeStore.playlists(c),(c.applicationContext as ClockApplication).settings.savedThemes.first(),looks,AlarmBehaviorStore.read(c),PrayerStore.read(c),PrayerStore.notices(c),(c.applicationContext as ClockApplication).settings.colorCollection.first())
         val bytes=BackupCodec.encode(data).toByteArray(Charsets.UTF_8);require(bytes.size<=BackupCodec.MAX_BYTES)
         requireNotNull(c.contentResolver.openOutputStream(uri,"w")).use{it.write(bytes)}
     }
@@ -98,7 +98,11 @@ object BackupManager{
         if(appearance){
             try{
                 (c.applicationContext as ClockApplication).settings.restoreAppearance(d.settings.language,d.settings.theme,d.custom)
-                (c.applicationContext as ClockApplication).settings.mergeThemes(d.savedThemes)
+                // An overflowing personal library must not block unrelated clock settings.
+                try{(c.applicationContext as ClockApplication).settings.mergeThemes(d.savedThemes)}
+                catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){failures++}
+                try{d.colorCollection?.let{(c.applicationContext as ClockApplication).settings.mergeColors(it)}}
+                catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){failures++}
                 ClockOptionsStore.save(c,d.clock)
                 check(zones(c).edit().putString("zones",d.zones.joinToString(",")).commit())
                 ClockOptionsStore.saveWidgetTemplates(c,(ClockOptionsStore.widgetTemplates(c)+d.widgetStyles).distinct())
