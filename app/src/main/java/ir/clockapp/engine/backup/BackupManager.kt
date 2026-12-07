@@ -18,6 +18,9 @@ import ir.clockapp.engine.smartwake.WakeStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.NonCancellable
 import java.io.ByteArrayOutputStream
 import java.util.UUID
 import java.util.Base64
@@ -27,10 +30,11 @@ import ir.clockapp.feature.widget.PrayerWidgetProvider
 import ir.clockapp.engine.prayer.*
 import ir.clockapp.core.preferences.AlarmBehaviorStore
 
-data class RestoreResult(val alarms:Int,val profiles:Int,val playlists:Int,val qr:Int,val missingTracks:Int,val failures:Int,val appearanceRestored:Int=0,val missingImages:Int=0,val challengePlaylists:Int=0)
+data class RestoreResult(val alarms:Int,val profiles:Int,val playlists:Int,val qr:Int,val missingTracks:Int,val failures:Int,val appearanceRestored:Int=0,val missingImages:Int=0,val challengePlaylists:Int=0,val failedSections:List<String> = emptyList())
 object BackupManager{
+    private val operation=Mutex()
     private fun zones(c:Context)=c.getSharedPreferences("world_clock_v1",Context.MODE_PRIVATE)
-    suspend fun export(c:Context,uri:Uri,includePhotos:Boolean=true)=withContext(Dispatchers.IO){
+    suspend fun export(c:Context,uri:Uri,includePhotos:Boolean=true)=operation.withLock{withContext(Dispatchers.IO){
         val settings=(c.applicationContext as ClockApplication).settings.values.first()
         val state=AlarmEngine.state(c)
         val definitions=WakeStore.profiles(c)
@@ -39,7 +43,9 @@ object BackupManager{
         val ring=keys.distinct().mapNotNull{k->RingAppearanceStore.explicit(c,k)?.let{k to if(includePhotos)it else it.copy(image=null)}}.toMap()
         val looks=RingAppearanceStore.looks(c).map{if(includePhotos)it else it.copy(appearance=it.appearance.copy(image=null))}
         var total=0L
-        val images=(ring.values+looks.map{it.appearance}).mapNotNull{it.image}.distinct().associateWith{name->
+        val imageNames=(ring.values+looks.map{it.appearance}).mapNotNull{it.image}.distinct()
+        require(imageNames.size<=100){"Photo count limit"}
+        val images=imageNames.associateWith{name->
             val bytes=requireNotNull(RingAppearanceStore.readImageBytes(c,name)){"Missing background image; export without photos"}
             total+=bytes.size;require(total<=7_000_000L){"Photo limit exceeded; export without photos"}
             Base64.getEncoder().encodeToString(bytes)
@@ -57,9 +63,9 @@ object BackupManager{
                 SavedAlarm(a,AlarmEngine.label(c,a.id),MusicStore.alarmPlaylist(c,a.id),ChallengeStore.config(c,"a_${a.id}"),a.id)},
             definitions.map{p->SavedProfile(p,ChallengeStore.config(c,"p_${p.id}"),ChallengeStore.config(c,"check_p_${p.id}"))},
             MusicStore.playlists(c),ChallengeStore.targets(c),custom,ring,images,widgetStyles,ChallengeStore.playlists(c),(c.applicationContext as ClockApplication).settings.savedThemes.first(),looks,AlarmBehaviorStore.read(c),PrayerStore.read(c),PrayerStore.notices(c),(c.applicationContext as ClockApplication).settings.colorCollection.first(),portable,PlannerStore.events(c),TimeToolLibrary.presets(c),TimeToolLibrary.records(c))
-        val bytes=BackupCodec.encode(data).toByteArray(Charsets.UTF_8);require(bytes.size<=BackupCodec.MAX_BYTES)
+        val bytes=BackupPolicy.verifiedBytes(data)
         requireNotNull(c.contentResolver.openOutputStream(uri,"w")).use{it.write(bytes)}
-    }
+    }}
     suspend fun read(c:Context,uri:Uri):BackupData=withContext(Dispatchers.IO){
         val out=ByteArrayOutputStream()
         requireNotNull(c.contentResolver.openInputStream(uri)).use{input->
@@ -69,67 +75,67 @@ object BackupManager{
         BackupCodec.decode(out.toString("UTF-8"))
     }
     // Merge as new objects with new IDs. All imported alarms/profiles are disabled.
-    suspend fun restore(c:Context,d:BackupData,appearance:Boolean,behavior:Boolean=false,prayerSettings:Boolean=false,enablePrayerNotices:Boolean=false,calendar:Boolean=false,timeTools:Boolean=false):RestoreResult=withContext(Dispatchers.IO){
+    suspend fun restore(c:Context,d:BackupData,appearance:Boolean,behavior:Boolean=false,prayerSettings:Boolean=false,enablePrayerNotices:Boolean=false,calendar:Boolean=false,timeTools:Boolean=false,core:Boolean=true):RestoreResult=operation.withLock{withContext(Dispatchers.IO+NonCancellable){
         require(MusicStore.unlocked(c))
         var alarms=0;var profiles=0;var playlists=0;var qr=0;var missing=0;var failures=0
         var appearanceCount=0;var missingImages=0
+        val failedSections=linkedSetOf<String>()
+        fun failure(section:String){failures++;failedSections.add(section)}
         val alarmMap=mutableMapOf<String,String>()
         val qrMap=mutableMapOf<String,String>();val playlistMap=mutableMapOf<String,String>()
         fun id()=UUID.randomUUID().toString()
+        val groupMap=mutableMapOf<String,String>()
+        var challengePlaylists=0
+        if(core){
         d.qr.forEach{q->
             val target=q.copy(id=id(),active=false)
-            runCatching{ChallengeStore.importTarget(c,target)}.onSuccess{qrMap[q.id]=target.id;qr++}.onFailure{failures++}
+            runCatching{ChallengeStore.importTarget(c,target)}.onSuccess{qrMap[q.id]=target.id;qr++}.onFailure{failure("qr")}
         }
         val library=if(LocalMusic.allowed(c))try{LocalMusic.scan(c)}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){emptyList()}else emptyList()
-        fun fingerprint(t:Track)=listOf(t.title,t.artist,t.album,t.folder,t.durationMs.toString())
-        val matches=library.groupBy(::fingerprint)
         d.playlists.forEach{p->
-            val entries=p.entries.mapNotNull{e->
-                val match=matches[fingerprint(e.track)]?.singleOrNull()
-                if(match==null){missing++;null}else e.copy(track=match)
-            }.distinctBy{it.track.uri}
-            val copy=p.copy(id=id(),entries=entries)
-            runCatching{MusicStore.save(c,copy)}.onSuccess{playlistMap[p.id]=copy.id;playlists++}.onFailure{failures++}
+            val newId=id()
+            val relink=BackupPolicy.relink(p,library,newId)
+            missing+=relink.missing
+            val copy=p.copy(id=newId,entries=relink.entries)
+            runCatching{MusicStore.save(c,copy)}.onSuccess{playlistMap[p.id]=copy.id;playlists++}.onFailure{failure("music")}
         }
         val challengeMap=mutableMapOf<String,String>()
-        var challengePlaylists=0
         fun cfg(v:ChallengeConfig)=v.copy(qrIds=v.qrIds.mapNotNull{qrMap[it]}.distinct(),sourcePlaylistId=v.sourcePlaylistId?.let{challengeMap[it]})
         d.challengePlaylists.forEach{p->
             val copy=p.copy(id=id(),config=cfg(p.config).copy(sourcePlaylistId=null))
-            runCatching{ChallengeStore.savePlaylist(c,copy)}.onSuccess{challengeMap[p.id]=copy.id;challengePlaylists++}.onFailure{failures++}
+            runCatching{ChallengeStore.savePlaylist(c,copy)}.onSuccess{challengeMap[p.id]=copy.id;challengePlaylists++}.onFailure{failure("challenges")}
         }
         d.alarms.forEach{a->
             runCatching{AlarmEngine.importDisabledAlarm(c,a.spec,a.label,a.playlist?.let{playlistMap[it]},cfg(a.challenge))}
-                .onSuccess{newId->alarms++;a.sourceId?.let{alarmMap["legacy-"+it]="legacy-"+newId}}.onFailure{failures++}
+                .onSuccess{newId->alarms++;a.sourceId?.let{alarmMap["legacy-"+it]="legacy-"+newId}}.onFailure{failure("alarms")}
         }
-        val groupMap=mutableMapOf<String,String>()
         d.profiles.forEach{s->
             val p=s.profile.copy(id=id(),alarm=s.profile.alarm.copy(enabled=false),playlistId=s.profile.playlistId?.let{playlistMap[it]},groupId=s.profile.groupId?.let{groupMap.getOrPut(it){id()}},onceDate=s.profile.onceDate?.takeIf{s.profile.dateLocked},generation="",legacyAlarmId=null)
             runCatching{AlarmEngine.saveProfile(c,p,cfg(s.challenge),cfg(s.check))}
-                .onSuccess{profiles++;alarmMap[s.profile.id]=p.id;if(!it)failures++}.onFailure{failures++}
+                .onSuccess{profiles++;alarmMap[s.profile.id]=p.id;if(!it)failure("profiles")}.onFailure{failure("profiles")}
+        }
         }
         if(appearance){
-            try{
-                (c.applicationContext as ClockApplication).settings.restoreAppearance(d.settings.language,d.settings.theme,d.custom)
-                // An overflowing personal library must not block unrelated clock settings.
-                try{(c.applicationContext as ClockApplication).settings.mergeThemes(d.savedThemes)}
-                catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){failures++}
-                try{d.colorCollection?.let{(c.applicationContext as ClockApplication).settings.mergeColors(it)}}
-                catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){failures++}
-                ClockOptionsStore.save(c,d.clock)
-                check(zones(c).edit().putString("zones",d.zones.joinToString(",")).commit())
-                ClockOptionsStore.saveWidgetTemplates(c,(ClockOptionsStore.widgetTemplates(c)+d.widgetStyles).distinct())
-                runCatching{WidgetProfiles.merge(c,d.namedWidgetTemplates)}.onFailure{failures++}
-            }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){failures++}
+            val settings=(c.applicationContext as ClockApplication).settings
+            suspend fun step(section:String,action:suspend ()->Unit){
+                try{action()}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){failure(section)}
+            }
+            step("theme"){settings.restoreAppearance(d.settings.language,d.settings.theme,d.custom)}
+            step("palettes"){settings.mergeThemes(d.savedThemes)}
+            step("colors"){d.colorCollection?.let{settings.mergeColors(it)}}
+            step("clock"){ClockOptionsStore.save(c,d.clock)}
+            step("zones"){check(zones(c).edit().putString("zones",d.zones.joinToString(",")).commit())}
+            step("legacyWidgets"){val merged=(ClockOptionsStore.widgetTemplates(c)+d.widgetStyles).distinct();require(merged.size<=30);ClockOptionsStore.saveWidgetTemplates(c,merged)}
+            step("widgets"){WidgetProfiles.merge(c,d.namedWidgetTemplates)}
         }
         // Old backups omit these optional fields; do not overwrite existing preferences with defaults.
-        if(timeTools)runCatching{TimeToolLibrary.merge(c,d.timerPresets,d.stopwatchRecords)}.onFailure{failures++}
-        if(calendar)runCatching{PlannerStore.merge(c,d.plannerEvents);PlannerReminderScheduler.changed(c)}.onFailure{failures++}
-        if(behavior)d.alarmBehavior?.let{v->runCatching{check(AlarmBehaviorStore.save(c,v))}.onFailure{failures++}}
+        if(timeTools)runCatching{TimeToolLibrary.merge(c,d.timerPresets,d.stopwatchRecords)}.onFailure{failure("timeTools")}
+        if(calendar)runCatching{PlannerStore.merge(c,d.plannerEvents);PlannerReminderScheduler.changed(c)}.onFailure{failure("calendar")}
+        if(behavior)d.alarmBehavior?.let{v->runCatching{check(AlarmBehaviorStore.save(c,v))}.onFailure{failure("behavior")}}
         if(prayerSettings){
-            d.prayer?.let{v->runCatching{PrayerStore.save(c,v)}.onFailure{failures++}}
-            if(enablePrayerNotices)d.prayerNotices?.let{v->runCatching{PrayerStore.saveNotices(c,v)}.onFailure{failures++}}
-            runCatching{PrayerReminderScheduler.reschedule(c);PrayerWidgetProvider.refreshAll(c)}.onFailure{failures++}
+            d.prayer?.let{v->runCatching{PrayerStore.save(c,v)}.onFailure{failure("prayer")}}
+            if(enablePrayerNotices)d.prayerNotices?.let{v->runCatching{PrayerStore.saveNotices(c,v)}.onFailure{failure("prayerNotices")}}
+            runCatching{PrayerReminderScheduler.reschedule(c)}.onFailure{failure("prayerRefresh")}
         }
         if(appearance){
             val imageMap=mutableMapOf<String,String?>()
@@ -151,7 +157,7 @@ object BackupManager{
                     runCatching{val old=RingAppearanceStore.explicit(c,destination)?.image
                         RingAppearanceStore.save(c,destination,value.copy(image=image))
                         RingAppearanceStore.discardUnused(c,old)
-                    }.onSuccess{appearanceCount++}.onFailure{failures++}
+                    }.onSuccess{appearanceCount++}.onFailure{failure("ringAppearance")}
                 }
             }
             d.ringLooks.forEach{look->
@@ -161,10 +167,13 @@ object BackupManager{
                         if(imageMap[name]==null)missingImages++
                     };imageMap[name]
                 }
-                runCatching{RingAppearanceStore.saveLook(c,look.copy(id=id(),appearance=look.appearance.copy(image=image)))}.onSuccess{appearanceCount++}.onFailure{failures++}
+                runCatching{RingAppearanceStore.saveLook(c,look.copy(id=id(),appearance=look.appearance.copy(image=image)))}.onSuccess{appearanceCount++}.onFailure{failure("ringAppearance")}
             }
             imageMap.values.forEach{RingAppearanceStore.discardUnused(c,it)}
         }
-        RestoreResult(alarms,profiles,playlists,qr,missing,failures,appearanceCount,missingImages,challengePlaylists)
-    }
+        ir.clockapp.feature.widget.WidgetRefresh.request(c)
+        runCatching{CalendarWidgetProvider.refreshAll(c)}.onFailure{failure("calendarWidget")}
+        runCatching{PrayerWidgetProvider.refreshAll(c)}.onFailure{failure("prayerWidget")}
+        RestoreResult(alarms,profiles,playlists,qr,missing,failures,appearanceCount,missingImages,challengePlaylists,failedSections.toList())
+    }}
 }

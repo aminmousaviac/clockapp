@@ -7,8 +7,10 @@ object WidgetRefresh{
     private var pending:Runnable?=null
     fun request(c:Context){
         val app=c.applicationContext
-        pending?.let{handler.removeCallbacks(it)}
-        val job=Runnable{pending=null;FlipWidgetProvider.refreshAll(app)}
-        pending=job;handler.postDelayed(job,250)
+        handler.post{
+            pending?.let{handler.removeCallbacks(it)}
+            val job=Runnable{pending=null;runCatching{FlipWidgetProvider.refreshAll(app)}.onFailure{android.util.Log.w("SepidehWidget","Clock refresh failed",it)}}
+            pending=job;handler.postDelayed(job,250)
+        }
     }
 }

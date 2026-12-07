@@ -19,7 +19,7 @@ object AlarmHealthCheck {
         val power = context.getSystemService(PowerManager::class.java)
         return AlarmHealth(
             Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms(),
-            notifications.areNotificationsEnabled(),
+            notifications.areNotificationsEnabled() && (Build.VERSION.SDK_INT < 33 || androidx.core.content.ContextCompat.checkSelfPermission(context,android.Manifest.permission.POST_NOTIFICATIONS)==android.content.pm.PackageManager.PERMISSION_GRANTED),
             Build.VERSION.SDK_INT < 34 || notifications.canUseFullScreenIntent(),
             power.isIgnoringBatteryOptimizations(context.packageName)
         )

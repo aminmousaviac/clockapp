@@ -74,9 +74,11 @@ class MainActivity : ComponentActivity() {
     private fun refreshHealth(){
         health=AlarmHealthCheck.read(this)
         healthRefresh++
-        runCatching { AlarmEngine.reconcile(this) }
-        runCatching { PrayerReminderScheduler.reschedule(this);PrayerWidgetProvider.refreshAll(this) }
-        runCatching { ir.clockapp.engine.calendar.PlannerReminderScheduler.changed(this) }
+        runCatching { AlarmEngine.reconcile(this) }.onFailure{android.util.Log.w("SepidehHealth","Alarm reconcile failed",it)}
+        runCatching { PrayerReminderScheduler.reschedule(this) }.onFailure{android.util.Log.w("SepidehHealth","Prayer scheduling failed",it)}
+        runCatching { PrayerWidgetProvider.refreshAll(this) }.onFailure{android.util.Log.w("SepidehHealth","Prayer widget refresh failed",it)}
+        runCatching { ir.clockapp.engine.calendar.PlannerReminderScheduler.refresh(this) }.onFailure{android.util.Log.w("SepidehHealth","Calendar scheduling failed",it)}
+        runCatching { ir.clockapp.feature.widget.CalendarWidgetProvider.refreshAll(this) }.onFailure{android.util.Log.w("SepidehHealth","Calendar widget refresh failed",it)}
     }
     override fun onStop(){MusicPreviewGate.stop();super.onStop()}
     override fun onNewIntent(intent:Intent){
@@ -322,6 +324,7 @@ class MainActivity : ComponentActivity() {
             else local(fa,"Could not schedule wake-check test.","تنظیم آزمون بررسی بیداری ناموفق بود.")
         },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"Test wake-up check","آزمون بررسی بیداری"))}
         if(message.isNotBlank())Text(message)
+        ir.clockapp.feature.settings.IntegrationDiagnostics(fa)
     }
 }
 private fun Modifier.rtlMirror():Modifier=this.then(Modifier.graphicsLayer{scaleX=-1f})

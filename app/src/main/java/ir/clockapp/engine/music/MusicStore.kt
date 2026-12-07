@@ -98,7 +98,7 @@ object MusicStore {
         val obj = JSONObject(prefs(c).getString(key, "{}"))
         val cursor = MusicCursor(obj.optString("last").takeIf { it.isNotBlank() },
             strings(obj.optJSONArray("used") ?: JSONArray()).toSet())
-        val pick = MusicSelection.pick(playlist.entries.map { it.track.uri }, playlist.order, cursor, excluded) ?: return null
+        val pick = MusicSelection.pick(playlist.entries.map { it.track.uri }.filterNot{it.startsWith("unlinked:")}, playlist.order, cursor, excluded) ?: return null
         // Reserve before playback so process death cannot cause repeated picks.
         check(prefs(c).edit().putString(key, JSONObject().put("last", pick.uri).put("used", array(pick.cursor.consumed)).toString()).commit())
         return playlist.entries.first { it.track.uri == pick.uri }

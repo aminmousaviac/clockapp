@@ -24,7 +24,7 @@ class CalendarWidgetProvider:AppWidgetProvider(){
         private const val REFRESH="ir.clockapp.CALENDAR_WIDGET_REFRESH"
         fun ids(c:Context)=AppWidgetManager.getInstance(c).getAppWidgetIds(ComponentName(c,CalendarWidgetProvider::class.java))
         private fun pending(c:Context)=PendingIntent.getBroadcast(c,742,Intent(c,CalendarWidgetProvider::class.java).setAction(REFRESH),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        fun refreshAll(c:Context,excluded:Set<Int> = emptySet()){
+        @Synchronized fun refreshAll(c:Context,excluded:Set<Int> = emptySet()){
             if(!PrayerReminderScheduler.unlocked(c))return
             val m=AppWidgetManager.getInstance(c);val ids=ids(c).filterNot{it in excluded}
             val am=c.getSystemService(AlarmManager::class.java);val pi=pending(c)

@@ -78,14 +78,8 @@ object BackupCodec{
         require(WakePlanner.plan(p.window,Random(1))!=null)
         return SavedProfile(p,cfg(j.getJSONObject("challenge")),cfg(j.getJSONObject("checkChallenge")))
     }
-    private fun clock(o:ClockOptions)=JSONObject().put("calendar",o.calendar.name).put("digits",o.digits.name).put("style",o.dateStyle.name)
-        .put("twelve",o.twelve).put("seconds",o.seconds).put("date",o.date).put("nextAlarm",o.nextAlarm).put("fa",o.fa)
-        .put("fg",o.foreground).put("panel",o.panel).put("bg",o.background).put("opacity",o.opacity)
-        .put("face",o.face.name).put("gap",o.gap).put("corner",o.corner).put("margin",o.margin).put("animationMs",o.animationMs)
-    private fun clock(j:JSONObject)=ClockOptions(CalendarMode.valueOf(j.getString("calendar")),ClockDigits.valueOf(j.getString("digits")),
-        DateStyle.valueOf(j.getString("style")),j.getBoolean("twelve"),j.getBoolean("seconds"),j.getBoolean("date"),j.getBoolean("nextAlarm"),
-        j.getBoolean("fa"),j.getInt("fg"),j.getInt("panel"),j.getInt("bg"),j.getInt("opacity"),
-        ClockFaceStyle.valueOf(j.optString("face","FLIP")),j.optInt("gap",6),j.optInt("corner",12),j.optInt("margin",6),j.optInt("animationMs",440))
+    private fun clock(o:ClockOptions)=ClockOptionsStore.encode(o)
+    private fun clock(j:JSONObject)=ClockOptionsStore.decode(j)
     fun encode(d:BackupData)=JSONObject().put("format","clockapp-backup").put("version",2)
         .put("settings",JSONObject().put("language",d.settings.language.name).put("theme",d.settings.theme.name))
         .put("clock",clock(d.clock)).put("zones",array(d.zones))

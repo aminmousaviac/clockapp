@@ -262,7 +262,8 @@ object AlarmEngine {
             else {
                 val p=profiles[a.profileId]
                 val date=LocalDate.parse(requireNotNull(a.session).substringAfterLast('/'))
-                p!=null && p.alarm.enabled && (p.alarm.days!=0 || a.session==p.onceDate?.let{p.session(it)}) && (a.id in activeIds || a.nextAt>0 || a.snoozeAt>0 || (a.checkIndex==0 && date>=today.minusDays(3))) &&
+                val localToday=Instant.ofEpochMilli(now).atZone(p?.scheduleZone(zone)?:zone).toLocalDate()
+                p!=null && p.alarm.enabled && (p.alarm.days!=0 || a.session==p.onceDate?.let{p.session(it)}) && (a.id in activeIds || a.nextAt>0 || a.snoozeAt>0 || (a.checkIndex==0 && date>=localToday.minusDays(3))) &&
                     (a.checkIndex>0 || a.session !in s.closedSessions && !WakeStore.closed(c,requireNotNull(a.session)))
             }
         }.toMutableList()

@@ -18,7 +18,8 @@ import kotlinx.coroutines.launch
     val c=LocalContext.current;val scope=rememberCoroutineScope()
     var busy by remember{mutableStateOf(false)}
     var preview by remember{mutableStateOf<BackupData?>(null)}
-    var appearance by remember{mutableStateOf(true)}
+    var appearance by remember{mutableStateOf(false)}
+    var core by remember{mutableStateOf(true)}
     var calendar by remember{mutableStateOf(false)}
     var timeTools by remember{mutableStateOf(false)}
     var behavior by remember{mutableStateOf(false)}
@@ -31,15 +32,16 @@ import kotlinx.coroutines.launch
             catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){message=cl(fa,"Backup failed. Check photo size/files (10 MB limit) and widget template count (60 portable snapshots).","پشتیبان‌گیری ناموفق بود. حجم و وجود تصاویر (حد ۱۰ مگابایت) و تعداد الگوهای ویجت (حد ۶۰ نمونه قابل بازیابی) را بررسی کن.")}finally{busy=false}}
     }
     val mediaPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
-        message=if(granted)cl(fa,"Music access granted","مجوز موسیقی فعال شد")else cl(fa,"Music access denied; imports may skip tracks","مجوز موسیقی رد شد؛ ممکن است آهنگ‌ها وارد نشوند")
+        message=if(granted)cl(fa,"Music access granted","مجوز موسیقی فعال شد")else cl(fa,"Music access denied; unmatched tracks remain repairable","مجوز موسیقی رد شد؛ آهنگ‌های بدون تطابق بعداً قابل جایگزینی‌اند")
     }
     val importFile=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
-        if(uri!=null)scope.launch{busy=true;try{preview=BackupManager.read(c,uri);behavior=false;prayer=false;notices=false;calendar=false;timeTools=false;message=""}
+        if(uri!=null)scope.launch{busy=true;try{preview=BackupManager.read(c,uri);appearance=false;core=true;behavior=false;prayer=false;notices=false;calendar=false;timeTools=false;message=""}
             catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){message=cl(fa,"Invalid, unsupported or oversized backup","فایل پشتیبان نامعتبر، ناسازگار یا بیش از اندازه است")}finally{busy=false}}
     }
+    androidx.activity.compose.BackHandler(enabled=busy){}
     Text(cl(fa,"Backup & restore","پشتیبان‌گیری و بازیابی"),style=MaterialTheme.typography.titleLarge)
-    Text(cl(fa,"JSON includes settings, QR tokens, appearance and optional background photos. Unencrypted; keep private. Widget styles can be applied manually after import. Audio files and history are not included; export history in Insights.",
-        "فایل JSON شامل تنظیمات، توکن QR، ظاهر و تصاویر اختیاری است. رمزنگاری نشده؛ خصوصی نگه دار. ظاهر ویجت را پس از بازیابی دستی اعمال کن. فایل صوتی و تاریخچه در آن نیستند؛ تاریخچه را از آمار خروجی بگیر."))
+    Text(cl(fa,"JSON includes settings, QR tokens, appearance and optional background photos. Unencrypted; keep private. Widget styles can be applied manually after import. Audio files and wake history are not included; stopwatch archives and personal events are included. Export wake history in Insights.",
+        "فایل JSON شامل تنظیمات، توکن QR، ظاهر و تصاویر اختیاری است. رمزنگاری نشده؛ خصوصی نگه دار. ظاهر ویجت را پس از بازیابی دستی اعمال کن. فایل صوتی و تاریخچه بیدارباش در آن نیستند؛ رویدادهای شخصی و آرشیو کرنومتر در آن هستند. تاریخچه بیدارباش را از آمار خروجی بگیر."))
     Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Checkbox(photos,{photos=it},enabled=!busy);Text(cl(fa,"Include alarm background photos","همراه تصاویر پس‌زمینه زنگ"))}
     Button(enabled=!busy,onClick={export.launch("ClockApp-backup.json")},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Save backup","ذخیره پشتیبان"))}
     OutlinedButton(enabled=!busy,onClick={importFile.launch(arrayOf("application/json","text/plain","application/octet-stream"))},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Import backup","وارد کردن پشتیبان"))}
@@ -54,23 +56,25 @@ import kotlinx.coroutines.launch
                 if(d.timerPresets.isNotEmpty()||d.stopwatchRecords.isNotEmpty())Row{Checkbox(timeTools,{timeTools=it});Text(cl(fa,"Import timer presets and stopwatch archives","بازیابی تایمرهای پرکاربرد و سوابق کرنومتر"),Modifier.padding(top=12.dp))}
                 if(d.plannerEvents.isNotEmpty())Row{Checkbox(calendar,{calendar=it});Text(cl(fa,"Import personal events with reminders disabled","بازیابی رویدادهای شخصی با یادآوری غیرفعال")+" · "+d.plannerEvents.size,Modifier.padding(top=12.dp))}
                 if(d.namedWidgetTemplates.isNotEmpty())Text("${d.namedWidgetTemplates.size} "+cl(fa,"portable widget templates","الگوی قابل بازیابی ویجت"))
-                Text(cl(fa,"Adds copies without deleting existing data. Imported alarms stay disabled. QR codes must be activated again; audio is matched only to unique local metadata (allow music access first). Missing files are skipped. Repeated import creates copies.",
-                    "نسخه‌های جدید بدون حذف داده فعلی اضافه می‌شوند. زنگ‌های واردشده غیرفعال‌اند. QR دوباره فعال شود؛ آهنگ‌ها فقط با تطابق یکتای اطلاعات محلی بازیابی می‌شوند (ابتدا مجوز موسیقی بده). فایل‌های ناموجود رد می‌شوند. ورود دوباره نسخه تکراری می‌سازد."))
+                Row{Checkbox(core,{core=it});Text(cl(fa,"Import alarms, profiles, music and challenges as disabled copies","ورود زنگ‌ها، پروفایل‌ها، موسیقی و چالش‌ها به شکل نسخه‌های غیرفعال"),Modifier.padding(top=12.dp))}
+                Text(cl(fa,"Adds copies without deleting existing data. Imported alarms stay disabled. QR codes must be activated again; audio is matched only to unique local metadata (allow music access first). Unmatched tracks retain metadata and can be repaired in playlist maintenance. Repeated import creates copies.",
+                    "نسخه‌های جدید بدون حذف داده فعلی اضافه می‌شوند. زنگ‌های واردشده غیرفعال‌اند. QR دوباره فعال شود؛ آهنگ‌ها فقط با تطابق یکتای اطلاعات محلی بازیابی می‌شوند (ابتدا مجوز موسیقی بده). اطلاعات آهنگ‌های بدون تطابق حفظ می‌شود و در نگهداری پلی‌لیست قابل اصلاح است. ورود دوباره نسخه تکراری می‌سازد."))
                 Row{Checkbox(appearance,{appearance=it});Text(cl(fa,"Restore themes, alarm appearance, widget styles and world clocks","بازیابی تم، ظاهر زنگ، ظاهر ویجت و ساعت جهانی"),Modifier.padding(top=12.dp))}
                 if(d.alarmBehavior!=null)Row{Checkbox(behavior,{behavior=it});Text(cl(fa,"Restore alarm behavior (volume keys, quiet QR, lock screen)","بازیابی رفتار زنگ (ولوم، سکوت QR، صفحه قفل)"),Modifier.padding(top=12.dp))}
                 if(d.prayer!=null||d.prayerNotices!=null)Row{Checkbox(prayer,{prayer=it;if(!it)notices=false});Text(cl(fa,"Restore prayer city and calculation settings","بازیابی شهر و روش محاسبه اوقات شرعی"),Modifier.padding(top=12.dp))}
+                if(prayer)Text(cl(fa,"Changing the prayer city recalculates existing prayer reminders, even if the notification rules are not imported.","تغییر شهر اوقات شرعی، زمان اعلان‌های مذهبی موجود را هم تغییر می‌دهد؛ حتی اگر قواعد اعلان بازیابی نشوند."),style=MaterialTheme.typography.bodySmall)
                 if(d.prayerNotices!=null&&prayer)Row{Checkbox(notices,{notices=it});Text(cl(fa,"Replace and activate saved prayer notifications","جایگزینی و فعال‌سازی اعلان‌های مذهبی ذخیره‌شده"),Modifier.padding(top=12.dp))}
             }
-        },confirmButton={TextButton(onClick={
+        },confirmButton={TextButton(enabled=core||appearance||behavior||prayer||calendar||timeTools,onClick={
             preview=null;busy=true;scope.launch{
                 try{
-                    val r=BackupManager.restore(c,d,appearance,behavior,prayer,notices,calendar,timeTools)
+                    val r=BackupManager.restore(c,d,appearance,behavior,prayer,notices,calendar,timeTools,core)
                     message=cl(fa,"Imported / failed items: ","تعداد موارد واردشده / ناموفق: ")+
                         "${r.alarms} "+cl(fa,"alarms","زنگ")+", ${r.profiles} "+cl(fa,"profiles","پروفایل")+", ${r.playlists} "+cl(fa,"playlists","پلی‌لیست")+", ${r.qr} QR; "+
                         "${r.challengePlaylists} "+cl(fa,"challenge playlists","پلی‌لیست چالش")+"; "+
-                        "${r.missingTracks} "+cl(fa,"unmatched tracks","آهنگ بدون تطابق")+"; ${r.failures} "+cl(fa,"failures","خطا")
+                        "${r.missingTracks} "+cl(fa,"unmatched tracks","آهنگ بدون تطابق")+"; ${r.failures} "+cl(fa,"failures","خطا")+(if(r.failedSections.isNotEmpty())" · "+r.failedSections.joinToString(", ")else "")+" · "+r.missingImages+" "+cl(fa,"missing images","تصویر ناموجود")
                 }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){message=cl(fa,"Restore interrupted; some copies may already exist","بازیابی متوقف شد؛ ممکن است برخی نسخه‌ها اضافه شده باشند")}finally{busy=false}
             }
-        }){Text(cl(fa,"Import disabled copies","ورود نسخه‌های غیرفعال"))}},dismissButton={TextButton(onClick={preview=null}){Text(cl(fa,"Cancel","انصراف"))}})
+        }){Text(cl(fa,"Restore selected sections","بازیابی بخش‌های انتخاب‌شده"))}},dismissButton={TextButton(onClick={preview=null}){Text(cl(fa,"Cancel","انصراف"))}})
     }
 }

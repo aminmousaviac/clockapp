@@ -35,7 +35,7 @@ class PrayerWidgetProvider:AppWidgetProvider(){
             val date=now.atZone(s.place.zoneId).toLocalDate()
             return Frame(s,date,PrayerEngine.calculate(date,s),PrayerEngine.next(now,s,events))
         }
-        fun refreshAll(c:Context,excluded:Set<Int> = emptySet()){
+        @Synchronized fun refreshAll(c:Context,excluded:Set<Int> = emptySet()){
             if(!PrayerReminderScheduler.unlocked(c))return
             val manager=AppWidgetManager.getInstance(c);val ids=ids(c).filterNot{it in excluded}
             val alarm=c.getSystemService(AlarmManager::class.java);val pi=refreshIntent(c)
