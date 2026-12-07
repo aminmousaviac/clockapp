@@ -307,7 +307,7 @@ class MainActivity : ComponentActivity() {
         },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"Test alarm (15 s)","زنگ آزمایشی (۱۵ ثانیه)"))}
         ir.clockapp.core.designsystem.DisclosureSection(local(fa,"Advanced tests","آزمون‌های بیشتر")){
         OutlinedButton(enabled=health.exact,onClick={
-            message=if(runCatching{AlarmEngine.test(this,true)}.getOrDefault(false))
+            message=if(runCatching{AlarmEngine.test(this@MainActivity,true)}.getOrDefault(false))
                 local(fa,"Wake check in 15 seconds; 30 seconds to respond. Lock your phone to test.","بررسی بیداری ۱۵ ثانیه دیگر؛ ۳۰ ثانیه مهلت پاسخ. برای آزمون گوشی را قفل کن.")
             else local(fa,"Could not schedule wake-check test.","تنظیم آزمون بررسی بیداری ناموفق بود.")
         },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"Test wake-up check","آزمون بررسی بیداری"))}

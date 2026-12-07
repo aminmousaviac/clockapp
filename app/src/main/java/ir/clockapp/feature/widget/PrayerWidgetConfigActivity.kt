@@ -54,7 +54,7 @@ class PrayerWidgetConfigActivity:ComponentActivity(){
                             ScrollActionPage(Modifier.weight(1f),actions={
                             if(error)Text(local(fa,"Unable to save widget","ذخیره ویجت ناموفق"),color=MaterialTheme.colorScheme.error)
                             Button(onClick={
-                                runCatching{require(id in PrayerWidgetProvider.ids(this));WidgetProfiles.savePrayer(this,id,name,o);PrayerWidgetProvider.refreshAll(this)}
+                                runCatching{require(id in PrayerWidgetProvider.ids(this@PrayerWidgetConfigActivity));WidgetProfiles.savePrayer(this@PrayerWidgetConfigActivity,id,name,o);PrayerWidgetProvider.refreshAll(this@PrayerWidgetConfigActivity)}
                                     .onSuccess{setResult(RESULT_OK,Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id));finish()}
                                     .onFailure{error=true}
                             },modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Save widget","ذخیره ویجت"))}

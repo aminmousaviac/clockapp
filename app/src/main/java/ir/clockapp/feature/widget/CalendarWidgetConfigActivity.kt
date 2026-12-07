@@ -50,7 +50,7 @@ class CalendarWidgetConfigActivity:ComponentActivity(){
                             ScrollActionPage(Modifier.weight(1f),actions={
                             if(error)Text(local(fa,"Save failed","ذخیره ناموفق"),color=MaterialTheme.colorScheme.error)
                             Button(onClick={
-                                runCatching{require(id in CalendarWidgetProvider.ids(this));WidgetProfiles.saveCalendar(this,id,name,o);CalendarWidgetProvider.refreshAll(this)}
+                                runCatching{require(id in CalendarWidgetProvider.ids(this@CalendarWidgetConfigActivity));WidgetProfiles.saveCalendar(this@CalendarWidgetConfigActivity,id,name,o);CalendarWidgetProvider.refreshAll(this@CalendarWidgetConfigActivity)}
                                     .onSuccess{setResult(RESULT_OK,Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id));finish()}.onFailure{error=true}
                             },modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Save widget","ذخیره ویجت"))}
                             }){
