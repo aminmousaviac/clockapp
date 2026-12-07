@@ -1,7 +1,7 @@
 name: Android CI
 on:
   push:
-    branches: ['redesign/v1.1.0', 'sepideh/v1.1.1', 'sepideh/v1.1.2', 'sepideh/v1.2.0', 'sepideh/v1.2.1']
+    branches: ['redesign/v1.1.0', 'sepideh/v1.1.1', 'sepideh/v1.1.2', 'sepideh/v1.2.0', 'sepideh/v1.2.1', 'sepideh/v1.4.0']
   workflow_dispatch:
 permissions:
   contents: read
@@ -49,7 +49,7 @@ jobs:
         run: bash scripts/test-release-verifier.sh
       - name: Verify and build
         run: |
-          gradle --no-daemon --max-workers=1 :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+          gradle --no-daemon --max-workers=1 :app:testDebugUnitTest :app:lintDebug :app:lintRelease :app:assembleDebug
           gradle --no-daemon --max-workers=1 :app:assembleRelease
       - name: Upload reports
         if: always()
