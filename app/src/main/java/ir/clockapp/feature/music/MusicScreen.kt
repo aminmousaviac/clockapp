@@ -88,6 +88,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
     var reset by remember{mutableStateOf<Playlist?>(null)}
     var audition by remember{mutableStateOf<Playlist?>(null)}
     var listQuery by rememberSaveable{mutableStateOf("")}
+    var listSearch by rememberSaveable{mutableStateOf(false)}
     val launcher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted=it;refresh++}
     val owner=LocalLifecycleOwner.current
     DisposableEffect(owner,c){
@@ -132,34 +133,46 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
     }
     BackHandler(enabled=vm.editing){back()}
     if(!vm.editing){
-        SectionHeading(mt(fa,"Your playlists","پلی‌لیست‌های من"),mt(fa,"Choose what plays when you wake up.","صدای بیداری‌ات را از آهنگ‌های گوشی انتخاب کن."))
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+            Text(mt(fa,"My playlists","پلی‌لیست‌های من"),style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f))
+            TextButton(onClick={listSearch=!listSearch;if(!listSearch)listQuery=""}){Text(mt(fa,"Search","جست‌وجو"))}
+            if(playlists.size>=2)TextButton(onClick={merge=true}){Text(mt(fa,"Merge","ادغام"))}
+        }
         Button(onClick={vm.open(Playlist(UUID.randomUUID().toString(),mt(fa,"New playlist","پلی‌لیست جدید"),emptyList()),true);feedback=""},modifier=Modifier.fillMaxWidth().tourHighlight(TourStep.MUSIC).heightIn(min=52.dp)){Text(mt(fa,"+ New playlist","+ پلی‌لیست جدید"))}
-        OutlinedTextField(listQuery,{listQuery=it},label={Text(mt(fa,"Search playlists","جست‌وجوی پلی‌لیست‌ها"))},singleLine=true,modifier=Modifier.fillMaxWidth())
-        OutlinedButton(enabled=playlists.size>=2,onClick={merge=true},modifier=Modifier.fillMaxWidth()){Text(mt(fa,"Merge playlists","ادغام پلی‌لیست‌ها"))}
+        if(listSearch)OutlinedTextField(listQuery,{listQuery=it},label={Text(mt(fa,"Search playlists","جست‌وجوی پلی‌لیست‌ها"))},singleLine=true,modifier=Modifier.fillMaxWidth())
         if(loadingLists)LinearProgressIndicator(Modifier.fillMaxWidth())
         LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)){
             items(playlists.filter{it.name.contains(listQuery,true)},key={it.id}){p->
-                ElevatedCard(onClick={vm.open(p,false);feedback=""},modifier=Modifier.fillMaxWidth()){
-                    Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                        Text(p.name,style=MaterialTheme.typography.titleLarge)
-                        Text("${p.entries.size} "+mt(fa,"tracks","آهنگ")+" · "+orderName(p.order,fa))
-                        Text(ruleLabel(p.defaultRule,fa)+" · "+mt(fa,"Custom clips: ","بخش اختصاصی: ")+p.entries.count{it.rule!=null},style=MaterialTheme.typography.bodySmall)
-                        Row{
-                            TextButton(onClick={vm.open(p,false)}){Text(mt(fa,"Edit","ویرایش"))}
-                            TextButton(onClick={vm.open(p.copy(id=UUID.randomUUID().toString(),name=p.name+mt(fa," copy"," کپی")),false)}){Text(mt(fa,"Duplicate","کپی"))}
-                            TextButton(onClick={delete=p}){Text(mt(fa,"Delete","حذف"))}
+                var menu by remember{mutableStateOf(false)}
+                Surface(onClick={vm.open(p,false);feedback=""},modifier=Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.medium,color=MaterialTheme.colorScheme.surface){
+                    Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){
+                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                            Text(p.name,style=MaterialTheme.typography.titleMedium)
+                            Text("${p.entries.size} "+mt(fa,"tracks","آهنگ")+" · "+orderName(p.order,fa),style=MaterialTheme.typography.bodySmall)
+                            Text(ruleLabel(p.defaultRule,fa),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Row{TextButton(onClick={audit=p}){Text(mt(fa,"Check files","بررسی فایل‌ها"))};TextButton(enabled=p.entries.isNotEmpty(),onClick={audition=p}){Text(mt(fa,"Preview","پیش‌نمایش"))};TextButton(onClick={reset=p}){Text(mt(fa,"Reset order","بازنشانی ترتیب"))}}
+                        IconButton(enabled=p.entries.isNotEmpty(),onClick={audition=p}){Icon(Icons.Default.PlayArrow,contentDescription=mt(fa,"Preview","پخش نمونه"))}
+                        Box{
+                            IconButton(onClick={menu=true}){Icon(Icons.Default.MoreVert,contentDescription=mt(fa,"Playlist actions","گزینه‌های پلی‌لیست"))}
+                            DropdownMenu(menu,{menu=false}){
+                                DropdownMenuItem(text={Text(mt(fa,"Edit","ویرایش"))},onClick={menu=false;vm.open(p,false)})
+                                DropdownMenuItem(text={Text(mt(fa,"Duplicate","کپی"))},onClick={menu=false;vm.open(p.copy(id=UUID.randomUUID().toString(),name=(p.name.take(90)+mt(fa," copy"," کپی")).take(100)),false)})
+                                DropdownMenuItem(text={Text(mt(fa,"Check files","بررسی فایل‌ها"))},onClick={menu=false;audit=p})
+                                DropdownMenuItem(text={Text(mt(fa,"Reset order","بازنشانی ترتیب"))},onClick={menu=false;reset=p})
+                                DropdownMenuItem(text={Text(mt(fa,"Delete","حذف"),color=MaterialTheme.colorScheme.error)},onClick={menu=false;delete=p})
+                            }
+                        }
                     }
                 }
             }
-            if(!loadingLists&&playlists.isEmpty())item{Text(mt(fa,"No playlists yet. Create one to choose your wake-up music.","هنوز پلی‌لیستی نداری؛ اولین مجموعه آهنگ بیدارباش را بساز."))}
+            if(!loadingLists&&playlists.isEmpty())item{Text(mt(fa,"No playlists yet.","هنوز پلی‌لیستی ذخیره نشده است."))}
+            if(!loadingLists&&playlists.isNotEmpty()&&playlists.none{it.name.contains(listQuery,true)})item{Text(mt(fa,"No matching playlists.","پلی‌لیستی با این نام پیدا نشد."))}
         }
     }else{
         Row(verticalAlignment=Alignment.CenterVertically){
             TextButton(onClick={back()},enabled=!saving){Text(mt(fa,"Back","بازگشت"))}
             Column(Modifier.weight(1f)){
-                Text(when(vm.page){MusicPage.SELECT->mt(fa,"1 · Choose tracks","۱ · انتخاب آهنگ‌ها");MusicPage.SETTINGS->mt(fa,"2 · Playback","۲ · تنظیم پخش");MusicPage.TRACKS->mt(fa,"3 · Review & save","۳ · بررسی و ذخیره");MusicPage.CLIP->mt(fa,"Edit clip","ویرایش بازه");MusicPage.DEFAULT_CLIP->mt(fa,"Default clip","بازه پیش‌فرض");MusicPage.BULK_CLIP->mt(fa,"Edit selected clips","ویرایش گروهی");else->""},style=MaterialTheme.typography.titleMedium)
+                Text(when(vm.page){MusicPage.SELECT->mt(fa,"Choose tracks","انتخاب آهنگ‌ها");MusicPage.SETTINGS->mt(fa,"Playback settings","تنظیم پخش");MusicPage.TRACKS->mt(fa,"Playlist","پلی‌لیست");MusicPage.CLIP->mt(fa,"Edit clip","ویرایش بازه");MusicPage.DEFAULT_CLIP->mt(fa,"Default clip","بازه پیش‌فرض");MusicPage.BULK_CLIP->mt(fa,"Edit selected clips","ویرایش گروهی");else->""},style=MaterialTheme.typography.titleMedium)
                 Text("${vm.entries.size} "+mt(fa,"tracks selected","آهنگ انتخاب شده"),style=MaterialTheme.typography.labelSmall)
             }
         }
@@ -217,7 +230,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
     if(singleTrack&&onQuickSave!=null){
         Button(onClick=onQuickSave,enabled=vm.entries.size==1,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Use selected song","انتخاب این آهنگ برای زنگ"))}
         OutlinedButton(onClick={vm.entries.firstOrNull()?.let{vm.name=it.track.title.ifBlank{mt(fa,"Alarm song","آهنگ بیدارباش")}.take(100);vm.edit(it.track.uri)}},enabled=vm.entries.size==1,modifier=Modifier.fillMaxWidth()){Text(mt(fa,"Choose section & preview","انتخاب بخش آهنگ و پیش‌نمایش"))}
-    }else Button(onClick={vm.page=MusicPage.SETTINGS},enabled=vm.entries.isNotEmpty(),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){
+    }else Button(onClick={vm.page=MusicPage.TRACKS},enabled=vm.entries.isNotEmpty(),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){
         Text(mt(fa,"Continue with ${vm.entries.size} tracks","ادامه با ${vm.entries.size} آهنگ"))
     }
     },header={
@@ -283,11 +296,10 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
 }
 @Composable private fun ColumnScope.PlaybackSettings(fa:Boolean,vm:MusicDraftModel){
     ScrollActionPage(Modifier.weight(1f),actions={
-    Button(onClick={vm.page=MusicPage.TRACKS},enabled=vm.name.isNotBlank(),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Review tracks","بررسی آهنگ‌ها"))}
+    Button(onClick={vm.page=MusicPage.TRACKS},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Done","پایان تنظیم پخش"))}
     }){
-        OutlinedTextField(vm.name,{vm.name=it.take(100)},label={Text(mt(fa,"Playlist name","نام پلی‌لیست"))},singleLine=true,modifier=Modifier.fillMaxWidth())
         Text(mt(fa,"Choose how songs are picked","روش انتخاب آهنگ"),style=MaterialTheme.typography.titleMedium)
-        PlayOrder.entries.forEach{order->OutlinedCard(onClick={vm.order=order},modifier=Modifier.fillMaxWidth()){
+        PlayOrder.entries.forEach{order->Surface(onClick={vm.order=order},modifier=Modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.background){
             Row(Modifier.padding(10.dp),verticalAlignment=Alignment.CenterVertically){
                 RadioButton(vm.order==order,{vm.order=order})
                 Column(Modifier.weight(1f)){Text(orderName(order,fa));Text(when(order){
@@ -321,7 +333,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
     LazyActionPage(Modifier.weight(1f),actions={
     Button(onClick=onSave,enabled=vm.name.isNotBlank()&&vm.entries.isNotEmpty()&&!saving,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Save playlist","ذخیره پلی‌لیست"))}
     },header={
-    Text(vm.name,style=MaterialTheme.typography.titleLarge)
+    OutlinedTextField(vm.name,{vm.name=it.take(100)},label={Text(mt(fa,"Playlist name","نام پلی‌لیست"))},singleLine=true,enabled=!saving,modifier=Modifier.fillMaxWidth())
     Text(ruleLabel(vm.defaultRule,fa)+" · "+orderName(vm.order,fa),style=MaterialTheme.typography.bodySmall)
     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
         OutlinedButton(onClick={vm.page=MusicPage.SELECT},enabled=!saving){Text(mt(fa,"+ Tracks","+ آهنگ"))}

@@ -40,7 +40,7 @@ private data class Target(val key:String,val title:String,val group:String?=null
     }
     var selectedKey by rememberSaveable{mutableStateOf(RingAppearanceStore.DEFAULT)}
     val selected=targets.firstOrNull{it.key==selectedKey}?:targets.first()
-    SectionHeading(local(fa,"Alarm screen","ظاهر صفحه بیدارباش"),local(fa,"Independent from the app theme. Preview before saving.","مستقل از تم برنامه؛ پیش از ذخیره پیش‌نمایش را ببین."))
+    Text(local(fa,"Choose which alarms use this appearance.","ظاهر کدام زنگ‌ها را تغییر می‌دهی؟"),style=MaterialTheme.typography.bodyMedium)
     ChoiceMenu(selected.key,targets.map{it.key},{k->targets.firstOrNull{it.key==k}?.title?:k}){selectedKey=it}
     key(selected.key){RingAppearanceEditor(fa,selected.key,selected.group)}
 }
@@ -84,7 +84,7 @@ private data class Target(val key:String,val title:String,val group:String?=null
         val check=p?.let{ChallengeStore.config(c,"check_p_${it.id}")}?:ChallengeConfig()
         RingPreview(fa,o,cfg,check,p?.title?:legacy?.let{AlarmEngine.label(c,it)}.orEmpty(),p?.greeting,p?.alarm?.snoozeMinutes?:5,p?.skipLimit?:3,p?.checks?.responseSeconds?:60,(p?.window?.count?:1)-1,(p?.window?.count?:1)>1){preview=false}
     }
-    Text(local(fa,"Saved alarm looks","ظاهرهای ذخیره‌شده بیدارباش"),style=MaterialTheme.typography.titleMedium)
+    DisclosureSection(local(fa,"Saved looks","ظاهرهای ذخیره‌شده"),local(fa,"${looks.size} saved","${looks.size} ذخیره‌شده")){
     Text(local(fa,"Apply a copy to this draft, then save. Other alarms do not change.","یک نسخه را به این پیش‌نویس اعمال و سپس ذخیره کن؛ سایر زنگ‌ها تغییر نمی‌کنند."),style=MaterialTheme.typography.bodySmall)
     OutlinedButton(enabled=!busy&&looks.size<RingAppearanceStore.LOOK_LIMIT,onClick={lookId="";lookName=""},modifier=Modifier.fillMaxWidth()){Text(local(fa,"+ Save draft as a look","+ ذخیره پیش‌نویس به‌عنوان ظاهر"))}
     looks.forEach{v->
@@ -105,6 +105,7 @@ private data class Target(val key:String,val title:String,val group:String?=null
             }
         }
     }
+    }
     lookId?.let{id->AlertDialog(onDismissRequest={lookId=null},title={Text(local(fa,"Save current draft as a look","ذخیره ظاهر فعلی"))},
         text={Column{if(id.isNotEmpty())Text(local(fa,"Replace the library look with this draft; existing alarms keep their copies.","ظاهر کتابخانه با پیش‌نویس فعلی جایگزین می‌شود؛ زنگ‌های قبلی بدون تغییر می‌مانند."))
             OutlinedTextField(lookName,{lookName=it.take(100)},label={Text(local(fa,"Name","نام"))},singleLine=true)}},
@@ -116,7 +117,7 @@ private data class Target(val key:String,val title:String,val group:String?=null
             runCatching{RingAppearanceStore.deleteLook(c,v.id,o.image)}.onSuccess{if(v.appearance.image==o.image)pendingImage=o.image;refreshLooks()}.onFailure{message=local(fa,"Delete failed","حذف ناموفق")};deleteId=null
         }){Text(local(fa,"Delete","حذف"))}},dismissButton={TextButton(onClick={deleteId=null}){Text(local(fa,"Cancel","انصراف"))}})}
 
-    Text(local(fa,"Theme","تم"),style=MaterialTheme.typography.titleMedium)
+    DisclosureSection(local(fa,"Colors","رنگ‌ها")){
     fun applyPalette(p:PaletteColors){o=o.copy(background=p.background,foreground=p.text(),button=p.accent)}
     SharedPaletteGrid(fa,PaletteCatalog.all,active={p->o.bg==p.colors.background&&o.accent==p.colors.accent&&o.requestedInk==p.colors.text()}){p->
         if(p.theme!=null)o=o.copy(theme=p.theme,background=null,foreground=null,button=null)else applyPalette(p.colors)
@@ -126,8 +127,8 @@ private data class Target(val key:String,val title:String,val group:String?=null
     SharedColorField(fa,local(fa,"Clock/text color","رنگ ساعت و متن"),o.foreground,o.palette.onSurface,{o=o.copy(foreground=it)},allowReset=true)
     SharedColorField(fa,local(fa,"Button color","رنگ دکمه"),o.button,o.palette.primary,{o=o.copy(button=it)},allowReset=true)
     Text(local(fa,"Low-contrast text colors are automatically adjusted for readability.","رنگ متن کم‌کنتراست برای خوانایی خودکار اصلاح می‌شود."),style=MaterialTheme.typography.bodySmall)
-    HorizontalDivider()
-    Text(local(fa,"Gallery background","تصویر گالری"),style=MaterialTheme.typography.titleMedium)
+    }
+    DisclosureSection(local(fa,"Background photo","تصویر پس‌زمینه"),if(o.image==null)local(fa,"No photo","بدون تصویر")else local(fa,"Custom photo","تصویر دلخواه")){
     Row{Button(enabled=!busy,onClick={picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))}){Text(local(fa,"Choose photo","انتخاب تصویر"))}
         if(o.image!=null)TextButton(onClick={RingAppearanceStore.discardUnused(c,pendingImage);pendingImage=null;o=o.copy(image=null)}){Text(local(fa,"Remove","حذف تصویر"))}}
     if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -140,25 +141,32 @@ private data class Target(val key:String,val title:String,val group:String?=null
         Adjust(local(fa,"Vertical position","موقعیت عمودی"),o.panY,-100,100){o=o.copy(panY=it)}
         Text(local(fa,"Zoom above 100% to pan the image.","برای جابه‌جایی تصویر، بزرگ‌نمایی را بیشتر از ۱۰۰٪ کن."),style=MaterialTheme.typography.bodySmall)
     }
-    Text(local(fa,"Clock design","طراحی ساعت"),style=MaterialTheme.typography.titleMedium)
+    }
+    DisclosureSection(local(fa,"Clock design","طراحی ساعت")){
     ChoiceMenu(o.style,RingClockStyle.entries.toList(),{when(it){RingClockStyle.DIGITAL->local(fa,"Digital","دیجیتال");RingClockStyle.FLIP->local(fa,"Flip","ورقه‌ای");RingClockStyle.MINIMAL->local(fa,"Minimal","مینیمال")}}){o=o.copy(style=it)}
     ChoiceMenu(o.position,RingClockPosition.entries.toList(),{when(it){RingClockPosition.TOP->local(fa,"Top","بالا");RingClockPosition.CENTER->local(fa,"Center","وسط");RingClockPosition.BOTTOM->local(fa,"Bottom","پایین")}}){o=o.copy(position=it)}
     ChoiceMenu(o.font,RingClockFont.entries.toList(),{when(it){RingClockFont.APP->local(fa,"Vazirmatn","وزیرمتن");RingClockFont.SYSTEM->local(fa,"System","سیستم");RingClockFont.MONO->local(fa,"Monospace","ثابت‌عرض")}}){o=o.copy(font=it)}
     Adjust(local(fa,"Clock size","اندازه ساعت"),o.size,40,100){o=o.copy(size=it)}
+    }
+    DisclosureSection(local(fa,"Buttons & challenge","دکمه‌ها و چالش")){
     SwitchRow(local(fa,"Rounded buttons","دکمه‌های گرد"),o.rounded){o=o.copy(rounded=it)}
     Text(local(fa,"Button layout","چیدمان دکمه‌ها"),style=MaterialTheme.typography.titleSmall)
     ChoiceMenu(o.buttonLayout,RingButtonLayout.entries.toList(),{if(it==RingButtonLayout.STACKED)local(fa,"Stacked","زیر هم")else local(fa,"Compact","فشرده")}){o=o.copy(buttonLayout=it)}
     Text(local(fa,"Challenge display","نمایش چالش"),style=MaterialTheme.typography.titleSmall)
     ChoiceMenu(o.challengeLayout,RingChallengeLayout.entries.toList(),{if(it==RingChallengeLayout.WITH_CLOCK)local(fa,"With clock","همراه ساعت")else local(fa,"Focused challenge","تمرکز روی چالش")}){o=o.copy(challengeLayout=it)}
-    GreetingControls(fa,o.greeting,false){it?.let{o=o.copy(greeting=it)}}
-    Adjust(local(fa,"Greeting size","اندازه عنوان"),o.titleSize,14,36){o=o.copy(titleSize=it)}
+
     Adjust(local(fa,"Button height","ارتفاع دکمه"),o.buttonSize,52,88){o=o.copy(buttonSize=it)}
     Adjust(local(fa,"Button text size","اندازه متن دکمه"),o.buttonTextSize,14,24){o=o.copy(buttonTextSize=it)}
+    }
+    DisclosureSection(local(fa,"Text & information","متن و اطلاعات")){
+    GreetingControls(fa,o.greeting,false){it?.let{o=o.copy(greeting=it)}}
+    Adjust(local(fa,"Greeting size","اندازه عنوان"),o.titleSize,14,36){o=o.copy(titleSize=it)}
     SwitchRow(local(fa,"Show alarm name","نمایش نام زنگ"),o.labelVisible){o=o.copy(labelVisible=it)}
     SwitchRow(local(fa,"Show greeting / title","نمایش عنوان و خوشامدگویی"),o.titleVisible){o=o.copy(titleVisible=it)}
     SwitchRow(local(fa,"Show date","نمایش تاریخ"),o.date){o=o.copy(date=it)}
     SwitchRow(local(fa,"Show music","نمایش موسیقی"),o.track){o=o.copy(track=it)}
     SwitchRow(local(fa,"Show remaining alarms","نمایش زنگ‌های باقی‌مانده"),o.remaining){o=o.copy(remaining=it)}
+    }
     Button(enabled=!busy,onClick={
         runCatching{RingAppearanceStore.save(c,scopeKey,o)}.onSuccess{
             val old=saved?.image;saved=o;pendingImage=null;RingAppearanceStore.discardUnused(c,old)

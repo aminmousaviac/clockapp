@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import ir.clockapp.core.designsystem.local
+import ir.clockapp.core.designsystem.DisclosureSection
 import ir.clockapp.core.permissions.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -33,7 +34,7 @@ import kotlinx.coroutines.launch
         }
     }
     HorizontalDivider()
-    Text(local(fa,"Integration diagnostics","عیب‌یابی یکپارچه"),style=MaterialTheme.typography.titleLarge)
+    DisclosureSection(local(fa,"Advanced diagnostics","عیب‌یابی پیشرفته"),report?.let{local(fa,"${it.findings.size} findings","${it.findings.size} مورد بررسی")}?:local(fa,"Schedules and widgets","زمان‌بندی و ویجت‌ها")){
     Text(local(fa,"Read-only inspection, or explicitly refresh registered schedules and widgets. This does not prove that the phone will ring.","بررسی فقط خواندنی، یا تازه‌سازی صریح زمان‌بندی و ویجت‌ها؛ این بررسی تضمین اجرای واقعی زنگ نیست."),style=MaterialTheme.typography.bodySmall)
     OutlinedButton(enabled=!busy,onClick={run(false)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Inspect app health","بررسی سلامت برنامه"))}
     OutlinedButton(enabled=!busy,onClick={run(true)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Refresh schedules and widgets","تازه‌سازی زمان‌بندی و ویجت‌ها"))}
@@ -46,6 +47,7 @@ import kotlinx.coroutines.launch
         TextButton(onClick={runCatching{
             c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,r.safeText()+repairs.joinToString("\n"){it.code}),null))
         }.onFailure{error=true}}){Text(local(fa,"Share anonymous diagnostic counts","اشتراک گزارش شمارشی بدون اطلاعات شخصی"))}
+    }
     }
 }
 private fun label(fa:Boolean,code:String)=when(code){

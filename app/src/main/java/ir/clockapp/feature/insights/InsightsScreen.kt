@@ -22,12 +22,14 @@ import ir.clockapp.engine.insights.*
 import ir.clockapp.feature.challenges.kindName
 import ir.clockapp.feature.music.ChoiceMenu
 import ir.clockapp.feature.clock.cl
+import ir.clockapp.core.designsystem.DisclosureSection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.time.*
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable fun InsightsScreen(fa:Boolean){
     val c=LocalContext.current
     val scope=rememberCoroutineScope()
@@ -43,9 +45,12 @@ import java.util.Locale
     var names by remember{mutableStateOf<Map<String,String>>(emptyMap())}
     var error by remember{mutableStateOf("")}
     var csv by remember{mutableStateOf("")}
+    var pendingCsv by remember{mutableStateOf<String?>(null)}
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){uri->
-        if(uri!=null)scope.launch{
-            error=if(runCatching{withContext(Dispatchers.IO){requireNotNull(c.contentResolver.openOutputStream(uri,"w")).use{it.write(csv.toByteArray(Charsets.UTF_8))}}}.isSuccess)
+        val snapshot=pendingCsv;pendingCsv=null
+        if(uri!=null&&snapshot==null)error=cl(fa,"Export selection expired; try again.","انتخاب خروجی از دست رفت؛ دوباره تلاش کن.")
+        if(uri!=null&&snapshot!=null)scope.launch{
+            error=if(runCatching{withContext(Dispatchers.IO){requireNotNull(c.contentResolver.openOutputStream(uri,"w")).use{it.write(snapshot.toByteArray(Charsets.UTF_8))}}}.isSuccess)
                 cl(fa,"CSV saved","CSV ذخیره شد")else cl(fa,"Export failed","خروجی ناموفق بود")
         }
     }
@@ -62,24 +67,20 @@ import java.util.Locale
             report=result.first.first;names=result.first.second;csv=result.first.third;timeline=result.second
         }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){error=cl(fa,"Unable to read history","خواندن تاریخچه ناموفق بود")}finally{loading=false}
     }
-    Text(cl(fa,"Wake-up insights","آمار بیدارباش"),style=MaterialTheme.typography.headlineMedium)
-    Text(cl(fa,"Based on recorded actions, not sleep measurements. Confirmation means you pressed the awake action (with any configured challenge).","بر اساس رویدادهای ثبت‌شده، نه اندازه‌گیری خواب. تأیید یعنی اقدام «بیدارم» با چالش تنظیم‌شده انجام شده است."))
+    Text(cl(fa,"Recorded confirmations, not sleep measurements.","تأییدهای ثبت‌شده بیدارباش؛ نه اندازه‌گیری خواب."),style=MaterialTheme.typography.bodySmall)
     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-        listOf(7,30,90,0).forEach{d->FilterChip(period==d,{period=d},label={Text(if(d==0)cl(fa,"All","همه")else "$d")})}
+        listOf(7,30,90,0).forEach{d->FilterChip(period==d,{period=d},label={Text(if(d==0)cl(fa,"All","همه")else cl(fa,"$d days","$d روز"))})}
     }
-    ChoiceMenu(profile,listOf<String?>(null)+names.keys.toList(),{it?.let{names[it]?:it}?:cl(fa,"All profiles and alarms","همه پروفایل‌ها و زنگ‌ها")}){profile=it}
-    Row{TextButton(onClick={refresh++}){Text(cl(fa,"Refresh","تازه‌سازی"))};TextButton(enabled=report!=null,onClick={export.launch("ClockApp-history.csv")}){Text(cl(fa,"Export CSV","خروجی CSV"))}}
-    if(error.isNotBlank())Text(error)
+    DisclosureSection(cl(fa,"Filter & export","فیلتر و خروجی"),profile?.let{names[it]?:cl(fa,"Selected alarm","زنگ انتخاب‌شده")}?:cl(fa,"All alarms","همه زنگ‌ها")){
+        ChoiceMenu(profile,listOf<String?>(null)+names.keys.toList(),{it?.let{names[it]?:it}?:cl(fa,"All profiles and alarms","همه پروفایل‌ها و زنگ‌ها")}){profile=it}
+        Row{TextButton(onClick={refresh++}){Text(cl(fa,"Refresh","تازه‌سازی"))};TextButton(enabled=report!=null&&csv.isNotBlank(),onClick={pendingCsv=csv;export.launch("Sepideh-history.csv")}){Text(cl(fa,"Export CSV","خروجی CSV"))}}
+    }
+    if(error.isNotBlank())Text(error,style=MaterialTheme.typography.bodySmall)
     val r=report?:run{if(loading)LinearProgressIndicator(Modifier.fillMaxWidth());return}
     if(r.fired==0&&r.confirmedSessions==0&&r.missed==0)Text(cl(fa,"No recorded wake-up data yet.","هنوز داده بیدارباش ثبت نشده است."))
     val sections=listOf(cl(fa,"Overview","خلاصه"),cl(fa,"History","روند"),cl(fa,"Music","موسیقی"),cl(fa,"Tasks","چالش‌ها"),cl(fa,"Events","رویدادها"))
-    BoxWithConstraints(Modifier.fillMaxWidth()){
-        val columns=if(maxWidth<360.dp)2 else 3
-        Column(verticalArrangement=Arrangement.spacedBy(2.dp)){
-            sections.withIndex().chunked(columns).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                row.forEach{(i,label)->FilterChip(section==i,{section=i},label={Text(label)},modifier=Modifier.weight(1f).heightIn(min=48.dp))}
-            }}
-        }
+    ScrollableTabRow(selectedTabIndex=section,edgePadding=0.dp){
+        sections.forEachIndexed{i,label->Tab(section==i,{section=i},text={Text(label)})}
     }
     if(section==0){
         ElevatedCard(Modifier.fillMaxWidth()){
@@ -94,6 +95,7 @@ import java.util.Locale
         }
         MetricPair(cl(fa,"Within ±5 minutes","در فاصله ±۵ دقیقه"),if(r.knownTargets==0)"—"else "${r.withinFive}/${r.knownTargets}",
             cl(fa,"Mean wake time","میانگین زمان تأیید"),r.averageClockMinute?.let{String.format(Locale.ROOT,"%02d:%02d",it/60,it%60)}?:"—")
+        DisclosureSection(cl(fa,"More statistics","جزئیات آماری")){
         MetricPair(cl(fa,"Mean delay (min)","میانگین فاصله (دقیقه)"),r.averageDelay?.let{String.format(Locale.ROOT,"%+.1f",it)}?:"—",
             cl(fa,"Median delay (min)","میانه فاصله (دقیقه)"),r.medianDelay?.let{String.format(Locale.ROOT,"%+.1f",it)}?:"—")
         MetricPair(cl(fa,"Rang","زنگ‌های پخش‌شده"),r.fired.toString(),cl(fa,"Snoozed / skipped","تعویق / قطع همین زنگ"),"${r.snoozed} / ${r.skipped}")
@@ -103,6 +105,7 @@ import java.util.Locale
         if(r.legacyConfirmed>0)Metric(cl(fa,"Legacy standalone confirmations","تأییدهای زنگ مستقل قدیمی"),r.legacyConfirmed.toString())
         if(r.dismissed>0)Metric(cl(fa,"Normal stops (not confirmed)","قطع عادی بدون تأیید"),r.dismissed.toString())
         MetricPair(cl(fa,"Confirmed calendar days","روزهای دارای تأیید"),r.activeDays.toString(),cl(fa,"Known targets","هدف‌های معلوم"),r.knownTargets.toString())
+        }
     }
     if(section==1){
     if(r.days.isNotEmpty()){
@@ -136,7 +139,7 @@ import java.util.Locale
     }
     if(section==4)TimelinePanel(fa,timeline,r)
     if(section==0){
-    Text(cl(fa,"Local suggestions","پیشنهادهای محلی"),style=MaterialTheme.typography.titleLarge)
+    DisclosureSection(cl(fa,"Suggestions","پیشنهادها"),cl(fa,"${r.suggestions.size} suggestions","${r.suggestions.size} پیشنهاد")){
     if(r.suggestions.isEmpty())Text(cl(fa,"No rule-based suggestions for this selection.","برای این انتخاب پیشنهاد مبتنی بر قواعد وجود ندارد."))
     r.suggestions.forEach{code->OutlinedCard(Modifier.fillMaxWidth()){Text(when(code){
         "MORE_DATA"->cl(fa,"Collect at least five confirmations with a known target before drawing trends.","برای تحلیل روند، دست‌کم پنج تأیید با زمان هدف مشخص ثبت کن.")
@@ -146,11 +149,13 @@ import java.util.Locale
         "SENSOR"->cl(fa,"Review camera/motion permissions or choose an accessible alternative.","مجوز دوربین و حسگر را بررسی کن یا جایگزین مناسب انتخاب کن.")
         else->cl(fa,"Emergency stops occurred repeatedly. Consider easier or more accessible challenges.","توقف اضطراری تکرار شده؛ چالش آسان‌تر یا دسترس‌پذیرتر انتخاب کن.")
     },Modifier.padding(12.dp))}}
+    }}
+    DisclosureSection(cl(fa,"About these statistics","درباره این آمار")){
+        Text(cl(fa,"Confirmation means using the awake action, including any required challenge. Suggestions never change alarms. History is limited to 2,000 rows per source and may omit pre-unlock events.","تأیید یعنی انتخاب «بیدارم» و انجام چالش لازم. پیشنهادها تنظیمات زنگ را تغییر نمی‌دهند. هر منبع حداکثر ۲۰۰۰ رویداد دارد و رویدادهای قبل از باز شدن قفل ممکن است ثبت نشده باشند."),style=MaterialTheme.typography.bodySmall)
     }
-    Text(cl(fa,"Suggestions never change alarms automatically. History is bounded to 2,000 rows per source and may omit pre-unlock events.","پیشنهادها خودکار تنظیمات را عوض نمی‌کنند. هر منبع حداکثر ۲۰۰۰ رویداد دارد و رویدادهای پیش از باز شدن قفل ممکن است ثبت نشده باشند."),style=MaterialTheme.typography.bodySmall)
 }
 @Composable private fun Metric(label:String,value:String){
-    OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(label,style=MaterialTheme.typography.bodyMedium);Text(value,style=MaterialTheme.typography.titleLarge)}}
+    Column(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(label,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant);Text(value,style=MaterialTheme.typography.titleLarge)}
 }
 
 @Composable private fun MetricPair(label1:String,value1:String,label2:String,value2:String){

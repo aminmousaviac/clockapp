@@ -12,6 +12,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import ir.clockapp.engine.backup.*
 import ir.clockapp.feature.clock.cl
+import ir.clockapp.core.designsystem.DisclosureSection
+import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.launch
 
 @Composable fun BackupScreen(fa:Boolean){
@@ -25,7 +27,7 @@ import kotlinx.coroutines.launch
     var behavior by remember{mutableStateOf(false)}
     var prayer by remember{mutableStateOf(false)}
     var notices by remember{mutableStateOf(false)}
-    var photos by remember{mutableStateOf(true)}
+    var photos by rememberSaveable{mutableStateOf(true)}
     var message by remember{mutableStateOf("")}
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
         if(uri!=null)scope.launch{busy=true;try{BackupManager.export(c,uri,photos);message=cl(fa,"Backup saved","پشتیبان ذخیره شد")}
@@ -39,13 +41,19 @@ import kotlinx.coroutines.launch
             catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){message=cl(fa,"Invalid, unsupported or oversized backup","فایل پشتیبان نامعتبر، ناسازگار یا بیش از اندازه است")}finally{busy=false}}
     }
     androidx.activity.compose.BackHandler(enabled=busy){}
-    Text(cl(fa,"Backup & restore","پشتیبان‌گیری و بازیابی"),style=MaterialTheme.typography.titleLarge)
-    Text(cl(fa,"JSON includes settings, QR tokens, appearance and optional background photos. Unencrypted; keep private. Widget styles can be applied manually after import. Audio files and wake history are not included; stopwatch archives and personal events are included. Export wake history in Insights.",
-        "فایل JSON شامل تنظیمات، توکن QR، ظاهر و تصاویر اختیاری است. رمزنگاری نشده؛ خصوصی نگه دار. ظاهر ویجت را پس از بازیابی دستی اعمال کن. فایل صوتی و تاریخچه بیدارباش در آن نیستند؛ رویدادهای شخصی و آرشیو کرنومتر در آن هستند. تاریخچه بیدارباش را از آمار خروجی بگیر."))
+    Text(cl(fa,"Create a backup","ساخت فایل پشتیبان"),style=MaterialTheme.typography.titleMedium)
+    Text(cl(fa,"The file contains private settings and QR codes. It is not encrypted.","فایل شامل تنظیمات شخصی و کدهای QR است و رمزنگاری نشده؛ آن را خصوصی نگه دار."),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurface)
     Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Checkbox(photos,{photos=it},enabled=!busy);Text(cl(fa,"Include alarm background photos","همراه تصاویر پس‌زمینه زنگ"))}
-    Button(enabled=!busy,onClick={export.launch("ClockApp-backup.json")},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Save backup","ذخیره پشتیبان"))}
-    OutlinedButton(enabled=!busy,onClick={importFile.launch(arrayOf("application/json","text/plain","application/octet-stream"))},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Import backup","وارد کردن پشتیبان"))}
+    Button(enabled=!busy,onClick={export.launch("Sepideh-backup.json")},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Save backup","ذخیره پشتیبان"))}
+    HorizontalDivider()
+    Text(cl(fa,"Restore from a file","بازیابی از فایل"),style=MaterialTheme.typography.titleMedium)
+    Text(cl(fa,"Review the file and choose what to restore before applying changes.","پیش از بازیابی می‌توانی بخش‌های موردنظر را انتخاب کنی."),style=MaterialTheme.typography.bodySmall)
+    OutlinedButton(enabled=!busy,onClick={importFile.launch(arrayOf("application/json","text/plain","application/octet-stream"))},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Choose backup file","انتخاب فایل پشتیبان"))}
     if(!ir.clockapp.engine.music.LocalMusic.allowed(c))TextButton(enabled=!busy,onClick={mediaPermission.launch(ir.clockapp.engine.music.LocalMusic.permission())}){Text(cl(fa,"Allow music access for relinking","مجوز موسیقی برای بازیابی آهنگ‌ها"))}
+    DisclosureSection(cl(fa,"What is included?","چه اطلاعاتی ذخیره می‌شود؟")){
+        Text(cl(fa,"Settings, alarms, playlists, challenges, QR codes, personal events, stopwatch archives and appearance. Widget styles can be applied manually after restore.","تنظیمات، زنگ‌ها، پلی‌لیست‌ها، چالش‌ها، QR، رویدادهای شخصی، آرشیو کرنومتر و ظاهر. الگوهای ویجت پس از بازیابی به‌صورت دستی قابل اعمال‌اند."),style=MaterialTheme.typography.bodySmall)
+        Text(cl(fa,"Audio files and wake history are not included. Export wake history from Wake-up history.","فایل صوتی و تاریخچه بیدارباش ذخیره نمی‌شوند. خروجی تاریخچه از بخش تاریخچه بیدارباش قابل دریافت است."),style=MaterialTheme.typography.bodySmall)
+    }
     if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
     if(message.isNotBlank())Text(message)
     preview?.let{d->

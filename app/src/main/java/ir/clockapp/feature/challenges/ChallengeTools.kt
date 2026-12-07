@@ -9,25 +9,31 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import ir.clockapp.core.designsystem.SectionHeading
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import ir.clockapp.engine.challenge.*
 
 @Composable fun ChallengeTools(fa:Boolean){
     var practice by rememberSaveable(stateSaver=ChallengeConfigSaver){mutableStateOf(ChallengeConfig(listOf(ChallengeKind.MATH)))}
     var practicing by rememberSaveable{mutableStateOf(false)}
-    SectionHeading(ct(fa,"Challenge center","مرکز چالش‌ها"),ct(fa,"Practice your wake-up tasks or manage QR codes.","چالش‌های بیدارباش را تمرین کن یا کدهای QR را مدیریت کن."))
-    ElevatedCard(Modifier.fillMaxWidth().tourHighlight(TourStep.CHALLENGES)){
-        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-            Text(ct(fa,"Practice without an alarm","تمرین بدون زنگ"),style=MaterialTheme.typography.titleLarge)
-            ChallengeSettings(fa,practice,{practice=it},ct(fa,"Choose and configure practice challenges","انتخاب و تنظیم چالش‌های تمرینی"))
-            Button(enabled=practice.enabled,onClick={practicing=true},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Start practice","شروع تمرین"))}
+    var tab by rememberSaveable{mutableIntStateOf(0)}
+    val holder=rememberSaveableStateHolder()
+    TabRow(selectedTabIndex=tab){
+        listOf(ct(fa,"Practice","تمرین"),ct(fa,"Saved tasks","مجموعه‌ها"),ct(fa,"QR codes","کدهای QR")).forEachIndexed{i,title->
+            Tab(tab==i,{tab=i},text={Text(title)})
+        }
+    }
+    holder.SaveableStateProvider(tab){
+        when(tab){
+            0->Column(Modifier.fillMaxWidth().tourHighlight(TourStep.CHALLENGES),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                Text(ct(fa,"Practice without ringing","تمرین بدون پخش زنگ"),style=MaterialTheme.typography.titleMedium)
+                ChallengeSettings(fa,practice,{practice=it},ct(fa,"Practice tasks","چالش‌های تمرینی"))
+                Button(enabled=practice.enabled,onClick={practicing=true},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Start practice","شروع تمرین"))}
+            }
+            1->ChallengePlaylistLibrary(fa)
+            2->QrWorkspace(fa)
         }
     }
     if(practicing)ChallengeFullPage(ct(fa,"Practice","تمرین"),fa,{practicing=false}){
         Box(Modifier.weight(1f).fillMaxWidth()){PracticeContent(fa,practice){practicing=false}}
     }
-    HorizontalDivider()
-    ChallengePlaylistLibrary(fa)
-    HorizontalDivider()
-    QrWorkspace(fa)
 }

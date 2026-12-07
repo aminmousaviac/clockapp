@@ -275,17 +275,20 @@ class MainActivity : ComponentActivity() {
         }
     }
     @Composable private fun Permissions(fa:Boolean,health:AlarmHealth,requestNotification:()->Unit){
-        SectionHeading(local(fa,"Alarm health","سلامت زنگ"),local(fa,"Check your device permissions before relying on an alarm.","قبل از اتکا به زنگ، مجوزهای گوشی را بررسی کن."))
+        Text(local(fa,"Required permissions","مجوزهای ضروری"),style=MaterialTheme.typography.titleMedium)
         PermissionRow(fa,local(fa,"Exact alarms","زنگ دقیق"),health.exact){openSetting(AlarmHealthCheck.exactIntent(this))}
         PermissionRow(fa,local(fa,"Notifications","اعلان‌ها"),health.notifications,requestNotification)
         PermissionRow(fa,local(fa,"Full-screen alarm","نمایش تمام‌صفحه"),health.fullscreen){openSetting(AlarmHealthCheck.fullScreenIntent(this))}
         val notificationManager=getSystemService(NotificationManager::class.java)
         // Re-read the channel on return even if the global permission flags have not changed.
         val wakeChannelReady=remember(healthRefresh){notificationManager.getNotificationChannel(RingService.CHECK_CHANNEL)?.importance?.let{it>=NotificationManager.IMPORTANCE_HIGH}==true}
+        ir.clockapp.core.designsystem.DisclosureSection(local(fa,"Wake-check notifications","اعلان بررسی بیداری"),if(health.notifications&&wakeChannelReady)local(fa,"Ready","آماده")else local(fa,"Needs attention","نیاز به بررسی")){
         PermissionRow(fa,local(fa,"Wake-check pop-up channel","کانال پیام بررسی بیداری"),health.notifications&&wakeChannelReady){
             openSetting(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,packageName).putExtra(Settings.EXTRA_CHANNEL_ID,RingService.CHECK_CHANNEL))
         }
         Text(local(fa,"Allow high-priority wake-check pop-ups. If the prompt is hidden, the audible fallback still runs when the response expires.","نمایش پیام بررسی بیداری را مجاز کن. اگر پیام نمایش داده نشود، پس از پایان مهلت زنگ صوتی اجرا می‌شود."),style=MaterialTheme.typography.bodySmall)
+        }
+        HorizontalDivider()
         PermissionRow(fa,local(fa,"Battery exemption (optional)","معافیت باتری (اختیاری)"),health.batteryUnrestricted){openSetting(AlarmHealthCheck.batteryIntent())}
         Text(local(fa,"Samsung: review Battery > Background usage limits and remove Sepideh from Deep sleeping apps.","سامسونگ: در تنظیمات باتری، سپیده را از فهرست خواب عمیق خارج کن."),style=MaterialTheme.typography.bodyMedium)
         OutlinedButton(onClick={refreshHealth()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"Recheck","بررسی دوباره"))}
@@ -297,11 +300,13 @@ class MainActivity : ComponentActivity() {
                 local(fa,"Test alarm scheduled in 15 seconds. You can lock your phone.","زنگ آزمایشی برای ۱۵ ثانیه دیگر تنظیم شد؛ می‌توانی گوشی را قفل کنی.")
             else local(fa,"Could not schedule test alarm.","تنظیم زنگ آزمایشی ناموفق بود.")
         },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"Test alarm (15 s)","زنگ آزمایشی (۱۵ ثانیه)"))}
+        ir.clockapp.core.designsystem.DisclosureSection(local(fa,"Advanced tests","آزمون‌های بیشتر")){
         OutlinedButton(enabled=health.exact,onClick={
             message=if(runCatching{AlarmEngine.test(this,true)}.getOrDefault(false))
                 local(fa,"Wake check in 15 seconds; 30 seconds to respond. Lock your phone to test.","بررسی بیداری ۱۵ ثانیه دیگر؛ ۳۰ ثانیه مهلت پاسخ. برای آزمون گوشی را قفل کن.")
             else local(fa,"Could not schedule wake-check test.","تنظیم آزمون بررسی بیداری ناموفق بود.")
         },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"Test wake-up check","آزمون بررسی بیداری"))}
+        }
         if(message.isNotBlank())Text(message)
         ir.clockapp.feature.settings.IntegrationDiagnostics(fa)
     }
@@ -334,7 +339,7 @@ private fun routeTitle(r:ClockRoute,fa:Boolean)=when(r){
     }
 }
 @Composable private fun PermissionRow(fa:Boolean,label:String,granted:Boolean,onClick:()->Unit){
-    OutlinedCard(onClick=onClick,modifier=Modifier.fillMaxWidth().heightIn(min=64.dp)){
+    Surface(onClick=onClick,modifier=Modifier.fillMaxWidth().heightIn(min=64.dp),color=MaterialTheme.colorScheme.background){
         Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             Column(Modifier.weight(1f)){
                 Text(label,style=MaterialTheme.typography.titleMedium)

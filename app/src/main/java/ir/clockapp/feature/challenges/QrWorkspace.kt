@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import ir.clockapp.core.designsystem.ScrollActionPage
+import ir.clockapp.core.designsystem.DisclosureSection
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -49,22 +52,12 @@ import kotlinx.coroutines.launch
         }else exportId=null
     }
     Text(ct(fa,"Wake-up QR codes","کدهای QR بیدارباش"),style=MaterialTheme.typography.headlineSmall)
-    ElevatedCard(Modifier.fillMaxWidth()){
-        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            Text(ct(fa,"How to set up a wake-up code","راهنمای آماده‌سازی کد بیدارباش"),style=MaterialTheme.typography.titleMedium)
-            listOf(
-                ct(fa,"Name a safe location and create its QR.","نام یک محل امن را وارد کن و کد بساز."),
-                ct(fa,"Save the PDF, print at 100%, and attach it in that location.","PDF را ذخیره کن، در اندازه واقعی چاپ کن و در آن محل نصب کن."),
-                ct(fa,"Tap Activate, allow camera access, and scan the matching print.","فعال‌سازی را بزن، مجوز دوربین بده و همان کد چاپی را اسکن کن."),
-                ct(fa,"Choose active codes for an alarm and try them in Practice.","کدهای فعال را برای زنگ انتخاب کن و در بخش تمرین آزمایش کن.")
-            ).forEachIndexed{i,step->Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                Text("${i+1}",style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary)
-                Text(step,Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
-            }}
-        }
+    DisclosureSection(ct(fa,"How QR wake-up works","چالش QR چگونه کار می‌کند؟"),initiallyOpen=targets.isEmpty()){
+        Text(ct(fa,"A printed code is placed in a safe location. The first matching scan activates it; active codes can be assigned to an alarm or practiced here. Print the PDF at 100% scale.","کد چاپ‌شده در محلی امن قرار می‌گیرد. نخستین اسکن همان کد، آن را فعال می‌کند. کد فعال در زنگ یا تمرین قابل استفاده است. فایل PDF برای چاپ در اندازه واقعی (۱۰۰٪) آماده می‌شود."),style=MaterialTheme.typography.bodyMedium)
     }
     if(selection!=null){
         Text(ct(fa,"Scan behavior","روش اسکن"),style=MaterialTheme.typography.titleMedium)
+        DisclosureSection(ct(fa,"Scan mode","روش اسکن"),qrModeTitle(mode,fa)){
         listOf(QrMode.ONE,QrMode.ANY,QrMode.RANDOM,QrMode.ALL_UNORDERED,QrMode.ALL,QrMode.COUNT).forEach{option->
             OutlinedCard(onClick={onMode(option)},modifier=Modifier.fillMaxWidth()){
                 Row(Modifier.padding(8.dp),verticalAlignment=Alignment.CenterVertically){
@@ -76,6 +69,8 @@ import kotlinx.coroutines.launch
                 }
             }
         }
+        }
+        Text(qrModeHint(mode,fa),style=MaterialTheme.typography.bodySmall)
         if(mode==QrMode.COUNT){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                 Text(ct(fa,"Required scans per round","تعداد اسکن در هر دور"),Modifier.weight(1f))
@@ -105,7 +100,8 @@ import kotlinx.coroutines.launch
     }
     if(message.isNotBlank())Text(message,style=MaterialTheme.typography.bodyMedium)
     val sorted=if(selection==null)targets else targets.sortedBy{selection.indexOf(it.id).let{i->if(i<0)Int.MAX_VALUE else i}}
-    sorted.forEach{q->
+    sorted.forEach{q->key(q.id){
+        var menu by remember{mutableStateOf(false)}
         OutlinedCard(Modifier.fillMaxWidth()){
             Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 Row(verticalAlignment=Alignment.CenterVertically){
@@ -119,6 +115,13 @@ import kotlinx.coroutines.launch
                             color=if(q.active)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
                         if(selection!=null&&q.id in selection&&mode==QrMode.ALL)Text("#"+(selection.indexOf(q.id)+1))
                     }
+                    Box{
+                        IconButton(onClick={menu=true}){Icon(Icons.Default.MoreVert,contentDescription=ct(fa,"Code actions","گزینه‌های کد"))}
+                        DropdownMenu(menu,{menu=false}){
+                            DropdownMenuItem(text={Text(ct(fa,"Rename","تغییر نام"))},onClick={menu=false;renameId=q.id;renameText=q.name})
+                            DropdownMenuItem(text={Text(ct(fa,"Delete","حذف"),color=MaterialTheme.colorScheme.error)},onClick={menu=false;deleteId=q.id})
+                        }
+                    }
                     if(selection!=null&&mode==QrMode.ALL&&q.id in selection){
                         val i=selection.indexOf(q.id)
                         Column{
@@ -131,10 +134,9 @@ import kotlinx.coroutines.launch
                     OutlinedButton(onClick={detailId=q.id}){Text(ct(fa,"QR / PDF","کد / PDF"))}
                     Button(onClick={scanId=q.id}){Text(if(q.active)ct(fa,"Verify","آزمایش")else ct(fa,"Activate","فعال‌سازی"))}
                 }
-                Row{TextButton(onClick={renameId=q.id;renameText=q.name}){Text(ct(fa,"Rename","تغییر نام"))};TextButton(onClick={deleteId=q.id}){Text(ct(fa,"Delete","حذف"))}}
             }
         }
-    }
+    }}
     if(targets.isEmpty())Text(ct(fa,"No QR codes yet. Create your first location above.","هنوز کد QR نداری؛ اولین محل را در بالا بساز."))
     Text(ct(fa,"A copy of the QR also works; this is a wake-up aid, not proof of physical location.","تصویر کپی کد نیز کار می‌کند؛ QR ابزار بیدارباش است، نه احراز موقعیت مکانی."),style=MaterialTheme.typography.bodySmall)
     targets.firstOrNull{it.id==detailId}?.let{q->

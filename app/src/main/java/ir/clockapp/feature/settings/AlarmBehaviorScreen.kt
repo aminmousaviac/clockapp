@@ -19,9 +19,8 @@ import ir.clockapp.core.preferences.AlarmBehaviorStore
         error=!runCatching{AlarmBehaviorStore.save(c,next)}.getOrDefault(false)
         if(!error)value=next
     }
-    SectionHeading(local(fa,"Alarm behavior","رفتار بیدارباش"),local(fa,"Changes apply to active alarm controls and future alarms.","تنظیمات برای کنترل‌های زنگ فعال و زنگ‌های بعدی اعمال می‌شوند."))
-    ElevatedCard(Modifier.fillMaxWidth()){
-        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+    Text(local(fa,"Changes apply immediately to active and future alarms.","تغییرات بلافاصله برای زنگ فعال و زنگ‌های بعدی اعمال می‌شوند."),style=MaterialTheme.typography.bodySmall)
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Row(verticalAlignment=Alignment.CenterVertically){
                 Column(Modifier.weight(1f)){
                     Text(local(fa,"Quiet QR scan","فرصت بی‌صدای اسکن QR"),style=MaterialTheme.typography.titleMedium)
@@ -38,13 +37,12 @@ import ir.clockapp.core.preferences.AlarmBehaviorStore
                 }
                 Text(local(fa,"Sound resumes automatically. Scanning the wrong code never extends the timer.","صدا خودکار بازمی‌گردد؛ اسکن کد اشتباه زمان را تمدید نمی‌کند."),style=MaterialTheme.typography.bodySmall)
             }
-        }
     }
-    ElevatedCard(Modifier.fillMaxWidth()){
-        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+    HorizontalDivider()
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text(local(fa,"Volume buttons during ringing","دکمه‌های صدا هنگام زنگ"),style=MaterialTheme.typography.titleMedium)
             VolumeKeyAction.entries.forEach{action->
-                OutlinedCard(onClick={save(value.copy(volumeKeyAction=action))},modifier=Modifier.fillMaxWidth()){
+                Surface(onClick={save(value.copy(volumeKeyAction=action))},modifier=Modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.background){
                     Row(Modifier.padding(8.dp),verticalAlignment=Alignment.CenterVertically){
                         RadioButton(value.volumeKeyAction==action,null)
                         Column(Modifier.weight(1f).padding(start=8.dp)){
@@ -64,16 +62,14 @@ import ir.clockapp.core.preferences.AlarmBehaviorStore
                 }
             }
             Text(local(fa,"Custom keys work only while the alarm screen is receiving key events. Android controls buttons on other screens.","عملکرد سفارشی فقط وقتی صفحه زنگ رویداد دکمه‌ها را دریافت می‌کند کار می‌کند؛ در دیگر صفحات اندروید آن‌ها را کنترل می‌کند."),style=MaterialTheme.typography.bodySmall)
-        }
     }
-    ElevatedCard(Modifier.fillMaxWidth()){
-        Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically){
+    HorizontalDivider()
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){
                 Text(local(fa,"Restore alarm screen","بازیابی صفحه بیدارباش"),style=MaterialTheme.typography.titleMedium)
                 Text(local(fa,"Try to restore the active alarm when the display turns on. Android and device permissions may restrict this. The alarm notification remains available.","با روشن شدن نمایشگر، برای بازگشت صفحه زنگ فعال تلاش می‌شود. محدودیت‌های اندروید و مجوز دستگاه ممکن است مانع شوند؛ اعلان زنگ در دسترس می‌ماند."),style=MaterialTheme.typography.bodySmall)
             }
             Switch(value.restoreLockScreen,{save(value.copy(restoreLockScreen=it))})
         }
-    }
     if(error)Text(local(fa,"Could not save settings. Try again.","ذخیره تنظیمات ناموفق بود؛ دوباره تلاش کن."),color=MaterialTheme.colorScheme.error)
 }

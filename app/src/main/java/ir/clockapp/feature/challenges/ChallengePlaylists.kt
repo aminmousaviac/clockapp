@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -92,16 +95,27 @@ import java.util.UUID
     fun save(p:ChallengePlaylist):Boolean=runCatching{ChallengeStore.savePlaylist(c,p)}.fold(
         onSuccess={refresh();message=ct(fa,"Playlist saved. Existing alarm copies are unchanged.","پلی‌لیست ذخیره شد؛ نسخه‌های زنگ‌های قبلی بدون تغییر ماندند.");true},
         onFailure={message=ct(fa,"Unable to save playlist","ذخیره پلی‌لیست ناموفق بود");false})
-    Text(ct(fa,"Challenge playlists","پلی‌لیست‌های چالش"),style=MaterialTheme.typography.titleLarge)
-    Text(ct(fa,"Save reusable tasks, difficulty, rounds, order and QR options. Editing or deleting a playlist never changes existing alarm copies.","نوع چالش، سختی، تعداد دور، ترتیب و تنظیمات QR را برای استفاده مجدد ذخیره کن. ویرایش یا حذف پلی‌لیست نسخه زنگ‌های قبلی را تغییر نمی‌دهد."),style=MaterialTheme.typography.bodySmall)
+    Text(ct(fa,"Saved challenge sets","مجموعه‌های چالش"),style=MaterialTheme.typography.titleMedium)
+    Text(ct(fa,"Changes to a set do not change alarms already using it.","ویرایش مجموعه، چالش زنگ‌های قبلی را تغییر نمی‌دهد."),style=MaterialTheme.typography.bodySmall)
     Button(enabled=items.size<200,onClick={name="";renameId=""},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"+ New challenge playlist","+ ساخت پلی‌لیست چالش"))}
     if(message.isNotBlank())Text(message,style=MaterialTheme.typography.bodySmall)
     if(items.isEmpty())Text(ct(fa,"No saved challenge playlists yet.","هنوز پلی‌لیست چالش ذخیره نشده است."),style=MaterialTheme.typography.bodyMedium)
     val active=ChallengeStore.targets(c).filter{it.active}.map{it.id}.toSet()
-    items.forEach{p->
+    items.forEach{p->key(p.id){
+        var menu by remember{mutableStateOf(false)}
         OutlinedCard(Modifier.fillMaxWidth()){
             Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                Text(p.name,style=MaterialTheme.typography.titleMedium)
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    Text(p.name,style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f))
+                    Box{
+                        IconButton(onClick={menu=true}){Icon(Icons.Default.MoreVert,contentDescription=ct(fa,"Set actions","گزینه‌های مجموعه"))}
+                        DropdownMenu(menu,{menu=false}){
+                            DropdownMenuItem(text={Text(ct(fa,"Rename","تغییر نام"))},onClick={menu=false;name=p.name;renameId=p.id})
+                            DropdownMenuItem(text={Text(ct(fa,"Duplicate","کپی"))},enabled=items.size<200,onClick={menu=false;save(p.copy(id=UUID.randomUUID().toString(),name=(p.name.take(90)+ct(fa," copy"," کپی")).take(100)))})
+                            DropdownMenuItem(text={Text(ct(fa,"Delete","حذف"),color=MaterialTheme.colorScheme.error)},onClick={menu=false;deleteId=p.id})
+                        }
+                    }
+                }
                 ChallengeSummary(fa,p.config)
                 val usage=ChallengeStore.playlistUsage(c,p.id)
                 Text(ct(fa,"$usage saved alarm/check settings reference this playlist","$usage تنظیم زنگ یا بررسی بیداری به این پلی‌لیست مرتبط است"),style=MaterialTheme.typography.bodySmall)
@@ -111,16 +125,9 @@ import java.util.UUID
                     OutlinedButton(onClick={editId=p.id},modifier=Modifier.weight(1f)){Text(ct(fa,"Edit","ویرایش"))}
                     Button(enabled=valid,onClick={practiceId=p.id},modifier=Modifier.weight(1f)){Text(ct(fa,"Practice","تمرین"))}
                 }
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                    TextButton(onClick={name=p.name;renameId=p.id},modifier=Modifier.weight(1f)){Text(ct(fa,"Rename","تغییر نام"))}
-                    TextButton(enabled=items.size<200,onClick={
-                        save(p.copy(id=UUID.randomUUID().toString(),name=(p.name.take(90)+ct(fa," copy"," کپی")).take(100)))
-                    },modifier=Modifier.weight(1f)){Text(ct(fa,"Duplicate","تکثیر"))}
-                    TextButton(onClick={deleteId=p.id},modifier=Modifier.weight(1f)){Text(ct(fa,"Delete","حذف"))}
-                }
             }
         }
-    }
+    }}
     renameId?.let{id->
         AlertDialog(onDismissRequest={renameId=null},title={Text(if(id.isEmpty())ct(fa,"New playlist name","نام پلی‌لیست جدید")else ct(fa,"Rename playlist","تغییر نام پلی‌لیست"))},
             text={OutlinedTextField(name,{name=it.take(100)},label={Text(ct(fa,"Name","نام"))},singleLine=true)},
