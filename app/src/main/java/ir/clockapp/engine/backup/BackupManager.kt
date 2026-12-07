@@ -9,6 +9,7 @@ import ir.clockapp.engine.calendar.WidgetProfiles
 import ir.clockapp.engine.calendar.WidgetTemplate
 import ir.clockapp.engine.calendar.WidgetTemplateCodec
 import ir.clockapp.engine.calendar.PlannerStore
+import ir.clockapp.engine.tools.TimeToolLibrary
 import ir.clockapp.engine.calendar.PlannerReminderScheduler
 import ir.clockapp.feature.widget.CalendarWidgetProvider
 import ir.clockapp.engine.challenge.*
@@ -55,7 +56,7 @@ object BackupManager{
             legacy.map{a->
                 SavedAlarm(a,AlarmEngine.label(c,a.id),MusicStore.alarmPlaylist(c,a.id),ChallengeStore.config(c,"a_${a.id}"),a.id)},
             definitions.map{p->SavedProfile(p,ChallengeStore.config(c,"p_${p.id}"),ChallengeStore.config(c,"check_p_${p.id}"))},
-            MusicStore.playlists(c),ChallengeStore.targets(c),custom,ring,images,widgetStyles,ChallengeStore.playlists(c),(c.applicationContext as ClockApplication).settings.savedThemes.first(),looks,AlarmBehaviorStore.read(c),PrayerStore.read(c),PrayerStore.notices(c),(c.applicationContext as ClockApplication).settings.colorCollection.first(),portable,PlannerStore.events(c))
+            MusicStore.playlists(c),ChallengeStore.targets(c),custom,ring,images,widgetStyles,ChallengeStore.playlists(c),(c.applicationContext as ClockApplication).settings.savedThemes.first(),looks,AlarmBehaviorStore.read(c),PrayerStore.read(c),PrayerStore.notices(c),(c.applicationContext as ClockApplication).settings.colorCollection.first(),portable,PlannerStore.events(c),TimeToolLibrary.presets(c),TimeToolLibrary.records(c))
         val bytes=BackupCodec.encode(data).toByteArray(Charsets.UTF_8);require(bytes.size<=BackupCodec.MAX_BYTES)
         requireNotNull(c.contentResolver.openOutputStream(uri,"w")).use{it.write(bytes)}
     }
@@ -68,7 +69,7 @@ object BackupManager{
         BackupCodec.decode(out.toString("UTF-8"))
     }
     // Merge as new objects with new IDs. All imported alarms/profiles are disabled.
-    suspend fun restore(c:Context,d:BackupData,appearance:Boolean,behavior:Boolean=false,prayerSettings:Boolean=false,enablePrayerNotices:Boolean=false,calendar:Boolean=false):RestoreResult=withContext(Dispatchers.IO){
+    suspend fun restore(c:Context,d:BackupData,appearance:Boolean,behavior:Boolean=false,prayerSettings:Boolean=false,enablePrayerNotices:Boolean=false,calendar:Boolean=false,timeTools:Boolean=false):RestoreResult=withContext(Dispatchers.IO){
         require(MusicStore.unlocked(c))
         var alarms=0;var profiles=0;var playlists=0;var qr=0;var missing=0;var failures=0
         var appearanceCount=0;var missingImages=0
@@ -122,6 +123,7 @@ object BackupManager{
             }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){failures++}
         }
         // Old backups omit these optional fields; do not overwrite existing preferences with defaults.
+        if(timeTools)runCatching{TimeToolLibrary.merge(c,d.timerPresets,d.stopwatchRecords)}.onFailure{failures++}
         if(calendar)runCatching{PlannerStore.merge(c,d.plannerEvents);PlannerReminderScheduler.changed(c)}.onFailure{failures++}
         if(behavior)d.alarmBehavior?.let{v->runCatching{check(AlarmBehaviorStore.save(c,v))}.onFailure{failures++}}
         if(prayerSettings){

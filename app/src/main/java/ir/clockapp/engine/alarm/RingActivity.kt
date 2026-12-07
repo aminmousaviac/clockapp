@@ -143,7 +143,7 @@ class RingActivity : ComponentActivity() {
                                 val count=state.alarms.count{it.session!=null&&it.session==spec.session&&it.checkIndex==0&&it.nextAt>0}
                                 val label=AlarmEngine.label(this@RingActivity,current.id)
                                 val subtitle=buildList{
-                                    if(spec.test)add(local(fa,"Test","آزمایشی"))else if(o.labelVisible&&label.isNotBlank())add(label)
+                                    if(spec.test)add(local(fa,"Test","آزمایشی"))else if((o.labelVisible||spec.timerDurationMs>0)&&label.isNotBlank())add(label)
                                     if(o.remaining&&spec.session!=null&&spec.checkIndex==0)add(local(fa,"$count alarms left","$count زنگ باقی‌مانده"))
                                     if(spec.checkIndex>0&&!spec.test)add(local(fa,"Check ${spec.checkIndex} of ${p?.checks?.count?:spec.checkIndex}","بررسی ${spec.checkIndex} از ${p?.checks?.count?:spec.checkIndex}"))
                                 }.joinToString(" · ")

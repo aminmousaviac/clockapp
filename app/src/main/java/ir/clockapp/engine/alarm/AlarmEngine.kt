@@ -27,7 +27,7 @@ object AlarmEngine {
     @Synchronized fun state(c: Context): AlarmState = storage(c).read()
     @Synchronized fun label(c: Context, id: Long): String {
         val item=state(c).alarms.firstOrNull { it.id==id }
-        if(item?.timerDurationMs?.let{it>0}==true)return "Timer"
+        if(item?.timerDurationMs?.let{it>0}==true)return storage(c).label(id).ifBlank{"Timer"}
         val profile = item?.profileId
         return if (profile == null) storage(c).label(id) else WakeStore.profiles(c).firstOrNull { it.id == profile }?.title ?: "Wake-up"
     }
@@ -418,32 +418,42 @@ object AlarmEngine {
         val p=WakeStore.profiles(c).firstOrNull{it.id==a.profileId}?:return
         if(a.checkIndex>0)WakeStore.record(c,p,requireNotNull(a.session),a.checkIndex,"NO_RESPONSE",System.currentTimeMillis())
     }
-    @Synchronized fun timer(c:Context):AlarmSpec?=state(c).alarms.firstOrNull{it.timerDurationMs>0}
-    @Synchronized fun startTimer(c:Context,duration:Long,remaining:Long=duration):Boolean{
-        require(duration in 1000..359_999_000L&&remaining in 1..duration)
+    @Synchronized fun timers(c:Context)=state(c).alarms.filter{it.timerDurationMs>0}
+    @Synchronized fun timer(c:Context):AlarmSpec?=timers(c).firstOrNull()
+    @Synchronized fun startTimer(c:Context,duration:Long,remaining:Long=duration,id:Long?=null,label:String="",volume:Int=100,vibrate:Boolean=true):Boolean{
+        require(duration in 1000..359_999_000L&&remaining in 1..duration&&volume in 1..100)
         if(!canSchedule(c))return false
-        val s=state(c);val old=s.alarms.filter{it.timerDurationMs>0};val ids=old.map{it.id}.toSet()
+        val s=state(c);val old=id?.let{key->s.alarms.firstOrNull{it.id==key&&it.timerDurationMs>0}?:return false}
+        if(old==null&&s.alarms.count{it.timerDurationMs>0}>=20)return false
+        if(old!=null&&s.active.any{it.id==old.id})return false
         val at=System.currentTimeMillis()+remaining
-        val a=AlarmSpec(id=s.nextId,enabled=true,nextAt=at,rampSeconds=0,builtInTone=true,timeoutMinutes=5,
-            timerDurationMs=duration,timerRemainingMs=remaining,timerEndElapsed=SystemClock.elapsedRealtime()+remaining,timerBoot=TimerMath.boot(c))
-        commit(c,s.copy(nextId=s.nextId+1,alarms=s.alarms.filterNot{it.id in ids}+a,active=s.active.filterNot{it.id in ids}))
-        old.forEach{cancelSlots(c,it)}
-        if(scheduleSlots(c,a))return true
-        commit(c,state(c).copy(alarms=state(c).alarms.map{if(it.id==a.id)it.copy(enabled=false,nextAt=0,timerEndElapsed=0)else it}))
-        return false
+        val a=AlarmSpec(id=old?.id?:s.nextId,enabled=true,nextAt=at,rampSeconds=0,builtInTone=true,timeoutMinutes=5,
+            volume=old?.volume?:volume,vibrate=old?.vibrate?:vibrate,timerDurationMs=duration,timerRemainingMs=remaining,
+            timerEndElapsed=SystemClock.elapsedRealtime()+remaining,timerBoot=TimerMath.boot(c))
+        // Register before replacing the old journal; a failed registration leaves it intact.
+        if(!scheduleSlots(c,a))return false
+        try{
+            if(old==null)storage(c).setLabel(a.id,label)
+            commit(c,s.copy(nextId=if(old==null)s.nextId+1 else s.nextId,alarms=s.alarms.filterNot{it.id==a.id}+a))
+        }catch(e:Exception){cancelSlots(c,a);if(old==null)storage(c).deleteLabel(a.id);throw e}
+        old?.let{previous->AlarmKind.entries.forEach{k->occurrence(previous,k)?.takeIf{it!=occurrence(a,k)}?.let{cancel(c,it)}}}
+        return true
     }
-    @Synchronized fun pauseTimer(c:Context):Boolean{
-        val s=state(c);val a=s.alarms.firstOrNull{it.timerDurationMs>0}?:return false
-        if(a.nextAt<=0)return false
+    @Synchronized fun pauseTimer(c:Context,id:Long?=null):Boolean{
+        val s=state(c);val a=s.alarms.firstOrNull{it.timerDurationMs>0&&(id==null||it.id==id)}?:return false
+        if(a.nextAt<=0||s.active.any{it.id==a.id})return false
         val remaining=(a.timerEndElapsed-SystemClock.elapsedRealtime()).coerceIn(0L,a.timerDurationMs)
         if(remaining==0L)return false
         commit(c,s.copy(alarms=s.alarms.map{if(it.id==a.id)it.copy(enabled=false,nextAt=0,timerEndElapsed=0,timerRemainingMs=remaining)else it}))
         cancelSlots(c,a);return true
     }
-    @Synchronized fun resetTimer(c:Context){
-        val s=state(c);val old=s.alarms.filter{it.timerDurationMs>0};val ids=old.map{it.id}.toSet()
+    @Synchronized fun resetTimer(c:Context,id:Long?=null){
+        val s=state(c);val old=s.alarms.filter{it.timerDurationMs>0&&(id==null||it.id==id)};val ids=old.map{it.id}.toSet()
         commit(c,s.copy(alarms=s.alarms.filterNot{it.id in ids},active=s.active.filterNot{it.id in ids}))
-        old.forEach{cancelSlots(c,it)}
+        old.forEach{cancelSlots(c,it);storage(c).deleteLabel(it.id)}
+    }
+    @Synchronized fun renameTimer(c:Context,id:Long,label:String){
+        require(timers(c).any{it.id==id});storage(c).setLabel(id,label.trim());revisionMutable.value++
     }
     fun parse(uri: Uri?): Occurrence? = runCatching {
         val data = requireNotNull(uri)

@@ -18,15 +18,40 @@ object PrayerStore{
             PrayerEvent.entries.filter{offsets.has(it.name)}.associateWith{offsets.getInt(it.name)},j.optInt("imsak",10),j.optBoolean("ramadan",false))
     }
     fun read(c:Context)=runCatching{prefs(c).getString("settings",null)?.let{decode(JSONObject(it))}}.getOrNull()?:PrayerSettings()
-    fun save(c:Context,s:PrayerSettings){check(prefs(c).edit().putString("settings",encode(s).toString()).commit())}
+    fun save(c:Context,s:PrayerSettings){
+        val previous=read(c)
+        val editor=prefs(c).edit().putString("settings",encode(s).toString()).putLong("planned",0)
+        // Retain de-duplication for unchanged city/method; new city may have an earlier instant.
+        if(previous!=s)prefs(c).all.keys.filter{it.startsWith("delivered_")}.forEach{editor.remove(it)}
+        check(editor.commit())
+    }
     fun encodeNotices(n:PrayerNoticeConfig)=JSONObject().put("estimated",n.allowEstimated)
         .put("lead",JSONObject().apply{n.lead.forEach{(e,m)->put(e.name,m)}})
+        .put("atTime",org.json.JSONArray(n.atTime.map{it.name})).put("sounds",JSONObject().apply{n.sounds.forEach{(e,v)->put(e.name,v.name)}})
     fun decodeNotices(j:JSONObject):PrayerNoticeConfig{
         val lead=j.optJSONObject("lead")?:JSONObject()
-        return PrayerNoticeConfig(PrayerEvent.entries.filter{lead.has(it.name)}.associateWith{lead.getInt(it.name)},j.optBoolean("estimated",false))
+        val times=j.optJSONArray("atTime")?:org.json.JSONArray()
+        val sounds=j.optJSONObject("sounds")?:JSONObject()
+        return PrayerNoticeConfig(PrayerEvent.entries.filter{lead.has(it.name)}.associateWith{lead.getInt(it.name)},j.optBoolean("estimated",false),
+            (0 until times.length()).mapNotNull{i->PrayerEvent.entries.firstOrNull{it.name==times.optString(i)}}.toSet(),
+            PrayerEvent.entries.filter{sounds.has(it.name)}.associateWith{PrayerNoticeSound.entries.firstOrNull{v->v.name==sounds.optString(it.name)}?:PrayerNoticeSound.DEFAULT})
     }
     fun notices(c:Context)=runCatching{decodeNotices(JSONObject(prefs(c).getString("notices","{}")!!))}.getOrDefault(PrayerNoticeConfig())
-    fun saveNotices(c:Context,n:PrayerNoticeConfig){check(prefs(c).edit().putString("notices",encodeNotices(n).toString()).commit())}
+    fun saveNotices(c:Context,n:PrayerNoticeConfig){
+        val p=prefs(c);val old=notices(c)
+        val editor=p.edit().putString("notices",encodeNotices(n).toString()).putLong("planned",0)
+        // Migrate old single-lead high-water marks using the previous config, not the new lead.
+        PrayerEvent.entries.forEach{e->
+            val key="delivered_"+e.name
+            val lead=old.lead[e]
+            if(p.contains(key)&&lead!=null){
+                val newKey=key+"_"+lead
+                editor.putLong(newKey,maxOf(p.getLong(key,Long.MIN_VALUE),p.getLong(newKey,Long.MIN_VALUE)))
+            }
+            editor.remove(key)
+        }
+        check(editor.commit())
+    }
     fun fa(c:Context)=prefs(c).getBoolean("display_fa",false)
     fun language(c:Context,fa:Boolean):Boolean{
         if(fa==this.fa(c))return false
@@ -34,6 +59,12 @@ object PrayerStore{
     }
     fun planned(c:Context)=prefs(c).getLong("planned",0)
     fun setPlanned(c:Context,at:Long){check(prefs(c).edit().putLong("planned",at).commit())}
-    fun delivered(c:Context,n:PrayerNotice)=prefs(c).getLong("delivered_"+n.event.name,Long.MIN_VALUE)>=n.prayerAt.toEpochMilli()
-    fun markDelivered(c:Context,n:PrayerNotice)=prefs(c).edit().putLong("delivered_"+n.event.name,n.prayerAt.toEpochMilli()).commit()
+    private fun deliveryKey(n:PrayerNotice)="delivered_"+n.event.name+"_"+n.leadMinutes
+    fun delivered(c:Context,n:PrayerNotice):Boolean{
+        val p=prefs(c)
+        // The old single-lead record applies only to the previously configured lead.
+        val legacy=if(notices(c).lead[n.event]==n.leadMinutes)p.getLong("delivered_"+n.event.name,Long.MIN_VALUE)else Long.MIN_VALUE
+        return maxOf(p.getLong(deliveryKey(n),Long.MIN_VALUE),legacy)>=n.prayerAt.toEpochMilli()
+    }
+    fun markDelivered(c:Context,n:PrayerNotice)=prefs(c).edit().putLong(deliveryKey(n),n.prayerAt.toEpochMilli()).commit()
 }

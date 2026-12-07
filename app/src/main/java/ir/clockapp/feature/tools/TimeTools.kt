@@ -37,45 +37,68 @@ import kotlinx.coroutines.delay
 @Composable private fun TimerScreen(fa:Boolean){
     val c=LocalContext.current
     val rev by AlarmEngine.revision.collectAsState()
-    val a=remember(rev){AlarmEngine.timer(c)}
-    val ringing=remember(rev){a!=null&&AlarmEngine.state(c).active.any{it.id==a.id}}
+    val timers=remember(rev){AlarmEngine.timers(c)}
+    val active=remember(rev){AlarmEngine.state(c).active.map{it.id}.toSet()}
     var h by rememberSaveable{mutableStateOf("0")};var m by rememberSaveable{mutableStateOf("5")};var s by rememberSaveable{mutableStateOf("0")}
+    var name by rememberSaveable{mutableStateOf("")}
+    var volume by rememberSaveable{mutableIntStateOf(100)}
+    var vibrate by rememberSaveable{mutableStateOf(true)}
     var now by remember{mutableLongStateOf(SystemClock.elapsedRealtime())}
     var error by remember{mutableStateOf("")}
-    val running=a!=null&&a.nextAt>0
-    LaunchedEffect(running,a?.id){while(running){now=SystemClock.elapsedRealtime();delay(100)}}
-    val remaining=if(running)TimerMath.remaining(a!!.timerEndElapsed,now).coerceAtMost(a.timerDurationMs)else a?.timerRemainingMs?:0L
+    var presets by remember{mutableStateOf(TimeToolLibrary.presets(c))}
+    var editing by remember{mutableStateOf<TimerPreset?>(null)}
+    var remove by remember{mutableStateOf<Long?>(null)}
+    var rename by remember{mutableStateOf<Long?>(null)}
+    var renameText by rememberSaveable{mutableStateOf("")}
+    val running=timers.any{it.nextAt>0}
+    LaunchedEffect(running,rev){now=SystemClock.elapsedRealtime();while(running){delay(250);now=SystemClock.elapsedRealtime()}}
     val duration=runCatching{TimerMath.millis(toolNumber(h),toolNumber(m),toolNumber(s))}.getOrNull()
-    fun begin(total:Long,left:Long=total){
-        error=if(runCatching{AlarmEngine.startTimer(c,total,left)}.getOrDefault(false))""else cl(fa,"Timer could not be scheduled. Check exact alarm permission.","زمان‌بندی تایمر ناموفق بود؛ مجوز زنگ دقیق را بررسی کن.")
-    }
+    fun act(block:()->Boolean){error=if(runCatching(block).getOrDefault(false))""else cl(fa,"Timer action failed; check exact alarm access and limits.","عملیات تایمر ناموفق؛ مجوز زنگ دقیق و محدودیت‌ها را بررسی کن.")}
+    fun fill(p:TimerPreset){val sec=p.duration/1000;h=(sec/3600).toString();m=(sec/60%60).toString();s=(sec%60).toString();name=p.name;volume=p.volume;vibrate=p.vibrate}
     ElevatedCard(Modifier.fillMaxWidth()){
-        Column(Modifier.padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
-            val display=if(a==null)duration?:0 else remaining
-            val progress=if(a!=null&&a.timerDurationMs>0)(remaining.toFloat()/a.timerDurationMs).coerceIn(0f,1f)else 1f
-            TimerDial(TimerMath.format(display),progress)
-            if(running)Text(cl(fa,"Finishes at ","پایان در ")+java.time.Instant.ofEpochMilli(a!!.nextAt).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),style=MaterialTheme.typography.bodySmall)
-            if(a!=null)Text(when{ringing->cl(fa,"Time is up","زمان تمام شد");running->cl(fa,"Running","در حال شمارش");remaining>0->cl(fa,"Paused","متوقف موقت");else->cl(fa,"Completed","پایان یافته")})
-            if(a==null||(!running&&remaining==0L&&!ringing)){
-                Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                    TimeField(h,{h=it},cl(fa,"Hours","ساعت"),Modifier.weight(1f))
-                    TimeField(m,{m=it},cl(fa,"Minutes","دقیقه"),Modifier.weight(1f))
-                    TimeField(s,{s=it},cl(fa,"Seconds","ثانیه"),Modifier.weight(1f))
-                }
-                Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                    listOf(1,5,10,25).forEach{n->FilterChip(duration==n*60000L,{h="0";m=n.toString();s="0"},label={Text(n.toString()+cl(fa,"m","د"))})}
-                }
-                if(duration==null)Text(cl(fa,"Hours 0–99; minutes and seconds 0–59.","ساعت ۰ تا ۹۹؛ دقیقه و ثانیه ۰ تا ۵۹."),color=MaterialTheme.colorScheme.error)
-                Button(enabled=duration!=null&&duration>0,onClick={begin(duration!!)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(cl(fa,"Start","شروع"))}
-                if(a!=null)TextButton(onClick={begin(a.timerDurationMs)}){Text(cl(fa,"Repeat previous timer","تکرار تایمر قبلی"))}
+        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Text(cl(fa,"New timer","تایمر جدید"),style=MaterialTheme.typography.titleLarge)
+            OutlinedTextField(name,{name=it.take(100)},label={Text(cl(fa,"Name (optional)","نام اختیاری"))},modifier=Modifier.fillMaxWidth(),singleLine=true)
+            Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                TimeField(h,{h=it},cl(fa,"Hours","ساعت"),Modifier.weight(1f));TimeField(m,{m=it},cl(fa,"Minutes","دقیقه"),Modifier.weight(1f));TimeField(s,{s=it},cl(fa,"Seconds","ثانیه"),Modifier.weight(1f))
             }
-            if(running)Button(onClick={if(!runCatching{AlarmEngine.pauseTimer(c)}.getOrDefault(false))error=cl(fa,"Unable to pause","توقف موقت ناموفق")},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(cl(fa,"Pause","توقف موقت"))}
-            if(a!=null&&!running&&remaining>0)Button(onClick={begin(a.timerDurationMs,remaining)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(cl(fa,"Resume","ادامه"))}
-            if(a!=null)OutlinedButton(onClick={runCatching{AlarmEngine.resetTimer(c)}.onFailure{error=cl(fa,"Reset failed","بازنشانی ناموفق")}}){Text(cl(fa,"Reset / stop","بازنشانی / قطع"))}
-            if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
+            Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf(1,5,10,25).forEach{n->FilterChip(duration==n*60000L,{h="0";m=n.toString();s="0"},label={Text(n.toString()+cl(fa,"m","د"))})}}
+            Text(cl(fa,"Volume: ","شدت صدا: ")+volume+"%");Slider(volume.toFloat(),{volume=it.toInt().coerceIn(1,100)},valueRange=1f..100f)
+            Row(verticalAlignment=Alignment.CenterVertically){Text(cl(fa,"Vibrate","لرزش"),Modifier.weight(1f));Switch(vibrate,{vibrate=it})}
+            Button(enabled=duration!=null&&duration>0&&timers.size<20,onClick={act{AlarmEngine.startTimer(c,duration!!,label=name,volume=volume,vibrate=vibrate)}},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Start independent timer","شروع تایمر مستقل"))}
+            OutlinedButton(enabled=duration!=null&&duration>0&&presets.size<50,onClick={editing=TimerPreset(java.util.UUID.randomUUID().toString(),name.ifBlank{cl(fa,"Timer","تایمر")+" "+TimerMath.format(duration!!)},duration!!,volume,vibrate)},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Save preset","ذخیره تایمر پرکاربرد"))}
         }
     }
-    Text(cl(fa,"The timer uses the alarm permission and a monotonic countdown. After reboot, recovery uses the saved wall-clock deadline.","تایمر از مجوز زنگ دقیق و شمارش یکنواخت استفاده می‌کند. پس از ری‌استارت، بازیابی بر اساس موعد ذخیره‌شده انجام می‌شود."),style=MaterialTheme.typography.bodySmall)
+    if(timers.size>=20)Text(cl(fa,"20 timer slots used; remove a completed timer.","۲۰ جایگاه تایمر پر است؛ یک تایمر پایان‌یافته را حذف کن."))
+    timers.sortedWith(compareBy<ir.clockapp.engine.alarm.AlarmSpec>{if(it.id in active)0 else if(it.nextAt>0)1 else if(it.timerRemainingMs>0)2 else 3}.thenBy{it.nextAt}).forEach{a->key(a.id){
+        val isRunning=a.nextAt>0;val ringing=a.id in active
+        val left=if(isRunning)TimerMath.remaining(a.timerEndElapsed,now).coerceAtMost(a.timerDurationMs)else a.timerRemainingMs
+        OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            Text(AlarmEngine.label(c,a.id),style=MaterialTheme.typography.titleMedium)
+            Text(TimerMath.format(left),style=MaterialTheme.typography.headlineMedium)
+            LinearProgressIndicator(progress={left.toFloat().div(a.timerDurationMs).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth())
+            Text(when{ringing->cl(fa,"Time is up","زمان تمام شد");isRunning->cl(fa,"Running","در حال شمارش");left>0->cl(fa,"Paused","متوقف موقت");else->cl(fa,"Completed","پایان یافته")})
+            if(isRunning)Text(java.time.Instant.ofEpochMilli(a.nextAt).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime().toString().replace('T',' '),style=MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                if(isRunning&&!ringing)Button(onClick={act{AlarmEngine.pauseTimer(c,a.id)}}){Text(cl(fa,"Pause","توقف"))}
+                if(!isRunning&&!ringing)Button(onClick={act{AlarmEngine.startTimer(c,a.timerDurationMs,if(left>0)left else a.timerDurationMs,id=a.id)}}){Text(if(left>0)cl(fa,"Resume","ادامه")else cl(fa,"Repeat","تکرار"))}
+            }
+            Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                TextButton(onClick={remove=a.id}){Text(cl(fa,"Remove / stop","حذف / قطع"))}
+                TextButton(onClick={rename=a.id;renameText=AlarmEngine.label(c,a.id)}){Text(cl(fa,"Name","نام"))}
+            }
+        }}
+    }}
+    Text(cl(fa,"Saved presets","تایمرهای پرکاربرد"),style=MaterialTheme.typography.titleLarge)
+    presets.forEach{p->OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){
+        Text(p.name+" · "+TimerMath.format(p.duration))
+        Row{TextButton(onClick={fill(p)}){Text(cl(fa,"Load","بارگذاری"))};TextButton(enabled=timers.size<20,onClick={act{AlarmEngine.startTimer(c,p.duration,label=p.name,volume=p.volume,vibrate=p.vibrate)}}){Text(cl(fa,"Start","شروع"))};TextButton(onClick={editing=p}){Text(cl(fa,"Rename","نام"))};TextButton(onClick={act{TimeToolLibrary.deletePreset(c,p.id);presets=TimeToolLibrary.presets(c);true}}){Text(cl(fa,"Delete","حذف"))}}
+    }}}
+    editing?.let{p->var title by remember(p.id){mutableStateOf(p.name)};AlertDialog(onDismissRequest={editing=null},title={Text(cl(fa,"Preset name","نام تایمر پرکاربرد"))},text={OutlinedTextField(title,{title=it.take(100)},singleLine=true)},confirmButton={TextButton(enabled=title.isNotBlank(),onClick={act{TimeToolLibrary.save(c,p.copy(name=title.trim()));presets=TimeToolLibrary.presets(c);true};editing=null}){Text(cl(fa,"Save","ذخیره"))}},dismissButton={TextButton(onClick={editing=null}){Text(cl(fa,"Cancel","انصراف"))}})}
+    remove?.let{id->AlertDialog(onDismissRequest={remove=null},title={Text(cl(fa,"Stop and remove this timer?","این تایمر قطع و حذف شود؟"))},text={Text(cl(fa,"Other timers remain unchanged.","سایر تایمرها بدون تغییر می‌مانند."))},confirmButton={TextButton(onClick={act{AlarmEngine.resetTimer(c,id);true};remove=null}){Text(cl(fa,"Remove","حذف"))}},dismissButton={TextButton(onClick={remove=null}){Text(cl(fa,"Cancel","انصراف"))}})}
+    rename?.let{id->AlertDialog(onDismissRequest={rename=null},title={Text(cl(fa,"Timer name","نام تایمر"))},text={OutlinedTextField(renameText,{renameText=it.take(100)},singleLine=true)},confirmButton={TextButton(onClick={act{AlarmEngine.renameTimer(c,id,renameText);true};rename=null}){Text(cl(fa,"Save","ذخیره"))}},dismissButton={TextButton(onClick={rename=null}){Text(cl(fa,"Cancel","انصراف"))}})}
+    if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
+    Text(cl(fa,"Independent countdowns use monotonic time. Simultaneous completions are queued by the existing alarm service. Reboot recovery uses saved wall-clock deadlines.","شمارش مستقل با زمان یکنواخت؛ پایان هم‌زمان در صف موتور زنگ قرار می‌گیرد. بازیابی بعد از ری‌استارت با موعد ذخیره‌شده انجام می‌شود."),style=MaterialTheme.typography.bodySmall)
 }
 @Composable private fun TimeField(value:String,change:(String)->Unit,label:String,modifier:Modifier){
     OutlinedTextField(value,{change(it.filter(Char::isDigit).take(2))},modifier=modifier,label={Text(label)},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
@@ -140,6 +163,7 @@ import kotlinx.coroutines.delay
             }
         }
     }
+    StopwatchArchive(fa,state,total)
     Text(cl(fa,"Continues when the app is closed; after reboot it stops at the last saved checkpoint.","با بستن برنامه ادامه می‌یابد؛ بعد از ری‌استارت در آخرین نقطه ذخیره‌شده متوقف می‌شود."),style=MaterialTheme.typography.bodySmall)
 }
 

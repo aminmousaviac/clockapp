@@ -32,7 +32,14 @@ private val noticeSaver=Saver<PrayerNoticeConfig,String>(save={PrayerStore.encod
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){permitted=PrayerReminderScheduler.canNotify(c)}
     ChallengeFullPage(local(fa,"Prayer reminders","یادآوری اوقات شرعی"),fa,onClose){
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
-            Text(local(fa,"Optional notifications only. No wake alarm, automatic adhan playback or challenge.","اعلان اختیاری؛ بدون زنگ بیدارباش، پخش خودکار اذان یا چالش."))
+            Text(local(fa,"Optional notifications before and/or at prayer time. Choose default, silent or a custom Android notification sound. Full-length adhan playback is not included.","اعلان اختیاری قبل و/یا هنگام وقت شرعی؛ صدای پیش‌فرض، بی‌صدا یا صدای انتخابی اندروید. پخش کامل اذان اضافه نشده است."))
+            OutlinedButton(onClick={
+                runCatching{
+                    PrayerReminderScheduler.ensureChannels(c,fa)
+                    c.startActivity(android.content.Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,c.packageName).putExtra(android.provider.Settings.EXTRA_CHANNEL_ID,PrayerReminderScheduler.CUSTOM_CHANNEL))
+                }
+            },modifier=Modifier.fillMaxWidth()){Text(local(fa,"Choose custom prayer sound in Android","انتخاب صدای اذان در تنظیمات اندروید"))}
+            Text(local(fa,"If your device offers an adhan audio file as a notification sound, select it in this channel. Android controls duration, volume and Do Not Disturb.","اگر گوشی فایل اذان را به‌عنوان صدای اعلان ارائه می‌کند، آن را در این کانال انتخاب کن. مدت، حجم صدا و مزاحم نشو تحت کنترل اندروید است."),style=MaterialTheme.typography.bodySmall)
             if(!permitted){
                 Text(local(fa,"Notifications are disabled. Enable them in Android settings.","اعلان‌ها غیرفعال‌اند؛ در تنظیمات اندروید فعالشان کن."),color=MaterialTheme.colorScheme.error)
                 if(Build.VERSION.SDK_INT>=33)OutlinedButton(onClick={permission.launch(Manifest.permission.POST_NOTIFICATIONS)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Allow notifications","اجازه اعلان"))}
@@ -48,10 +55,12 @@ private val noticeSaver=Saver<PrayerNoticeConfig,String>(save={PrayerStore.encod
                             Text(PrayerLabels.name(e,fa),Modifier.weight(1f))
                             Switch(lead!=null,{on->n=n.copy(lead=if(on)n.lead+(e to 0)else n.lead-e)})
                         }
+                        Row(verticalAlignment=Alignment.CenterVertically){Text(local(fa,"Also at prayer time","اعلان در لحظه وقت شرعی"),Modifier.weight(1f));Switch(e in n.atTime,{on->n=n.copy(atTime=if(on)n.atTime+e else n.atTime-e)})}
                         if(lead!=null){
                             Text(local(fa,"$lead min before","$lead دقیقه قبل"))
                             Slider(lead.toFloat(),{n=n.copy(lead=n.lead+(e to it.toInt()))},valueRange=0f..60f)
                         }
+                        if(lead!=null||e in n.atTime)ir.clockapp.feature.music.ChoiceMenu(n.sounds[e]?:PrayerNoticeSound.DEFAULT,PrayerNoticeSound.entries,{when(it){PrayerNoticeSound.DEFAULT->local(fa,"Default notification","صدای پیش‌فرض");PrayerNoticeSound.SILENT->local(fa,"Silent","بی‌صدا");PrayerNoticeSound.CUSTOM->local(fa,"Custom sound channel","کانال صدای انتخابی")}}){sound->n=n.copy(sounds=n.sounds+(e to sound))}
                     }
                 }
             }

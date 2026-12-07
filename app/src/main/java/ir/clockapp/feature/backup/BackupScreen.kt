@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
     var preview by remember{mutableStateOf<BackupData?>(null)}
     var appearance by remember{mutableStateOf(true)}
     var calendar by remember{mutableStateOf(false)}
+    var timeTools by remember{mutableStateOf(false)}
     var behavior by remember{mutableStateOf(false)}
     var prayer by remember{mutableStateOf(false)}
     var notices by remember{mutableStateOf(false)}
@@ -33,7 +34,7 @@ import kotlinx.coroutines.launch
         message=if(granted)cl(fa,"Music access granted","مجوز موسیقی فعال شد")else cl(fa,"Music access denied; imports may skip tracks","مجوز موسیقی رد شد؛ ممکن است آهنگ‌ها وارد نشوند")
     }
     val importFile=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
-        if(uri!=null)scope.launch{busy=true;try{preview=BackupManager.read(c,uri);behavior=false;prayer=false;notices=false;calendar=false;message=""}
+        if(uri!=null)scope.launch{busy=true;try{preview=BackupManager.read(c,uri);behavior=false;prayer=false;notices=false;calendar=false;timeTools=false;message=""}
             catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){message=cl(fa,"Invalid, unsupported or oversized backup","فایل پشتیبان نامعتبر، ناسازگار یا بیش از اندازه است")}finally{busy=false}}
     }
     Text(cl(fa,"Backup & restore","پشتیبان‌گیری و بازیابی"),style=MaterialTheme.typography.titleLarge)
@@ -50,6 +51,7 @@ import kotlinx.coroutines.launch
             Column(Modifier.heightIn(max=420.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text("${d.alarms.size} "+cl(fa,"alarms","زنگ")+" · ${d.profiles.size} "+cl(fa,"profiles","پروفایل")+" · ${d.playlists.size} "+cl(fa,"playlists","پلی‌لیست")+" · ${d.qr.size} QR")
                 Text("${d.challengePlaylists.size} "+cl(fa,"challenge playlists","پلی‌لیست چالش"))
+                if(d.timerPresets.isNotEmpty()||d.stopwatchRecords.isNotEmpty())Row{Checkbox(timeTools,{timeTools=it});Text(cl(fa,"Import timer presets and stopwatch archives","بازیابی تایمرهای پرکاربرد و سوابق کرنومتر"),Modifier.padding(top=12.dp))}
                 if(d.plannerEvents.isNotEmpty())Row{Checkbox(calendar,{calendar=it});Text(cl(fa,"Import personal events with reminders disabled","بازیابی رویدادهای شخصی با یادآوری غیرفعال")+" · "+d.plannerEvents.size,Modifier.padding(top=12.dp))}
                 if(d.namedWidgetTemplates.isNotEmpty())Text("${d.namedWidgetTemplates.size} "+cl(fa,"portable widget templates","الگوی قابل بازیابی ویجت"))
                 Text(cl(fa,"Adds copies without deleting existing data. Imported alarms stay disabled. QR codes must be activated again; audio is matched only to unique local metadata (allow music access first). Missing files are skipped. Repeated import creates copies.",
@@ -62,7 +64,7 @@ import kotlinx.coroutines.launch
         },confirmButton={TextButton(onClick={
             preview=null;busy=true;scope.launch{
                 try{
-                    val r=BackupManager.restore(c,d,appearance,behavior,prayer,notices,calendar)
+                    val r=BackupManager.restore(c,d,appearance,behavior,prayer,notices,calendar,timeTools)
                     message=cl(fa,"Imported / failed items: ","تعداد موارد واردشده / ناموفق: ")+
                         "${r.alarms} "+cl(fa,"alarms","زنگ")+", ${r.profiles} "+cl(fa,"profiles","پروفایل")+", ${r.playlists} "+cl(fa,"playlists","پلی‌لیست")+", ${r.qr} QR; "+
                         "${r.challengePlaylists} "+cl(fa,"challenge playlists","پلی‌لیست چالش")+"; "+

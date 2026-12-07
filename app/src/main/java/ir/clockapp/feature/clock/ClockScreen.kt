@@ -256,11 +256,16 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     val prefs=remember{c.getSharedPreferences("world_clock_v1",android.content.Context.MODE_PRIVATE)}
     var zones by remember{mutableStateOf(prefs.getString("zones","Asia/Tehran,Europe/Berlin,America/New_York,Asia/Tokyo")!!.split(',').filter{it in ZoneId.getAvailableZoneIds()})}
     var add by remember{mutableStateOf(false)}
-    val now=clockNow(false)
+    var converter by rememberSaveable{mutableStateOf(false)}
+    var reorder by rememberSaveable{mutableStateOf(false)}
+    val now=clockNow(o.seconds)
     val localTime=Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
     Text(cl(fa,"Local time","زمان محلی")+" · "+localTime.format(DateTimeFormatter.ofPattern("HH:mm")),style=MaterialTheme.typography.titleLarge)
     fun save(v:List<String>){zones=v;prefs.edit().putString("zones",v.joinToString(",")).apply()}
-    zones.forEach{id->
+    OutlinedButton(onClick={converter=true},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Convert time between cities","تبدیل زمان میان شهرها"))}
+    if(converter)WorldTimeConverter(fa,o,zones){converter=false}
+    TextButton(onClick={reorder=!reorder}){Text(cl(fa,"Reorder cities","مرتب‌سازی شهرها"))}
+    zones.forEachIndexed{index,id->
         val z=Instant.ofEpochMilli(now).atZone(ZoneId.of(id))
         OutlinedCard(Modifier.fillMaxWidth()){Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){
@@ -271,10 +276,15 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
                 Text(cl(fa,"Relative to local: ","اختلاف با محلی: ")+(if(offsetDiff<0)"−"else "+")+kotlin.math.abs(offsetDiff)/60+":"+String.format(java.util.Locale.ROOT,"%02d",kotlin.math.abs(offsetDiff)%60)+(when{dayDiff<0->cl(fa," · Yesterday"," · دیروز");dayDiff>0->cl(fa," · Tomorrow"," · فردا");else->""}),style=MaterialTheme.typography.bodySmall)
             }
             Text(ClockFormat.two(ClockFormat.hour(z.hour,o.twelve),o.digits)+":"+ClockFormat.two(z.minute,o.digits)+(if(o.twelve)if(z.hour<12)" AM" else " PM" else ""),style=MaterialTheme.typography.titleLarge)
-            TextButton(onClick={save(zones-id)}){Text("×")}
+            Column{
+                if(reorder){
+                    TextButton(enabled=index>0,onClick={save(zones.toMutableList().apply{java.util.Collections.swap(this,index,index-1)})}){Text("↑")}
+                    TextButton(enabled=index<zones.lastIndex,onClick={save(zones.toMutableList().apply{java.util.Collections.swap(this,index,index+1)})}){Text("↓")}
+                }else TextButton(onClick={save(zones-id)}){Text("×")}
+            }
         }}
     }
-    Button(onClick={add=true}){Text(cl(fa,"+ Add time zone","+ افزودن منطقه زمانی"))}
+    Button(enabled=zones.size<60,onClick={add=true}){Text(cl(fa,"+ Add time zone","+ افزودن منطقه زمانی"))}
     if(add){
         var query by remember{mutableStateOf("")}
         val all=remember{ZoneId.getAvailableZoneIds().sorted()}

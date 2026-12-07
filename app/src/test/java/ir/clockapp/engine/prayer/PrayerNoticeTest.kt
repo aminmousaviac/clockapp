@@ -20,4 +20,15 @@ class PrayerNoticeTest{
         assertTrue(PrayerNoticePolicy.next(now,s,n).isEmpty())
         assertTrue(PrayerNoticePolicy.next(now,s,n.copy(allowEstimated=true)).isNotEmpty())
     }
+
+    @Test fun beforeAndAtTimeAreDistinct(){
+        val e=PrayerEvent.FAJR
+        val cfg=PrayerNoticeConfig(mapOf(e to 15),atTime=setOf(e),sounds=mapOf(e to PrayerNoticeSound.SILENT))
+        assertEquals(cfg,PrayerStore.decodeNotices(PrayerStore.encodeNotices(cfg)))
+        val now=java.time.Instant.parse("2026-12-07T00:00:00Z")
+        val notices=PrayerNoticePolicy.upcoming(now,PrayerSettings(),cfg).filter{it.event==e}.groupBy{it.prayerAt}
+        assertTrue(notices.isNotEmpty())
+        notices.values.forEach{pair->assertEquals(setOf(0,15),pair.map{it.leadMinutes}.toSet());assertEquals(2,pair.size)}
+        assertEquals(listOf(0),PrayerNoticeConfig(mapOf(e to 0),atTime=setOf(e)).minutes(e))
+    }
 }
