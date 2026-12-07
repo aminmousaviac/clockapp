@@ -69,18 +69,15 @@ import java.util.UUID
             }
         }.onFailure{failed=true;stop()}
     }
-    ElevatedCard(Modifier.fillMaxWidth()){
-        Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-            Text(local(fa,"Alarm sound","صدای بیدارباش"),style=MaterialTheme.typography.titleMedium)
-            Text(current?.name?:if(playlistId!=null)local(fa,"Missing playlist · fallback sound","پلی‌لیست ناموجود · صدای پشتیبان")else if(builtIn)local(fa,"Sepideh tone","صدای داخلی سپیده")else local(fa,"System alarm tone","صدای زنگ سیستم"),style=MaterialTheme.typography.bodyLarge)
-            if(current!=null)Text(local(fa,"${current.entries.size} tracks","${current.entries.size} آهنگ"),style=MaterialTheme.typography.bodySmall)
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                Button(onClick={stop();open=true},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(local(fa,"Choose sound","انتخاب صدا"))}
-                OutlinedButton(onClick={preview()},enabled=!alarmActive,modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(if(playing)local(fa,"Stop","توقف")else local(fa,"Preview","پیش‌نمایش"))}
-            }
-            if(failed)Text(local(fa,"Unable to preview this sound.","پیش‌نمایش صدا ناموفق بود."),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        Column(Modifier.weight(1f)){
+            Text(local(fa,"Alarm sound","صدای زنگ"),style=MaterialTheme.typography.titleMedium)
+            Text(current?.name?:if(playlistId!=null)local(fa,"Missing playlist; fallback","پلی‌لیست ناموجود؛ صدای جایگزین")else if(builtIn)local(fa,"Sepideh tone","صدای سپیده")else local(fa,"System alarm tone","صدای زنگ گوشی"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        TextButton(onClick={stop();open=true}){Text(local(fa,"Choose","انتخاب"))}
+        TextButton(onClick={preview()},enabled=!alarmActive){Text(if(playing)local(fa,"Stop","قطع")else local(fa,"Listen","شنیدن"))}
     }
+    if(failed)Text(local(fa,"Unable to preview this sound.","پخش نمونه ناموفق بود."),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
     if(open)AlarmSoundPicker(fa,alarmId,playlistId,builtIn,lists,onClose={open=false},onChoose={id,internal->onChange(id,internal);open=false})
 }
 @Composable private fun AlarmSoundPicker(fa:Boolean,alarmId:String,playlistId:String?,builtIn:Boolean,lists:List<Playlist>,onClose:()->Unit,onChoose:(String?,Boolean)->Unit){

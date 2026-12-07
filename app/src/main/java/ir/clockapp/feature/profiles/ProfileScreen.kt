@@ -41,10 +41,11 @@ import ir.clockapp.feature.music.ChoiceMenu
     val members=groups[groupId].orEmpty()
     val first=members.firstOrNull()
     val source=members.firstOrNull{it.id==copyId}?:first
-    val draft=members.firstOrNull{it.id==editing}?:newId?.let{id->
+    val newDraft=remember(newId,fa){newId?.let{id->
         if(source!=null)source.copy(id=id,title=local(fa,"New alarm","زنگ جدید"),alarm=source.alarm.copy(enabled=false),onceDate=null,generation="",legacyAlarmId=null,dateLocked=false,exceptions=emptyList())
         else WakeProfile(id,local(fa,"Morning alarm","زنگ صبح"),icon,color,AlarmSpec(days=127),plainWindow(),groupId=groupId,groupName=groupName)
-    }
+    }}
+    val draft=members.firstOrNull{it.id==editing}?:newDraft
     fun closeEditor(){editing=null;newId=null;copyId=null}
     fun save(p:WakeProfile,ch:ChallengeConfig=ChallengeStore.config(c,"p_${p.id}"),ck:ChallengeConfig=ChallengeStore.config(c,"check_p_${p.id}"),rearmOnce:Boolean=false,showCountdown:Boolean=false):Boolean{
         val r=runCatching{AlarmEngine.saveProfile(c,p,ch,ck,rearmOnce)}
@@ -61,9 +62,8 @@ import ir.clockapp.feature.music.ChoiceMenu
     }
     if(draft!=null){
         val configId=if(newId!=null)source?.id?:draft.id else draft.id
-        key(draft.id){DefinitionEditor(fa,draft,ChallengeStore.config(c,"p_$configId"),ChallengeStore.config(c,"check_p_$configId"),
-            onCancel={closeEditor();if(members.isEmpty())groupId=null},onSave={p,ch,ck->if(save(p,ch,ck,rearmOnce=p.alarm.enabled&&draft.alarm.days==0&&draft.onceDate!=null&&!AlarmEngine.isDefinitionEnabled(c,draft),showCountdown=true)){closeEditor()}})}
-        if(feedback.isNotBlank())Text(feedback)
+        key(draft.id){LaunchedEffect(draft.id){feedback=""};DefinitionEditor(fa,draft,ChallengeStore.config(c,"p_$configId"),ChallengeStore.config(c,"check_p_$configId"),
+            onCancel={closeEditor();if(members.isEmpty())groupId=null},onSave={p,ch,ck->if(save(p,ch,ck,rearmOnce=p.alarm.enabled&&draft.alarm.days==0&&draft.onceDate!=null&&!AlarmEngine.isDefinitionEnabled(c,draft),showCountdown=true)){closeEditor()}},isNew=newId!=null,saveError=feedback)}
         return
     }
     if(groupId==null){
@@ -102,10 +102,11 @@ import ir.clockapp.feature.music.ChoiceMenu
                 groupId=id
             },modifier=Modifier.fillMaxWidth()){Text(local(fa,"Duplicate profile (disabled)","کپی پروفایل (غیرفعال)"))}
         }
-        members.sortedBy{it.alarm.hour*60+it.alarm.minute}.forEach{p->
-            AlarmDefinitionCard(fa,p,AlarmEngine.isDefinitionEnabled(c,p),{editing=p.id},{save(p.copy(alarm=p.alarm.copy(enabled=it)),rearmOnce=it,showCountdown=it)},{deleting=p})
-            TextButton(onClick={copyId=p.id;newId=freshId()}){Text(local(fa,"Copy schedule","کپی ساعت"))}
-        }
+        members.sortedBy{it.alarm.hour*60+it.alarm.minute}.forEach{p->key(p.id){
+            AlarmDefinitionCard(fa,p,AlarmEngine.isDefinitionEnabled(c,p),{editing=p.id},{save(p.copy(alarm=p.alarm.copy(enabled=it)),rearmOnce=it,showCountdown=it)},{deleting=p}){closeMenu->
+                DropdownMenuItem(text={Text(local(fa,"Copy schedule","کپی ساعت"))},onClick={closeMenu();copyId=p.id;newId=freshId()})
+            }
+        }}
     }
     if(feedback.isNotBlank())Text(feedback)
     countdownId?.let{id->WakeCountdownNotice(fa,id,onDismiss={countdownId=null},onEdit={countdownId=null;editing=id})}

@@ -57,13 +57,12 @@ import java.util.UUID
         val now=LocalTime.now().plusMinutes(5)
         val initial=remember(id){WakeProfile(id,local(fa,"Calendar alarm","زنگ تقویم"),alarm=AlarmSpec(hour=if(date==today)now.hour else 7,minute=if(date==today)now.minute else 0,days=0),window=plainWindow(),groupId=null,onceDate=date,dateLocked=true)}
         BackHandler{alarmId=null}
-        key(id){DefinitionEditor(fa,initial,ChallengeConfig(),ChallengeConfig(),onCancel={alarmId=null},onSave={p,ch,ck->
+        key(id){LaunchedEffect(id){status=""};DefinitionEditor(fa,initial,ChallengeConfig(),ChallengeConfig(),onCancel={alarmId=null},onSave={p,ch,ck->
             runCatching{AlarmEngine.saveProfile(c,p,ch,ck,fixedDate=date)}.onSuccess{ok->
                 status=if(ok)local(fa,"Alarm saved for selected date","زنگ برای تاریخ انتخاب‌شده ذخیره شد")else local(fa,"Saved; check alarm permissions","ذخیره شد؛ مجوزهای زنگ را بررسی کن")
                 alarmId=null
             }.onFailure{status=local(fa,"Could not save dated alarm","ذخیره زنگ تاریخ‌دار ناموفق")}
-        },fixedDate=date)}
-        if(status.isNotBlank())Text(status)
+        },fixedDate=date,isNew=true,saveError=status)}
         return
     }
     OutlinedButton(onClick={onPrayer(date)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Prayer times for this date","اوقات شرعی این تاریخ"))}
