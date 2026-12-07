@@ -22,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+import java.util.UUID
 
 private data class Target(val key:String,val title:String,val group:String?=null)
 @Composable fun RingAppearanceScreen(fa:Boolean){
@@ -50,6 +51,13 @@ private data class Target(val key:String,val title:String,val group:String?=null
     var busy by remember{mutableStateOf(false)}
     var message by remember{mutableStateOf("")}
     var pendingImage by remember{mutableStateOf<String?>(null)}
+    var preview by rememberSaveable{mutableStateOf(false)}
+    var looks by remember{mutableStateOf(RingAppearanceStore.looks(c))}
+    var lookId by rememberSaveable{mutableStateOf<String?>(null)}
+    var deleteId by rememberSaveable{mutableStateOf<String?>(null)}
+    var lookName by rememberSaveable{mutableStateOf("")}
+    fun refreshLooks(){looks=RingAppearanceStore.looks(c)}
+    fun saveLook(v:SavedRingLook){runCatching{RingAppearanceStore.saveLook(c,v)}.onSuccess{refreshLooks();message=local(fa,"Look saved","ظاهر ذخیره شد")}.onFailure{message=local(fa,"Save failed","ذخیره ناموفق")}}
     val latestPending by rememberUpdatedState(pendingImage)
     DisposableEffect(scopeKey){onDispose{RingAppearanceStore.discardUnused(c,latestPending)}}
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()){uri->
@@ -66,6 +74,40 @@ private data class Target(val key:String,val title:String,val group:String?=null
     }
     if(scopeKey!=RingAppearanceStore.DEFAULT)Text(if(saved==null)local(fa,"Using inherited appearance","در حال استفاده از ظاهر مشترک")else local(fa,"Custom appearance enabled","ظاهر اختصاصی فعال است"),style=MaterialTheme.typography.labelMedium)
     RingSample(fa,o)
+    Button(enabled=!busy,onClick={preview=true},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Open full-screen preview","پیش‌نمایش تمام‌صفحه"))}
+    if(preview)RingPreview(fa,o){preview=false}
+    Text(local(fa,"Saved alarm looks","ظاهرهای ذخیره‌شده بیدارباش"),style=MaterialTheme.typography.titleMedium)
+    Text(local(fa,"Apply a copy to this draft, then save. Other alarms do not change.","یک نسخه را به این پیش‌نویس اعمال و سپس ذخیره کن؛ سایر زنگ‌ها تغییر نمی‌کنند."),style=MaterialTheme.typography.bodySmall)
+    OutlinedButton(enabled=!busy&&looks.size<RingAppearanceStore.LOOK_LIMIT,onClick={lookId="";lookName=""},modifier=Modifier.fillMaxWidth()){Text(local(fa,"+ Save draft as a look","+ ذخیره پیش‌نویس به‌عنوان ظاهر"))}
+    looks.forEach{v->
+        OutlinedCard(Modifier.fillMaxWidth()){
+            Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                Text(v.name,style=MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                    listOf(v.appearance.bg,v.appearance.accent,v.appearance.requestedInk).forEach{color->Box(Modifier.size(24.dp).background(Color(color),MaterialTheme.shapes.small))}
+                }
+                Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                    TextButton(onClick={
+                        if(pendingImage!=v.appearance.image)RingAppearanceStore.discardUnused(c,pendingImage)
+                        pendingImage=null;o=v.appearance
+                    },modifier=Modifier.weight(1f)){Text(local(fa,"Apply","اعمال"))}
+                    TextButton(onClick={lookId=v.id;lookName=v.name},modifier=Modifier.weight(1f)){Text(local(fa,"Update","به‌روزرسانی"))}
+                    TextButton(onClick={deleteId=v.id},modifier=Modifier.weight(1f)){Text(local(fa,"Delete","حذف"))}
+                }
+            }
+        }
+    }
+    lookId?.let{id->AlertDialog(onDismissRequest={lookId=null},title={Text(local(fa,"Save current draft as a look","ذخیره ظاهر فعلی"))},
+        text={Column{if(id.isNotEmpty())Text(local(fa,"Replace the library look with this draft; existing alarms keep their copies.","ظاهر کتابخانه با پیش‌نویس فعلی جایگزین می‌شود؛ زنگ‌های قبلی بدون تغییر می‌مانند."))
+            OutlinedTextField(lookName,{lookName=it.take(100)},label={Text(local(fa,"Name","نام"))},singleLine=true)}},
+        confirmButton={TextButton(enabled=lookName.isNotBlank(),onClick={saveLook(SavedRingLook(id.ifEmpty{UUID.randomUUID().toString()},lookName.trim(),o));lookId=null}){Text(local(fa,"Save","ذخیره"))}},
+        dismissButton={TextButton(onClick={lookId=null}){Text(local(fa,"Cancel","انصراف"))}})}
+    looks.firstOrNull{it.id==deleteId}?.let{v->AlertDialog(onDismissRequest={deleteId=null},title={Text(local(fa,"Delete look?","ظاهر حذف شود؟"))},
+        text={Text(local(fa,"Existing saved alarm appearances are kept.","ظاهر زنگ‌های ذخیره‌شده حفظ می‌شود."))},
+        confirmButton={TextButton(onClick={
+            runCatching{RingAppearanceStore.deleteLook(c,v.id,o.image)}.onSuccess{if(v.appearance.image==o.image)pendingImage=o.image;refreshLooks()}.onFailure{message=local(fa,"Delete failed","حذف ناموفق")};deleteId=null
+        }){Text(local(fa,"Delete","حذف"))}},dismissButton={TextButton(onClick={deleteId=null}){Text(local(fa,"Cancel","انصراف"))}})}
+
     Text(local(fa,"Theme","تم"),style=MaterialTheme.typography.titleMedium)
     ClockPalettes.choices.chunked(3).forEach{row->Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
         row.forEach{p->OutlinedCard(onClick={o=o.copy(theme=p.theme,background=null,foreground=null,button=null)},modifier=Modifier.weight(1f)){
@@ -89,6 +131,8 @@ private data class Target(val key:String,val title:String,val group:String?=null
     if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
     if(o.image!=null){
         Adjust(local(fa,"Dim image %","تیرگی تصویر ٪"),o.dim,0,85){o=o.copy(dim=it)}
+        if(android.os.Build.VERSION.SDK_INT>=31)Adjust(local(fa,"Image blur","محوشدگی تصویر"),o.blur,0,24){o=o.copy(blur=it)}
+        else Text(local(fa,"Live image blur requires Android 12 or later.","محوشدگی زنده تصویر به اندروید ۱۲ یا بالاتر نیاز دارد."),style=MaterialTheme.typography.bodySmall)
         Adjust(local(fa,"Zoom %","بزرگ‌نمایی ٪"),o.zoom,100,250){o=o.copy(zoom=it)}
         Adjust(local(fa,"Horizontal position","موقعیت افقی"),o.panX,-100,100){o=o.copy(panX=it)}
         Adjust(local(fa,"Vertical position","موقعیت عمودی"),o.panY,-100,100){o=o.copy(panY=it)}
@@ -100,6 +144,11 @@ private data class Target(val key:String,val title:String,val group:String?=null
     ChoiceMenu(o.font,RingClockFont.entries.toList(),{when(it){RingClockFont.APP->local(fa,"Vazirmatn","وزیرمتن");RingClockFont.SYSTEM->local(fa,"System","سیستم");RingClockFont.MONO->local(fa,"Monospace","ثابت‌عرض")}}){o=o.copy(font=it)}
     Adjust(local(fa,"Clock size","اندازه ساعت"),o.size,40,100){o=o.copy(size=it)}
     SwitchRow(local(fa,"Rounded buttons","دکمه‌های گرد"),o.rounded){o=o.copy(rounded=it)}
+    Text(local(fa,"Button layout","چیدمان دکمه‌ها"),style=MaterialTheme.typography.titleSmall)
+    ChoiceMenu(o.buttonLayout,RingButtonLayout.entries.toList(),{if(it==RingButtonLayout.STACKED)local(fa,"Stacked","زیر هم")else local(fa,"Compact","فشرده")}){o=o.copy(buttonLayout=it)}
+    Text(local(fa,"Challenge display","نمایش چالش"),style=MaterialTheme.typography.titleSmall)
+    ChoiceMenu(o.challengeLayout,RingChallengeLayout.entries.toList(),{if(it==RingChallengeLayout.WITH_CLOCK)local(fa,"With clock","همراه ساعت")else local(fa,"Focused challenge","تمرکز روی چالش")}){o=o.copy(challengeLayout=it)}
+    SwitchRow(local(fa,"Show greeting / title","نمایش عنوان و خوشامدگویی"),o.titleVisible){o=o.copy(titleVisible=it)}
     SwitchRow(local(fa,"Show date","نمایش تاریخ"),o.date){o=o.copy(date=it)}
     SwitchRow(local(fa,"Show music","نمایش موسیقی"),o.track){o=o.copy(track=it)}
     SwitchRow(local(fa,"Show remaining alarms","نمایش زنگ‌های باقی‌مانده"),o.remaining){o=o.copy(remaining=it)}

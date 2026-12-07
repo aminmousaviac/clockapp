@@ -27,8 +27,9 @@ object BackupManager{
         val legacy=state.alarms.filter{!it.test&&it.profileId==null&&it.timerDurationMs==0L&&definitions.none{p->p.legacyAlarmId==it.id}}
         val keys=listOf(RingAppearanceStore.DEFAULT)+definitions.map{RingAppearanceStore.alarm(it.id)}+definitions.mapNotNull{it.groupId}.distinct().map(RingAppearanceStore::group)+legacy.map{RingAppearanceStore.alarm("legacy-"+it.id)}
         val ring=keys.distinct().mapNotNull{k->RingAppearanceStore.explicit(c,k)?.let{k to if(includePhotos)it else it.copy(image=null)}}.toMap()
+        val looks=RingAppearanceStore.looks(c).map{if(includePhotos)it else it.copy(appearance=it.appearance.copy(image=null))}
         var total=0L
-        val images=ring.values.mapNotNull{it.image}.distinct().associateWith{name->
+        val images=(ring.values+looks.map{it.appearance}).mapNotNull{it.image}.distinct().associateWith{name->
             val bytes=requireNotNull(RingAppearanceStore.readImageBytes(c,name)){"Missing background image; export without photos"}
             total+=bytes.size;require(total<=7_000_000L){"Photo limit exceeded; export without photos"}
             Base64.getEncoder().encodeToString(bytes)
@@ -39,7 +40,7 @@ object BackupManager{
             legacy.map{a->
                 SavedAlarm(a,AlarmEngine.label(c,a.id),MusicStore.alarmPlaylist(c,a.id),ChallengeStore.config(c,"a_${a.id}"),a.id)},
             definitions.map{p->SavedProfile(p,ChallengeStore.config(c,"p_${p.id}"),ChallengeStore.config(c,"check_p_${p.id}"))},
-            MusicStore.playlists(c),ChallengeStore.targets(c),custom,ring,images,widgetStyles,ChallengeStore.playlists(c),(c.applicationContext as ClockApplication).settings.savedThemes.first())
+            MusicStore.playlists(c),ChallengeStore.targets(c),custom,ring,images,widgetStyles,ChallengeStore.playlists(c),(c.applicationContext as ClockApplication).settings.savedThemes.first(),looks)
         val bytes=BackupCodec.encode(data).toByteArray(Charsets.UTF_8);require(bytes.size<=BackupCodec.MAX_BYTES)
         requireNotNull(c.contentResolver.openOutputStream(uri,"w")).use{it.write(bytes)}
     }
@@ -122,6 +123,15 @@ object BackupManager{
                         RingAppearanceStore.discardUnused(c,old)
                     }.onSuccess{appearanceCount++}.onFailure{failures++}
                 }
+            }
+            d.ringLooks.forEach{look->
+                val image=look.appearance.image?.let{name->
+                    if(!imageMap.containsKey(name)){
+                        imageMap[name]=runCatching{RingAppearanceStore.restoreImage(c,Base64.getDecoder().decode(requireNotNull(d.images[name])))}.getOrNull()
+                        if(imageMap[name]==null)missingImages++
+                    };imageMap[name]
+                }
+                runCatching{RingAppearanceStore.saveLook(c,look.copy(id=id(),appearance=look.appearance.copy(image=image)))}.onSuccess{appearanceCount++}.onFailure{failures++}
             }
             imageMap.values.forEach{RingAppearanceStore.discardUnused(c,it)}
         }

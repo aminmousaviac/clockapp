@@ -29,12 +29,33 @@ object RingAppearanceStore {
         .put("dim",o.dim).put("zoom",o.zoom).put("x",o.panX).put("y",o.panY).put("style",o.style.name)
         .put("position",o.position.name).put("font",o.font.name).put("size",o.size).put("rounded",o.rounded)
         .put("date",o.date).put("track",o.track).put("remaining",o.remaining)
+        .put("blur",o.blur).put("buttonLayout",o.buttonLayout.name).put("challengeLayout",o.challengeLayout.name).put("titleVisible",o.titleVisible)
     fun decode(j:JSONObject)=RingAppearance(AppTheme.valueOf(j.optString("theme","MIDNIGHT")),
         j.color("bg"),j.color("fg"),j.color("button"),j.optString("image").takeUnless{it.isBlank()||it=="null"},
         j.optInt("dim",45),j.optInt("zoom",100),j.optInt("x",0),j.optInt("y",0),
         RingClockStyle.valueOf(j.optString("style","DIGITAL")),RingClockPosition.valueOf(j.optString("position","TOP")),
         RingClockFont.valueOf(j.optString("font","APP")),j.optInt("size",72),j.optBoolean("rounded",true),
-        j.optBoolean("date",true),j.optBoolean("track",true),j.optBoolean("remaining",true))
+        j.optBoolean("date",true),j.optBoolean("track",true),j.optBoolean("remaining",true),
+        j.optInt("blur",0),RingButtonLayout.valueOf(j.optString("buttonLayout","STACKED")),
+        RingChallengeLayout.valueOf(j.optString("challengeLayout","WITH_CLOCK")),j.optBoolean("titleVisible",true))
+    const val LOOK_LIMIT=100
+    private fun lookKey(id:String)="look:"+id
+    fun encodeLook(v:SavedRingLook)=JSONObject().put("id",v.id).put("name",v.name).put("appearance",encode(v.appearance))
+    fun decodeLook(j:JSONObject)=SavedRingLook(j.getString("id"),j.getString("name"),decode(j.getJSONObject("appearance")))
+    @Synchronized fun looks(c:Context):List<SavedRingLook>{
+        if(!unlocked(c))return emptyList()
+        return prefs(c).all.filterKeys{it.startsWith("look:")}.values.mapNotNull{v->runCatching{decodeLook(JSONObject(v as String))}.getOrNull()}.sortedBy{it.name.lowercase()}
+    }
+    @Synchronized fun saveLook(c:Context,v:SavedRingLook){
+        check(unlocked(c));require(looks(c).size<LOOK_LIMIT||looks(c).any{it.id==v.id})
+        val old=looks(c).firstOrNull{it.id==v.id}?.appearance?.image
+        check(prefs(c).edit().putString(lookKey(v.id),encodeLook(v).toString()).commit())
+        discardUnused(c,old)
+    }
+    @Synchronized fun deleteLook(c:Context,id:String,keepImage:String?=null){
+        val old=looks(c).firstOrNull{it.id==id}?.appearance?.image
+        clear(c,lookKey(id));if(old!=keepImage)discardUnused(c,old)
+    }
     fun explicit(c:Context,key:String):RingAppearance? {
         if(!unlocked(c))return null
         return runCatching{prefs(c).getString(key,null)?.let{decode(JSONObject(it))}}.getOrNull()
@@ -107,7 +128,7 @@ object RingAppearanceStore {
     /** Remove unused imported photos only on explicit editor cleanup, leaving shared references intact. */
     @Synchronized fun discardUnused(c:Context,name:String?){
         if(!unlocked(c)||name==null||!name.matches(Regex("[a-f0-9-]{36}\\.jpg")))return
-        if(prefs(c).all.values.any{v->runCatching{decode(JSONObject(v as String)).image==name}.getOrDefault(false)})return
+        if(prefs(c).all.values.any{v->runCatching{JSONObject(v as String).let{j->if(j.has("appearance"))decodeLook(j).appearance.image else decode(j).image}==name}.getOrDefault(false)})return
         File(dir(c),name).delete()
     }
 }

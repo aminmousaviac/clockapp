@@ -18,6 +18,14 @@ class RingAppearanceTest{
         assertEquals(RingAppearance(),RingAppearanceStore.decode(RingAppearanceStore.encode(RingAppearance())))
     }
     @Test(expected=IllegalArgumentException::class)fun unsafeImage(){RingAppearance(image="../private.jpg")}
+    @Test fun advancedLookRoundTrip(){
+        val o=RingAppearance(blur=18,buttonLayout=RingButtonLayout.COMPACT,challengeLayout=RingChallengeLayout.FOCUSED,titleVisible=false)
+        assertEquals(o,RingAppearanceStore.decode(RingAppearanceStore.encode(o)))
+        val look=SavedRingLook("123e4567-e89b-12d3-a456-426614174000","Morning",o)
+        assertEquals(look,RingAppearanceStore.decodeLook(RingAppearanceStore.encodeLook(look)))
+        val legacy=RingAppearanceStore.encode(RingAppearance()).apply{listOf("blur","buttonLayout","challengeLayout","titleVisible").forEach{remove(it)}}
+        assertEquals(RingAppearance(),RingAppearanceStore.decode(legacy))
+    }
     @Test fun timeout(){assertEquals(30000L,WakePromptPolicy.remainingMs(0,30,999));assertEquals(20000L,WakePromptPolicy.remainingMs(1000,30,11000));assertEquals(0L,WakePromptPolicy.remainingMs(1000,30,31000));assertTrue(WakePromptPolicy.silent(1000,30,30999));assertFalse(WakePromptPolicy.silent(1000,30,31000))}
     @Test fun emergencyDelay(){assertFalse(WakePromptPolicy.emergencyReady(1000,5999));assertTrue(WakePromptPolicy.emergencyReady(1000,6000))}
 }

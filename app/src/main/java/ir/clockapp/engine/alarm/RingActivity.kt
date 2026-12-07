@@ -159,17 +159,7 @@ class RingActivity : ComponentActivity() {
                                     else {requested=true;solved=false}
                                 }
                                 fun complete(action:String){ChallengeGate.grant(current.token,action);command(current,action)}
-                                BoxWithConstraints(Modifier.fillMaxSize().sepidehSafeContent()){
-                                    val headerHeight=if(requested&&!prompting)(maxHeight*.12f).coerceIn(48.dp,100.dp)else (maxHeight*.36f).coerceIn(100.dp,310.dp)
-                                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start=16.dp,end=16.dp,top=12.dp,bottom=28.dp),
-                                        verticalArrangement=Arrangement.spacedBy(12.dp)){
-                                        Box(Modifier.fillMaxWidth().heightIn(min=headerHeight),contentAlignment=when(o.position){
-                                            RingClockPosition.TOP->Alignment.TopCenter;RingClockPosition.CENTER->Alignment.Center;RingClockPosition.BOTTOM->Alignment.BottomCenter
-                                        }){
-                                            RingClock(o,ringTime(now),ringDate(fa,now),title,subtitle)
-                                        }
-                                        Surface(color=Color(o.bg),shape=MaterialTheme.shapes.large){
-                                            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                                RingScreenLayout(o,ringTime(now),ringDate(fa,now),title,subtitle,requested&&!prompting){
                                                 val track=visual.track?.takeIf{visual.token==current.token}
                                                 if(o.track&&!prompting&&track!=null)Text("♫  "+track,color=Color(o.inkOn(o.bg)),textAlign=TextAlign.Center)
                                                 if(state.active.size>1)Text(local(fa,"${state.active.size-1} other alarms queued","${state.active.size-1} زنگ دیگر در صف"),style=MaterialTheme.typography.bodySmall)
@@ -199,12 +189,10 @@ class RingActivity : ComponentActivity() {
                                                         if(!prompting&&cfg.enabled)Text(local(fa,"Complete the selected challenge","چالش انتخاب‌شده را انجام بده"),style=MaterialTheme.typography.bodySmall)
                                                         if(!prompting&&p!=null&&spec.checkIndex<p.checks.count)Text(local(fa,"Next check ${p.checks.delayMinutes} min after confirmation","بررسی بعدی ${p.checks.delayMinutes} دقیقه پس از تأیید"),style=MaterialTheme.typography.bodySmall)
                                                     }
-                                                    if(!prompting&&AlarmEngine.canSkip(this@RingActivity,spec,current,true)){
-                                                        OutlinedButton(onClick={command(current,RingService.SNOOZE)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Snooze ${spec.snoozeMinutes} min"," ${spec.snoozeMinutes} دقیقه دیگر"))}
-                                                    }
-                                                    if(!prompting&&AlarmEngine.canSkip(this@RingActivity,spec,current)){
-                                                        TextButton(onClick={command(current,RingService.DISMISS)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"Skip this alarm · ${AlarmEngine.remainingSkips(this@RingActivity,spec,current)} left","قطع همین زنگ · ${AlarmEngine.remainingSkips(this@RingActivity,spec,current)} فرصت"))}
-                                                    }
+                                                    RingSkipActions(o,
+                                                        if(!prompting&&AlarmEngine.canSkip(this@RingActivity,spec,current,true))local(fa,"Snooze ${spec.snoozeMinutes} min"," ${spec.snoozeMinutes} دقیقه دیگر")else null,
+                                                        if(!prompting&&AlarmEngine.canSkip(this@RingActivity,spec,current))local(fa,"Skip this alarm · ${AlarmEngine.remainingSkips(this@RingActivity,spec,current)} left","قطع همین زنگ · ${AlarmEngine.remainingSkips(this@RingActivity,spec,current)} فرصت")else null,
+                                                        {command(current,RingService.SNOOZE)},{command(current,RingService.DISMISS)})
                                                     if(!prompting&&((spec.test&&spec.checkIndex==0)||spec.timerDurationMs>0))RingPrimary(o,local(fa,"Stop","قطع زنگ"),{command(current,RingService.DISMISS)})
                                                 }
                                                 if(!spec.test&&spec.timerDurationMs==0L){
@@ -212,9 +200,6 @@ class RingActivity : ComponentActivity() {
                                                         Text(local(fa,"Other options · emergency","گزینه‌های دیگر · اضطراری"),color=MaterialTheme.colorScheme.onSurfaceVariant)
                                                     }
                                                 }
-                                            }
-                                        }
-                                    }
                                 }
                                 if(emergency){
                                     val wait=(5000-(elapsed-confirmAt)).coerceAtLeast(0L)
