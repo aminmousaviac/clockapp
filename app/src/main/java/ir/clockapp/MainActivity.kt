@@ -56,7 +56,7 @@ import ir.clockapp.feature.music.MusicDraftModel
 import androidx.lifecycle.ViewModelProvider
 import ir.clockapp.engine.music.MusicPreviewGate
 import ir.clockapp.feature.settings.AppearanceScreen
-import ir.clockapp.feature.settings.GeneralSettingsScreen
+import ir.clockapp.feature.settings.SettingsDirectory
 import ir.clockapp.feature.settings.AlarmBehaviorScreen
 import ir.clockapp.feature.ring.RingAppearanceScreen
 import kotlinx.coroutines.launch
@@ -109,10 +109,8 @@ class MainActivity : ComponentActivity() {
             var calendarDate by rememberSaveable{mutableStateOf(intent.getStringExtra("calendar_date"))}
             var prayerDate by rememberSaveable{mutableStateOf<String?>(null)}
             var permissionOrigin by rememberSaveable{mutableStateOf(ClockRoute.SETTINGS.name)}
-            var settingsOrigin by rememberSaveable{mutableStateOf(ClockRoute.MORE.name)}
-            var aboutOrigin by rememberSaveable{mutableStateOf(ClockRoute.SETTINGS.name)}
-            val route=runCatching{ClockRoute.valueOf(routeName)}.getOrDefault(ClockRoute.ALARMS)
-            fun go(r:ClockRoute){routeName=r.name}
+            val route=ClockRoute.restore(routeName)
+            fun go(r:ClockRoute){routeName=r.canonical.name}
             var tourIndex by rememberSaveable{mutableIntStateOf(-1)}
             var tourOrigin by rememberSaveable{mutableStateOf(ClockRoute.ALARMS.name)}
             var releaseOpen by rememberSaveable{mutableStateOf(false)}
@@ -123,7 +121,7 @@ class MainActivity : ComponentActivity() {
             }
             fun endTour(){
                 tourIndex=-1
-                go(runCatching{ClockRoute.valueOf(tourOrigin)}.getOrDefault(ClockRoute.ALARMS))
+                go(ClockRoute.restore(tourOrigin))
                 scope.launch{
                     runCatching{store.completeTour(BuildConfig.VERSION_CODE)}.onFailure{
                         Toast.makeText(this@MainActivity,local(fa,"Could not save guide status","ذخیره وضعیت راهنما ناموفق بود"),Toast.LENGTH_SHORT).show()
@@ -153,12 +151,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
             fun back(){
-                go(if(route==ClockRoute.PERMISSIONS)runCatching{ClockRoute.valueOf(permissionOrigin)}.getOrDefault(ClockRoute.SETTINGS)
-                    else if(route==ClockRoute.SETTINGS)runCatching{ClockRoute.valueOf(settingsOrigin)}.getOrDefault(ClockRoute.MORE)
-                    else if(route==ClockRoute.ABOUT)runCatching{ClockRoute.valueOf(aboutOrigin)}.getOrDefault(ClockRoute.SETTINGS)
+                go(if(route==ClockRoute.PERMISSIONS)ClockRoute.entries.firstOrNull{it.name==permissionOrigin}?.canonical?:ClockRoute.SETTINGS
                     else route.parent?:ClockRoute.ALARMS)
             }
-            fun openPreferences(from:ClockRoute){settingsOrigin=from.name;go(ClockRoute.SETTINGS)}
             fun permissions(from:ClockRoute){permissionOrigin=from.name;go(ClockRoute.PERMISSIONS)}
             LaunchedEffect(clockRequest){if(clockRequest>0)go(ClockRoute.CLOCK)}
             LaunchedEffect(prayerRequest){if(prayerRequest>0){prayerDate=null;go(ClockRoute.PRAYER)}}
@@ -175,7 +170,7 @@ class MainActivity : ComponentActivity() {
                     val setup=!settings.setupSeen
                     val musicEditing=!setup&&route==ClockRoute.MUSIC&&musicDraft.editing
                     val holder=rememberSaveableStateHolder()
-                    BackHandler(enabled=!setup&&route!=ClockRoute.ALARMS){back()}
+                    BackHandler(enabled=!setup&&!musicEditing&&route!=ClockRoute.ALARMS){back()}
                     if(!setup&&releaseOpen&&step==null)ReleaseGuide(fa,BuildConfig.VERSION_NAME,onTour={startTour()},onDismiss={dismissRelease()})
                     TourScope(step?.takeIf{it.route==route},fa){
                     Scaffold(
@@ -189,29 +184,29 @@ class MainActivity : ComponentActivity() {
                                         Icon(Icons.Default.ArrowBack,contentDescription=local(fa,"Back","بازگشت"),
                                             modifier=if(fa)Modifier.rtlMirror()else Modifier)
                                     }
-                                    if(setup||route in ClockRoute.tabs)Image(painterResource(R.drawable.sepideh_logo),contentDescription=null,modifier=Modifier.size(42.dp).clip(MaterialTheme.shapes.medium))
-                                    Column(Modifier.weight(1f)){
-                                        Text(if(setup)"سپیده | Sepideh" else routeTitle(route,fa),style=MaterialTheme.typography.titleLarge)
-                                        if(!setup&&route in ClockRoute.tabs)Text("سپیده | Sepideh",style=MaterialTheme.typography.labelSmall,
-                                            color=MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    if(!setup&&route in ClockRoute.tabs)IconButton(onClick={openPreferences(route)}){
-                                        Icon(Icons.Default.Settings,contentDescription=local(fa,"Settings","تنظیمات"))
-                                    }
+                                    if(setup||route==ClockRoute.ALARMS)Image(painterResource(R.drawable.sepideh_logo),contentDescription=null,modifier=Modifier.size(32.dp).clip(MaterialTheme.shapes.small))
+                                    Text(if(setup)"سپیده | Sepideh" else routeTitle(route,fa),style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
                                 }
                             }
                         },
                         bottomBar={
                             Column{
-                            if(!setup&&step!=null)TourCoach(fa,step,route==step.route,{go(step.route)},{changeStep(-1)},{changeStep(1)},{endTour()})
-                            if(!setup&&!musicEditing)NavigationBar(containerColor=MaterialTheme.colorScheme.surface,windowInsets=sepidehSystemInsets().only(WindowInsetsSides.Bottom+WindowInsetsSides.Horizontal)){
+                            if(!setup&&step!=null)Surface(Modifier.windowInsetsPadding(if(route.isRoot)WindowInsets(0,0,0,0)else sepidehSystemInsets().only(WindowInsetsSides.Bottom+WindowInsetsSides.Horizontal))){
+                                TourCoach(fa,step,route==step.route,{go(step.route)},{changeStep(-1)},{changeStep(1)},{endTour()})
+                            }
+                            if(!setup&&!musicEditing&&route.isRoot)NavigationBar(containerColor=MaterialTheme.colorScheme.surface,windowInsets=sepidehSystemInsets().only(WindowInsetsSides.Bottom+WindowInsetsSides.Horizontal)){
                                 ClockRoute.tabs.forEach{tab->
                                     NavigationBarItem(selected=route.tab==tab,onClick={go(tab)},
-                                        icon={Icon(when(tab){ClockRoute.ALARMS->Icons.Default.Notifications;ClockRoute.CLOCK->Icons.Default.DateRange;ClockRoute.MUSIC->Icons.Default.PlayArrow;else->Icons.Default.MoreVert},contentDescription=null)},
-                                        label={Text(routeTitle(tab,fa),maxLines=1)})
+                                        icon={
+                                            if(tab==ClockRoute.CLOCK)Icon(painterResource(R.drawable.ic_nav_clock),contentDescription=null)
+                                            else Icon(when(tab){ClockRoute.ALARMS->Icons.Default.Notifications;ClockRoute.CALENDAR->Icons.Default.DateRange;else->Icons.Default.MoreVert},contentDescription=null)
+                                        },
+                                        label={Text(routeTitle(tab,fa),maxLines=1)},
+                                        colors=NavigationBarItemDefaults.colors(selectedIconColor=MaterialTheme.colorScheme.onPrimary,indicatorColor=MaterialTheme.colorScheme.primary,
+                                            selectedTextColor=MaterialTheme.colorScheme.primary,unselectedIconColor=MaterialTheme.colorScheme.onSurfaceVariant,
+                                            unselectedTextColor=MaterialTheme.colorScheme.onSurfaceVariant))
                                 }
                             }
-                            if(!setup&&musicEditing&&step!=null)Spacer(Modifier.windowInsetsPadding(sepidehSystemInsets().only(WindowInsetsSides.Bottom)))
                             }
                         }
                     ){padding->
@@ -219,8 +214,8 @@ class MainActivity : ComponentActivity() {
                             holder.SaveableStateProvider(if(setup)"setup" else route.name){
                                 val scroll=rememberScrollState()
                                 val base=Modifier.widthIn(max=ClockSpacing.contentMax).fillMaxWidth().fillMaxHeight()
-                                Column((if(!setup&&route==ClockRoute.MUSIC)base else base.verticalScroll(scroll)).padding(horizontal=16.dp,vertical=12.dp),
-                                    verticalArrangement=Arrangement.spacedBy(if(route==ClockRoute.MUSIC)8.dp else 16.dp)){
+                                Column((if(!setup&&route==ClockRoute.MUSIC)base else base.verticalScroll(scroll)).padding(horizontal=ClockSpacing.medium,vertical=ClockSpacing.section),
+                                    verticalArrangement=Arrangement.spacedBy(if(route==ClockRoute.MUSIC)ClockSpacing.small else ClockSpacing.section)){
                                     if(setup){
                                         SectionHeading(local(fa,"Make mornings yours","صبح را به سبک خودت شروع کن"),
                                             local(fa,"Choose your language and enable essential alarm permissions.","زبان را انتخاب کن و مجوزهای ضروری زنگ را فعال کن."))
@@ -234,41 +229,25 @@ class MainActivity : ComponentActivity() {
                                         ClockRoute.ALARMS->AlarmScreen(fa,health.exact,health.notifications,health.fullscreen,
                                             onProfiles={go(ClockRoute.PROFILES)},onPermissions={permissions(ClockRoute.ALARMS)})
                                         ClockRoute.PROFILES->ProfileScreen(fa){go(ClockRoute.ALARMS)}
-                                        ClockRoute.CLOCK->{
-                                            DestinationCard(local(fa,"Timer & stopwatch","تایمر و کرنومتر"),
-                                                local(fa,"Countdown, laps and elapsed time","شمارش معکوس، دورها و زمان سپری‌شده"),Icons.Default.DateRange){go(ClockRoute.TIME_TOOLS)}
-                                            DestinationCard(local(fa,"Prayer times","اوقات شرعی"),
-                                                local(fa,"Offline calculation, city and method","محاسبه آفلاین، انتخاب شهر و روش"),Icons.Default.DateRange){prayerDate=null;go(ClockRoute.PRAYER)}
-                                            DestinationCard(local(fa,"Persian calendar","تقویم شمسی"),
-                                                local(fa,"Iranian holidays and selected occasions","تعطیلات ایران و مناسبت‌های منتخب"),Icons.Default.DateRange){calendarDate=null;go(ClockRoute.CALENDAR)}
-                                            ClockScreen(fa)
-                                            CreatorCredit()
-
-                                        }
+                                        ClockRoute.CLOCK->ClockScreen(fa,onTimeTools={go(ClockRoute.TIME_TOOLS)})
                                         ClockRoute.TIME_TOOLS->TimeTools(fa)
                                         ClockRoute.PRAYER->PrayerScreen(fa,prayerDate?.let{runCatching{java.time.LocalDate.parse(it)}.getOrNull()})
                                         ClockRoute.CALENDAR->CalendarScreen(fa,calendarDate?.let{runCatching{java.time.LocalDate.parse(it)}.getOrNull()}){date->calendarDate=date.toString();prayerDate=date.toString();go(ClockRoute.PRAYER)}
                                         ClockRoute.MUSIC->MusicScreen(fa,musicDraft)
                                         ClockRoute.MORE->{
-                                            SectionHeading(local(fa,"Make it yours","بیشتر"),local(fa,"Tools, insights and preferences","ابزارها، آمار و تنظیمات"))
-                                            DestinationCard(local(fa,"Challenges & QR","چالش‌ها و QR"),local(fa,"Practice, create and activate codes","تمرین چالش، ساخت و فعال‌سازی کد"),Icons.Default.Build){go(ClockRoute.CHALLENGES)}
-                                            DestinationCard(local(fa,"Wake-up insights","آمار بیدارباش"),local(fa,"Review your recorded wake-up history","بررسی تاریخچه بیدارباش"),Icons.Default.Info){go(ClockRoute.INSIGHTS)}
-                                            DestinationCard(local(fa,"Settings","تنظیمات"),local(fa,"General, appearance, permissions and backup","عمومی، ظاهر، مجوزها و پشتیبان‌گیری"),Icons.Default.Settings){openPreferences(ClockRoute.MORE)}
-                                            CreatorCredit()
+                                            Column(Modifier.fillMaxWidth()){
+                                                DestinationCard(local(fa,"Music","موسیقی"),local(fa,"Alarm sounds and playlists","صدای زنگ و پلی‌لیست‌ها"),Icons.Default.PlayArrow){go(ClockRoute.MUSIC)}
+                                                DestinationCard(local(fa,"Challenges","چالش‌ها"),local(fa,"Practice and QR codes","تمرین و کدهای QR"),Icons.Default.Build){go(ClockRoute.CHALLENGES)}
+                                                DestinationCard(local(fa,"Wake-up history","تاریخچه بیدارباش"),local(fa,"Statistics and recorded events","آمار و رویدادهای ثبت‌شده"),Icons.Default.Info){go(ClockRoute.INSIGHTS)}
+                                            }
+                                            HorizontalDivider()
+                                            DestinationCard(local(fa,"Settings","تنظیمات"),local(fa,"Appearance, alarms, backup and help","ظاهر، زنگ، پشتیبان‌گیری و راهنما"),Icons.Default.Settings){go(ClockRoute.SETTINGS)}
                                         }
                                         ClockRoute.CHALLENGES->ChallengeTools(fa)
                                         ClockRoute.INSIGHTS->InsightsScreen(fa)
-                                        ClockRoute.SETTINGS->{
-                                            SectionHeading(local(fa,"Preferences","تنظیمات برنامه"),local(fa,"Personalize Sepideh without changing existing alarms.","سپیده را بدون تغییر زنگ‌های فعلی شخصی‌سازی کن."))
-                                            DestinationCard(local(fa,"General settings","تنظیمات عمومی"),local(fa,"Language and app preferences","زبان و تنظیمات کلی برنامه"),Icons.Default.Settings){go(ClockRoute.GENERAL)}
-                                            DestinationCard(local(fa,"Appearance & language","ظاهر و زبان"),local(fa,"Themes and interface language","پوسته‌ها و زبان رابط"),Icons.Default.Settings){go(ClockRoute.APPEARANCE)}
-                                            DestinationCard(local(fa,"Alarm screen","ظاهر صفحه بیدارباش"),local(fa,"Background, clock and button design","تصویر، ساعت و طراحی دکمه‌ها"),Icons.Default.Notifications){go(ClockRoute.RING_APPEARANCE)}
-                                            DestinationCard(local(fa,"Alarm health","سلامت زنگ"),local(fa,"Permissions and test alarm","مجوزها و زنگ آزمایشی"),Icons.Default.Notifications){permissions(ClockRoute.SETTINGS)}
-                                            DestinationCard(local(fa,"Backup & restore","پشتیبان‌گیری و بازیابی"),local(fa,"Save or import your configuration","ذخیره یا بازیابی تنظیمات"),Icons.Default.Build){go(ClockRoute.BACKUP)}
-                                            DestinationCard(local(fa,"About Sepideh","درباره سپیده"),local(fa,"Version, privacy policy and credits","نسخه، سیاست حریم خصوصی و سازنده"),Icons.Default.Info){aboutOrigin=ClockRoute.SETTINGS.name;go(ClockRoute.ABOUT)}
-                                            CreatorCredit()
-                                        }
-                                        ClockRoute.GENERAL->GeneralSettingsScreen(fa, onLanguage={scope.launch{store.language(it)}},onAlarmHealth={permissions(ClockRoute.GENERAL)},onAbout={aboutOrigin=ClockRoute.GENERAL.name;go(ClockRoute.ABOUT)},onAlarmBehavior={go(ClockRoute.ALARM_BEHAVIOR)},onTour={startTour()},onWhatsNew={releaseOpen=true})
+                                        ClockRoute.SETTINGS,ClockRoute.GENERAL->SettingsDirectory(fa,
+                                            onRoute={r->if(r==ClockRoute.PERMISSIONS)permissions(ClockRoute.SETTINGS)else go(r)},
+                                            onTour={startTour()},onWhatsNew={releaseOpen=true})
                                         ClockRoute.ALARM_BEHAVIOR->AlarmBehaviorScreen(fa)
                                         ClockRoute.APPEARANCE->AppearanceScreen(fa,settings.theme,{scope.launch{store.theme(it)}},{scope.launch{store.language(it)}},custom,{scope.launch{store.custom(it)}})
                                         ClockRoute.RING_APPEARANCE->RingAppearanceScreen(fa)
@@ -336,9 +315,9 @@ private fun routeTitle(r:ClockRoute,fa:Boolean)=when(r){
     ClockRoute.PROFILES->local(fa,"Profiles","پروفایل‌ها")
     ClockRoute.TIME_TOOLS->local(fa,"Time tools","ابزارهای زمان")
     ClockRoute.PRAYER->local(fa,"Prayer times","اوقات شرعی")
-    ClockRoute.CALENDAR->local(fa,"Persian calendar","تقویم شمسی")
+    ClockRoute.CALENDAR->local(fa,"Calendar","تقویم")
     ClockRoute.CHALLENGES->local(fa,"Challenges","چالش‌ها")
-    ClockRoute.INSIGHTS->local(fa,"Insights","آمار")
+    ClockRoute.INSIGHTS->local(fa,"Wake-up history","تاریخچه بیدارباش")
     ClockRoute.SETTINGS->local(fa,"Settings","تنظیمات")
     ClockRoute.GENERAL->local(fa,"General settings","تنظیمات عمومی")
     ClockRoute.ALARM_BEHAVIOR->local(fa,"Alarm behavior","رفتار بیدارباش")

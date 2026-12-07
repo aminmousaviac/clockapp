@@ -3,8 +3,6 @@ package ir.clockapp.feature.clock
 import ir.clockapp.core.navigation.TourStep
 import ir.clockapp.feature.onboarding.tourHighlight
 
-import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.content.Intent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -17,6 +15,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.List
+import ir.clockapp.core.designsystem.DestinationCard
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.Saver
@@ -49,7 +52,6 @@ import ir.clockapp.core.designsystem.SharedPaletteGrid
 import ir.clockapp.core.designsystem.SharedPaletteLibrary
 import ir.clockapp.core.designsystem.SharedColorField
 import ir.clockapp.feature.music.ChoiceMenu
-import ir.clockapp.feature.widget.FlipWidgetProvider
 import kotlinx.coroutines.delay
 import java.time.*
 import java.time.format.DateTimeFormatter
@@ -218,14 +220,13 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
 @Composable private fun ToggleClock(label:String,on:Boolean,change:(Boolean)->Unit){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(label,Modifier.weight(1f));Switch(on,change)}
 }
-@Composable fun ClockScreen(fa:Boolean){
+@Composable fun ClockScreen(fa:Boolean,onTimeTools:()->Unit){
     val c=LocalContext.current
     var o by rememberSaveable(stateSaver=ClockOptionsSaver){mutableStateOf(ClockOptionsStore.read(c))}
     var draft by rememberSaveable(stateSaver=ClockOptionsSaver){mutableStateOf(o)}
     var saveError by remember{mutableStateOf(false)}
     var settings by rememberSaveable{mutableStateOf(false)}
     var worlds by rememberSaveable{mutableStateOf(false)}
-    Text(cl(fa,"Clock","ساعت"),style=MaterialTheme.typography.headlineMedium)
     FlipFace(o)
     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
         OutlinedButton(onClick={c.startActivity(Intent(c,DeskClockActivity::class.java))}){Text(cl(fa,"Desk clock","ساعت رومیزی"))}
@@ -235,18 +236,13 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
         runCatching{ClockOptionsStore.save(c,draft)}.onSuccess{o=draft;settings=false;saveError=false}.onFailure{saveError=true}
     },error=saveError)
     HorizontalDivider()
-    Column(Modifier.fillMaxWidth().tourHighlight(TourStep.CLOCK_WIDGET),verticalArrangement=Arrangement.spacedBy(8.dp)){
-    Text(cl(fa,"Home-screen widget","ویجت صفحه اصلی"),style=MaterialTheme.typography.titleLarge)
-    OutlinedButton(onClick={ir.clockapp.feature.widget.openWidgetManager(c,fa)},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"My widgets · settings","ویجت‌های من · تنظیمات"))}
-    Text(cl(fa,"Add a resizable widget. Choose local or world time and a second city in each widget's settings.","ویجت دیجیتال یا عقربه‌ای قابل تغییر اندازه را اضافه کن. در تنظیمات هر ویجت، ساعت محلی یا شهر دلخواه و ساعت دوم را انتخاب کن."))
-    val manager=AppWidgetManager.getInstance(c)
-    if(manager.isRequestPinAppWidgetSupported)Button(onClick={
-        manager.requestPinAppWidget(ComponentName(c,FlipWidgetProvider::class.java),null,null)
-    }){Text(cl(fa,"Add widget","افزودن ویجت"))}
-    else Text(cl(fa,"Long-press home screen → Widgets → Sepideh.","صفحه اصلی را نگه دار ← ویجت‌ها ← سپیده"))
+    Column(Modifier.fillMaxWidth()){
+        DestinationCard(cl(fa,"Timer & stopwatch","تایمر و کرنومتر"),"",Icons.Default.Notifications,onTimeTools)
+        DestinationCard(cl(fa,"World clock","ساعت جهانی"),"",Icons.Default.Place){worlds=true}
+        Column(Modifier.fillMaxWidth().tourHighlight(TourStep.CLOCK_WIDGET)){
+            DestinationCard(cl(fa,"My widgets","ویجت‌های من"),cl(fa,"Add or edit widgets","افزودن و ویرایش ویجت‌ها"),Icons.Default.List){ir.clockapp.feature.widget.openWidgetManager(c,fa)}
+        }
     }
-    HorizontalDivider()
-    OutlinedButton(onClick={worlds=!worlds},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"World clock","ساعت جهانی"))}
     if(worlds)ir.clockapp.feature.challenges.ChallengeFullPage(cl(fa,"World clock","ساعت جهانی"),fa,{worlds=false}){
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){WorldClock(fa,o)}
     }

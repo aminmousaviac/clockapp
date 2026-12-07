@@ -16,21 +16,21 @@ import ir.clockapp.core.model.AppTheme
 private val appFont=FontFamily(Font(R.font.vazirmatn_regular,FontWeight.Normal),Font(R.font.vazirmatn_bold,FontWeight.Bold))
 private val base=Typography()
 private val type=Typography(
-    displayLarge=base.displayLarge.copy(fontFamily=appFont,fontFeatureSettings="tnum"),
-    displayMedium=base.displayMedium.copy(fontFamily=appFont,fontFeatureSettings="tnum"),
-    displaySmall=base.displaySmall.copy(fontFamily=appFont,fontFeatureSettings="tnum"),
-    headlineLarge=base.headlineLarge.copy(fontFamily=appFont,fontWeight=FontWeight.Bold),
-    headlineMedium=base.headlineMedium.copy(fontFamily=appFont,fontWeight=FontWeight.Bold),
-    headlineSmall=base.headlineSmall.copy(fontFamily=appFont,fontWeight=FontWeight.Bold),
-    titleLarge=base.titleLarge.copy(fontFamily=appFont,fontWeight=FontWeight.Bold),
-    titleMedium=base.titleMedium.copy(fontFamily=appFont,fontWeight=FontWeight.Bold),
-    titleSmall=base.titleSmall.copy(fontFamily=appFont,fontWeight=FontWeight.Bold),
-    bodyLarge=base.bodyLarge.copy(fontFamily=appFont,fontSize=16.sp,lineHeight=24.sp),
-    bodyMedium=base.bodyMedium.copy(fontFamily=appFont,fontSize=15.sp,lineHeight=23.sp),
-    bodySmall=base.bodySmall.copy(fontFamily=appFont,fontSize=13.sp,lineHeight=20.sp),
-    labelLarge=base.labelLarge.copy(fontFamily=appFont,fontWeight=FontWeight.Bold),
-    labelMedium=base.labelMedium.copy(fontFamily=appFont),
-    labelSmall=base.labelSmall.copy(fontFamily=appFont,fontSize=12.sp,lineHeight=18.sp)
+    displayLarge=base.displayLarge.copy(fontFamily=appFont,letterSpacing=0.sp,fontFeatureSettings="tnum"),
+    displayMedium=base.displayMedium.copy(fontFamily=appFont,letterSpacing=0.sp,fontFeatureSettings="tnum"),
+    displaySmall=base.displaySmall.copy(fontFamily=appFont,letterSpacing=0.sp,fontFeatureSettings="tnum"),
+    headlineLarge=base.headlineLarge.copy(fontFamily=appFont,letterSpacing=0.sp,fontWeight=FontWeight.Bold),
+    headlineMedium=base.headlineMedium.copy(fontFamily=appFont,letterSpacing=0.sp,fontWeight=FontWeight.Bold),
+    headlineSmall=base.headlineSmall.copy(fontFamily=appFont,letterSpacing=0.sp,fontWeight=FontWeight.Bold),
+    titleLarge=base.titleLarge.copy(fontFamily=appFont,letterSpacing=0.sp,fontWeight=FontWeight.Bold),
+    titleMedium=base.titleMedium.copy(fontFamily=appFont,letterSpacing=0.sp,fontWeight=FontWeight.Bold,fontSize=16.sp,lineHeight=24.sp),
+    titleSmall=base.titleSmall.copy(fontFamily=appFont,letterSpacing=0.sp,fontWeight=FontWeight.Bold,fontSize=14.sp,lineHeight=21.sp),
+    bodyLarge=base.bodyLarge.copy(fontFamily=appFont,letterSpacing=0.sp,fontSize=16.sp,lineHeight=24.sp),
+    bodyMedium=base.bodyMedium.copy(fontFamily=appFont,letterSpacing=0.sp,fontSize=15.sp,lineHeight=23.sp),
+    bodySmall=base.bodySmall.copy(fontFamily=appFont,letterSpacing=0.sp,fontSize=13.sp,lineHeight=20.sp),
+    labelLarge=base.labelLarge.copy(fontFamily=appFont,letterSpacing=0.sp,fontWeight=FontWeight.Bold),
+    labelMedium=base.labelMedium.copy(fontFamily=appFont,letterSpacing=0.sp),
+    labelSmall=base.labelSmall.copy(fontFamily=appFont,letterSpacing=0.sp,fontSize=12.sp,lineHeight=18.sp)
 )
 private val shapes=Shapes(extraSmall=RoundedCornerShape(8.dp),small=RoundedCornerShape(12.dp),
     medium=RoundedCornerShape(16.dp),large=RoundedCornerShape(24.dp),extraLarge=RoundedCornerShape(28.dp))

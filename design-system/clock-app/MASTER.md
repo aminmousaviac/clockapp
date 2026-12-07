@@ -1,9 +1,25 @@
-# Midnight Design System — Clock App
-R01 manual product-specific adaptation of [UI/UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) SKILL.md: accessibility, touch, progressive disclosure, performance, RTL, predictable back and semantic colors. Not an output of the skill CLI.
-## Tokens
-Source of truth: ClockPalette.kt (12 presets and system mapping), ClockTheme.kt (Material3 semantic roles, Vazirmatn typography, shapes), ClockComponents.kt (spacing, reusable cards, creator credit). Existing theme IDs remain valid: DARK→Midnight, LIGHT→Nordic, BLUE→Ocean, GREEN→Forest. No dynamic wallpaper color. Test contrast >=4.5:1 for core text/background pairs. Do not use color as sole status signal.
-Typography: bundled Vazirmatn Regular/Bold, SIL OFL license included in res/raw. Use tabular numbers for large clock text where supported. Body 15–16sp; 13sp supporting text, minimum 12sp quiet metadata. Touch targets >=48dp, 8/16/24dp spacing, rounded 8–28dp. Preserve font scaling; do not hardcode text heights. Directional icons mirror in RTL. Native Material feedback; avoid decorative animation that delays an alarm.
+# Sepideh — Android design system
+D01: native Android utility app. Quiet, familiar, readable. One task per screen. Derived from the existing Midnight system and manual adaptation of [Ponytail](https://github.com/DietrichGebert/ponytail), [Humanizer](https://github.com/blader/humanizer), and [Hallmark app-screen/redesign guidance](https://github.com/Nutlope/hallmark). No web scaffold, CSS, external fonts, new library or skill runtime.
+
+## Foundation
+- Single source of truth: ClockPalette.kt (existing themes and custom palettes), ClockTheme.kt (Material3 semantic roles and Vazirmatn), ClockComponents.kt (shared spacing, destination rows, headings), SafePages.kt (window/IME insets, scroll/action layouts).
+- Preserve all theme IDs, user palettes, clock, widget and ring appearance data. Default surfaces and text use semantic theme roles. Accent for selected control and primary action; error also has text. Preserve independent custom appearance where requested.
+- Bundled Vazirmatn, no tracked labels. Title large 22sp (Material default), list title 16sp, section label 14sp, body 15–16sp, supporting text 13sp, smallest 12sp. Large clock numerals retain tabular features. Respect system font scaling and RTL. No forced text heights.
+- 8/12/16/24dp spacing; minimum 48dp touch target, destination rows 64dp minimum, max body width 720dp. Existing radius tokens retained. Prefer flat rows with plain icons, optional second line, meaningful separators, one containment layer. Native press/focus/disabled states. Use existing Material controls; no decorative transitions or invented icon library. A clock vector uses theme tint.
+- One primary action for each task. Required fields and useful defaults visible; advanced settings collapsed or in a named secondary section. Never hide an existing enabled option without a summary or clear route back to it. Keep permission and safety warnings actionable. Preserve cancellation and destructive confirmation.
+
 ## Navigation
-Four root tabs: Alarms, Clock, Music, More. Profiles nested under Alarms; timer and stopwatch under Clock; Challenges/QR, Insights, Settings under More. Settings contains Appearance & language, Alarm health, Backup, About. Onboarding is separate and does not display navigation tabs. Each destination has stable enum name and parent. Saveable route/scroll state; existing editors are still legacy until R02/R04/R05. Layout max content width 720dp, theme swatches 1–3 columns. Creator credit in onboarding, clock footer, More, Settings, Appearance and About; no distraction in ringing/challenge controls.
+Four roots: Alarms (default), Clock, Calendar, More. Root bar only on root screens; secondary screens have one Back action. Existing route names retained; legacy GENERAL redirects to SETTINGS. Clock and calendar notification/widget links preserved.
+- Alarms → Profiles/routines; contextual Alarm health returns to Alarms.
+- Clock → timer/stopwatch, world clock, desk clock, clock appearance, My widgets (one shared manager; all three widget providers). Widget addition from manager or launcher. Contextual widget links open same manager.
+- Calendar → prayer times for selected day; Back returns to Calendar. Calendar date retained while visiting prayer.
+- More → Music, Challenges, Wake-up history, Settings.
+- Settings → Appearance & language, Alarm screen, Alarm behavior, Alarm health, Backup & restore, Guide, What's new, About. No duplicate General settings directory. Language appears in Appearance and initial setup only; privacy and credits in About. Guide and release offer preserved; D05 will replace imperative tour copy and interaction.
+- Brand logo retained on Alarms and setup; creator credit remains in setup/About and existing appearance page. No repeated brand subtitle on every root.
+- Stable saved routes, state holder, normal Back, contextual permission return, notification entry paths, RTL, and safe insets. No new navigation framework.
+
+## Copy and review
+Plain Persian and English labels name the destination/action; optional help describes what changes. Avoid generic marketing, filler and repetitive subtitles. Keep factual warnings, consent, privacy policy and limits. D02–D05 refine individual screens; do not claim a visual audit without rendered screens.
+
 ## Acceptance
-No engine/store changes except adding enum identifiers. Existing permissions/test action and all feature entry points remain available. No intermediate release; CI compiles/tests/lints/builds branch artifact. Validate narrow widths, Persian RTL, large text, navigation/back, contrast, installed settings. Physical and Compose UI tests still pending. Custom app theme and independent ring/widget personalization are later milestones. 
+Preserve feature reachability and existing alarm scheduling/storage; no engine/store changes in D01. Verify saved GENERAL migration, tab/parent consistency, child Back, music draft cancellation, calendar-to-prayer return, cold/warm widget and notification launches, guide target and navigation. Native screenshots on 320dp, typical phone, landscape, large font and both RTL/LTR; inspect contrast with light/dark/custom themes, focus, selected tab, IME and system navigation. No new dependency. Build/test/device review deferred by owner to cumulative QA. Hallmark's web sloplint cannot validate Compose, so use native screenshot/device inspection in QA.

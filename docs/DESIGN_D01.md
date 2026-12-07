@@ -1,0 +1,14 @@
+# D01 — Navigation and design foundation
+
+## Before / after
+- Prior: Alarms, Clock, Music, More; Calendar and Prayer hidden behind Clock; three separate origins for Settings, About and Alarm health; general settings repeated language, health, about and widget management; tab bar visible on nearly every child; repeated brand header; separate cards with icon tiles for each destination.
+- Now: Alarms, Clock, Calendar, More. Music reachable through More; prayer reached through Calendar on selected date, and existing notification/widget links remain. One Settings directory, one visible path to language, About, backup, guide, alarm behavior and health (health also has its useful contextual shortcut from alarms). Old GENERAL route name resolves to Settings; no route enum entries deleted.
+- Clock face first; time tools, world clock and shared widget manager next. Removed duplicated direct add-widget action from Clock because manager contains pin actions for all providers and launcher fallback. Contextual Calendar widget link remains. Header uses one title, small existing logo on Alarms/setup. Root bottom navigation only on root screens; children have Back, giving more space to content. Music editor retains its existing Back handler.
+- Shared DestinationCard API now renders a flat clickable row; no new component framework. Semantic Material colors, native ripple and keyboard/accessibility behavior. New small clock vector (tinted by current theme), no additional icon dependency. Typography retains Vazirmatn and existing size/shape tokens, removes extra letter spacing. Corrected credit text.
+- D01 includes a small guide-copy correction to match new widget entry. Complete descriptive guide rewrite remains D05. Individual alarm editor, calendar tools, detailed settings pages, palette picker and music screens retain their functionality; deeper screen-level redesign follows D02–D05.
+
+## Changed files
+MainActivity.kt, ClockRoute.kt, ClockComponents.kt, ClockTheme.kt, GeneralSettingsScreen.kt (now hosts SettingsDirectory), ClockScreen.kt, CalendarScreen.kt, TourGuide.kt, ic_nav_clock.xml, ClockRouteTest.kt, design-system MASTER and roadmap. No file deletion, no dependency, no engine/data model/permission or manifest changes. No app ID, signing or version change.
+
+## Review and acceptance
+Source reviewed before and after; root and child routing test extended, existing parent-chain test retained. No compilation or screenshot capture performed (owner deferred build); no claim of passing tests or native visual validation. Check physical navigation/back including music draft, alarm/calendar embedded editors (full-screen simplification in D02/D03), widget/notification deep links, root bar with RTL and large fonts, contrast and focus. No Hallmark web tooling installed because native Compose. Q phase will validate on actual device.

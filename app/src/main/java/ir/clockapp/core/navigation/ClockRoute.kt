@@ -5,17 +5,25 @@ enum class ClockRoute {
     ALARMS,CLOCK,MUSIC,MORE,PROFILES,TIME_TOOLS,CHALLENGES,INSIGHTS,SETTINGS,GENERAL,APPEARANCE,RING_APPEARANCE,PERMISSIONS,BACKUP,ABOUT,ALARM_BEHAVIOR,PRAYER,CALENDAR;
     val tab:ClockRoute get()=when(this){
         PROFILES->ALARMS
-        TIME_TOOLS,PRAYER,CALENDAR->CLOCK
-        CHALLENGES,INSIGHTS,SETTINGS,GENERAL,APPEARANCE,RING_APPEARANCE,PERMISSIONS,BACKUP,ABOUT,ALARM_BEHAVIOR->MORE
+        TIME_TOOLS->CLOCK
+        PRAYER->CALENDAR
+        MUSIC,CHALLENGES,INSIGHTS,SETTINGS,GENERAL,APPEARANCE,RING_APPEARANCE,PERMISSIONS,BACKUP,ABOUT,ALARM_BEHAVIOR->MORE
         else->this
     }
     val parent:ClockRoute? get()=when(this){
         PROFILES->ALARMS
-        TIME_TOOLS,PRAYER,CALENDAR->CLOCK
-        CHALLENGES,INSIGHTS,SETTINGS->MORE
-        ALARM_BEHAVIOR->GENERAL
+        TIME_TOOLS->CLOCK
+        PRAYER->CALENDAR
+        MUSIC,CHALLENGES,INSIGHTS,SETTINGS->MORE
+        ALARM_BEHAVIOR->SETTINGS
         GENERAL,APPEARANCE,RING_APPEARANCE,PERMISSIONS,BACKUP,ABOUT->SETTINGS
         else->null
     }
-    companion object { val tabs=listOf(ALARMS,CLOCK,MUSIC,MORE) }
+    // Retain the old saved route name without exposing a redundant settings screen.
+    val canonical:ClockRoute get()=if(this==GENERAL)SETTINGS else this
+    val isRoot:Boolean get()=this in tabs
+    companion object {
+        val tabs=listOf(ALARMS,CLOCK,CALENDAR,MORE)
+        fun restore(name:String?):ClockRoute=entries.firstOrNull{it.name==name}?.canonical?:ALARMS
+    }
 }

@@ -48,7 +48,7 @@ private fun description(s:TourStep,fa:Boolean)=when(s){
     TourStep.SMART->local(fa,"In an alarm editor, turn on Smart wake-up. Choose minutes before/after the target, number and gaps; preview the schedule. Advanced settings also offer wake checks.","در تنظیم زنگ، بیدارباش هوشمند را روشن کن. دقایق قبل و بعد، تعداد و فاصله زنگ‌ها را تعیین و پیش‌نمایش را بررسی کن. بررسی بیداری هم در تنظیمات پیشرفته است.")
     TourStep.CHALLENGES->local(fa,"Practice math, memory, puzzles, steps, typing or QR without ringing. Save reusable challenge playlists here; select one in any alarm.","ریاضی، حافظه، پازل، قدم‌زدن، تایپ یا QR را بدون زنگ تمرین کن. پلی‌لیست‌های چالش را همین‌جا بساز و در زنگ‌ها انتخاب کن.")
     TourStep.MUSIC->local(fa,"Create a playlist from local audio, choose full tracks or clips and preview. Then select it in an alarm.","از آهنگ‌های گوشی پلی‌لیست بساز، آهنگ کامل یا بخش دلخواه را انتخاب و پیش‌شنوی کن؛ بعد آن را برای زنگ انتخاب کن.")
-    TourStep.CLOCK_WIDGET->local(fa,"Add a widget using the launcher or this button when supported. Select local/world time, date, second city and appearance for each widget.","از صفحه اصلی گوشی یا دکمه افزودن ویجت (در صورت پشتیبانی) استفاده کن. ساعت محلی یا جهانی، تاریخ، شهر دوم و ظاهر هر ویجت را انتخاب کن.")
+    TourStep.CLOCK_WIDGET->local(fa,"My widgets opens the manager for adding and editing clock, prayer and calendar widgets. Each widget keeps its own settings.","بخش «ویجت‌های من» برای افزودن و ویرایش ویجت ساعت، اوقات شرعی و تقویم است. هر ویجت تنظیمات خودش را دارد.")
     TourStep.PERSONALIZE->local(fa,"Explore themes and language. Alarm appearance and alarm behavior have their own settings pages.","تم‌ها و زبان را بررسی کن. ظاهر صفحه بیدارباش و رفتار زنگ، تنظیمات مستقل دارند.")
 }
 @Composable fun TourCoach(fa:Boolean,step:TourStep,onTarget:Boolean,onGo:()->Unit,onPrevious:()->Unit,onNext:()->Unit,onSkip:()->Unit){
@@ -82,7 +82,7 @@ private fun description(s:TourStep,fa:Boolean)=when(s){
                 local(fa,"Local and world-clock widgets, independent styles and live preview.","ویجت ساعت محلی و جهانی، ظاهر مستقل و پیش‌نمایش زنده."),
                 local(fa,"Six QR modes and reusable challenge playlists.","شش روش اسکن QR و پلی‌لیست‌های قابل استفاده مجدد چالش."),
                 local(fa,"Optional quiet QR scan, volume key actions and alarm screen recovery.","فرصت بی‌صدای QR، عملکرد دکمه‌های صدا و بازیابی صفحه بیدارباش."),
-                local(fa,"Interactive guide, available any time from General settings.","راهنمای تعاملی با امکان اجرای مجدد از تنظیمات عمومی."),
+                local(fa,"Interactive guide, available any time from Settings.","راهنمای تعاملی با امکان اجرای مجدد از تنظیمات."),
                 local(fa,"24 app palettes, spectrum editor and named personal themes.","۲۴ تم برنامه، انتخاب طیف رنگ و تم‌های شخصی نام‌دار."),
                 local(fa,"Full-screen alarm preview, custom looks and photo effects.","پیش‌نمایش تمام‌صفحه زنگ، ظاهرهای شخصی و جلوه‌های تصویر."),
                 local(fa,"Offline prayer times for 61 cities, manual coordinates, seven methods and a prayer widget.","اوقات شرعی آفلاین برای ۶۱ شهر، مختصات دستی، هفت روش و ویجت مذهبی."),

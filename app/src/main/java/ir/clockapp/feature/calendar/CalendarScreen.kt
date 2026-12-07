@@ -66,7 +66,7 @@ import java.util.UUID
         if(status.isNotBlank())Text(status)
         return
     }
-    SectionHeading(local(fa,"Calendar & planner","تقویم و برنامه‌ریزی"),local(fa,"Holidays, personal events, reminders and alarms","تعطیلات، رویدادها، یادآوری‌ها و زنگ‌ها"))
+    OutlinedButton(onClick={onPrayer(date)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Prayer times for this date","اوقات شرعی این تاریخ"))}
     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
         FilterChip(solar,{solar=true},label={Text(local(fa,"Solar Hijri","شمسی"))})
         FilterChip(!solar,{solar=false},label={Text(local(fa,"Gregorian","میلادی"))})
@@ -143,7 +143,6 @@ import java.util.UUID
     targets.forEach{(p,t)->Text(p.title+" · "+t.toString()+(if(p.window.count>1)local(fa," · smart"," · هوشمند")else ""))}
     alarms.filter{a->a.enabled&&(a.days!=0&&(a.days and (1 shl (date.dayOfWeek.value-1)))!=0||a.days==0&&a.nextAt>0&&Instant.ofEpochMilli(a.nextAt).atZone(ZoneId.systemDefault()).toLocalDate()==date)}.forEach{a->Text(AlarmEngine.label(c,a.id)+" · "+eventTime(a.hour*60+a.minute))}
     OutlinedButton(enabled=date>=today,onClick={alarmId=UUID.randomUUID().toString()},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Create alarm for this date","ساخت زنگ برای این تاریخ"))}
-    OutlinedButton(onClick={onPrayer(date)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Prayer times for this date","اوقات شرعی این تاریخ"))}
     OutlinedButton(onClick={openWidgetManager(c,fa)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Calendar widget settings","تنظیمات ویجت تقویم"))}
     Text(local(fa,"Annual holiday data 1400–1406; selected fixed occasions. Historical calendars may differ from later announcements. Hijri conversion is estimated.","داده تعطیلات سالانه ۱۴۰۰ تا ۱۴۰۶ و مناسبت‌های ثابت منتخب؛ تقویم تاریخی ممکن است با اعلام‌های بعدی متفاوت باشد. تاریخ قمری تقریبی است."),style=MaterialTheme.typography.bodySmall)
     if(status.isNotBlank())Text(status)
