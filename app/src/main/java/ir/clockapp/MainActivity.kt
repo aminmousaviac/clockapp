@@ -43,6 +43,7 @@ import ir.clockapp.feature.alarms.AlarmScreen
 import ir.clockapp.feature.profiles.ProfileScreen
 import ir.clockapp.feature.challenges.ChallengeTools
 import ir.clockapp.feature.clock.ClockScreen
+import ir.clockapp.feature.prayer.PrayerScreen
 import ir.clockapp.feature.tools.TimeTools
 import ir.clockapp.feature.insights.InsightsScreen
 import ir.clockapp.feature.backup.BackupScreen
@@ -219,11 +220,14 @@ class MainActivity : ComponentActivity() {
                                         ClockRoute.CLOCK->{
                                             DestinationCard(local(fa,"Timer & stopwatch","تایمر و کرنومتر"),
                                                 local(fa,"Countdown, laps and elapsed time","شمارش معکوس، دورها و زمان سپری‌شده"),Icons.Default.DateRange){go(ClockRoute.TIME_TOOLS)}
+                                            DestinationCard(local(fa,"Prayer times","اوقات شرعی"),
+                                                local(fa,"Offline calculation, city and method","محاسبه آفلاین، انتخاب شهر و روش"),Icons.Default.DateRange){go(ClockRoute.PRAYER)}
                                             ClockScreen(fa)
                                             CreatorCredit()
 
                                         }
                                         ClockRoute.TIME_TOOLS->TimeTools(fa)
+                                        ClockRoute.PRAYER->PrayerScreen(fa)
                                         ClockRoute.MUSIC->MusicScreen(fa,musicDraft)
                                         ClockRoute.MORE->{
                                             SectionHeading(local(fa,"Make it yours","بیشتر"),local(fa,"Tools, insights and preferences","ابزارها، آمار و تنظیمات"))
@@ -310,6 +314,7 @@ private fun routeTitle(r:ClockRoute,fa:Boolean)=when(r){
     ClockRoute.MORE->local(fa,"More","بیشتر")
     ClockRoute.PROFILES->local(fa,"Profiles","پروفایل‌ها")
     ClockRoute.TIME_TOOLS->local(fa,"Time tools","ابزارهای زمان")
+    ClockRoute.PRAYER->local(fa,"Prayer times","اوقات شرعی")
     ClockRoute.CHALLENGES->local(fa,"Challenges","چالش‌ها")
     ClockRoute.INSIGHTS->local(fa,"Insights","آمار")
     ClockRoute.SETTINGS->local(fa,"Settings","تنظیمات")
