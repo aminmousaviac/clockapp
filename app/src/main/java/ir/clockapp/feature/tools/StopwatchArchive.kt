@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import ir.clockapp.engine.tools.*
 import ir.clockapp.feature.clock.cl
+import ir.clockapp.core.designsystem.DisclosureSection
 import java.util.UUID
 
 @Composable internal fun StopwatchArchive(fa:Boolean,state:StopwatchState,total:Long){
@@ -29,11 +30,12 @@ import java.util.UUID
         Text(cl(fa,"Mean lap: ","میانگین دور: ")+TimerMath.format(splits.average().toLong(),true))
     }
     OutlinedButton(enabled=!state.running&&total>0&&items.size<100,onClick={title="";saving=true},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Save stopped session","ذخیره جلسه کرنومتر"))}
-    Text(cl(fa,"Saved stopwatch sessions","جلسه‌های ذخیره‌شده کرنومتر"),style=MaterialTheme.typography.titleLarge)
+    DisclosureSection(cl(fa,"Saved sessions","جلسه‌های ذخیره‌شده"),cl(fa,"${items.size} sessions","${items.size} جلسه")){
     items.sortedByDescending{it.at}.forEach{r->OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){
         Text(r.title);Text(TimerMath.format(r.duration,true)+" · "+r.laps.size+" "+cl(fa,"laps","دور"))
         Row{TextButton(onClick={detail=r}){Text(cl(fa,"Details","جزئیات"))};TextButton(onClick={share(r)}){Text(cl(fa,"Share","اشتراک"))};TextButton(onClick={delete=r}){Text(cl(fa,"Delete","حذف"))}}
     }}}
+    }
     if(saving)AlertDialog(onDismissRequest={saving=false},title={Text(cl(fa,"Session name","نام جلسه"))},text={OutlinedTextField(title,{title=it.take(100)},singleLine=true)},confirmButton={TextButton(enabled=title.isNotBlank(),onClick={
         runCatching{TimeToolLibrary.save(c,StopwatchRecord(UUID.randomUUID().toString(),title.trim(),System.currentTimeMillis(),total,state.laps));items=TimeToolLibrary.records(c)}.onSuccess{saving=false;error=false}.onFailure{error=true}
     }){Text(cl(fa,"Save","ذخیره"))}},dismissButton={TextButton(onClick={saving=false}){Text(cl(fa,"Cancel","انصراف"))}})

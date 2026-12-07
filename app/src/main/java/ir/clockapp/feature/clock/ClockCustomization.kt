@@ -16,6 +16,7 @@ import ir.clockapp.feature.challenges.ChallengeFullPage
             Button(onClick=onSave,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(cl(fa,"Save clock","ذخیره ساعت"))}
         }){
             FlipFace(o,showNext=false)
+            Text(cl(fa,"Preview","پیش‌نمایش"),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
             ClockControls(fa,o,change)
             OutlinedButton(onClick={change(ClockOptions(fa=o.fa))},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Restore defaults","بازنشانی پیش‌فرض"))}
             if(error)Text(cl(fa,"Save failed","ذخیره ناموفق"),color=MaterialTheme.colorScheme.error)

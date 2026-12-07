@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.List
 import ir.clockapp.core.designsystem.DestinationCard
+import ir.clockapp.core.designsystem.DisclosureSection
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.Saver
@@ -178,6 +179,7 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     }
 }
 @Composable fun ClockControls(fa:Boolean,o:ClockOptions,change:(ClockOptions)->Unit,widget:Boolean=false){
+    DisclosureSection(cl(fa,"Date & time","تاریخ و زمان"),(if(o.twelve)"12"else"24")+cl(fa,"-hour format"," ساعته")+(if(o.seconds)cl(fa," · seconds"," · ثانیه")else "")){
     Text(cl(fa,"Calendar","تقویم"),style=MaterialTheme.typography.titleMedium)
     ChoiceMenu(o.calendar,CalendarMode.entries,{when(it){CalendarMode.PERSIAN->cl(fa,"Solar Hijri","هجری شمسی");CalendarMode.GREGORIAN->cl(fa,"Gregorian","میلادی");CalendarMode.BOTH->cl(fa,"Both","هر دو")}}){change(o.copy(calendar=it))}
     ChoiceMenu(o.dateStyle,DateStyle.entries,{if(it==DateStyle.FULL)cl(fa,"Full date","تاریخ کامل")else cl(fa,"Short date","تاریخ کوتاه")}){change(o.copy(dateStyle=it))}
@@ -188,8 +190,8 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     ToggleClock(cl(fa,"Show seconds","نمایش ثانیه"),o.seconds){change(o.copy(seconds=it))}
     ToggleClock(cl(fa,"Show date","نمایش تاریخ"),o.date){change(o.copy(date=it))}
     ToggleClock(cl(fa,"Show next alarm","نمایش زنگ بعدی"),o.nextAlarm){change(o.copy(nextAlarm=it))}
-    HorizontalDivider()
-    Text(cl(fa,"Face and colors","ظاهر و رنگ‌ها"),style=MaterialTheme.typography.titleLarge)
+    }
+    DisclosureSection(cl(fa,"Clock face","نوع ساعت"),when(o.face){ClockFaceStyle.FLIP->cl(fa,"Split-flap","ورقه‌ای");ClockFaceStyle.CLEAN->cl(fa,"Digital","دیجیتال");ClockFaceStyle.ANALOG->cl(fa,"Analog","عقربه‌ای")},initiallyOpen=true){
     val faces=if(widget)listOf(ClockFaceStyle.CLEAN,ClockFaceStyle.ANALOG)else ClockFaceStyle.entries
     val current=if(widget&&o.face==ClockFaceStyle.FLIP)ClockFaceStyle.CLEAN else o.face
     Text(cl(fa,"Clock type","نوع ساعت"),style=MaterialTheme.typography.titleMedium)
@@ -199,13 +201,16 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
         ChoiceMenu(o.analogStyle,AnalogStyle.entries,{when(it){AnalogStyle.SEPIDEH->cl(fa,"Sepideh","سپیده");AnalogStyle.MINIMAL->cl(fa,"Minimal","مینیمال");AnalogStyle.CLASSIC->cl(fa,"Classic","کلاسیک");AnalogStyle.AMOLED->"AMOLED"}}){change(AnalogDial.preset(o,it))}
         if(widget&&android.os.Build.VERSION.SDK_INT<31)Text(cl(fa,"Older Android versions use the default analog dial without seconds.","در اندروید قدیمی، صفحه عقربه‌ای پیش‌فرض و بدون ثانیه‌شمار نمایش داده می‌شود."),style=MaterialTheme.typography.bodySmall)
     }
-    Text(cl(fa,"Color palettes","پالت‌های رنگی"),style=MaterialTheme.typography.titleMedium)
+    }
+    DisclosureSection(cl(fa,"Colors","رنگ‌ها"),cl(fa,"Palettes and custom colors","پالت و رنگ دلخواه")){
     fun applyPalette(p:PaletteColors){change(o.copy(background=p.background.toInt(),panel=p.custom().blendedSurface.toInt(),foreground=p.text().toInt()))}
     SharedPaletteGrid(fa,PaletteCatalog.all,active={p->o.background==p.colors.background.toInt()&&o.panel==p.colors.surface.toInt()&&ClockColors.safe(o.foreground,o.panel)==ClockColors.safe(p.colors.text().toInt(),o.panel)}){applyPalette(it.colors)}
     SharedPaletteLibrary(fa,PaletteColors(PaletteCatalog.opaque(o.background),PaletteCatalog.opaque(o.panel),PaletteCatalog.opaque(o.foreground),PaletteCatalog.opaque(o.foreground)),::applyPalette)
     SharedColorField(fa,cl(fa,"Digit color","رنگ اعداد"),PaletteCatalog.opaque(o.foreground),PaletteCatalog.opaque(o.foreground),{it?.let{change(o.copy(foreground=it.toInt()))}})
     SharedColorField(fa,cl(fa,"Panel color","رنگ صفحه"),PaletteCatalog.opaque(o.panel),PaletteCatalog.opaque(o.panel),{it?.let{change(o.copy(panel=it.toInt()))}})
     SharedColorField(fa,cl(fa,"Background color","رنگ پس‌زمینه"),PaletteCatalog.opaque(o.background),PaletteCatalog.opaque(o.background),{it?.let{change(o.copy(background=it.toInt()))}})
+    }
+    DisclosureSection(cl(fa,"Size & animation","اندازه و حرکت"),cl(fa,"Spacing, corners and transparency","فاصله، گوشه‌ها و شفافیت")){
     Text(cl(fa,"Background opacity: ","شفافیت پس‌زمینه: ")+o.opacity+"%")
     Slider(o.opacity.toFloat(),{change(o.copy(opacity=it.roundToInt()))},valueRange=0f..100f)
     Text(cl(fa,"Tile gap: ","فاصله پنل‌ها: ")+o.gap)
@@ -216,6 +221,7 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     Slider(o.margin.toFloat(),{change(o.copy(margin=it.roundToInt()))},valueRange=2f..12f)
     if(!widget&&o.face==ClockFaceStyle.FLIP)ChoiceMenu(o.animationMs,listOf(0,250,440,700),{when(it){0->cl(fa,"Animation off","بدون انیمیشن");250->cl(fa,"Fast flip","ورق سریع");440->cl(fa,"Normal flip","ورق معمولی");else->cl(fa,"Slow flip","ورق آهسته")}}){change(o.copy(animationMs=it))}
     Text(cl(fa,"Low contrast digit colors are adjusted automatically. Transparent backgrounds depend on the wallpaper.","رنگ کم‌کنتراست اعداد خودکار اصلاح می‌شود؛ خوانایی پس‌زمینه شفاف به تصویر زمینه گوشی بستگی دارد."),style=MaterialTheme.typography.bodySmall)
+    }
 }
 @Composable private fun ToggleClock(label:String,on:Boolean,change:(Boolean)->Unit){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(label,Modifier.weight(1f));Switch(on,change)}
@@ -258,12 +264,15 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     val localTime=Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
     Text(cl(fa,"Local time","زمان محلی")+" · "+localTime.format(DateTimeFormatter.ofPattern("HH:mm")),style=MaterialTheme.typography.titleLarge)
     fun save(v:List<String>){zones=v;prefs.edit().putString("zones",v.joinToString(",")).apply()}
-    OutlinedButton(onClick={converter=true},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Convert time between cities","تبدیل زمان میان شهرها"))}
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+        Button(enabled=zones.size<60,onClick={add=true},modifier=Modifier.weight(1f)){Text(cl(fa,"Add city","افزودن شهر"))}
+        OutlinedButton(onClick={converter=true},modifier=Modifier.weight(1f)){Text(cl(fa,"Convert time","تبدیل زمان"))}
+    }
     if(converter)WorldTimeConverter(fa,o,zones){converter=false}
-    TextButton(onClick={reorder=!reorder}){Text(cl(fa,"Reorder cities","مرتب‌سازی شهرها"))}
+    TextButton(onClick={reorder=!reorder}){Text(if(reorder)cl(fa,"Done","پایان ویرایش")else cl(fa,"Manage cities","مدیریت شهرها"))}
     zones.forEachIndexed{index,id->
         val z=Instant.ofEpochMilli(now).atZone(ZoneId.of(id))
-        OutlinedCard(Modifier.fillMaxWidth()){Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){
+        Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){
                 Text(zoneTitle(id,fa),style=MaterialTheme.typography.titleMedium)
                 Text(ClockFormat.date(z.toLocalDate(),o.calendar,DateStyle.SHORT,o.digits,o.fa)+" · UTC"+z.offset.id.removePrefix("Z").ifBlank{"+00:00"},style=MaterialTheme.typography.bodySmall)
@@ -271,16 +280,17 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
                 val offsetDiff=(z.offset.totalSeconds-localTime.offset.totalSeconds)/60
                 Text(cl(fa,"Relative to local: ","اختلاف با محلی: ")+(if(offsetDiff<0)"−"else "+")+kotlin.math.abs(offsetDiff)/60+":"+String.format(java.util.Locale.ROOT,"%02d",kotlin.math.abs(offsetDiff)%60)+(when{dayDiff<0->cl(fa," · Yesterday"," · دیروز");dayDiff>0->cl(fa," · Tomorrow"," · فردا");else->""}),style=MaterialTheme.typography.bodySmall)
             }
-            Text(ClockFormat.two(ClockFormat.hour(z.hour,o.twelve),o.digits)+":"+ClockFormat.two(z.minute,o.digits)+(if(o.twelve)if(z.hour<12)" AM" else " PM" else ""),style=MaterialTheme.typography.titleLarge)
+            Text(ClockFormat.two(ClockFormat.hour(z.hour,o.twelve),o.digits)+":"+ClockFormat.two(z.minute,o.digits)+(if(o.seconds)":"+ClockFormat.two(z.second,o.digits)else "")+(if(o.twelve)if(z.hour<12)" AM" else " PM" else ""),style=MaterialTheme.typography.titleLarge)
             Column{
                 if(reorder){
                     TextButton(enabled=index>0,onClick={save(zones.toMutableList().apply{java.util.Collections.swap(this,index,index-1)})}){Text("↑")}
                     TextButton(enabled=index<zones.lastIndex,onClick={save(zones.toMutableList().apply{java.util.Collections.swap(this,index,index+1)})}){Text("↓")}
-                }else TextButton(onClick={save(zones-id)}){Text("×")}
+                    TextButton(onClick={save(zones-id)}){Text(cl(fa,"Remove","حذف"))}
+                }
             }
-        }}
+        }
+        HorizontalDivider()
     }
-    Button(enabled=zones.size<60,onClick={add=true}){Text(cl(fa,"+ Add time zone","+ افزودن منطقه زمانی"))}
     if(add){
         var query by remember{mutableStateOf("")}
         val all=remember{ZoneId.getAvailableZoneIds().sorted()}

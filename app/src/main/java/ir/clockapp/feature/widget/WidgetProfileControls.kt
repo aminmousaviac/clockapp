@@ -17,14 +17,14 @@ import ir.clockapp.core.designsystem.local
 import ir.clockapp.engine.calendar.*
 import java.util.UUID
 
-internal fun openWidgetManager(c:Context,fa:Boolean){c.startActivity(Intent(c,WidgetManagerActivity::class.java).putExtra("fa",fa))}
+internal fun openWidgetManager(c:Context,fa:Boolean,kind:Int=0){c.startActivity(Intent(c,WidgetManagerActivity::class.java).putExtra("fa",fa).putExtra("kind",kind.coerceIn(0,2)))}
 @Composable internal fun WidgetPreviewSizes(fa:Boolean,id:Int,content:@Composable (Float,Float,Modifier)->Unit){
     val c=LocalContext.current
     val actual=remember(id){WidgetBounds.reported(c,id)}
     val choices=actual+listOf(SizeF(150f,110f),SizeF(240f,150f),SizeF(320f,180f))
     var index by rememberSaveable(id){mutableIntStateOf(0)}
     val selected=choices[index.coerceIn(0,choices.lastIndex)]
-    Text(local(fa,"Preview size","اندازه پیش‌نمایش"),style=MaterialTheme.typography.titleMedium)
+    Text(local(fa,"Preview","پیش‌نمایش"),style=MaterialTheme.typography.titleMedium)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
         choices.forEachIndexed{i,size->
             val label=if(i<actual.size)local(fa,"Actual","واقعی")+" ${size.width.toInt()}×${size.height.toInt()}" else listOf("2×2","3×2","4×2")[i-actual.size]
@@ -35,7 +35,7 @@ internal fun openWidgetManager(c:Context,fa:Boolean){c.startActivity(Intent(c,Wi
     Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),contentAlignment=Alignment.Center){
         content(selected.width,selected.height,Modifier.width(selected.width.dp).height(selected.height.dp))
     }
-    Text(local(fa,"Same widget renderer at the selected dp dimensions. Home-screen padding and system font settings can affect the final result.","همان موتور واقعی ویجت با ابعاد انتخابی؛ حاشیه لانچر و اندازه قلم سیستم می‌تواند نتیجه را تغییر دهد."),style=MaterialTheme.typography.bodySmall)
+    Text(local(fa,"Preview uses the actual widget renderer. Launcher padding and font size may change the result.","پیش‌نمایش با موتور واقعی ویجت ساخته می‌شود؛ حاشیه لانچر و اندازه قلم ممکن است نتیجه را تغییر دهند."),style=MaterialTheme.typography.bodySmall)
 }
 
 @Composable internal fun WidgetProfileControls(fa:Boolean,id:Int,clock:ClockOptions?=null,prayer:PrayerWidgetOptions?=null,calendar:CalendarWidgetOptions?=null,apply:(WidgetTemplate)->Unit){

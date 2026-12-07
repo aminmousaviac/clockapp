@@ -7,7 +7,10 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -53,4 +56,23 @@ fun local(fa:Boolean,en:String,ps:String)=if(fa)ps else en
     Text("Created by Javad",modifier=Modifier.fillMaxWidth().padding(vertical=12.dp),
         textAlign=TextAlign.Center,style=MaterialTheme.typography.labelSmall,
         color=MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** A single accessible disclosure row. Values belong to the caller, not the section. */
+@Composable fun DisclosureSection(title:String,summary:String="",initiallyOpen:Boolean=false,content:@Composable ColumnScope.()->Unit){
+    var open by rememberSaveable{mutableStateOf(initiallyOpen)}
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(ClockSpacing.small)){
+        Surface(onClick={open=!open},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),color=MaterialTheme.colorScheme.background){
+            Row(Modifier.padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
+                Column(Modifier.weight(1f)){
+                    Text(title,style=MaterialTheme.typography.titleMedium)
+                    if(summary.isNotBlank())Text(summary,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Icon(if(open)Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,contentDescription=null)
+            }
+        }
+        // Keep saveable child UI (e.g. template dialogs) while collapsed.
+        val holder=androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+        if(open)holder.SaveableStateProvider("detail"){Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(ClockSpacing.small),content=content)}
+    }
 }

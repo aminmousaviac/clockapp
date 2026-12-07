@@ -87,7 +87,6 @@ internal fun monthTitle(date:LocalDate,solar:Boolean,fa:Boolean):String{
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             OutlinedTextField(title,{title=it.take(150)},label={Text(local(fa,"Title","عنوان"))},singleLine=true,modifier=Modifier.fillMaxWidth())
             ChoiceMenu(EventCategory.valueOf(category),EventCategory.entries,{eventCategory(it,fa)}){category=it.name;if(it==EventCategory.BIRTHDAY||it==EventCategory.ANNIVERSARY){repeat=EventRepeat.YEARLY.name;allDay=true}}
-            OutlinedTextField(notes,{notes=it.take(2000)},label={Text(local(fa,"Notes","یادداشت"))},modifier=Modifier.fillMaxWidth(),minLines=2)
             OutlinedButton(onClick={pick=1},modifier=Modifier.fillMaxWidth()){Text(format(date))}
             Row(verticalAlignment=Alignment.CenterVertically){Text(local(fa,"All day","تمام روز"),Modifier.weight(1f));Switch(allDay,{allDay=it})}
             if(!allDay){
@@ -106,9 +105,11 @@ internal fun monthTitle(date:LocalDate,solar:Boolean,fa:Boolean):String{
                 OutlinedButton(onClick={pick=2},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Repeat until: ","تکرار تا: ")+(until?.let(::format)?:local(fa,"No end date","بدون پایان")))}
                 if(until!=null)TextButton(onClick={untilRaw=null}){Text(local(fa,"Remove end date","حذف تاریخ پایان"))}
             }
+            DisclosureSection(local(fa,"Notes & color","یادداشت و رنگ"),if(notes.isNotBlank())local(fa,"Has notes","دارای یادداشت")else ""){
+            OutlinedTextField(notes,{notes=it.take(2000)},label={Text(local(fa,"Notes","یادداشت"))},modifier=Modifier.fillMaxWidth(),minLines=2)
             SharedColorField(fa,local(fa,"Event color","رنگ رویداد"),PaletteCatalog.opaque(color),0xff7861c7L,{it?.let{color=it.toInt()}})
-            HorizontalDivider()
-            Text(local(fa,"Reminders","یادآوری‌ها"),style=MaterialTheme.typography.titleLarge)
+            }
+            DisclosureSection(local(fa,"Reminders","یادآوری‌ها"),if(enabled&&reminders.isNotEmpty())local(fa,"${reminders.size} active","${reminders.size} فعال")else local(fa,"Off","خاموش"),initiallyOpen=initial.remindersEnabled&&initial.reminders.isNotEmpty()){
             Text(local(fa,"Notification only. All-day events use 09:00 local time. No alarm or challenge is started.","فقط اعلان؛ رویداد تمام‌روز ساعت ۹ صبح محلی مبنا دارد. زنگ یا چالش اجرا نمی‌شود."),style=MaterialTheme.typography.bodySmall)
             Row(verticalAlignment=Alignment.CenterVertically){Text(local(fa,"Enable reminders","فعال‌سازی یادآوری"),Modifier.weight(1f));Switch(enabled,{enabled=it})}
             reminders.sorted().forEach{m->Row(verticalAlignment=Alignment.CenterVertically){Text(local(fa,"$m minutes before","$m دقیقه قبل"),Modifier.weight(1f));TextButton(onClick={leads=(reminders-m).sorted().joinToString(",")}){Text(local(fa,"Remove","حذف"))}}}
@@ -124,7 +125,7 @@ internal fun monthTitle(date:LocalDate,solar:Boolean,fa:Boolean):String{
                 TextButton(onClick={permission=PrayerReminderScheduler.canNotify(c)}){Text(local(fa,"Recheck","بررسی دوباره"))}
             }
             if(enabled&&reminders.isNotEmpty()&&!PrayerReminderScheduler.exact(c))Text(local(fa,"Android may delay reminders without exact-alarm access.","بدون مجوز زنگ دقیق، اعلان ممکن است با تأخیر برسد."),style=MaterialTheme.typography.bodySmall)
-        }
+        }}
         Button(enabled=valid,onClick={
             onSave(initial.copy(title=title.trim(),date=date,startMinute=if(allDay)null else start,endMinute=if(allDay||!endOn)null else end,notes=notes,category=EventCategory.valueOf(category),color=color,repeat=mode,basis=RepeatCalendar.valueOf(basis),shortMonth=ShortMonthRule.valueOf(short),until=until,reminders=reminders,remindersEnabled=enabled,exceptions=initial.exceptions.filter{it>=date}.toSet()))
         },modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Save event","ذخیره رویداد"))}

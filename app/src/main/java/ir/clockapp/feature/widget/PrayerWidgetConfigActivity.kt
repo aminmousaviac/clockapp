@@ -49,20 +49,22 @@ class PrayerWidgetConfigActivity:ComponentActivity(){
             ClockTheme(AppTheme.SYSTEM){
                 CompositionLocalProvider(LocalLayoutDirection provides if(fa)LayoutDirection.Rtl else LayoutDirection.Ltr){
                     Surface(Modifier.fillMaxSize()){
-                        Column(Modifier.fillMaxSize().sepidehSafeContent().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-                            Text(local(fa,"Prayer widget settings","تنظیمات ویجت اوقات شرعی"),style=MaterialTheme.typography.headlineMedium)
-                            OutlinedTextField(name,{name=it.take(100)},label={Text(local(fa,"Widget name (optional)","نام ویجت (اختیاری)"))},singleLine=true,modifier=Modifier.fillMaxWidth())
-                            WidgetPreviewSizes(fa,id){w,h,m->PrayerWidgetPreview(o,fa,w,h,m)}
-                            WidgetProfileControls(fa,id,prayer=o){t->t.prayer?.let{o=it}}
-                            PrayerWidgetControls(fa,o){o=it}
-                            OutlinedButton(onClick={o=PrayerWidgetOptions()},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Restore default settings","بازنشانی تنظیمات"))}
+                        Column(Modifier.fillMaxSize().sepidehSafeContent().padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                            Row(verticalAlignment=Alignment.CenterVertically){TextButton(onClick={finish()}){Text(local(fa,"Cancel","انصراف"))};Text(local(fa,"Prayer widget","ویجت اوقات شرعی"),style=MaterialTheme.typography.titleLarge)}
+                            ScrollActionPage(Modifier.weight(1f),actions={
                             if(error)Text(local(fa,"Unable to save widget","ذخیره ویجت ناموفق"),color=MaterialTheme.colorScheme.error)
                             Button(onClick={
                                 runCatching{require(id in PrayerWidgetProvider.ids(this));WidgetProfiles.savePrayer(this,id,name,o);PrayerWidgetProvider.refreshAll(this)}
                                     .onSuccess{setResult(RESULT_OK,Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id));finish()}
                                     .onFailure{error=true}
                             },modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Save widget","ذخیره ویجت"))}
-                            TextButton(onClick={finish()}){Text(local(fa,"Cancel","انصراف"))}
+                            }){
+                            OutlinedTextField(name,{name=it.take(100)},label={Text(local(fa,"Widget name (optional)","نام ویجت (اختیاری)"))},singleLine=true,modifier=Modifier.fillMaxWidth())
+                            WidgetPreviewSizes(fa,id){w,h,m->PrayerWidgetPreview(o,fa,w,h,m)}
+                            WidgetProfileControls(fa,id,prayer=o){t->t.prayer?.let{o=it}}
+                            PrayerWidgetControls(fa,o){o=it}
+                            OutlinedButton(onClick={o=PrayerWidgetOptions()},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Restore default settings","بازنشانی تنظیمات"))}
+                            }
                         }
                     }
                 }
@@ -96,7 +98,7 @@ class PrayerWidgetConfigActivity:ComponentActivity(){
     val c=LocalContext.current
     val base=remember{PrayerStore.read(c)}
     var cityPicker by rememberSaveable{mutableStateOf(false)}
-    Text(local(fa,"City and calculation","شهر و محاسبه"),style=MaterialTheme.typography.titleLarge)
+    DisclosureSection(local(fa,"City & calculation","شهر و محاسبه"),o.place?.title(fa)?:base.place.title(fa)){
     OutlinedButton(onClick={cityPicker=true},modifier=Modifier.fillMaxWidth()){
         Text(o.place?.title(fa)?:local(fa,"Follow prayer settings: ","تابع اوقات شرعی: ")+base.place.title(fa))
     }
@@ -118,8 +120,8 @@ class PrayerWidgetConfigActivity:ComponentActivity(){
             }
         },confirmButton={TextButton(onClick={cityPicker=false}){Text(local(fa,"Close","بستن"))}})
     }
-    HorizontalDivider()
-    Text(local(fa,"Layout and information","چیدمان و اطلاعات"),style=MaterialTheme.typography.titleLarge)
+    }
+    DisclosureSection(local(fa,"Layout & information","چیدمان و اطلاعات"),initiallyOpen=true){
     ChoiceMenu(o.layout,PrayerWidgetLayout.entries,{when(it){
         PrayerWidgetLayout.COMBINED->local(fa,"Next time and daily list","وقت بعدی و فهرست روز")
         PrayerWidgetLayout.NEXT->local(fa,"Minimal next time","مینیمال وقت بعدی")
@@ -143,8 +145,8 @@ class PrayerWidgetConfigActivity:ComponentActivity(){
         Text(PrayerLabels.name(e,fa))
     }}
     Text(local(fa,"Small widgets may hide optional lines; +N indicates more selected events. * means estimated time. Live clock/countdown digits follow Android's locale.","ویجت کوچک ممکن است خطوط اختیاری را پنهان کند؛ +N تعداد اوقات بیشتر است. * یعنی تخمینی. اعداد ساعت زنده و شمارش معکوس تابع زبان اندروید است."),style=MaterialTheme.typography.bodySmall)
-    HorizontalDivider()
-    Text(local(fa,"Colors and appearance","رنگ و ظاهر"),style=MaterialTheme.typography.titleLarge)
+    }
+    DisclosureSection(local(fa,"Colors & appearance","رنگ و ظاهر")){
     fun palette(p:PaletteColors){change(o.copy(background=p.background.toInt(),foreground=p.text().toInt(),accent=p.accent.toInt()))}
     SharedPaletteGrid(fa,PaletteCatalog.all){palette(it.colors)}
     SharedPaletteLibrary(fa,PaletteColors(PaletteCatalog.opaque(o.background),PaletteCatalog.opaque(o.background),PaletteCatalog.opaque(o.accent),PaletteCatalog.opaque(o.foreground)),::palette)
@@ -156,6 +158,7 @@ class PrayerWidgetConfigActivity:ComponentActivity(){
     PrayerAdjust(local(fa,"Padding","حاشیه داخلی"),o.padding,2,16){change(o.copy(padding=it))}
     PrayerAdjust(local(fa,"Text scale","اندازه متن"),o.textScale,70,120){change(o.copy(textScale=it))}
     Text(local(fa,"Contrast is adjusted against the configured background. Transparent widgets depend on wallpaper. Android may delay event changes during sleep.","کنتراست نسبت به پس‌زمینه تنظیم می‌شود؛ خوانایی ویجت شفاف تابع تصویر زمینه است. اندروید ممکن است تغییر وقت را در حالت خواب با تأخیر انجام دهد."),style=MaterialTheme.typography.bodySmall)
+    }
 }
 @Composable private fun PrayerToggle(label:String,checked:Boolean,change:(Boolean)->Unit){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(label,Modifier.weight(1f));Switch(checked,change)}

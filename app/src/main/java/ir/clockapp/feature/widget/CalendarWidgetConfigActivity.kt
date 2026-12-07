@@ -45,11 +45,19 @@ class CalendarWidgetConfigActivity:ComponentActivity(){
             ClockTheme(AppTheme.SYSTEM){
                 CompositionLocalProvider(LocalLayoutDirection provides if(fa)LayoutDirection.Rtl else LayoutDirection.Ltr){
                     Surface(Modifier.fillMaxSize()){
-                        Column(Modifier.fillMaxSize().sepidehSafeContent().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-                            Text(local(fa,"Calendar widget","ویجت تقویم"),style=MaterialTheme.typography.headlineMedium)
+                        Column(Modifier.fillMaxSize().sepidehSafeContent().padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                            Row(verticalAlignment=Alignment.CenterVertically){TextButton(onClick={finish()}){Text(local(fa,"Cancel","انصراف"))};Text(local(fa,"Calendar widget","ویجت تقویم"),style=MaterialTheme.typography.titleLarge)}
+                            ScrollActionPage(Modifier.weight(1f),actions={
+                            if(error)Text(local(fa,"Save failed","ذخیره ناموفق"),color=MaterialTheme.colorScheme.error)
+                            Button(onClick={
+                                runCatching{require(id in CalendarWidgetProvider.ids(this));WidgetProfiles.saveCalendar(this,id,name,o);CalendarWidgetProvider.refreshAll(this)}
+                                    .onSuccess{setResult(RESULT_OK,Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id));finish()}.onFailure{error=true}
+                            },modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Save widget","ذخیره ویجت"))}
+                            }){
                             OutlinedTextField(name,{name=it.take(100)},singleLine=true,label={Text(local(fa,"Widget name","نام ویجت"))},modifier=Modifier.fillMaxWidth())
                             WidgetPreviewSizes(fa,id){w,h,m->CalendarWidgetPreview(o,fa,w,h,m)}
                             WidgetProfileControls(fa,id,calendar=o){t->t.calendar?.let{o=it}}
+                            DisclosureSection(local(fa,"Layout & information","چیدمان و اطلاعات"),initiallyOpen=true){
                             ChoiceMenu(o.layout,CalendarWidgetLayout.entries,{when(it){CalendarWidgetLayout.DATE->local(fa,"Date & occasions","تاریخ و مناسبت");CalendarWidgetLayout.MONTH->local(fa,"Month grid","تقویم ماه");CalendarWidgetLayout.AGENDA->local(fa,"Upcoming events","برنامه‌های پیش رو")}}){o=o.copy(layout=it)}
                             ChoiceMenu(o.language,WidgetLanguage.entries,{when(it){WidgetLanguage.FOLLOW_APP->local(fa,"Follow app","تابع برنامه");WidgetLanguage.PERSIAN->"فارسی";WidgetLanguage.ENGLISH->"English"}}){o=o.copy(language=it)}
                             ChoiceMenu(o.digits,listOf<ClockDigits?>(null)+ClockDigits.entries,{when(it){null->local(fa,"Follow language","تابع زبان");ClockDigits.PERSIAN->"۱۲۳";ClockDigits.LATIN->"123"}}){o=o.copy(digits=it)}
@@ -58,6 +66,8 @@ class CalendarWidgetConfigActivity:ComponentActivity(){
                             CalendarToggle(local(fa,"Show estimated Hijri date","نمایش قمری تقریبی"),o.showLunar){o=o.copy(showLunar=it)}
                             CalendarToggle(local(fa,"Show private event titles on home screen","نمایش عنوان رویدادهای شخصی روی صفحه اصلی"),o.showPersonal){o=o.copy(showPersonal=it)}
                             Text(local(fa,"Personal titles are off by default for privacy. Month grid shows today with an asterisk and opens a day when tapped. Resize small widgets for the month grid.","عنوان رویدادهای شخصی پیش‌فرض پنهان است. امروز با ستاره مشخص می‌شود و لمس هر روز تقویم همان تاریخ را باز می‌کند؛ برای نمای ماه ویجت کوچک را بزرگ‌تر کن."),style=MaterialTheme.typography.bodySmall)
+                            }
+                            DisclosureSection(local(fa,"Colors & appearance","رنگ و ظاهر")){
                             fun palette(p:PaletteColors){o=o.copy(background=p.background.toInt(),foreground=p.text().toInt(),accent=p.accent.toInt())}
                             SharedPaletteGrid(fa,PaletteCatalog.all){palette(it.colors)}
                             SharedPaletteLibrary(fa,PaletteColors(PaletteCatalog.opaque(o.background),PaletteCatalog.opaque(o.background),PaletteCatalog.opaque(o.accent),PaletteCatalog.opaque(o.foreground)),::palette)
@@ -67,13 +77,9 @@ class CalendarWidgetConfigActivity:ComponentActivity(){
                             Text(local(fa,"Opacity","شفافیت")+" · "+o.opacity);Slider(o.opacity.toFloat(),{o=o.copy(opacity=it.roundToInt())},valueRange=0f..100f)
                             Text(local(fa,"Corners","گردی گوشه‌ها")+" · "+o.corner);Slider(o.corner.toFloat(),{o=o.copy(corner=it.roundToInt())},valueRange=0f..32f)
                             Text(local(fa,"Text scale","اندازه متن")+" · "+o.textScale);Slider(o.textScale.toFloat(),{o=o.copy(textScale=it.roundToInt())},valueRange=70f..120f)
+                            }
                             OutlinedButton(onClick={o=CalendarWidgetOptions()},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Defaults","پیش‌فرض"))}
-                            if(error)Text(local(fa,"Save failed","ذخیره ناموفق"),color=MaterialTheme.colorScheme.error)
-                            Button(onClick={
-                                runCatching{require(id in CalendarWidgetProvider.ids(this));WidgetProfiles.saveCalendar(this,id,name,o);CalendarWidgetProvider.refreshAll(this)}
-                                    .onSuccess{setResult(RESULT_OK,Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id));finish()}.onFailure{error=true}
-                            },modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Save widget","ذخیره ویجت"))}
-                            TextButton(onClick={finish()}){Text(local(fa,"Cancel","انصراف"))}
+                            }
                         }
                     }
                 }

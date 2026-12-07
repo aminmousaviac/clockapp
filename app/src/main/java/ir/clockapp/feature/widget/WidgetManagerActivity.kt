@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -33,62 +36,54 @@ class WidgetManagerActivity:ComponentActivity(){
             val clocks=remember(revision){FlipWidgetProvider.ids(c).sorted()}
             val prayers=remember(revision){PrayerWidgetProvider.ids(c).sorted()}
             val calendars=remember(revision){CalendarWidgetProvider.ids(c).sorted()}
-            var status by remember{mutableStateOf("")}
+            var status by rememberSaveable{mutableStateOf("")}
+            var kind by rememberSaveable{mutableIntStateOf(intent.getIntExtra("kind",0).coerceIn(0,2))}
             ClockTheme(AppTheme.SYSTEM){
                 CompositionLocalProvider(LocalLayoutDirection provides if(fa)LayoutDirection.Rtl else LayoutDirection.Ltr){
                     Surface(Modifier.fillMaxSize()){
                         Column(Modifier.fillMaxSize().sepidehSafeContent().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                             Row(verticalAlignment=Alignment.CenterVertically){TextButton(onClick={finish()}){Text(local(fa,"Back","بازگشت"))};Text(local(fa,"My widgets","ویجت‌های من"),style=MaterialTheme.typography.headlineSmall)}
-                            Text(local(fa,"Manage installed widgets individually. Adding or removing widgets is controlled by the Android launcher.","مدیریت مستقل ویجت‌های نصب‌شده؛ افزودن یا حذف ویجت تحت کنترل لانچر اندروید است."))
-                            Text(local(fa,"Clock widgets","ویجت‌های ساعت")+" · ${clocks.size}",style=MaterialTheme.typography.titleLarge)
-                            clocks.forEach{id->
-                                val o=remember(revision,id){ClockOptionsStore.read(c,FlipWidgetProvider.key(id))}
-                                OutlinedCard(Modifier.fillMaxWidth()){
-                                    Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                                        Text(WidgetProfiles.name(c,id).ifBlank{local(fa,"Clock","ساعت")+" #"+id},style=MaterialTheme.typography.titleMedium)
-                                        Text(WidgetZones.title(WidgetZones.primary(o).id,fa)+(WidgetZones.secondary(o)?.let{" · "+WidgetZones.title(it.id,fa)}?:""))
-                                        WidgetLivePreview(o,180f,105f,Modifier.width(180.dp).height(105.dp))
-                                        Button(onClick={startActivity(Intent(c,WidgetConfigActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).putExtra("ui_fa",fa))},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Widget settings","تنظیمات ویجت"))}
-                                    }
+                            TabRow(selectedTabIndex=kind){
+                                listOf(local(fa,"Clock","ساعت")+" (${clocks.size})",local(fa,"Prayer","اوقات شرعی")+" (${prayers.size})",local(fa,"Calendar","تقویم")+" (${calendars.size})").forEachIndexed{i,title->
+                                    Tab(kind==i,{kind=i;status=""},text={Text(title)})
                                 }
                             }
-                            if(clocks.isEmpty())Text(local(fa,"No installed clock widgets.","ویجت ساعت نصب نشده است."),style=MaterialTheme.typography.bodySmall)
-                            Text(local(fa,"Prayer widgets","ویجت‌های اوقات شرعی")+" · ${prayers.size}",style=MaterialTheme.typography.titleLarge)
-                            prayers.forEach{id->
-                                val o=remember(revision,id){WidgetProfiles.prayer(c,id)}
-                                OutlinedCard(Modifier.fillMaxWidth()){
-                                    Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                                        Text(WidgetProfiles.name(c,id).ifBlank{local(fa,"Prayer times","اوقات شرعی")+" #"+id},style=MaterialTheme.typography.titleMedium)
-                                        Text(o.settings(PrayerStore.read(c)).place.title(fa))
-                                        PrayerWidgetPreview(o,fa,180f,120f,Modifier.width(180.dp).height(120.dp))
-                                        Button(onClick={startActivity(Intent(c,PrayerWidgetConfigActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).putExtra("ui_fa",fa))},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Widget settings","تنظیمات ویجت"))}
-                                    }
-                                }
-                            }
-                            if(prayers.isEmpty())Text(local(fa,"No installed prayer widgets.","ویجت اوقات شرعی نصب نشده است."),style=MaterialTheme.typography.bodySmall)
-                            Text(local(fa,"Calendar widgets","ویجت‌های تقویم")+" · ${calendars.size}",style=MaterialTheme.typography.titleLarge)
-                            calendars.forEach{id->
-                                val o=remember(revision,id){WidgetProfiles.calendar(c,id)}
-                                OutlinedCard(Modifier.fillMaxWidth()){
-                                    Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                                        Text(WidgetProfiles.name(c,id).ifBlank{local(fa,"Calendar","تقویم")+" #"+id},style=MaterialTheme.typography.titleMedium)
-                                        CalendarWidgetPreview(o,fa,180f,150f,Modifier.width(180.dp).height(150.dp))
-                                        Button(onClick={startActivity(Intent(c,CalendarWidgetConfigActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).putExtra("ui_fa",fa))},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Widget settings","تنظیمات ویجت"))}
-                                    }
-                                }
-                            }
-                            if(calendars.isEmpty())Text(local(fa,"No installed calendar widgets.","ویجت تقویم نصب نشده است."),style=MaterialTheme.typography.bodySmall)
                             val m=AppWidgetManager.getInstance(c)
+                            val provider=when(kind){0->FlipWidgetProvider::class.java;1->PrayerWidgetProvider::class.java;else->CalendarWidgetProvider::class.java}
+                            val ids=when(kind){0->clocks;1->prayers;else->calendars}
                             if(m.isRequestPinAppWidgetSupported){
-                                fun pin(provider:Class<*>){
+                                Button(onClick={
                                     val accepted=runCatching{m.requestPinAppWidget(ComponentName(c,provider),null,null)}.getOrDefault(false)
-                                    status=if(accepted)local(fa,"Confirm the widget in your launcher, then refresh.","افزودن ویجت را در لانچر تأیید کن، سپس فهرست را تازه‌سازی کن.")else local(fa,"The launcher did not accept the request.","لانچر درخواست را نپذیرفت.")
+                                    status=if(accepted)local(fa,"Confirm the widget in your launcher, then refresh.","افزودن ویجت را در صفحه اصلی تأیید کن، سپس فهرست را تازه‌سازی کن.")else local(fa,"The launcher did not accept the request.","لانچر درخواست را نپذیرفت.")
+                                },modifier=Modifier.fillMaxWidth()){Text(local(fa,"+ Add widget","+ افزودن ویجت"))}
+                            }else Text(local(fa,"Long-press home screen → Widgets → Sepideh.","برای افزودن، صفحه اصلی گوشی را نگه دار و از بخش ویجت‌ها سپیده را انتخاب کن."))
+                            TextButton(onClick={revision++;status=""}){Text(local(fa,"Refresh list","تازه‌سازی فهرست"))}
+                            if(ids.isEmpty())Text(local(fa,"No widgets of this type installed.","ویجتی از این نوع نصب نشده است."),color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            ids.forEach{id->key(kind,id){
+                                val name=remember(revision,id){WidgetProfiles.name(c,id)}
+                                val fallback=when(kind){0->local(fa,"Clock","ساعت");1->local(fa,"Prayer times","اوقات شرعی");else->local(fa,"Calendar","تقویم")}
+                                val config=when(kind){0->WidgetConfigActivity::class.java;1->PrayerWidgetConfigActivity::class.java;else->CalendarWidgetConfigActivity::class.java}
+                                val clock=if(kind==0)remember(revision,id){ClockOptionsStore.read(c,FlipWidgetProvider.key(id))}else null
+                                val prayer=if(kind==1)remember(revision,id){WidgetProfiles.prayer(c,id)}else null
+                                val calendar=if(kind==2)remember(revision,id){WidgetProfiles.calendar(c,id)}else null
+                                val subtitle=when{
+                                    clock!=null->WidgetZones.title(WidgetZones.primary(clock).id,fa)+(WidgetZones.secondary(clock)?.let{" · "+WidgetZones.title(it.id,fa)}?:"")
+                                    prayer!=null->prayer.settings(PrayerStore.read(c)).place.title(fa)
+                                    else->local(fa,"Calendar widget","ویجت تقویم")
                                 }
-                                OutlinedButton(onClick={pin(FlipWidgetProvider::class.java)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Add clock widget","افزودن ویجت ساعت"))}
-                                OutlinedButton(onClick={pin(PrayerWidgetProvider::class.java)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Add prayer widget","افزودن ویجت اوقات شرعی"))}
-                                OutlinedButton(onClick={pin(CalendarWidgetProvider::class.java)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Add calendar widget","افزودن ویجت تقویم"))}
-                            }else Text(local(fa,"Long-press home screen → Widgets → Sepideh.","صفحه اصلی را نگه دار ← ویجت‌ها ← سپیده"))
-                            OutlinedButton(onClick={revision++;status=""},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Refresh widget list","تازه‌سازی فهرست ویجت‌ها"))}
+                                DestinationCard(name.ifBlank{fallback+" #"+id},subtitle,Icons.Default.Settings){
+                                    startActivity(Intent(c,config).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).putExtra("ui_fa",fa))
+                                }
+                                DisclosureSection(local(fa,"Preview","پیش‌نمایش")){
+                                    when{
+                                        clock!=null->WidgetPreviewSizes(fa,id){w,h,v->WidgetLivePreview(clock,w,h,v)}
+                                        prayer!=null->WidgetPreviewSizes(fa,id){w,h,v->PrayerWidgetPreview(prayer,fa,w,h,v)}
+                                        calendar!=null->WidgetPreviewSizes(fa,id){w,h,v->CalendarWidgetPreview(calendar,fa,w,h,v)}
+                                    }
+                                }
+                                HorizontalDivider()
+                            }}
+                            Text(local(fa,"To remove a widget, use your home screen.","حذف ویجت از صفحه اصلی گوشی انجام می‌شود."),style=MaterialTheme.typography.bodySmall)
                             if(status.isNotBlank())Text(status,style=MaterialTheme.typography.bodySmall)
                         }
                     }

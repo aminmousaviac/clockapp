@@ -73,9 +73,6 @@ private val noticeSaver=Saver<PrayerNoticeConfig,String>(save={PrayerStore.encod
     }
 }
 @Composable internal fun PrayerWidgetButton(fa:Boolean){
-    val c=LocalContext.current;val m=AppWidgetManager.getInstance(c)
-    if(m.isRequestPinAppWidgetSupported)OutlinedButton(onClick={m.requestPinAppWidget(ComponentName(c,PrayerWidgetProvider::class.java),null,null)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Add prayer widget","افزودن ویجت اوقات شرعی"))}
-    else Text(local(fa,"Add Sepideh Prayer times from the launcher widget list.","ویجت اوقات شرعی سپیده را از فهرست ویجت‌های صفحه اصلی اضافه کن."))
-    OutlinedButton(onClick={ir.clockapp.feature.widget.openWidgetManager(c,fa)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"My widgets · settings","ویجت‌های من · تنظیمات"))}
-    Text(local(fa,"Each prayer widget can use its own city, calculation method and appearance. Countdown runs in the launcher; Android may delay event changes.","هر ویجت مذهبی شهر، روش محاسبه و ظاهر مستقل دارد. شمارش معکوس در لانچر اجرا می‌شود؛ اندروید ممکن است تغییر وقت را با تأخیر انجام دهد."),style=MaterialTheme.typography.bodySmall)
+    val c=LocalContext.current
+    OutlinedButton(onClick={ir.clockapp.feature.widget.openWidgetManager(c,fa,kind=1)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"My prayer widgets","ویجت‌های اوقات شرعی من"))}
 }

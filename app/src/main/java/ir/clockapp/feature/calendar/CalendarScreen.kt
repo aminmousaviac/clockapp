@@ -65,15 +65,12 @@ import java.util.UUID
         },fixedDate=date,isNew=true,saveError=status)}
         return
     }
-    OutlinedButton(onClick={onPrayer(date)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Prayer times for this date","اوقات شرعی این تاریخ"))}
     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
         FilterChip(solar,{solar=true},label={Text(local(fa,"Solar Hijri","شمسی"))})
         FilterChip(!solar,{solar=false},label={Text(local(fa,"Gregorian","میلادی"))})
         TextButton(onClick={select(today)}){Text(local(fa,"Today","امروز"))}
     }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-        listOf(local(fa,"Month","ماه"),local(fa,"Year","سال"),local(fa,"Agenda","برنامه‌ها")).forEachIndexed{i,title->FilterChip(mode==i,{mode=i},label={Text(title)},modifier=Modifier.weight(1f))}
-    }
+    TabRow(selectedTabIndex=mode){listOf(local(fa,"Month","ماه"),local(fa,"Year","سال"),local(fa,"Agenda","برنامه‌ها")).forEachIndexed{i,title->Tab(mode==i,{mode=i},text={Text(title)})}}
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
         TextButton(onClick={select(PlannerDates.moveMonth(date,if(mode==1)-12 else -1,solar))}){Text("‹")}
         OutlinedButton(onClick={pick=true},modifier=Modifier.weight(1f)){Text(monthTitle(date,solar,fa)+" ▾")}
@@ -112,17 +109,22 @@ import java.util.UUID
         }
         if(items.isEmpty())Text(local(fa,"No matching personal events in this period.","رویداد شخصی مطابق جست‌وجو در این بازه نیست."),style=MaterialTheme.typography.bodySmall)
     }
-    ElevatedCard(Modifier.fillMaxWidth()){
-        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+    HorizontalDivider()
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
             Text(ClockFormat.date(date,CalendarMode.BOTH,DateStyle.FULL,digits,fa),style=MaterialTheme.typography.titleMedium)
             Text(local(fa,"Hijri (estimated): ","قمری (تقریبی): ")+ClockFormat.digits(PlannerDates.lunar(date),digits),style=MaterialTheme.typography.bodySmall)
             if(date.dayOfWeek==DayOfWeek.FRIDAY)Text(local(fa,"Friday · weekly holiday","جمعه · تعطیل هفتگی"))
             IranHolidays.occasions(p).forEach{o->Text(o.title(fa),color=if(o.holiday)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)}
             if(IranHolidays.occasions(p).isEmpty())Text(local(fa,"No listed occasion","مناسبت ثبت‌شده‌ای نیست"),style=MaterialTheme.typography.bodySmall)
-        }
     }
-    Text(local(fa,"Personal events","رویدادهای شخصی"),style=MaterialTheme.typography.titleLarge)
-    PlannerPolicy.day(events,date).forEach{e->
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        Button(onClick={exception=null;editing=PlannerEvent(UUID.randomUUID().toString(),local(fa,"New event","رویداد جدید"),date)},modifier=Modifier.weight(1f)){Text(local(fa,"Add event","افزودن رویداد"))}
+        OutlinedButton(onClick={onPrayer(date)},modifier=Modifier.weight(1f)){Text(local(fa,"Prayer times","اوقات شرعی"))}
+    }
+    val selectedEvents=PlannerPolicy.day(events,date)
+    Text(local(fa,"Personal events","رویدادهای شخصی"),style=MaterialTheme.typography.titleMedium)
+    if(selectedEvents.isEmpty())Text(local(fa,"No events on this day.","رویدادی برای این روز ثبت نشده است."),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    selectedEvents.forEach{e->
         OutlinedCard(Modifier.fillMaxWidth()){
             Column(Modifier.padding(10.dp)){
                 Text("● "+e.title,color=Color(ClockColors.safe(e.color,MaterialTheme.colorScheme.surface.toArgb())),style=MaterialTheme.typography.titleMedium)
@@ -134,16 +136,18 @@ import java.util.UUID
             }
         }
     }
-    Button(onClick={exception=null;editing=PlannerEvent(UUID.randomUUID().toString(),"New event",date).copy(title=local(fa,"New event","رویداد جدید"))},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Add event","افزودن رویداد"))}
-    Text(local(fa,"Planned alarms","زنگ‌های برنامه‌ریزی‌شده"),style=MaterialTheme.typography.titleLarge)
+    HorizontalDivider()
+    Text(local(fa,"Planned alarms","زنگ‌های این روز"),style=MaterialTheme.typography.titleMedium)
     val zone=ZoneId.systemDefault()
     val targets=profiles.flatMap{p->(-2L..2L).mapNotNull{delta->val d=date.plusDays(delta);val t=p.targetInstant(d,zone)
         if(t!=null&&t.atZone(zone).toLocalDate()==date&&!WakeStore.closed(c,p.session(d)))p to t.atZone(zone).toLocalTime() else null}}
     targets.forEach{(p,t)->Text(p.title+" · "+t.toString()+(if(p.window.count>1)local(fa," · smart"," · هوشمند")else ""))}
     alarms.filter{a->a.enabled&&(a.days!=0&&(a.days and (1 shl (date.dayOfWeek.value-1)))!=0||a.days==0&&a.nextAt>0&&Instant.ofEpochMilli(a.nextAt).atZone(ZoneId.systemDefault()).toLocalDate()==date)}.forEach{a->Text(AlarmEngine.label(c,a.id)+" · "+eventTime(a.hour*60+a.minute))}
     OutlinedButton(enabled=date>=today,onClick={alarmId=UUID.randomUUID().toString()},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Create alarm for this date","ساخت زنگ برای این تاریخ"))}
-    OutlinedButton(onClick={openWidgetManager(c,fa)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Calendar widget settings","تنظیمات ویجت تقویم"))}
+    DisclosureSection(local(fa,"Calendar options","گزینه‌های تقویم")){
+    OutlinedButton(onClick={openWidgetManager(c,fa,kind=2)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"My widgets","ویجت‌های من"))}
     Text(local(fa,"Annual holiday data 1400–1406; selected fixed occasions. Historical calendars may differ from later announcements. Hijri conversion is estimated.","داده تعطیلات سالانه ۱۴۰۰ تا ۱۴۰۶ و مناسبت‌های ثابت منتخب؛ تقویم تاریخی ممکن است با اعلام‌های بعدی متفاوت باشد. تاریخ قمری تقریبی است."),style=MaterialTheme.typography.bodySmall)
+    }
     if(status.isNotBlank())Text(status)
     if(pick)PlannerDatePicker(fa,date,solar,{pick=false}){select(it);pick=false}
     editChoice?.let{o->AlertDialog(onDismissRequest={editChoice=null},title={Text(local(fa,"Edit repeating event","ویرایش رویداد تکرارشونده"))},text={Text(o.event.title)},confirmButton={TextButton(onClick={
