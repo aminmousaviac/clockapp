@@ -1,0 +1,32 @@
+name: Publish locally signed Sepideh 1.4.1
+on:
+  push:
+    branches: ['publish/sepideh-1.4.1-signed']
+    paths: ['.github/workflows/publish-sepideh-1.4.1-signed.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'aminmousaviac/clockapp'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reassemble and validate locally verified APK
+        run: |
+          set -euo pipefail
+          mkdir -p output
+          cat distribution/1.4.1/part-* > output/Sepideh-1.4.1.apk
+          cd output
+          printf '%s  %s\n' '9654abb4bdce267c406cc538c7bfe136c75bdd617c4ce5eb1777e5f3f3e2a6dc' 'Sepideh-1.4.1.apk' > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          printf '23\n' > version-code.txt
+      - name: Publish exact owner-signed APK
+        run: |
+          gh release create v1.4.1 output/Sepideh-1.4.1.apk output/SHA256SUMS.txt output/version-code.txt --target 33e590ffeff9ba782af819cc7fd2b75ba297a665 --title "Sepideh 1.4.1" --notes "Owner-signed Android APK, versionCode 23. SHA-256 matches the locally verified APK. Physical device testing is separate."
+          gh release view v1.4.1 --json url,assets,isDraft,isPrerelease
