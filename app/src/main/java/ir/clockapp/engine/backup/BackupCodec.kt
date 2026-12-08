@@ -88,7 +88,7 @@ object BackupCodec{
         .put("colorCollection",d.colorCollection?.let{JSONObject().put("recent",ColorCollection.encode(it.recent)).put("favorites",ColorCollection.encode(it.favorites))}?:JSONObject.NULL)
         .put("ring",array(d.ring.map{(key,value)->JSONObject().put("key",key).put("value",RingAppearanceStore.encode(value))}))
         .put("ringLooks",array(d.ringLooks.map(RingAppearanceStore::encodeLook)))
-        .put("alarmBehavior",d.alarmBehavior?.let{JSONObject().put("quiet",it.qrQuietEnabled).put("seconds",it.qrQuietSeconds).put("volume",it.volumeKeyAction.name).put("restore",it.restoreLockScreen)}?:JSONObject.NULL)
+        .put("alarmBehavior",d.alarmBehavior?.let{JSONObject().put("quiet",it.qrQuietEnabled).put("seconds",it.qrQuietSeconds).put("volume",it.volumeKeyAction.name).put("restore",it.restoreLockScreen).put("mathAlternative",it.mathAlternativeEnabled)}?:JSONObject.NULL)
         .put("prayer",d.prayer?.let(PrayerStore::encode)?:JSONObject.NULL)
         .put("prayerNotices",d.prayerNotices?.let(PrayerStore::encodeNotices)?:JSONObject.NULL)
         .put("images",JSONObject(d.images)).put("widgetStyles",array(d.widgetStyles.map(::clock))).put("namedWidgetTemplates",WidgetTemplateCodec.encode(d.namedWidgetTemplates)).put("plannerEvents",PlannerCodec.encodeAll(d.plannerEvents)).put("timerPresets",TimeToolCodec.presets(d.timerPresets)).put("stopwatchRecords",TimeToolCodec.records(d.stopwatchRecords))
@@ -131,7 +131,7 @@ object BackupCodec{
         val looks=read(lookArray,RingAppearanceStore.LOOK_LIMIT){RingAppearanceStore.decodeLook(lookArray.getJSONObject(it))}
         require(looks.map{it.id}.distinct().size==looks.size)
         val behavior=j.optJSONObject("alarmBehavior")?.let{b->
-            AlarmBehaviorPreferences.decode(b.optBoolean("quiet",false),b.optInt("seconds",15),b.optString("volume","SYSTEM"),b.optBoolean("restore",true))
+            AlarmBehaviorPreferences.decode(b.optBoolean("quiet",false),b.optInt("seconds",15),b.optString("volume","SYSTEM"),b.optBoolean("restore",true),b.optBoolean("mathAlternative",false))
         }
         val prayer=j.optJSONObject("prayer")?.let(PrayerStore::decode)
         val notices=j.optJSONObject("prayerNotices")?.let(PrayerStore::decodeNotices)

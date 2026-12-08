@@ -73,5 +73,13 @@ import ir.clockapp.core.preferences.AlarmBehaviorStore
             }
             Switch(value.restoreLockScreen,{save(value.copy(restoreLockScreen=it))},modifier=Modifier.semantics{contentDescription=local(fa,"Restore alarm screen","بازیابی صفحه بیدارباش")})
         }
+    HorizontalDivider()
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+        Column(Modifier.weight(1f)){
+            Text(local(fa,"Math alternative","جایگزینی چالش با ریاضی"),style=MaterialTheme.typography.titleMedium)
+            Text(local(fa,"Allow replacing a step or QR challenge with math. Off by default; emergency stop remains separate.","اجازه حل مسئله ریاضی به‌جای قدم‌زدن یا QR. پیش‌فرض خاموش است؛ توقف اضطراری مستقل باقی می‌ماند."),style=MaterialTheme.typography.bodySmall)
+        }
+        Switch(value.mathAlternativeEnabled,{save(value.copy(mathAlternativeEnabled=it))},modifier=Modifier.semantics{contentDescription=local(fa,"Math alternative","جایگزینی چالش با ریاضی")})
+    }
     if(error)Text(local(fa,"Could not save settings. Try again.","ذخیره تنظیمات ناموفق بود؛ دوباره تلاش کن."),color=MaterialTheme.colorScheme.error)
 }

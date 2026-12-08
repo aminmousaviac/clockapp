@@ -63,10 +63,10 @@ jobs:
       - name: Verify APK signature and name
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/Sepideh-1.4.0-test.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/Sepideh-1.4.0-test.apk | tee dist/TEST-SIGNER.txt
+          cp app/build/outputs/apk/debug/app-debug.apk dist/Sepideh-1.4.1-test.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/Sepideh-1.4.1-test.apk | tee dist/TEST-SIGNER.txt
           echo "TEST APK ONLY. Debug certificates may change between branches; not guaranteed upgrade-compatible." >> dist/TEST-SIGNER.txt
-          (cd dist && sha256sum Sepideh-1.4.0-test.apk > SHA256SUMS.txt)
+          (cd dist && sha256sum Sepideh-1.4.1-test.apk > SHA256SUMS.txt)
       - name: Check release package and network permissions
         run: |
           RELEASE=app/build/outputs/apk/release/app-release-unsigned.apk
@@ -77,26 +77,26 @@ jobs:
           printf "%s\n" "$BADGING" | sed -n '1p'
           printf "%s\n" "$PERMISSIONS"
           if grep -Fq "android.permission.INTERNET" <<< "$PERMISSIONS"; then echo "Unexpected INTERNET permission"; exit 1; fi
-          grep -Fq "package: name='ir.clockapp' versionCode='22' versionName='1.4.0'" <<< "$BADGING"
+          grep -Fq "package: name='ir.clockapp' versionCode='23' versionName='1.4.1'" <<< "$BADGING"
           if grep -Fq "application-debuggable" <<< "$BADGING"; then echo "Release is debuggable"; exit 1; fi
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Sepideh-1.4.0-test
+          name: Sepideh-1.4.1-test
           path: dist/
           if-no-files-found: error
       - name: Prepare aligned unsigned release for owner-local signing
         run: |
           mkdir -p unsigned-release
           TOOLS="$ANDROID_HOME/build-tools/35.0.0"
-          "$TOOLS/zipalign" -P 16 -f -v 4 app/build/outputs/apk/release/app-release-unsigned.apk unsigned-release/Sepideh-1.4.0-unsigned.apk
-          "$TOOLS/zipalign" -P 16 -c -v 4 unsigned-release/Sepideh-1.4.0-unsigned.apk
-          if "$TOOLS/apksigner" verify unsigned-release/Sepideh-1.4.0-unsigned.apk; then echo "Unexpected signed artifact"; exit 1; fi
+          "$TOOLS/zipalign" -P 16 -f -v 4 app/build/outputs/apk/release/app-release-unsigned.apk unsigned-release/Sepideh-1.4.1-unsigned.apk
+          "$TOOLS/zipalign" -P 16 -c -v 4 unsigned-release/Sepideh-1.4.1-unsigned.apk
+          if "$TOOLS/apksigner" verify unsigned-release/Sepideh-1.4.1-unsigned.apk; then echo "Unexpected signed artifact"; exit 1; fi
           cp release-signing.sha256 unsigned-release/
-          (cd unsigned-release && sha256sum Sepideh-1.4.0-unsigned.apk > SHA256SUMS.txt)
+          (cd unsigned-release && sha256sum Sepideh-1.4.1-unsigned.apk > SHA256SUMS.txt)
       - name: Upload aligned unsigned APK
         uses: actions/upload-artifact@v4
         with:
-          name: Sepideh-1.4.0-unsigned
+          name: Sepideh-1.4.1-unsigned
           path: unsigned-release/
           if-no-files-found: error

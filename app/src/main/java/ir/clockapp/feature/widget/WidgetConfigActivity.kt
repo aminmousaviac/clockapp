@@ -21,7 +21,6 @@ import ir.clockapp.core.designsystem.ClockTheme
 import ir.clockapp.core.designsystem.DisclosureSection
 import ir.clockapp.core.designsystem.ScrollActionPage
 import ir.clockapp.core.designsystem.sepidehSafeContent
-import ir.clockapp.core.model.AppTheme
 import ir.clockapp.engine.calendar.*
 import ir.clockapp.feature.clock.*
 import ir.clockapp.engine.prayer.PrayerStore
@@ -38,7 +37,7 @@ class WidgetConfigActivity:ComponentActivity(){
             var o by rememberSaveable(stateSaver=ClockOptionsSaver){mutableStateOf(ClockOptionsStore.read(this,FlipWidgetProvider.key(id)))}
             var name by rememberSaveable{mutableStateOf(WidgetProfiles.name(this,id))}
             var error by remember{mutableStateOf(false)}
-            ClockTheme(AppTheme.SYSTEM){
+            WidgetAppTheme{
                 CompositionLocalProvider(LocalLayoutDirection provides if(fa)LayoutDirection.Rtl else LayoutDirection.Ltr){
                     Surface(Modifier.fillMaxSize()){
                         Column(Modifier.fillMaxSize().sepidehSafeContent().padding(horizontal=16.dp,vertical=8.dp),

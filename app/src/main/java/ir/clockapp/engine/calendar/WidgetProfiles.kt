@@ -43,9 +43,11 @@ object WidgetProfiles{
     fun calendar(c:Context,id:Int)=runCatching{CalendarWidgetCodec.decode(JSONObject(prefs(c).getString("calendar_$id","{}")!!))}.getOrDefault(CalendarWidgetOptions())
     fun saveCalendar(c:Context,id:Int,name:String,o:CalendarWidgetOptions){
         require(id>0&&name.length<=100)
-        check(prefs(c).edit().putString("name_$id",name.trim()).putString("calendar_$id",CalendarWidgetCodec.encode(o).toString()).commit())
+        check(prefs(c).edit().putString("name_$id",name.trim()).putString("calendar_$id",CalendarWidgetCodec.encode(o).toString()).remove("calendar_anchor_$id").commit())
     }
-    fun delete(c:Context,id:Int){prefs(c).edit().remove("name_$id").remove("prayer_$id").remove("calendar_$id").apply()}
+    fun calendarAnchor(c:Context,id:Int):java.time.LocalDate?=prefs(c).getString("calendar_anchor_$id",null)?.let{runCatching{java.time.LocalDate.parse(it).coerceIn(PlannerDates.min,PlannerDates.max)}.getOrNull()}
+    fun saveCalendarAnchor(c:Context,id:Int,date:java.time.LocalDate?){require(id>0);check(prefs(c).edit().putString("calendar_anchor_$id",date?.toString()).commit())}
+    fun delete(c:Context,id:Int){prefs(c).edit().remove("name_$id").remove("prayer_$id").remove("calendar_$id").remove("calendar_anchor_$id").apply()}
     fun templates(c:Context)=runCatching{WidgetTemplateCodec.decode(JSONArray(prefs(c).getString("templates","[]")!!))}.getOrDefault(emptyList())
     @Synchronized fun saveTemplate(c:Context,t:WidgetTemplate){
         val old=templates(c);val next=if(old.any{it.id==t.id})old.map{if(it.id==t.id)t else it}else old+t

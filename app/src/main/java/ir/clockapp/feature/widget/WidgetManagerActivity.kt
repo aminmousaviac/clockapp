@@ -21,7 +21,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import ir.clockapp.core.designsystem.*
-import ir.clockapp.core.model.AppTheme
 import ir.clockapp.engine.calendar.*
 import ir.clockapp.engine.prayer.PrayerStore
 
@@ -38,7 +37,7 @@ class WidgetManagerActivity:ComponentActivity(){
             val calendars=remember(revision){CalendarWidgetProvider.ids(c).sorted()}
             var status by rememberSaveable{mutableStateOf("")}
             var kind by rememberSaveable{mutableIntStateOf(intent.getIntExtra("kind",0).coerceIn(0,2))}
-            ClockTheme(AppTheme.SYSTEM){
+            WidgetAppTheme{
                 CompositionLocalProvider(LocalLayoutDirection provides if(fa)LayoutDirection.Rtl else LayoutDirection.Ltr){
                     Surface(Modifier.fillMaxSize()){
                         Column(Modifier.fillMaxSize().sepidehSafeContent().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){

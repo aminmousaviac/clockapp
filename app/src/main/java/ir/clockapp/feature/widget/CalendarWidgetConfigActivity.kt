@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import ir.clockapp.core.designsystem.*
-import ir.clockapp.core.model.AppTheme
 import ir.clockapp.engine.calendar.*
 import ir.clockapp.engine.prayer.PrayerStore
 import ir.clockapp.feature.music.ChoiceMenu
@@ -42,7 +41,7 @@ class CalendarWidgetConfigActivity:ComponentActivity(){
             var o by rememberSaveable(stateSaver=calendarSaver){mutableStateOf(WidgetProfiles.calendar(this,id))}
             var name by rememberSaveable{mutableStateOf(WidgetProfiles.name(this,id))}
             var error by rememberSaveable{mutableStateOf(false)}
-            ClockTheme(AppTheme.SYSTEM){
+            WidgetAppTheme{
                 CompositionLocalProvider(LocalLayoutDirection provides if(fa)LayoutDirection.Rtl else LayoutDirection.Ltr){
                     Surface(Modifier.fillMaxSize()){
                         Column(Modifier.fillMaxSize().sepidehSafeContent().padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
@@ -58,14 +57,15 @@ class CalendarWidgetConfigActivity:ComponentActivity(){
                             WidgetPreviewSizes(fa,id){w,h,m->CalendarWidgetPreview(o,fa,w,h,m)}
                             WidgetProfileControls(fa,id,calendar=o){t->t.calendar?.let{o=it}}
                             DisclosureSection(local(fa,"Layout & information","چیدمان و اطلاعات"),initiallyOpen=true){
-                            ChoiceMenu(o.layout,CalendarWidgetLayout.entries,{when(it){CalendarWidgetLayout.DATE->local(fa,"Date & occasions","تاریخ و مناسبت");CalendarWidgetLayout.MONTH->local(fa,"Month grid","تقویم ماه");CalendarWidgetLayout.AGENDA->local(fa,"Upcoming events","برنامه‌های پیش رو")}}){o=o.copy(layout=it)}
+                            ChoiceMenu(o.layout,CalendarWidgetLayout.entries,{when(it){CalendarWidgetLayout.AUTO->local(fa,"Automatic (fits widget size)","خودکار (متناسب با اندازه)");CalendarWidgetLayout.WEEK->local(fa,"Week grid","تقویم هفته");CalendarWidgetLayout.DATE->local(fa,"Date & occasions","تاریخ و مناسبت");CalendarWidgetLayout.MONTH->local(fa,"Month grid","تقویم ماه");CalendarWidgetLayout.AGENDA->local(fa,"Upcoming events","برنامه‌های پیش رو")}}){o=o.copy(layout=it)}
                             ChoiceMenu(o.language,WidgetLanguage.entries,{when(it){WidgetLanguage.FOLLOW_APP->local(fa,"Follow app","تابع برنامه");WidgetLanguage.PERSIAN->"فارسی";WidgetLanguage.ENGLISH->"English"}}){o=o.copy(language=it)}
                             ChoiceMenu(o.digits,listOf<ClockDigits?>(null)+ClockDigits.entries,{when(it){null->local(fa,"Follow language","تابع زبان");ClockDigits.PERSIAN->"۱۲۳";ClockDigits.LATIN->"123"}}){o=o.copy(digits=it)}
                             CalendarToggle(local(fa,"Solar Hijri dates","تاریخ شمسی"),o.solar){o=o.copy(solar=it)}
+                            CalendarToggle(local(fa,"Show both solar and Gregorian dates","نمایش تاریخ شمسی و میلادی"),o.showSecondary){o=o.copy(showSecondary=it)}
                             CalendarToggle(local(fa,"Show occasions","نمایش مناسبت‌ها"),o.showOccasions){o=o.copy(showOccasions=it)}
                             CalendarToggle(local(fa,"Show estimated Hijri date","نمایش قمری تقریبی"),o.showLunar){o=o.copy(showLunar=it)}
                             CalendarToggle(local(fa,"Show private event titles on home screen","نمایش عنوان رویدادهای شخصی روی صفحه اصلی"),o.showPersonal){o=o.copy(showPersonal=it)}
-                            Text(local(fa,"Personal titles are off by default for privacy. Month grid shows today with an asterisk and opens a day when tapped. Resize small widgets for the month grid.","عنوان رویدادهای شخصی پیش‌فرض پنهان است. امروز با ستاره مشخص می‌شود و لمس هر روز تقویم همان تاریخ را باز می‌کند؛ برای نمای ماه ویجت کوچک را بزرگ‌تر کن."),style=MaterialTheme.typography.bodySmall)
+                            Text(local(fa,"Personal titles are private by default. Tap a date to open it. Use the arrows to browse, or Today to reset. Small widgets use a compact view.","عنوان رویدادهای شخصی پیش‌فرض پنهان است. لمس روز، تقویم همان تاریخ را باز می‌کند. با فلش‌ها جابه‌جا شو و با «امروز» برگرد. در ابعاد کوچک نمای فشرده نمایش داده می‌شود."),style=MaterialTheme.typography.bodySmall)
                             }
                             DisclosureSection(local(fa,"Colors & appearance","رنگ و ظاهر")){
                             fun palette(p:PaletteColors){o=o.copy(background=p.background.toInt(),foreground=p.text().toInt(),accent=p.accent.toInt())}

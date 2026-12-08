@@ -37,8 +37,8 @@ android {
         applicationId = "ir.clockapp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 22
-        versionName = "1.4.0"
+        versionCode = 23
+        versionName = "1.4.1"
     }
     buildFeatures { compose = true; buildConfig = true }
     signingConfigs {

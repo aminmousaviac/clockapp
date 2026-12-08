@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import ir.clockapp.core.designsystem.*
-import ir.clockapp.core.model.AppTheme
 import ir.clockapp.engine.calendar.*
 import ir.clockapp.engine.prayer.*
 import ir.clockapp.feature.clock.clockNow
@@ -46,7 +45,7 @@ class PrayerWidgetConfigActivity:ComponentActivity(){
             var o by rememberSaveable(stateSaver=prayerWidgetSaver){mutableStateOf(WidgetProfiles.prayer(this,id))}
             var name by rememberSaveable{mutableStateOf(WidgetProfiles.name(this,id))}
             var error by rememberSaveable{mutableStateOf(false)}
-            ClockTheme(AppTheme.SYSTEM){
+            WidgetAppTheme{
                 CompositionLocalProvider(LocalLayoutDirection provides if(fa)LayoutDirection.Rtl else LayoutDirection.Ltr){
                     Surface(Modifier.fillMaxSize()){
                         Column(Modifier.fillMaxSize().sepidehSafeContent().padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){

@@ -36,7 +36,7 @@ import java.util.concurrent.Executors
 internal fun ct(fa:Boolean,en:String,ps:String)=if(fa)ps else en
 
 @Composable
-fun QrScanner(fa:Boolean,onScan:(String)->Unit,onUnavailable:()->Unit,onCameraActive:(Boolean)->Unit={}){
+fun QrScanner(fa:Boolean,onScan:(String)->Unit,onUnavailable:(()->Unit)?,onCameraActive:(Boolean)->Unit={}){
     val c=LocalContext.current
     val owner=LocalLifecycleOwner.current
     val scan by rememberUpdatedState(onScan)
@@ -53,7 +53,7 @@ fun QrScanner(fa:Boolean,onScan:(String)->Unit,onUnavailable:()->Unit,onCameraAc
     if(!granted){
         Text(ct(fa,"Camera permission is needed for QR scanning.","برای اسکن QR مجوز دوربین لازم است."))
         Button(onClick={launcher.launch(Manifest.permission.CAMERA)}){Text(ct(fa,"Allow camera","مجوز دوربین"))}
-        if(error)TextButton(onClick=fail){Text(ct(fa,"Use alternative / close","جایگزین / بستن"))}
+        if(error&&fail!=null)TextButton(onClick={fail?.invoke()}){Text(ct(fa,"Use alternative / close","جایگزین / بستن"))}
         return
     }
     val view=remember{PreviewView(c).apply{implementationMode=PreviewView.ImplementationMode.COMPATIBLE}}
@@ -65,7 +65,7 @@ fun QrScanner(fa:Boolean,onScan:(String)->Unit,onUnavailable:()->Unit,onCameraAc
         Text(ct(fa,"Align the QR inside the frame","QR را درون کادر قرار بده"),Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
         TextButton(enabled=camera?.cameraInfo?.hasFlashUnit()==true,onClick={val next=!torch;camera?.cameraControl?.enableTorch(next);torch=next}){Text(if(torch)ct(fa,"Light off","خاموش کردن نور")else ct(fa,"Light on","چراغ"))}
     }
-    if(error){Text(ct(fa,"Camera unavailable.","دوربین در دسترس نیست."),color=MaterialTheme.colorScheme.error);Row{TextButton(onClick={error=false;retry++}){Text(ct(fa,"Retry camera","تلاش مجدد"))};TextButton(onClick=fail){Text(ct(fa,"Alternative / close","جایگزین / بستن"))}}}
+    if(error){Text(ct(fa,"Camera unavailable.","دوربین در دسترس نیست."),color=MaterialTheme.colorScheme.error);Row{TextButton(onClick={error=false;retry++}){Text(ct(fa,"Retry camera","تلاش مجدد"))};if(fail!=null)TextButton(onClick={fail?.invoke()}){Text(ct(fa,"Alternative / close","جایگزین / بستن"))}}}
     DisposableEffect(owner,camera,error){
         val ready=camera!=null&&!error
         val observer=LifecycleEventObserver{_,event->

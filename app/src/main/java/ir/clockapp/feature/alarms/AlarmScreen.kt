@@ -297,7 +297,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
     if(readinessWarning.isNotEmpty())AlertDialog(onDismissRequest={readinessWarning=emptyList()},title={Text(local(fa,"Alarm readiness needs attention","آمادگی زنگ نیاز به بررسی دارد"))},text={
         Column(Modifier.heightIn(max=300.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())){
             readinessWarning.forEach{Text("• "+it)}
-            Text(local(fa,"You can review permissions, save disabled, or explicitly continue. Hardware fallback is available; scheduling may still fail.","می‌توانی مجوزها را بررسی کنی، غیرفعال ذخیره کنی یا با آگاهی ادامه دهی. جایگزین سخت‌افزار وجود دارد؛ زمان‌بندی ممکن است همچنان ناموفق باشد."))
+            Text(local(fa,"You can review permissions, save disabled, or explicitly continue. Math alternatives are available only if enabled in Alarm behavior. Scheduling may still fail.","می‌توانی مجوزها را بررسی کنی، غیرفعال ذخیره کنی یا با آگاهی ادامه دهی. جایگزین ریاضی فقط در صورت فعال بودن در رفتار زنگ در دسترس است؛ زمان‌بندی ممکن است ناموفق باشد."))
         }
     },confirmButton={TextButton(onClick={readinessWarning=emptyList();save(true)}){Text(local(fa,"Save anyway","ذخیره با وجود هشدار"))}},dismissButton={
         Column{
