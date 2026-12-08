@@ -80,7 +80,7 @@ class CalendarWidgetProvider:AppWidgetProvider(){
             val p=PersianCalendar.fromGregorian(date)
             val detail=mutableListOf<String>()
             val personal=if(o.showPersonal)PlannerPolicy.day(events,date)else emptyList()
-            if(o.showSecondary)detail+=other
+            if(o.showSecondary&&!gridMode)detail+=other
             if(o.showLunar)detail+=(if(fa)"قمری تقریبی "else "Hijri est. ")+ClockFormat.digits(PlannerDates.lunar(date),digits)
             if(o.showOccasions)detail+=IranHolidays.occasions(p).map{it.title(fa)}
             detail+=personal.map{it.title}
@@ -161,7 +161,7 @@ class CalendarWidgetProvider:AppWidgetProvider(){
                 if(!preview){
                     fun nav(action:String,target:LocalDate?):PendingIntent{
                         val i=Intent(c,CalendarWidgetProvider::class.java).setAction(NAVIGATE)
-                            .setData(android.net.Uri.parse("sepideh://calendar-nav/$id/$action"))
+                            .setData(android.net.Uri.parse("sepideh://calendar-nav/$id/${layout.name}/$action"))
                             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).putExtra("date",target?.toString())
                         return PendingIntent.getBroadcast(c,id,i,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                     }

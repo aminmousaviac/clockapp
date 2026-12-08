@@ -21,7 +21,7 @@ import ir.clockapp.core.preferences.AlarmBehaviorStore
         error=!runCatching{AlarmBehaviorStore.save(c,next)}.getOrDefault(false)
         if(!error)value=next
     }
-    Text(local(fa,"Changes apply immediately to active and future alarms.","تغییرات بلافاصله برای زنگ فعال و زنگ‌های بعدی اعمال می‌شوند."),style=MaterialTheme.typography.bodySmall)
+    Text(local(fa,"Sound and button preferences apply immediately. Math replacement is read at the start of each challenge run.","تنظیمات صدا و دکمه‌ها بلافاصله اعمال می‌شوند. جایگزینی ریاضی در شروع هر اجرای چالش بررسی می‌شود."),style=MaterialTheme.typography.bodySmall)
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Row(verticalAlignment=Alignment.CenterVertically){
                 Column(Modifier.weight(1f)){

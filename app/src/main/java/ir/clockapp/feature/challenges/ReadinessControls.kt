@@ -55,7 +55,9 @@ internal fun issueText(fa:Boolean,issue:ChallengeIssue)=when(issue){
     }
     if(issues.any{it==ChallengeIssue.MOTION_PERMISSION||it==ChallengeIssue.CAMERA_PERMISSION})TextButton(onClick={runCatching{c.startActivity(AlarmHealthCheck.appIntent(c))}}){Text(ct(fa,"Android app permissions","مجوزهای برنامه در اندروید"))}
     TextButton(onClick={checked++}){Text(ct(fa,"Recheck requirements","بررسی دوباره پیش‌نیازها"))}
-    Text(ct(fa,"Unavailable hardware can use the math alternative during an alarm. Practice verifies the real device.","اگر سخت‌افزار در دسترس نباشد، جایگزین ریاضی حین زنگ قابل استفاده است. تمرین، عملکرد واقعی دستگاه را بررسی می‌کند."),style=MaterialTheme.typography.bodySmall)
+    val alternative=ir.clockapp.core.preferences.AlarmBehaviorStore.read(c).mathAlternativeEnabled
+    Text(if(alternative)ct(fa,"Math replacement is enabled in Alarm behavior. Practice checks the actual device.","جایگزینی ریاضی در رفتار زنگ فعال است. تمرین برای بررسی عملکرد واقعی دستگاه است.")
+        else ct(fa,"Math replacement is off. Check the required sensor, camera or codes before relying on this alarm. Emergency stop remains available.","جایگزینی ریاضی خاموش است. پیش از اتکا به زنگ، حسگر، دوربین یا کدهای لازم را بررسی کن. توقف اضطراری در دسترس است."),style=MaterialTheme.typography.bodySmall)
 }
 internal enum class SoundReadiness{BUILT_IN,CHECKING,AVAILABLE,PARTIAL,MISSING,PERMISSION}
 @Composable internal fun AlarmReadinessPanel(fa:Boolean,challenge:ChallengeConfig,check:ChallengeConfig,playlist:String?,checksEnabled:Boolean){
