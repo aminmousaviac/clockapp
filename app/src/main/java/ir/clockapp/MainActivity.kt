@@ -171,7 +171,7 @@ class MainActivity : ComponentActivity() {
                     return
                 }
                 if(action==EntryAction.NEW_EVENT)calendarDate=AppTime.localDate().toString()
-                if(action==EntryAction.NEW_TASK){calendarDate=null;plannerTaskId=null}
+                if(action==EntryAction.NEW_TASK||action==EntryAction.HABITS){calendarDate=null;plannerTaskId=null}
                 go(action.route,contextual=true)
                 pendingAction=action.name
             }
@@ -348,7 +348,7 @@ class MainActivity : ComponentActivity() {
                                         },onEntryConsumed=::consumeEntry)
                                         ClockRoute.PRAYER->PrayerScreen(fa,prayerDate?.let{runCatching{java.time.LocalDate.parse(it)}.getOrNull()})
                                         ClockRoute.CALENDAR->PlannerScreen(fa,(if(spotlightStep==null)calendarDate else null)?.let{runCatching{java.time.LocalDate.parse(it)}.getOrNull()},
-                                            openNewEvent=screenAction==EntryAction.NEW_EVENT.name,openNewTask=screenAction==EntryAction.NEW_TASK.name,
+                                            openNewEvent=screenAction==EntryAction.NEW_EVENT.name,openNewTask=screenAction==EntryAction.NEW_TASK.name,openHabits=screenAction==EntryAction.HABITS.name,
                                             entryTaskId=if(spotlightStep==null)plannerTaskId else null,entrySerial=calendarRequest,onEntryConsumed=::consumeEntry){date->
                                             calendarDate=date.toString();prayerDate=date.toString();go(ClockRoute.PRAYER)
                                         }

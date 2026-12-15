@@ -15,6 +15,7 @@ import ir.clockapp.core.time.AppTime
 import ir.clockapp.engine.calendar.*
 import ir.clockapp.engine.planner.*
 import ir.clockapp.feature.calendar.PlannerDatePicker
+import ir.clockapp.feature.habits.RecordTaskHabitDialog
 import ir.clockapp.feature.music.ChoiceMenu
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -63,6 +64,7 @@ internal fun viewTitle(v:TaskView,fa:Boolean)=when(v){
     var delete by remember{mutableStateOf<TaskViewRow?>(null)}
     var move by remember{mutableStateOf<TaskViewRow?>(null)}
     var exceptionsId by rememberSaveable{mutableStateOf<String?>(null)}
+    var habitTask by rememberSaveable{mutableStateOf<String?>(null)}
     fun reset(){cursor="";trail=arrayListOf();page=null}
     fun choose(v:TaskView){viewName=v.name;if(v==TaskView.INBOX)listId=null;reset()}
     fun create(){
@@ -190,6 +192,7 @@ internal fun viewTitle(v:TaskView,fa:Boolean)=when(v){
                     }else Text(local(fa,"Choose a date view to complete or move one occurrence.","برای تکمیل یا جابه‌جایی یک رخداد، نمای زمانی را انتخاب کن."),style=MaterialTheme.typography.bodySmall)
                 }
                 if(row.recurring)TextButton(enabled=!busy,onClick={exceptionsId=row.task.id;actions=null}){Text(local(fa,"Occurrence history / undo","استثناهای رخدادها / بازگردانی"))}
+                if(!row.recurring&&row.task.status==TaskStatus.COMPLETED)TextButton(enabled=!busy,onClick={habitTask=row.task.id;actions=null}){Text(local(fa,"Count toward a habit","ثبت در عادت"))}
                 if(row.task.status in setOf(TaskStatus.COMPLETED,TaskStatus.CANCELLED))TextButton(enabled=!busy,onClick={reopen(row)}){Text(local(fa,"Reopen","بازگردانی کار"))}
                 TextButton(enabled=!busy,onClick={
                     mutate({
@@ -213,6 +216,7 @@ internal fun viewTitle(v:TaskView,fa:Boolean)=when(v){
         confirmButton={TextButton(enabled=!busy,onClick={mutate({PlannerRepository.deleteTask(c,row.task.id)}){delete=null}}){Text(local(fa,"Delete","حذف"))}},
         dismissButton={TextButton(enabled=!busy,onClick={delete=null}){Text(local(fa,"Cancel","انصراف"))}})}
     exceptionsId?.let{id->OccurrenceHistory(fa,id,{exceptionsId=null})}
+    habitTask?.let{id->RecordTaskHabitDialog(fa,id,null){habitTask=null}}
 }
 
 @Composable private fun TaskRow(fa:Boolean,row:TaskViewRow,enabled:Boolean,onOpen:()->Unit,onActions:()->Unit,onCheck:()->Unit){
@@ -242,6 +246,7 @@ internal fun viewTitle(v:TaskView,fa:Boolean)=when(v){
     val c=LocalContext.current;val scope=rememberCoroutineScope()
     val rev by PlannerRepository.revision.collectAsState()
     var rows by remember{mutableStateOf<List<TaskOccurrenceOverride>?>(null)}
+    var habitOccurrence by rememberSaveable{mutableStateOf<String?>(null)}
     var error by remember{mutableStateOf(false)}
     var busy by remember{mutableStateOf(false)}
     var offset by rememberSaveable{mutableIntStateOf(0)}
@@ -264,6 +269,7 @@ internal fun viewTitle(v:TaskView,fa:Boolean)=when(v){
                         TaskOccurrenceStatus.SKIPPED->local(fa,"Skipped","ردشده")
                         TaskOccurrenceStatus.MOVED->local(fa,"Moved to ","منتقل به ")+plannerDate(requireNotNull(row.movedTo),fa)
                     })
+                    if(row.status==TaskOccurrenceStatus.COMPLETED)TextButton(enabled=!busy,onClick={habitOccurrence=row.date.toString()}){Text(local(fa,"Count toward a habit","ثبت در عادت"))}
                     TextButton(enabled=!busy,onClick={busy=true;scope.launch{
                         try{PlannerRepository.clearOccurrence(c,id,row.date)}
                         catch(e:CancellationException){throw e}catch(_:Exception){error=true}
@@ -275,4 +281,5 @@ internal fun viewTitle(v:TaskView,fa:Boolean)=when(v){
             }
         }
     },confirmButton={TextButton(enabled=!busy,onClick=onClose){Text(local(fa,"Close","بستن"))}})
+    habitOccurrence?.let{raw->RecordTaskHabitDialog(fa,id,LocalDate.parse(raw)){habitOccurrence=null}}
 }

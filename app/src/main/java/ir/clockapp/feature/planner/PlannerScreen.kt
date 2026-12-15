@@ -11,13 +11,14 @@ import ir.clockapp.core.navigation.SpotlightStep
 import ir.clockapp.core.time.AppTime
 import ir.clockapp.engine.planner.*
 import ir.clockapp.feature.calendar.CalendarScreen
+import ir.clockapp.feature.habits.HabitsScreen
 import ir.clockapp.feature.onboarding.spotlightAnchor
 import kotlinx.coroutines.CancellationException
 import java.time.LocalDate
 
 /** The legacy calendar remains a real tab, not a second store. */
 @Composable fun PlannerScreen(fa:Boolean,initialDate:LocalDate?=null,openNewEvent:Boolean=false,
-    openNewTask:Boolean=false,entryTaskId:String?=null,entrySerial:Int=0,onEntryConsumed:()->Unit={},onPrayer:(LocalDate)->Unit){
+    openNewTask:Boolean=false,openHabits:Boolean=false,entryTaskId:String?=null,entrySerial:Int=0,onEntryConsumed:()->Unit={},onPrayer:(LocalDate)->Unit){
     var tab by rememberSaveable{mutableIntStateOf(if(initialDate!=null||openNewEvent)1 else 0)}
     var rawDate by rememberSaveable{mutableStateOf((initialDate?:AppTime.localDate()).toString())}
     var taskView by rememberSaveable{mutableStateOf(TaskView.ALL.name)}
@@ -25,20 +26,25 @@ import java.time.LocalDate
     val holder=androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     LaunchedEffect(initialDate,entrySerial){
         if(initialDate!=null)rawDate=initialDate.toString()
-        if(openNewTask||entryTaskId!=null)tab=0
+        if(openHabits)tab=2
+        else if(openNewTask||entryTaskId!=null)tab=0
         else if(initialDate!=null)tab=1
     }
-    LaunchedEffect(openNewEvent,openNewTask,entryTaskId){
-        if(openNewTask||entryTaskId!=null)tab=0
+    LaunchedEffect(openNewEvent,openNewTask,entryTaskId,openHabits){
+        if(openHabits){tab=2;onEntryConsumed()}
+        else if(openNewTask||entryTaskId!=null)tab=0
         else if(openNewEvent)tab=1
     }
     val date=LocalDate.parse(rawDate)
     TabRow(tab,modifier=Modifier.spotlightAnchor(SpotlightStep.CALENDAR)){
         Tab(tab==0,{tab=0},text={Text(local(fa,"Tasks","کارها"))})
         Tab(tab==1,{tab=1},text={Text(local(fa,"Calendar","تقویم"))})
+        Tab(tab==2,{tab=2},text={Text(local(fa,"Habits","عادت‌ها"))})
     }
     if(tab==0)holder.SaveableStateProvider("planner-tasks-$viewSerial"){
         TaskBrowser(fa,date,TaskView.valueOf(taskView),openNewTask,entryTaskId,onEntryConsumed){rawDate=it.toString()}
+    }else if(tab==2)holder.SaveableStateProvider("planner-habits"){
+        HabitsScreen(fa)
     }else holder.SaveableStateProvider("planner-calendar"){
         CalendarScreen(fa,initialDate=date,openNewEvent=openNewEvent,onEntryConsumed=onEntryConsumed,onPrayer=onPrayer,
             onTasksForDate={d->
