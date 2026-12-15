@@ -66,6 +66,9 @@ data class PlannerTaskReminderEntity(val taskId:String,val id:String,val anchor:
 }
 
 @Dao interface PlannerDao{
+    @Query("SELECT * FROM planner_tasks WHERE (:scope='ALL' OR (:scope='ACTIVE' AND archivedAt IS NULL AND status IN ('OPEN','IN_PROGRESS')) OR (:scope='DONE' AND archivedAt IS NULL AND status IN ('COMPLETED','CANCELLED')) OR (:scope='ARCHIVE' AND archivedAt IS NOT NULL)) AND (:priority IS NULL OR priority=:priority) AND (:listId IS NULL OR listId=:listId) AND (:from IS NULL OR dueDay>=:from) AND (:through IS NULL OR dueDay<=:through) ORDER BY CASE WHEN :sort='TITLE' THEN title END COLLATE NOCASE, CASE WHEN :sort='DUE' THEN dueDay IS NULL END, CASE WHEN :sort='DUE' THEN dueDay END, CASE WHEN :sort='DUE' THEN dueMinute IS NULL END, CASE WHEN :sort='DUE' THEN dueMinute END, CASE WHEN :sort='PRIORITY' THEN priority END DESC, CASE WHEN :sort='UPDATED' THEN updatedAt END DESC,id LIMIT :limit OFFSET :offset")
+    fun searchBatch(scope:String,priority:Int?,listId:String?,from:Long?,through:Long?,sort:String,limit:Int,offset:Int):List<PlannerTaskEntity>
+
     @Query("SELECT * FROM planner_tasks WHERE id>:afterId AND (:listId IS NULL OR listId=:listId) AND ((:scope='ARCHIVED' AND archivedAt IS NOT NULL) OR (:scope='DONE' AND archivedAt IS NULL AND status IN ('COMPLETED','CANCELLED')) OR (:scope NOT IN ('ARCHIVED','DONE') AND archivedAt IS NULL AND status IN ('OPEN','IN_PROGRESS'))) AND (:scope!='INBOX' OR listId IS NULL) AND (:scope!='UNSCHEDULED' OR (startDay IS NULL AND dueDay IS NULL)) ORDER BY id LIMIT :limit")
     fun browseTasks(afterId:String,listId:String?,scope:String,limit:Int):List<PlannerTaskEntity>
     @Query("SELECT COUNT(*) FROM planner_events") fun eventCount():Int
