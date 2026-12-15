@@ -1,0 +1,62 @@
+package ir.clockapp.feature.alarms
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import ir.clockapp.core.designsystem.*
+import ir.clockapp.engine.smartwake.*
+
+@Composable internal fun WakeGoalPicker(fa:Boolean,goal:WakeGoal,onGoal:(WakeGoal)->Unit){
+    Column(Modifier.selectableGroup(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        GoalChoice(local(fa,"One alarm","یک زنگ معمولی"),local(fa,"One ring at your selected time","یک نوبت در ساعت انتخاب‌شده"),goal==WakeGoal.SINGLE,{onGoal(WakeGoal.SINGLE)})
+        GoalChoice(local(fa,"Wake by this time","تا این ساعت بیدارم کن"),local(fa,"Several opportunities before and at the target, none after it","چند فرصت پیش از هدف و در خود ساعت هدف؛ بدون زنگ بعد از آن"),goal==WakeGoal.BY_TARGET,{onGoal(WakeGoal.BY_TARGET)})
+        GoalChoice(local(fa,"Around this time","اطراف این ساعت بیدارم کن"),local(fa,"Opportunities before and after the target","چند فرصت قبل و بعد از ساعت هدف"),goal==WakeGoal.AROUND_TARGET,{onGoal(WakeGoal.AROUND_TARGET)})
+        if(goal==WakeGoal.CUSTOM)Text(local(fa,"Custom window retained from your settings.","بازه اختصاصی فعلی حفظ شده است."),style=MaterialTheme.typography.bodyMedium)
+    }
+}
+@Composable internal fun WakePresetPicker(fa:Boolean,goal:WakeGoal,current:WakeWindow?,onPreset:(WakePreset)->Unit){
+    if(goal!=WakeGoal.BY_TARGET&&goal!=WakeGoal.AROUND_TARGET)return
+    val selected=current?.let(WakeGoals::matchingPreset)
+    SettingsGroup(local(fa,"How many chances?","چند فرصت بیدارشدن؟")){
+        Column(Modifier.selectableGroup(),verticalArrangement=Arrangement.spacedBy(4.dp)){
+            WakePreset.entries.forEach{p->
+                val w=WakeGoals.window(goal,p)
+                val label=when(p){
+                    WakePreset.LIGHT->local(fa,"Light","ملایم")
+                    WakePreset.BALANCED->local(fa,"Balanced","متعادل")
+                    WakePreset.STRONG->local(fa,"More chances","فرصت بیشتر")
+                }
+                val desc=if(goal==WakeGoal.BY_TARGET)local(fa,"${w.count} rings over ${w.before} min, ending at target","${w.count} زنگ در ${w.before} دقیقه، تا ساعت هدف")
+                    else local(fa,"${w.count} rings, ±${w.before} min","${w.count} زنگ، ${w.before} دقیقه قبل و بعد")
+                GoalChoice(label,desc,selected==p,{onPreset(p)})
+            }
+        }
+        if(selected==null)Text(local(fa,"Custom timing is active; a preset changes timing only.","زمان‌بندی اختصاصی فعال است؛ انتخاب الگو فقط زمان‌بندی را عوض می‌کند."),style=MaterialTheme.typography.bodySmall)
+    }
+}
+@Composable internal fun WakeDraftPreview(fa:Boolean,preview:WakeDraftSchedule.Preview?,enabled:Boolean,valid:Boolean,
+    hide:Boolean,onRetryPattern:(()->Unit)?=null){
+    SettingsGroup(local(fa,"Upcoming schedule","پیش‌نمایش زمان‌بندی")){
+        when{
+            !valid->Text(local(fa,"Adjust time or window to see a valid preview.","برای پیش‌نمایش معتبر، زمان یا بازه را اصلاح کن."),color=MaterialTheme.colorScheme.error)
+            !enabled->Text(local(fa,"Saved disabled; no alarm is planned.","زنگ غیرفعال ذخیره می‌شود؛ نوبتی برنامه‌ریزی نشده است."))
+            preview==null->Text(local(fa,"No future session found in the scheduling search. Review date, pause, exceptions or prayer availability.","جلسه آینده‌ای در محدوده جست‌وجوی زمان‌بندی پیدا نشد؛ تاریخ، توقف، استثناها یا دسترسی به وقت شرعی را بررسی کن."),color=MaterialTheme.colorScheme.error)
+            else->{
+                Text(local(fa,"Target: ","هدف: ")+displayAt(preview.center,fa),style=MaterialTheme.typography.titleMedium)
+                Text(local(fa,"First: ","اولین: ")+displayAt(preview.slots.first().at,fa))
+                Text(local(fa,"Last: ","آخرین: ")+displayAt(preview.slots.last().at,fa))
+                Text(local(fa,"${preview.slots.size} upcoming rings · target date ${preview.date}","${preview.slots.size} نوبت آینده · تاریخ هدف ${preview.date}"))
+                if(preview.elapsedCount>0)Text(local(fa,"${preview.elapsedCount} slots have already passed and are not included.","${preview.elapsedCount} نوبت گذشته‌اند و در برنامه آینده نیستند."),style=MaterialTheme.typography.bodySmall)
+                if(hide)Text(local(fa,"Secondary times are hidden in normal views.","زمان‌های فرعی در نماهای عادی پنهان‌اند."),style=MaterialTheme.typography.bodySmall)
+                else DisclosureSection(local(fa,"All planned times","همه زمان‌های پیشنهادی")){
+                    preview.slots.forEach{slot->Text(displayAt(slot.at,fa)+(if(slot.offset==0)local(fa," · target"," · هدف")else ""))}
+                }
+                Text(local(fa,"Calculated draft, not proof of Android delivery. Existing consumed slots, snoozes and later daily patterns may differ.","پیش‌نمایش محاسباتی است، نه تأیید اجرای اندروید. نوبت‌های مصرف‌شده، تعویق‌ها و الگوی روزهای بعد ممکن است متفاوت باشند."),style=MaterialTheme.typography.bodySmall)
+                if(onRetryPattern!=null)TextButton(onClick=onRetryPattern){Text(local(fa,"Generate another pattern","الگوی زمانی دیگر"))}
+            }
+        }
+    }
+}

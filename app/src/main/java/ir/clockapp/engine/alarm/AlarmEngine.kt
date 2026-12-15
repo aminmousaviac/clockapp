@@ -349,17 +349,8 @@ object AlarmEngine {
         val state=state(c)
         require(state.active.none{o->state.alarms.any{it.id==o.id&&(it.profileId==p.id||it.id==p.legacyAlarmId)}}){"Alarm is currently ringing"}
         val old=WakeStore.profiles(c).firstOrNull{it.id==p.id}
-        val requested=fixedDate?:p.onceDate?.takeIf{p.dateLocked}
-        val prepared=if(requested!=null){
-            require(p.alarm.days==0)
-            val changed=old==null||old.onceDate!=requested||old.alarm.hour!=p.alarm.hour||old.alarm.minute!=p.alarm.minute||old.window!=p.window||!old.alarm.enabled||rearmOnce
-            if(p.alarm.enabled&&changed)require(requested.atTime(p.alarm.hour,p.alarm.minute).atZone(AppTime.localZone(requested.year)).toInstant().toEpochMilli()>System.currentTimeMillis()){"Dated alarm time has passed"}
-            p.copy(onceDate=requested,dateLocked=true,generation=if(changed||p.generation.isBlank())java.util.UUID.randomUUID().toString()else p.generation)
-        }else if(p.alarm.days==0 && p.alarm.enabled && (old==null||!old.alarm.enabled||p.onceDate==null||old.alarm.days!=0||old.dateLocked||old.alarm.hour!=p.alarm.hour||old.alarm.minute!=p.alarm.minute||rearmOnce)){
-            val zone=AppTime.localZone()
-            val date=Instant.ofEpochMilli(AlarmTimes.next(p.alarm,System.currentTimeMillis(),zone)).atZone(zone).toLocalDate()
-            p.copy(onceDate=date,generation=java.util.UUID.randomUUID().toString())
-        }else p
+        val prepared=WakeDraftSchedule.prepare(p,old,System.currentTimeMillis(),AppTime.localZone(),
+            {year->AppTime.localZone(year)},rearmOnce,fixedDate){java.util.UUID.randomUUID().toString()}
         require(WakePlanner.offsets(prepared,AppTime.localDate())!=null){"Invalid smart wake window"}
         val onlyMetadata=old!=null && old.copy(title=prepared.title,icon=prepared.icon,color=prepared.color,groupId=prepared.groupId,groupName=prepared.groupName)==prepared
         val replaceIds=if(onlyMetadata)emptySet() else state.alarms.filter{it.profileId==p.id}.map{it.id}.toSet()

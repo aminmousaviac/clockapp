@@ -18,6 +18,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import android.content.Context
 import android.content.ContextWrapper
 import ir.clockapp.core.designsystem.local
+import ir.clockapp.core.designsystem.GoalChoice
 import ir.clockapp.engine.alarm.AlarmEngine
 import ir.clockapp.engine.alarm.AlarmToneFile
 import ir.clockapp.engine.music.*
@@ -105,12 +106,13 @@ import java.util.UUID
                 item{
                     SoundChoice(local(fa,"Sepideh tone","صدای داخلی سپیده"),local(fa,"Built-in sound, works offline","صدای داخلی و آفلاین"),playlistId==null&&builtIn){onChoose(null,true)}
                 }
+                item{Text(local(fa,"Saving a song or playlist changes the music library immediately. Canceling the alarm will not remove it.","ذخیره آهنگ یا پلی‌لیست، کتابخانه موسیقی را همان لحظه تغییر می‌دهد. انصراف از زنگ آن را حذف نمی‌کند."),style=MaterialTheme.typography.bodySmall)}
                 item{Button(onClick={begin(true)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Choose one song","انتخاب یک آهنگ از گوشی"))}}
                 item{OutlinedButton(onClick={begin(false)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Create playlist","ساخت پلی‌لیست جدید"))}}
                 item{Text(local(fa,"Saved playlists","پلی‌لیست‌های ذخیره‌شده"),style=MaterialTheme.typography.titleMedium)}
                 items(lists,key={it.id}){p->SoundChoice(p.name,local(fa,"${p.entries.size} tracks","${p.entries.size} آهنگ"),p.id==playlistId){onChoose(p.id,builtIn)}}
                 if(lists.isEmpty())item{Text(local(fa,"No playlists yet.","هنوز پلی‌لیستی ساخته نشده است."))}
-                item{Text(local(fa,"New songs and playlists are saved in your music library; the alarm changes only when you save it.","آهنگ یا پلی‌لیست جدید در کتابخانه موسیقی ذخیره می‌شود؛ اتصال آن به زنگ با ذخیره زنگ نهایی می‌شود."),style=MaterialTheme.typography.bodySmall)}
+
             }
         }else if(vm.editing){
             MusicScreen(fa,vm,onSaved={p->onChoose(p.id,builtIn)},singleTrack=page=="song")
@@ -123,12 +125,7 @@ import java.util.UUID
         dismissButton={TextButton(onClick={discard=false}){Text(local(fa,"Keep editing","ادامه ویرایش"))}})
 }
 @Composable private fun SoundChoice(title:String,hint:String,selected:Boolean,onClick:()->Unit){
-    OutlinedCard(onClick=onClick,modifier=Modifier.fillMaxWidth()){
-        Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){
-            RadioButton(selected,onClick)
-            Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.titleMedium);Text(hint,style=MaterialTheme.typography.bodySmall)}
-        }
-    }
+    GoalChoice(title,hint,selected,onClick)
 }
 
 private fun findSoundOwner(context:Context):ViewModelStoreOwner {

@@ -187,8 +187,8 @@ class RingActivity : ComponentActivity() {
                                                         if(!prompting&&p!=null&&spec.checkIndex<p.checks.count)Text(local(fa,"Next check ${p.checks.delayMinutes} min after confirmation","بررسی بعدی ${p.checks.delayMinutes} دقیقه پس از تأیید"),style=MaterialTheme.typography.bodySmall)
                                                     }
                                                     RingSkipActions(o,
-                                                        if(!prompting&&AlarmEngine.canSkip(this@RingActivity,spec,current,true))local(fa,"Snooze ${spec.snoozeMinutes} min"," ${spec.snoozeMinutes} دقیقه دیگر")else null,
-                                                        if(!prompting&&AlarmEngine.canSkip(this@RingActivity,spec,current))local(fa,"Skip this alarm · ${AlarmEngine.remainingSkips(this@RingActivity,spec,current)} left","قطع همین زنگ · ${AlarmEngine.remainingSkips(this@RingActivity,spec,current)} فرصت")else null,
+                                                        if(!prompting&&AlarmEngine.canSkip(this@RingActivity,spec,current,true))local(fa,"Snooze · ${spec.snoozeMinutes} min","تعویق · ${spec.snoozeMinutes} دقیقه")else null,
+                                                        if(!prompting&&AlarmEngine.canSkip(this@RingActivity,spec,current))local(fa,"Skip this ring · ${AlarmEngine.remainingSkips(this@RingActivity,spec,current)} left","قطع همین نوبت · ${AlarmEngine.remainingSkips(this@RingActivity,spec,current)} فرصت")else null,
                                                         {command(current,RingService.SNOOZE)},{command(current,RingService.DISMISS)})
                                                     if(!prompting&&((spec.test&&spec.checkIndex==0)||spec.timerDurationMs>0))RingPrimary(o,local(fa,"Stop","قطع زنگ"),{command(current,RingService.DISMISS)})
                                                 }
