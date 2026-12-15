@@ -1,5 +1,8 @@
 package ir.clockapp.feature.alarms
 
+import ir.clockapp.feature.onboarding.spotlightAnchor
+import ir.clockapp.core.navigation.SpotlightStep
+
 import ir.clockapp.core.time.AppTime
 
 
@@ -128,7 +131,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
             }
         }
     }
-    Button(onClick={newId=freshId()},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"+ Add alarm","+ افزودن زنگ"))}
+    Button(onClick={newId=freshId()},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp).spotlightAnchor(SpotlightStep.SMART)){Text(local(fa,"+ Add alarm","+ افزودن زنگ"))}
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
         TextButton(onClick=onProfiles,modifier=Modifier.weight(1f)){Text(local(fa,"Profiles","پروفایل‌ها"))}
         TextButton(onClick={management=!management},modifier=Modifier.weight(1f)){Text(local(fa,if(management)"Close tools"else"Manage alarms",if(management)"بستن مدیریت"else"مدیریت زنگ‌ها"))}

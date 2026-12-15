@@ -1,5 +1,8 @@
 package ir.clockapp.feature.insights
 
+import ir.clockapp.feature.onboarding.spotlightAnchor
+import ir.clockapp.core.navigation.SpotlightStep
+
 import ir.clockapp.core.time.AppTime
 
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -69,7 +72,7 @@ import java.util.Locale
             report=result.first.first;names=result.first.second;csv=result.first.third;timeline=result.second
         }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){error=cl(fa,"Unable to read history","خواندن تاریخچه ناموفق بود")}finally{loading=false}
     }
-    Text(cl(fa,"Recorded confirmations, not sleep measurements.","تأییدهای ثبت‌شده بیدارباش؛ نه اندازه‌گیری خواب."),style=MaterialTheme.typography.bodySmall)
+    Text(cl(fa,"Recorded confirmations, not sleep measurements.","تأییدهای ثبت‌شده بیدارباش؛ نه اندازه‌گیری خواب."),modifier=Modifier.fillMaxWidth().spotlightAnchor(SpotlightStep.HISTORY),style=MaterialTheme.typography.bodySmall)
     Text(cl(fa,"Period","بازه گزارش"),style=MaterialTheme.typography.labelLarge)
     listOf(7,30,90,0).chunked(2).forEach{group->
         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){

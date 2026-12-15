@@ -61,9 +61,17 @@ class SettingsStore(context: Context) {
     private val setup = booleanPreferencesKey("setup_seen")
     private val firstTour = booleanPreferencesKey("first_tour_pending")
     private val releaseSeen = intPreferencesKey("tour_release_seen")
+    private val spotlightNext=stringPreferencesKey("spotlight_next_v1")
+    private val dismissedHints=stringSetPreferencesKey("context_hints_dismissed_v1")
+    val hiddenHints=store.data.catch{if(it is IOException)emit(emptyPreferences())else throw it}.map{it[dismissedHints]?:emptySet<String>()}
+    suspend fun dismissHint(id:String){store.edit{it[dismissedHints]=(it[dismissedHints]?:emptySet())+id}}
     val tourStatus=store.data.catch{if(it is IOException)emit(emptyPreferences())else throw it}
-        .map{TourStatus(it[firstTour]?:false,it[releaseSeen]?:0,it[setup]?:false)}
+        .map{TourStatus(it[firstTour]?:false,it[releaseSeen]?:0,it[setup]?:false,it[spotlightNext])}
     suspend fun completeTour(version:Int){store.edit{it[firstTour]=false;it[releaseSeen]=maxOf(it[releaseSeen]?:0,version)}}
+    suspend fun saveSpotlight(step:ir.clockapp.core.navigation.SpotlightStep?,version:Int){store.edit{
+        if(step==null)it.remove(spotlightNext)else it[spotlightNext]=step.name
+        it[firstTour]=false;it[releaseSeen]=maxOf(it[releaseSeen]?:0,version)
+    }}
     suspend fun acknowledgeRelease(version:Int){store.edit{it[releaseSeen]=maxOf(it[releaseSeen]?:0,version)}}
     val values = store.data.catch {
         if (it is IOException) emit(emptyPreferences()) else throw it

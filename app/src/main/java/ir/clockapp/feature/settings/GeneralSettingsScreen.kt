@@ -1,5 +1,8 @@
 package ir.clockapp.feature.settings
 
+import ir.clockapp.feature.onboarding.spotlightAnchor
+import ir.clockapp.core.navigation.SpotlightStep
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -11,9 +14,11 @@ import ir.clockapp.core.navigation.ClockRoute
 
 /** One directory for app-wide settings; language belongs to Appearance, widgets to Clock. */
 @Composable fun SettingsDirectory(fa:Boolean,onRoute:(ClockRoute)->Unit,onTour:()->Unit,onWhatsNew:()->Unit){
-    SettingsGroup(local(fa,"Personalization","شخصی‌سازی")){
-        DestinationCard(local(fa,"Appearance & language","ظاهر و زبان"),local(fa,"Theme and app language","پوسته و زبان برنامه"),Icons.Default.Settings){onRoute(ClockRoute.APPEARANCE)}
-        DestinationCard(local(fa,"Alarm screen","ظاهر بیدارباش"),local(fa,"Clock, background and buttons","ساعت، پس‌زمینه و دکمه‌ها"),Icons.Default.Notifications){onRoute(ClockRoute.RING_APPEARANCE)}
+    Box(Modifier.fillMaxWidth().spotlightAnchor(SpotlightStep.PERSONALIZE)){
+        SettingsGroup(local(fa,"Personalization","شخصی‌سازی")){
+            DestinationCard(local(fa,"Appearance & language","ظاهر و زبان"),local(fa,"Theme and app language","پوسته و زبان برنامه"),Icons.Default.Settings){onRoute(ClockRoute.APPEARANCE)}
+            DestinationCard(local(fa,"Alarm screen","ظاهر بیدارباش"),local(fa,"Clock, background and buttons","ساعت، پس‌زمینه و دکمه‌ها"),Icons.Default.Notifications){onRoute(ClockRoute.RING_APPEARANCE)}
+        }
     }
     HorizontalDivider()
     SettingsGroup(local(fa,"Alarms","بیدارباش")){

@@ -33,6 +33,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import ir.clockapp.core.designsystem.*
 import ir.clockapp.core.navigation.*
 import ir.clockapp.feature.onboarding.*
@@ -70,6 +72,7 @@ class MainActivity : ComponentActivity() {
     private var prayerRequest by mutableIntStateOf(0)
     private var calendarRequest by mutableIntStateOf(0)
     private var healthRefresh by mutableIntStateOf(0)
+    private var spotlightStopRequest by mutableIntStateOf(0)
     override fun onResume(){
         super.onResume()
         refreshHealth()
@@ -83,7 +86,7 @@ class MainActivity : ComponentActivity() {
         runCatching { ir.clockapp.engine.calendar.PlannerReminderScheduler.refresh(this) }.onFailure{android.util.Log.w("SepidehHealth","Calendar scheduling failed",it)}
         runCatching { ir.clockapp.feature.widget.CalendarWidgetProvider.refreshAll(this) }.onFailure{android.util.Log.w("SepidehHealth","Calendar widget refresh failed",it)}
     }
-    override fun onStop(){MusicPreviewGate.stop();super.onStop()}
+    override fun onStop(){spotlightStopRequest++;MusicPreviewGate.stop();super.onStop()}
     override fun onNewIntent(intent:Intent){
         super.onNewIntent(intent);setIntent(intent)
         if(intent.getBooleanExtra("open_clock",false))clockRequest++
@@ -119,7 +122,22 @@ class MainActivity : ComponentActivity() {
             var calendarDate by rememberSaveable{mutableStateOf(intent.getStringExtra("calendar_date"))}
             var prayerDate by rememberSaveable{mutableStateOf<String?>(null)}
             var permissionOrigin by rememberSaveable{mutableStateOf(ClockRoute.SETTINGS.name)}
-            val route=ClockRoute.restore(routeName)
+            var spotlightName by rememberSaveable{mutableStateOf<String?>(null)}
+            val spotlightStep=SpotlightStep.restore(spotlightName)
+            val anchors=remember(spotlightStep){spotlightStep?.let{SpotlightAnchors(it)}}
+            val route=spotlightStep?.route?:ClockRoute.restore(routeName)
+            val screenAction=if(spotlightStep==null)pendingAction else null
+            val spotlightMusic=remember(spotlightStep){if(spotlightStep==SpotlightStep.MUSIC)MusicDraftModel()else null}
+            val guideWriteLock=remember{kotlinx.coroutines.sync.Mutex()}
+            fun saveSpotlight(step:SpotlightStep?){
+                scope.launch{
+                    guideWriteLock.lock()
+                    try{store.saveSpotlight(step,BuildConfig.VERSION_CODE)}
+                    catch(e:kotlinx.coroutines.CancellationException){throw e}
+                    catch(_:Exception){Toast.makeText(this@MainActivity,local(fa,"Could not save guide progress","ذخیره پیشرفت راهنما ناموفق بود"),Toast.LENGTH_SHORT).show()}
+                    finally{guideWriteLock.unlock()}
+                }
+            }
             fun go(r:ClockRoute,contextual:Boolean=false,reset:Boolean=false){
                 val from=ClockRoute.restore(routeName);val target=r.canonical
                 startupHandled=true
@@ -137,7 +155,7 @@ class MainActivity : ComponentActivity() {
             }
             LaunchedEffect(homePrefs){
                 val p=homePrefs?:return@LaunchedEffect
-                if(!startupHandled){
+                if(!startupHandled&&spotlightStep==null){
                     startupHandled=true
                     if(!externalLaunch&&routeName==ClockRoute.ALARMS.name&&p.startToday)routeName=ClockRoute.TODAY.name
                 }
@@ -167,8 +185,32 @@ class MainActivity : ComponentActivity() {
                 }
             }
             fun startGuide(){
-                firstOffer=false;releaseOpen=false;guideOpen=true;acknowledgeGuide()
+                firstOffer=false;releaseOpen=false;guideOpen=true
             }
+            fun beginSpotlight(restart:Boolean=false){
+                val active=runCatching{AlarmEngine.state(this@MainActivity).active.isNotEmpty()}.getOrDefault(true)
+                if(active){
+                    Toast.makeText(this@MainActivity,local(fa,"Finish the active alarm before starting the guide.","پیش از شروع راهنما، زنگ فعال را پایان بده."),Toast.LENGTH_SHORT).show()
+                    return
+                }
+                val step=SpotlightStep.start(tourStatus?.spotlightNext,restart)
+                firstOffer=false;releaseOpen=false;guideOpen=false;searchOpen=false
+                spotlightName=step.name
+                saveSpotlight(step)
+            }
+            fun advanceSpotlight(step:SpotlightStep?){
+                spotlightName=step?.name
+                saveSpotlight(step)
+            }
+            fun pauseSpotlight(){
+                // Cursor was saved on entry to this step; keep the original route/trail/draft.
+                spotlightName=null
+            }
+            val alarmRevision by AlarmEngine.revision.collectAsState()
+            LaunchedEffect(spotlightName,alarmRevision){
+                if(spotlightName!=null&&runCatching{AlarmEngine.state(this@MainActivity).active.isNotEmpty()}.getOrDefault(true))pauseSpotlight()
+            }
+            LaunchedEffect(spotlightStopRequest){if(spotlightStopRequest>0)pauseSpotlight()}
             fun dismissFirst(){firstOffer=false;acknowledgeGuide()}
             fun dismissRelease(){
                 releaseOpen=false
@@ -180,7 +222,7 @@ class MainActivity : ComponentActivity() {
             }
             LaunchedEffect(settings.setupSeen,tourStatus){
                 val status=tourStatus?:return@LaunchedEffect
-                if(settings.setupSeen&&!offerHandled&&!guideOpen){
+                if(settings.setupSeen&&!offerHandled&&!guideOpen&&spotlightStep==null&&!externalLaunch){
                     when(TourPolicy.offer(status.setupSeen,status,BuildConfig.VERSION_CODE)){
                         TourOffer.FIRST->{offerHandled=true;firstOffer=true}
                         TourOffer.UPDATE->{offerHandled=true;releaseOpen=true}
@@ -205,7 +247,7 @@ class MainActivity : ComponentActivity() {
                 else if(entry.route==ClockRoute.PERMISSIONS)permissions(route)
                 else {if(entry.route==ClockRoute.PRAYER)prayerDate=null;go(entry.route,contextual=true)}
             }
-            fun closeGuideForExternalEntry(){guideOpen=false;firstOffer=false;releaseOpen=false;searchOpen=false}
+            fun closeGuideForExternalEntry(){pauseSpotlight();guideOpen=false;firstOffer=false;releaseOpen=false;searchOpen=false;offerHandled=true}
             LaunchedEffect(clockRequest){if(clockRequest>0){closeGuideForExternalEntry();go(ClockRoute.CLOCK,reset=true)}}
             LaunchedEffect(prayerRequest){if(prayerRequest>0){closeGuideForExternalEntry();prayerDate=null;go(ClockRoute.PRAYER,reset=true)}}
             LaunchedEffect(calendarRequest){if(calendarRequest>0){closeGuideForExternalEntry();calendarDate=intent.getStringExtra("calendar_date");go(ClockRoute.CALENDAR,reset=true)}}
@@ -219,13 +261,14 @@ class MainActivity : ComponentActivity() {
             ClockTheme(settings.theme,custom){
                 CompositionLocalProvider(LocalLayoutDirection provides if(fa)LayoutDirection.Rtl else LayoutDirection.Ltr){
                     val setup=!settings.setupSeen
-                    val musicEditing=!setup&&route==ClockRoute.MUSIC&&musicDraft.editing
+                    val musicEditing=!setup&&spotlightStep==null&&route==ClockRoute.MUSIC&&musicDraft.editing
                     val holder=rememberSaveableStateHolder()
-                    BackHandler(enabled=!setup&&!musicEditing&&backTarget!=null){back()}
+                    BackHandler(enabled=!setup&&spotlightStep==null&&!musicEditing&&backTarget!=null){back()}
                     if(!setup&&!musicEditing&&searchOpen)FeatureSearchDialog(fa,{searchOpen=false},::openSearchResult)
-                    if(!setup&&firstOffer&&!guideOpen)GuideOffer(fa,onOpen={startGuide()},onDismiss={dismissFirst()})
-                    if(!setup&&releaseOpen&&!guideOpen)ReleaseGuide(fa,BuildConfig.VERSION_NAME,onTour={startGuide()},onDismiss={dismissRelease()})
-                    if(!setup&&guideOpen)AppGuide(fa,onClose={guideOpen=false},onOpen={target->guideOpen=false;if(target==ClockRoute.PERMISSIONS)permissions(ClockRoute.SETTINGS)else{if(target==ClockRoute.PRAYER)prayerDate=null;go(target)}})
+                    if(!setup&&firstOffer&&!guideOpen)GuideOffer(fa,onOpen={beginSpotlight()},onDismiss={dismissFirst()})
+                    if(!setup&&releaseOpen&&!guideOpen)ReleaseGuide(fa,BuildConfig.VERSION_NAME,onTour={beginSpotlight()},onDismiss={dismissRelease()})
+                    if(!setup&&guideOpen)AppGuide(fa,onClose={guideOpen=false},onOpen={target->guideOpen=false;if(target==ClockRoute.PERMISSIONS)permissions(ClockRoute.SETTINGS)else{if(target==ClockRoute.PRAYER)prayerDate=null;go(target)}},resume=SpotlightStep.restore(tourStatus?.spotlightNext),onTour={restart->beginSpotlight(restart)})
+                    CompositionLocalProvider(LocalSpotlight provides anchors){
                     Scaffold(
                         containerColor=MaterialTheme.colorScheme.background,
                         contentWindowInsets=sepidehSystemInsets(),
@@ -238,7 +281,7 @@ class MainActivity : ComponentActivity() {
                                             modifier=if(fa)Modifier.rtlMirror()else Modifier)
                                     }
                                     if(setup||route==ClockRoute.ALARMS||route==ClockRoute.TODAY)Image(painterResource(R.drawable.sepideh_logo),contentDescription=null,modifier=Modifier.size(32.dp).clip(MaterialTheme.shapes.small))
-                                    Text(if(setup)"سپیده | Sepideh" else routeTitle(route,fa),style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
+                                    Text(if(setup)"سپیده | Sepideh" else routeTitle(route,fa),style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f).spotlightAnchor().semantics{heading()})
                                     if(!setup&&route.isRoot)IconButton(onClick={searchOpen=true}){
                                         Icon(Icons.Default.Search,contentDescription=local(fa,"Find a feature","جست‌وجوی امکانات"))
                                     }
@@ -263,7 +306,7 @@ class MainActivity : ComponentActivity() {
                         }
                     ){padding->
                         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).sepidehSafeContent(),contentAlignment=Alignment.TopCenter){
-                            holder.SaveableStateProvider(if(setup)"setup" else route.name){
+                            holder.SaveableStateProvider(if(setup)"setup" else spotlightStep?.let{"spotlight:"+it.name}?:route.name){
                                 val scroll=rememberScrollState()
                                 val base=Modifier.widthIn(max=ClockSpacing.contentMax).fillMaxWidth().fillMaxHeight()
                                 Column((if(!setup&&route==ClockRoute.MUSIC)base else base.verticalScroll(scroll)).padding(horizontal=ClockSpacing.medium,vertical=ClockSpacing.section),
@@ -292,19 +335,19 @@ class MainActivity : ComponentActivity() {
                                             onHealth={permissions(ClockRoute.TODAY)})
                                         ClockRoute.ALARMS->AlarmScreen(fa,health.exact,health.notifications,health.fullscreen,
                                             onProfiles={go(ClockRoute.PROFILES)},onPermissions={permissions(ClockRoute.ALARMS)},
-                                            openNew=pendingAction==EntryAction.NEW_ALARM.name,onEntryConsumed=::consumeEntry)
+                                            openNew=screenAction==EntryAction.NEW_ALARM.name,onEntryConsumed=::consumeEntry)
                                         ClockRoute.PROFILES->ProfileScreen(fa){go(ClockRoute.ALARMS)}
                                         ClockRoute.CLOCK->ClockScreen(fa,onTimeTools={go(ClockRoute.TIME_TOOLS)},
-                                            openWorld=pendingAction==EntryAction.WORLD_CLOCK.name,onEntryConsumed=::consumeEntry)
-                                        ClockRoute.TIME_TOOLS->TimeTools(fa,requestedTab=when(pendingAction){
+                                            openWorld=screenAction==EntryAction.WORLD_CLOCK.name,onEntryConsumed=::consumeEntry)
+                                        ClockRoute.TIME_TOOLS->TimeTools(fa,requestedTab=when(screenAction){
                                             EntryAction.TIMER.name->0;EntryAction.STOPWATCH.name->1;else->null
                                         },onEntryConsumed=::consumeEntry)
                                         ClockRoute.PRAYER->PrayerScreen(fa,prayerDate?.let{runCatching{java.time.LocalDate.parse(it)}.getOrNull()})
-                                        ClockRoute.CALENDAR->CalendarScreen(fa,calendarDate?.let{runCatching{java.time.LocalDate.parse(it)}.getOrNull()},
-                                            openNewEvent=pendingAction==EntryAction.NEW_EVENT.name,onEntryConsumed=::consumeEntry){date->
+                                        ClockRoute.CALENDAR->CalendarScreen(fa,(if(spotlightStep==null)calendarDate else null)?.let{runCatching{java.time.LocalDate.parse(it)}.getOrNull()},
+                                            openNewEvent=screenAction==EntryAction.NEW_EVENT.name,onEntryConsumed=::consumeEntry){date->
                                             calendarDate=date.toString();prayerDate=date.toString();go(ClockRoute.PRAYER)
                                         }
-                                        ClockRoute.MUSIC->MusicScreen(fa,musicDraft)
+                                        ClockRoute.MUSIC->MusicScreen(fa,spotlightMusic?:musicDraft)
                                         ClockRoute.MORE->{
                                             SettingsGroup(local(fa,"Tools & history","ابزارها و تاریخچه")){
                                                 DestinationCard(local(fa,"Music","موسیقی"),local(fa,"Alarm sounds and playlists","صدای زنگ و پلی‌لیست‌ها"),Icons.Default.PlayArrow){go(ClockRoute.MUSIC)}
@@ -341,6 +384,11 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                    }
+                    }
+                    if(!setup&&anchors!=null)key(anchors.step){
+                        SpotlightTour(fa,anchors,onPrevious={anchors.step.previous?.let{advanceSpotlight(it)}},
+                            onNext={advanceSpotlight(anchors.step.next)},onExit={pauseSpotlight()})
                     }
                 }
             }

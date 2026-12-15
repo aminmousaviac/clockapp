@@ -1,5 +1,8 @@
 package ir.clockapp.feature.challenges
 
+import ir.clockapp.feature.onboarding.spotlightAnchor
+import ir.clockapp.core.navigation.SpotlightStep
+
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -20,7 +23,7 @@ import androidx.compose.ui.platform.LocalContext
     val c=LocalContext.current
     val activeQr=if(tab==0)ChallengeStore.targets(c).filter{it.active}.map{it.id}.toSet()else emptySet()
     val canPractice=practice.enabled&&!QuickChallenge.needsSetup(practice,activeQr)
-    TabRow(selectedTabIndex=tab){
+    TabRow(selectedTabIndex=tab,modifier=Modifier.spotlightAnchor(SpotlightStep.CHALLENGES)){
         listOf(ct(fa,"Practice","تمرین"),ct(fa,"Saved tasks","مجموعه‌ها"),ct(fa,"QR codes","کدهای QR")).forEachIndexed{i,title->
             Tab(tab==i,{tab=i},text={Text(title)})
         }

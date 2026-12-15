@@ -1,5 +1,8 @@
 package ir.clockapp.feature.music
 
+import ir.clockapp.feature.onboarding.spotlightAnchor
+import ir.clockapp.core.navigation.SpotlightStep
+
 
 import android.content.Intent
 import android.net.Uri
@@ -148,7 +151,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
                 }
             }
         }
-        Button(onClick={vm.open(Playlist(UUID.randomUUID().toString(),mt(fa,"New playlist","پلی‌لیست جدید"),emptyList()),true);feedback=""},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"+ New playlist","+ پلی‌لیست جدید"))}
+        Button(onClick={vm.open(Playlist(UUID.randomUUID().toString(),mt(fa,"New playlist","پلی‌لیست جدید"),emptyList()),true);feedback=""},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp).spotlightAnchor(SpotlightStep.MUSIC)){Text(mt(fa,"+ New playlist","+ پلی‌لیست جدید"))}
         if(listSearch)OutlinedTextField(listQuery,{listQuery=it},label={Text(mt(fa,"Search playlists","جست‌وجوی پلی‌لیست‌ها"))},singleLine=true,modifier=Modifier.fillMaxWidth())
         if(loadingLists)LinearProgressIndicator(Modifier.fillMaxWidth())
         LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)){

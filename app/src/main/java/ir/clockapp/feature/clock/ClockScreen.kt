@@ -1,5 +1,8 @@
 package ir.clockapp.feature.clock
 
+import ir.clockapp.feature.onboarding.spotlightAnchor
+import ir.clockapp.core.navigation.SpotlightStep
+
 import ir.clockapp.core.time.AppTime
 
 
@@ -247,8 +250,10 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
         DestinationCard(cl(fa,"Timer & stopwatch","تایمر و کرنومتر"),cl(fa,"Countdown and elapsed time","شمارش معکوس و اندازه‌گیری زمان"),Icons.Default.Notifications,onTimeTools)
         DestinationCard(cl(fa,"World clock","ساعت جهانی"),cl(fa,"Cities and time conversion","شهرها و تبدیل زمان"),Icons.Default.Place){worlds=true}
     }
-    SettingsGroup(cl(fa,"Home screen","صفحه اصلی گوشی")){
-        DestinationCard(cl(fa,"My widgets","ویجت‌های من"),cl(fa,"Add or edit widgets","افزودن و ویرایش ویجت‌ها"),Icons.Default.List){ir.clockapp.feature.widget.openWidgetManager(c,fa)}
+    Box(Modifier.fillMaxWidth().spotlightAnchor(SpotlightStep.CLOCK_WIDGET)){
+        SettingsGroup(cl(fa,"Home screen","صفحه اصلی گوشی")){
+            DestinationCard(cl(fa,"My widgets","ویجت‌های من"),cl(fa,"Add or edit widgets","افزودن و ویرایش ویجت‌ها"),Icons.Default.List){ir.clockapp.feature.widget.openWidgetManager(c,fa)}
+        }
     }
     if(worlds)ir.clockapp.feature.challenges.ChallengeFullPage(cl(fa,"World clock","ساعت جهانی"),fa,{worlds=false}){
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){WorldClock(fa,o)}

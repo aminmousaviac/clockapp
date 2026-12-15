@@ -1,5 +1,8 @@
 package ir.clockapp.feature.calendar
 
+import ir.clockapp.feature.onboarding.spotlightAnchor
+import ir.clockapp.core.navigation.SpotlightStep
+
 import ir.clockapp.core.time.AppTime
 
 import androidx.compose.foundation.clickable
@@ -95,7 +98,7 @@ import java.util.UUID
         FilterChip(!solar,{solar=false},label={Text(local(fa,"Gregorian","میلادی"))})
         TextButton(onClick={select(today)}){Text(local(fa,"Today","امروز"))}
     }
-    TabRow(selectedTabIndex=mode){listOf(local(fa,"Month","ماه"),local(fa,"Year","سال"),local(fa,"Agenda","برنامه‌ها")).forEachIndexed{i,title->Tab(mode==i,{mode=i},text={Text(title)})}}
+    TabRow(selectedTabIndex=mode,modifier=Modifier.spotlightAnchor(SpotlightStep.CALENDAR)){listOf(local(fa,"Month","ماه"),local(fa,"Year","سال"),local(fa,"Agenda","برنامه‌ها")).forEachIndexed{i,title->Tab(mode==i,{mode=i},text={Text(title)})}}
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
         TextButton(onClick={select(PlannerDates.moveMonth(date,if(mode==1)-12 else -1,solar))},
             modifier=Modifier.heightIn(min=48.dp).semantics{contentDescription=if(mode==1)local(fa,"Previous year","سال قبل")else local(fa,"Previous month","ماه قبل")}){Text(if(fa)"›"else"‹")}

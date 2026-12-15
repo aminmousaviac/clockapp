@@ -7,7 +7,7 @@ enum class GuideTopic(val route:ClockRoute){
     CALENDAR(ClockRoute.CALENDAR), PRAYER(ClockRoute.PRAYER), PERSONALIZE(ClockRoute.SETTINGS),
     HEALTH(ClockRoute.PERMISSIONS), BACKUP(ClockRoute.BACKUP), HISTORY(ClockRoute.INSIGHTS)
 }
-data class TourStatus(val firstPending:Boolean=false,val releaseSeen:Int=0,val setupSeen:Boolean=false)
+data class TourStatus(val firstPending:Boolean=false,val releaseSeen:Int=0,val setupSeen:Boolean=false,val spotlightNext:String?=null)
 enum class TourOffer { NONE, FIRST, UPDATE }
 object TourPolicy{
     fun offer(setupSeen:Boolean,status:TourStatus,version:Int):TourOffer=when{
