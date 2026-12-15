@@ -17,10 +17,11 @@ data class PrayerWidgetOptions(
     val nextFromSelected:Boolean=false,
     val background:Int=0xff10241c.toInt(),val foreground:Int=0xffe7fff2.toInt(),val accent:Int=0xff9be4b1.toInt(),
     val opacity:Int=100,val corner:Int=18,val padding:Int=8,val textScale:Int=100,
-    val design:WidgetDesign=WidgetDesign.CLASSIC,val showSettings:Boolean=true
+    val design:WidgetDesign=WidgetDesign.CLASSIC,val showSettings:Boolean=true,val independent:PrayerSettings?=null
 ){
     init{require(events.isNotEmpty());require(opacity in 0..100&&corner in 0..32&&padding in 2..16&&textScale in 70..120)}
     fun settings(base:PrayerSettings):PrayerSettings{
+        independent?.let{return it}
         val changed=(place!=null&&place!=base.place)||(method!=null&&method!=base.method)
         return base.copy(place=place?:base.place,method=method?:base.method,offsets=if(changed)emptyMap()else base.offsets)
     }
@@ -35,7 +36,7 @@ object PrayerWidgetCodec{
         .put("digits",o.digits?.name?:JSONObject.NULL).put("calendar",o.calendar.name).put("twelve",o.twelve)
         .put("city",o.showCity).put("date",o.showDate).put("countdown",o.countdown).put("events",JSONArray(o.events.map{it.name}))
         .put("nextSelected",o.nextFromSelected).put("bg",o.background).put("fg",o.foreground).put("accent",o.accent)
-        .put("opacity",o.opacity).put("corner",o.corner).put("padding",o.padding).put("scale",o.textScale).put("design",o.design.name).put("settings",o.showSettings)
+        .put("opacity",o.opacity).put("corner",o.corner).put("padding",o.padding).put("scale",o.textScale).put("design",o.design.name).put("settings",o.showSettings).put("independent",o.independent?.let(PrayerStore::encode)?:JSONObject.NULL)
     fun decode(j:JSONObject):PrayerWidgetOptions{
         val d=PrayerWidgetOptions()
         val p=j.optJSONObject("place")?.let{PrayerStore.decode(JSONObject().put("place",it)).place}
@@ -47,7 +48,7 @@ object PrayerWidgetCodec{
             CalendarMode.entries.firstOrNull{it.name==j.optString("calendar")}?:d.calendar,j.optBoolean("twelve"),
             j.optBoolean("city",true),j.optBoolean("date",true),j.optBoolean("countdown",true),events,j.optBoolean("nextSelected"),
             j.optInt("bg",d.background) or 0xff000000.toInt(),j.optInt("fg",d.foreground) or 0xff000000.toInt(),j.optInt("accent",d.accent) or 0xff000000.toInt(),
-            j.optInt("opacity",100).coerceIn(0,100),j.optInt("corner",18).coerceIn(0,32),j.optInt("padding",8).coerceIn(2,16),j.optInt("scale",100).coerceIn(70,120),WidgetDesign.entries.firstOrNull{it.name==j.optString("design")}?:WidgetDesign.CLASSIC,j.optBoolean("settings",true))
+            j.optInt("opacity",100).coerceIn(0,100),j.optInt("corner",18).coerceIn(0,32),j.optInt("padding",8).coerceIn(2,16),j.optInt("scale",100).coerceIn(70,120),WidgetDesign.entries.firstOrNull{it.name==j.optString("design")}?:WidgetDesign.CLASSIC,j.optBoolean("settings",true),j.optJSONObject("independent")?.let(PrayerStore::decode))
     }
 }
 data class PrayerWidgetSizing(val padding:Int,val headerSp:Float,val detailSp:Float,val nextSp:Float,val countdownSp:Float,

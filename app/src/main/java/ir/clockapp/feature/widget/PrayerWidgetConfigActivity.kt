@@ -98,7 +98,9 @@ class PrayerWidgetConfigActivity:ComponentActivity(){
     val c=LocalContext.current
     val base=remember{PrayerStore.read(c)}
     var cityPicker by rememberSaveable{mutableStateOf(false)}
-    DisclosureSection(local(fa,"City & calculation","شهر و محاسبه"),o.place?.title(fa)?:base.place.title(fa)){
+    DisclosureSection(local(fa,"City & calculation","شهر و محاسبه"),o.settings(base).place.title(fa)){
+    CheckOption(local(fa,"Independent calculation","محاسبات کاملاً مستقل"),o.independent!=null,{on->change(if(on)o.copy(independent=o.settings(base)) else o.copy(independent=null,place=null,method=null))},detail=local(fa,"Independent settings affect only this widget. Turning off follows app calculation.","تنظیمات مستقل فقط همین ویجت را تغییر می‌دهد؛ با خاموش‌کردن، محاسبات تابع برنامه است."))
+    if(o.independent!=null){IndependentPrayerControls(fa,o.independent){change(o.copy(independent=it))}}else{
     OutlinedButton(onClick={cityPicker=true},modifier=Modifier.fillMaxWidth()){
         Text(o.place?.title(fa)?:local(fa,"Follow prayer settings: ","تابع اوقات شرعی: ")+base.place.title(fa))
     }
@@ -119,6 +121,7 @@ class PrayerWidgetConfigActivity:ComponentActivity(){
                 }
             }
         },confirmButton={TextButton(onClick={cityPicker=false}){Text(local(fa,"Close","بستن"))}})
+    }
     }
     }
     DisclosureSection(local(fa,"Layout & information","چیدمان و اطلاعات"),initiallyOpen=true){
