@@ -6,13 +6,13 @@
 - شاخه یکپارچه توسعه: sepideh/v2.0.0
 - مبنای قطعی سورس: v1.4.1 / 33e590ffeff9ba782af819cc7fd2b75ba297a665
 - main با fast-forward بدون force از b9a5666 به کامیت دقیق v1.4.1 منتقل شد. شاخه sepideh/v1.4.0 همان مبناست؛ شاخه publish/sepideh-1.4.1-signed فقط توزیع APK است.
-- وضعیت: A01 تا B03 ادغام و CI موفق. B04 روی PR #6 و CI 49619305649 در زمان آغاز B05 جاری بود. B05 روی شاخه جداگانه مبتنی بر B04 پیاده‌سازی شد؛ CI هر دو و ادغام پس از موفقیت. پذیرش واقعی روی دستگاه Q01/Q02 باقی است.
-- پیشرفت: 10/28 پارت دارای پیاده‌سازی (35.71%)؛ 8/28 دارای CI موفق در شروع B05؛ وضعیت تازه CI را بررسی کنید.
+- وضعیت: A01 تا B04 ادغام و CI موفق. B05 CI نخست به خطای scope کامپایل خورد؛ اصلاح 07de9fd ثبت و CI 49621630176 آغاز شد. C01 روی شاخه مبتنی بر B05 اصلاح‌شده پیاده‌سازی؛ CI و پذیرش مهاجرت/حجم دستگاه باقی. بدون انتشار رسمی.
+- پیشرفت: 11/28 پارت دارای پیاده‌سازی (39.29%)؛ 9/28 CI موفق در شروع C01. B05 اصلاح‌شده و C01 در بررسی.
 - تصمیم قطعی مالک: UX ساده در همه بخش‌ها (حتی تغییر منطق کاربری)، امکانات جدید کامل، Focus حرفه‌ای، برنامه‌ریز جامع، ویجت‌های تقویم و شرعی بازطراحی بنیادی و جایگاه تنظیمات اصلاح شود، دستاورد اختیاری، راهنمای شناور غیرعملیاتی، اصلاح زمان ایران با تأیید، آفلاین بودن.
 
 ## ادامه دقیق از این نقطه
 
-A01 تا B03 ادغام شدند. CIهای [A05 ترکیبی](https://github.com/aminmousaviac/clockapp/actions/runs/49608387752)، [B01](https://github.com/aminmousaviac/clockapp/actions/runs/49608250651)، [B02](https://github.com/aminmousaviac/clockapp/actions/runs/49609887287) و [B03](https://github.com/aminmousaviac/clockapp/actions/runs/49610991505) موفق بودند. شاخه یکپارچه با fast-forward بدون force به 105f4a62fbd5eac92c1fde7e3ce7759ceca0224c منتقل شد. B04: [شاخه کاری](https://github.com/aminmousaviac/clockapp/tree/sepideh/v2.0.0-b04-modules)، مستند B04_MODULE_UX.md در همان شاخه؛ نتیجه CI و diff بررسی و پس از موفقیت ادغام شود. B05: [مستند](B05_SPOTLIGHT_TOUR.md)، [شاخه کاری](https://github.com/aminmousaviac/clockapp/tree/sepideh/v2.0.0-b05-tour). راهنمای شناور هفت صفحه واقعی، ذخیره مرحله، ادامه/بازپخش، توقف هنگام زنگ یا ورود خارجی، راهنمای متنی و نکات زمینه‌ای حفظ شدند. پس از تأیید CI B04/B05، ادغام و سپس C01. Focus هنوز موجود نیست و نباید در تور به صورت نمایشی اضافه شود؛ F02 و D04 و C03 متن و مرحله‌های مرتبط را تکمیل کنند. schema واقعی Room از artifact استخراج و ثبت شود؛ آزمون مهاجرت واقعی در Q01. C01/C02 مدل کامل برنامه‌ریز؛ W01/W02 بازطراحی ویجت؛ D04 آمار کامل و ساده؛ E02 پشتیبان کامل و رمزنگاری. R02–R05 و R07/R09 از نظر پذیرش دستگاه/خطا و کارهای تکمیلی هنوز باز هستند.
+A01 تا B03 ادغام شدند. CIهای [A05 ترکیبی](https://github.com/aminmousaviac/clockapp/actions/runs/49608387752)، [B01](https://github.com/aminmousaviac/clockapp/actions/runs/49608250651)، [B02](https://github.com/aminmousaviac/clockapp/actions/runs/49609887287) و [B03](https://github.com/aminmousaviac/clockapp/actions/runs/49610991505) موفق بودند. شاخه یکپارچه با fast-forward بدون force به 105f4a62fbd5eac92c1fde7e3ce7759ceca0224c منتقل شد. B04: [شاخه کاری](https://github.com/aminmousaviac/clockapp/tree/sepideh/v2.0.0-b04-modules)، مستند B04_MODULE_UX.md در همان شاخه؛ نتیجه CI و diff بررسی و پس از موفقیت ادغام شود. B05: [مستند](B05_SPOTLIGHT_TOUR.md)، [شاخه کاری](https://github.com/aminmousaviac/clockapp/tree/sepideh/v2.0.0-b05-tour). راهنمای شناور هفت صفحه واقعی، ذخیره مرحله، ادامه/بازپخش، توقف هنگام زنگ یا ورود خارجی، راهنمای متنی و نکات زمینه‌ای حفظ شدند. B04 با CI موفق ادغام شد. B05: رفع خطای compile در 07de9fd؛ CI جدید 49621630176. C01: [مستند](C01_PLANNER_DATA.md)، شاخه sepideh/v2.0.0-c01-planner، Room v3 و مهاجرت تراکنشی رویداد، CRUD و صفحه‌بندی کارها/فهرست‌ها. پس از CI و بررسی، ادغام؛ C02 موتور تکرار/یادآوری، C03 رابط کارها/پروژه‌ها و ارتقای مقیاس رویداد، E02 پشتیبان کامل. فعلاً رابط قدیمی تقویم سقف 500 رویداد دارد. Focus هنوز موجود نیست و نباید در تور به صورت نمایشی اضافه شود؛ F02 و D04 و C03 متن و مرحله‌های مرتبط را تکمیل کنند. schema واقعی Room از artifact استخراج و ثبت شود؛ آزمون مهاجرت واقعی در Q01. C01/C02 مدل کامل برنامه‌ریز؛ W01/W02 بازطراحی ویجت؛ D04 آمار کامل و ساده؛ E02 پشتیبان کامل و رمزنگاری. R02–R05 و R07/R09 از نظر پذیرش دستگاه/خطا و کارهای تکمیلی هنوز باز هستند.
 
 ## 28-part checklist
 
@@ -26,9 +26,9 @@ A01 تا B03 ادغام شدند. CIهای [A05 ترکیبی](https://github.com
 | B01 | MERGED / CI VERIFIED; UX acceptance pending | Design system and all user journeys |
 | B02 | MERGED / CI VERIFIED; UX acceptance pending | Today, navigation, search, quick actions |
 | B03 | MERGED / CI VERIFIED; UX acceptance pending | Alarm creation, smart presets, ring UX |
-| B04 | IMPLEMENTED ON TASK BRANCH / CI pending | Other existing modules and settings UX |
+| B04 | MERGED / CI VERIFIED; UX acceptance pending | Other existing modules and settings UX |
 | B05 | IMPLEMENTED ON TASK BRANCH / CI pending | Floating feature tour and accessibility |
-| C01 | TODO | Planner data, tasks, events, lists |
+| C01 | IMPLEMENTED ON TASK BRANCH / CI pending | Planner data, tasks, events, lists |
 | C02 | TODO | Recurrence, reminders and scheduling |
 | C03 | TODO | Planner UI and views |
 | C04 | TODO | Habits, goals and tracking |

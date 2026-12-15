@@ -31,6 +31,10 @@ import ir.clockapp.feature.alarms.plainWindow
 import ir.clockapp.feature.widget.openWidgetManager
 import java.time.*
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable fun CalendarScreen(fa:Boolean,initialDate:LocalDate?=null,openNewEvent:Boolean=false,onEntryConsumed:()->Unit={},onPrayer:(LocalDate)->Unit){
     val c=LocalContext.current
@@ -43,8 +47,13 @@ import java.util.UUID
     var query by rememberSaveable{mutableStateOf("")}
     var status by rememberSaveable{mutableStateOf("")}
     val revision by PlannerStore.revision.collectAsState()
-    val eventLoad=remember(revision){runCatching{PlannerStore.events(c)}}
-    val events=eventLoad.getOrElse{emptyList()}
+    var retry by remember{mutableIntStateOf(0)}
+    val eventLoad by produceState<Result<List<PlannerEvent>>?>(null,revision,retry){
+        value=withContext(Dispatchers.IO){runCatching{PlannerStore.events(c)}}
+    }
+    val events=eventLoad?.getOrNull().orEmpty()
+    val scope=rememberCoroutineScope()
+    var busy by remember{mutableStateOf(false)}
     val alarmRevision by AlarmEngine.revision.collectAsState()
     val alarmLoad=remember(alarmRevision){runCatching{AlarmEngine.profiles(c) to AlarmEngine.state(c)}}
     val profiles=alarmLoad.getOrNull()?.first.orEmpty()
@@ -54,8 +63,8 @@ import java.util.UUID
     var editing by remember{mutableStateOf<PlannerEvent?>(null)}
     var quickEventId by rememberSaveable{mutableStateOf<String?>(null)}
     var quickEventDate by rememberSaveable{mutableStateOf<String?>(null)}
-    LaunchedEffect(openNewEvent,eventLoad.isSuccess){
-        if(openNewEvent&&eventLoad.isSuccess){
+    LaunchedEffect(openNewEvent,eventLoad?.isSuccess==true){
+        if(openNewEvent&&eventLoad?.isSuccess==true){
             if(editing==null&&quickEventId==null){
                 quickEventId=UUID.randomUUID().toString();quickEventDate=today.toString();select(today)
             }
@@ -69,15 +78,30 @@ import java.util.UUID
     var editChoice by remember{mutableStateOf<PlannerOccurrence?>(null)}
     var delete by remember{mutableStateOf<PlannerOccurrence?>(null)}
     var alarmId by rememberSaveable{mutableStateOf<String?>(null)}
-    fun changed(block:()->Unit):Boolean{
-        return runCatching{block()}.onSuccess{
-            val ok=runCatching{PlannerReminderScheduler.changed(c)}.isSuccess
-            status=if(ok)local(fa,"Saved","ذخیره شد")else local(fa,"Saved; refresh needs attention","ذخیره شد؛ بررسی زمان‌بندی لازم است")
-        }.onFailure{status=local(fa,"Could not save calendar changes","ذخیره تغییرات تقویم ناموفق")}.isSuccess
+    fun changed(block:()->Unit,onSuccess:()->Unit){
+        if(busy)return
+        busy=true
+        status=""
+        scope.launch{
+            try{
+                val result=withContext(Dispatchers.IO+NonCancellable){
+                    runCatching{block()}.map{runCatching{PlannerReminderScheduler.changed(c)}.isSuccess}
+                }
+                result.onSuccess{ok->
+                    status=if(ok)local(fa,"Saved","ذخیره شد")else local(fa,"Saved; refresh needs attention","ذخیره شد؛ بررسی زمان‌بندی لازم است")
+                    onSuccess()
+                }.onFailure{status=local(fa,"Could not save calendar changes. Data was not reset.","ذخیره تغییرات تقویم ناموفق؛ اطلاعات بازنشانی نشده‌اند.")}
+            }finally{busy=false}
+        }
     }
-    if(eventLoad.isFailure){
+    if(eventLoad==null){
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+        Text(local(fa,"Loading calendar…","در حال خواندن تقویم…"))
+        return
+    }
+    if(eventLoad?.isFailure==true){
         StatusNotice(NoticeKind.ERROR,local(fa,"Calendar data unavailable","اطلاعات تقویم در دسترس نیست"),
-            local(fa,"Saved events were not reset. Reopen this page to retry.","رویدادها بازنشانی نشده‌اند؛ برای تلاش مجدد صفحه را دوباره باز کن."))
+            local(fa,"Saved events were not reset. Retry.","رویدادها بازنشانی نشده‌اند؛ دوباره تلاش کن."),local(fa,"Retry","تلاش مجدد"),{retry++})
         return
     }
     if(alarmLoad.isFailure)StatusNotice(NoticeKind.ATTENTION,local(fa,"Alarm information unavailable","اطلاعات زنگ در دسترس نیست"),
@@ -183,12 +207,17 @@ import java.util.UUID
     editChoice?.let{o->AlertDialog(onDismissRequest={editChoice=null},title={Text(local(fa,"Edit repeating event","ویرایش رویداد تکرارشونده"))},text={Text(o.event.title)},confirmButton={TextButton(onClick={
         exception=o.event.id to o.date;editing=o.event.copy(id=UUID.randomUUID().toString(),date=o.date,repeat=EventRepeat.NONE,until=null,exceptions=emptySet());editChoice=null
     }){Text(local(fa,"Only this occurrence","فقط این رخداد"))}},dismissButton={TextButton(onClick={exception=null;editing=o.event;editChoice=null}){Text(local(fa,"Entire series","کل سری"))}})}
-    (editing?:quickDraft)?.let{e->key(e.id){PlannerEditor(fa,e,solar,{editing=null;exception=null;quickEventId=null;quickEventDate=null}){value->
-        val x=exception;if(changed{if(x==null)PlannerStore.save(c,value)else PlannerStore.exception(c,x.first,x.second,value.copy(repeat=EventRepeat.NONE,until=null,exceptions=emptySet()))}){editing=null;exception=null;quickEventId=null;quickEventDate=null}
+    (editing?:quickDraft)?.let{e->key(e.id){PlannerEditor(fa,e,solar,{if(!busy){editing=null;exception=null;quickEventId=null;quickEventDate=null}},busy=busy,saveStatus=status){value->
+        val x=exception
+        changed({if(x==null)PlannerStore.save(c,value)else PlannerStore.exception(c,x.first,x.second,value.copy(repeat=EventRepeat.NONE,until=null,exceptions=emptySet()))}){
+            editing=null;exception=null;quickEventId=null;quickEventDate=null
+        }
     }}}
-    delete?.let{o->AlertDialog(onDismissRequest={delete=null},title={Text(local(fa,"Delete event?","حذف رویداد؟"))},text={Text(o.event.title)},confirmButton={TextButton(onClick={changed{PlannerStore.delete(c,o.event.id)};delete=null}){Text(if(o.event.repeat==EventRepeat.NONE)local(fa,"Delete","حذف")else local(fa,"Delete series","حذف کل سری"))}},dismissButton={
-        if(o.event.repeat!=EventRepeat.NONE)TextButton(onClick={changed{PlannerStore.exception(c,o.event.id,o.date,null)};delete=null}){Text(local(fa,"Only this occurrence","فقط این رخداد"))}
-        else TextButton(onClick={delete=null}){Text(local(fa,"Cancel","انصراف"))}
+    delete?.let{o->AlertDialog(onDismissRequest={if(!busy)delete=null},title={Text(local(fa,"Delete event?","حذف رویداد؟"))},
+        text={Column{Text(o.event.title);if(busy)LinearProgressIndicator(Modifier.fillMaxWidth());if(status.isNotBlank())Text(status)}},
+        confirmButton={TextButton(enabled=!busy,onClick={changed({PlannerStore.delete(c,o.event.id)}){delete=null}}){Text(if(o.event.repeat==EventRepeat.NONE)local(fa,"Delete","حذف")else local(fa,"Delete series","حذف کل سری"))}},dismissButton={
+        if(o.event.repeat!=EventRepeat.NONE)TextButton(enabled=!busy,onClick={changed({PlannerStore.exception(c,o.event.id,o.date,null)}){delete=null}}){Text(local(fa,"Only this occurrence","فقط این رخداد"))}
+        else TextButton(enabled=!busy,onClick={delete=null}){Text(local(fa,"Cancel","انصراف"))}
     })}
 }
 @Composable private fun CalendarGrid(fa:Boolean,date:LocalDate,solar:Boolean,events:List<PlannerEvent>,today:LocalDate,select:(LocalDate)->Unit){
