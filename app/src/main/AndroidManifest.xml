@@ -52,6 +52,7 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/flip_widget_info"/>
         </receiver>
+        <service android:name=".engine.prayer.AdhanPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
         <receiver android:name=".engine.prayer.PrayerReminderReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>

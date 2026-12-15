@@ -29,10 +29,21 @@ private val noticeSaver=Saver<PrayerNoticeConfig,String>(save={PrayerStore.encod
     var n by rememberSaveable(stateSaver=noticeSaver){mutableStateOf(PrayerStore.notices(c))}
     var error by rememberSaveable{mutableStateOf(false)}
     var permitted by remember{mutableStateOf(PrayerReminderScheduler.canNotify(c))}
+    var audioError by rememberSaveable{mutableStateOf(false)}
+    val audioPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+        if(uri!=null){
+            audioError=runCatching{
+                require(uri.scheme=="content")
+                c.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                c.contentResolver.openFileDescriptor(uri,"r")?.use{}?:error("Unreadable audio")
+                n=n.copy(adhanUri=uri.toString())
+            }.isFailure
+        }
+    }
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){permitted=PrayerReminderScheduler.canNotify(c)}
     ChallengeFullPage(local(fa,"Prayer reminders","یادآوری اوقات شرعی"),fa,onClose){
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
-            Text(local(fa,"Optional notifications before and/or at prayer time. Choose default, silent or a custom Android notification sound. Full-length adhan playback is not included.","اعلان اختیاری قبل و/یا هنگام وقت شرعی؛ صدای پیش‌فرض، بی‌صدا یا صدای انتخابی اندروید. پخش کامل اذان اضافه نشده است."))
+            Text(local(fa,"Optional notifications before and/or at prayer time. Full adhan is optional and uses your local audio file.","اعلان اختیاری قبل و/یا هنگام وقت شرعی. پخش کامل اذان اختیاری است و از فایل صوتی محلی خودت استفاده می‌کند."))
             DisclosureSection(local(fa,"Custom notification sound","صدای دلخواه اعلان")){
             OutlinedButton(onClick={
                 runCatching{
@@ -41,6 +52,23 @@ private val noticeSaver=Saver<PrayerNoticeConfig,String>(save={PrayerStore.encod
                 }
             },modifier=Modifier.fillMaxWidth()){Text(local(fa,"Choose custom prayer sound in Android","انتخاب صدای اذان در تنظیمات اندروید"))}
             Text(local(fa,"If your device offers an adhan audio file as a notification sound, select it in this channel. Android controls duration, volume and Do Not Disturb.","اگر گوشی فایل اذان را به‌عنوان صدای اعلان ارائه می‌کند، آن را در این کانال انتخاب کن. مدت، حجم صدا و مزاحم نشو تحت کنترل اندروید است."),style=MaterialTheme.typography.bodySmall)
+            }
+            DisclosureSection(local(fa,"Full adhan audio","پخش کامل اذان")){
+                Text(local(fa,"Select a local audio file. Full playback is only at selected prayer times, never for early reminders. Normal notification remains as fallback.","فایل صوتی محلی انتخاب کن. پخش کامل فقط در وقت شرعی منتخب است، نه یادآوری زودتر. اعلان عادی به‌عنوان پشتیبان باقی می‌ماند."),style=MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick={audioPicker.launch(arrayOf("audio/*"))},modifier=Modifier.fillMaxWidth()){
+                    Text(if(n.adhanUri==null)local(fa,"Choose audio file","انتخاب فایل صوتی")else local(fa,"Change selected audio","تغییر فایل انتخاب‌شده"))
+                }
+                if(n.adhanUri!=null)TextButton(onClick={n=n.copy(adhanUri=null,adhanEvents=emptySet())}){Text(local(fa,"Remove audio selection","حذف انتخاب صوت"))}
+                if(audioError)Text(local(fa,"Unable to open audio file. Choose an accessible local file.","فایل صوتی قابل خواندن نیست؛ فایل محلی قابل دسترسی انتخاب کن."),color=MaterialTheme.colorScheme.error)
+                if(n.adhanUri!=null){
+                    ADHAN_EVENTS.forEach{e->CheckOption(PrayerLabels.name(e,fa),e in n.adhanEvents,{on->
+                        n=if(on)PrayerReminderEdit.setAtTime(n,e,true).let{it.copy(adhanEvents=it.adhanEvents+e)}else n.copy(adhanEvents=n.adhanEvents-e)
+                    })}
+                    Text(local(fa,"Playback volume: ${n.adhanVolume}%","شدت پخش: ${n.adhanVolume}٪"))
+                    Slider(n.adhanVolume.toFloat(),{n=n.copy(adhanVolume=it.toInt().coerceIn(0,100))},valueRange=0f..100f)
+                    CheckOption(local(fa,"Brief vibration when playback starts","لرزش کوتاه هنگام آغاز پخش"),n.adhanVibrate,{n=n.copy(adhanVibrate=it)})
+                }
+                Text(local(fa,"No playback during an active alarm, silent mode or Do Not Disturb. Android may block background playback; no replay. Maximum 15 minutes.","هنگام زنگ فعال، حالت بی‌صدا یا مزاحم نشو پخش نمی‌شود. اندروید ممکن است پخش پس‌زمینه را مسدود کند؛ پخش مجدد خودکار ندارد. حداکثر ۱۵ دقیقه."),style=MaterialTheme.typography.bodySmall)
             }
             if(!permitted){
                 Text(local(fa,"Notifications are disabled. Enable them in Android settings.","اعلان‌ها غیرفعال‌اند؛ در تنظیمات اندروید فعالشان کن."),color=MaterialTheme.colorScheme.error)

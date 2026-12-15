@@ -73,7 +73,11 @@ object PrayerReminderScheduler{
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                 val notification=NotificationCompat.Builder(c,channel(n.sounds[notice.event]?:PrayerNoticeSound.DEFAULT)).setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(title).setContentText(detail)
                     .setContentIntent(open).setAutoCancel(true).setCategory(NotificationCompat.CATEGORY_REMINDER).build()
-                if(PrayerStore.markDelivered(c,notice))try{manager.notify(notice.event.name+"/"+notice.leadMinutes,720+notice.event.ordinal,notification)}catch(_:SecurityException){}
+                if(PrayerStore.markDelivered(c,notice)){
+                    // Keep the existing ordinary notification as fallback even if Android denies full playback.
+                    try{manager.notify(notice.event.name+"/"+notice.leadMinutes,720+notice.event.ordinal,notification)}catch(_:SecurityException){}
+                    if(notice.leadMinutes==0)AdhanPlaybackService.request(c,notice.event,n,notice.deliverAt.toEpochMilli())
+                }
             }
         }
     }
