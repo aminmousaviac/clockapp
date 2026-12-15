@@ -31,6 +31,7 @@ object ActivityCatalog{
         ActivityKind.FOCUS->24
         ActivityKind.HABIT->15
     }
+    fun credited(kind:ActivityKind,nominal:Long)=nominal.coerceIn(0L,dailyCap(kind).toLong())
     fun onTime(at:Long,target:Long)=target>0&&at>=0&&kotlin.math.abs(at-target)<=300_000L
 }
 data class ActivityPreferences(val enabled:Boolean=false,val notifications:Boolean=false,val enabledSince:Long=0)
