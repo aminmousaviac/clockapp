@@ -67,7 +67,14 @@ object PlannerReminderScheduler{
 class PlannerReminderReceiver:BroadcastReceiver(){
     override fun onReceive(c:Context,intent:Intent){
         if(!PrayerReminderScheduler.unlocked(c))return
-        runCatching{if(intent.action=="ir.clockapp.PLANNER_NOTICE")PlannerReminderScheduler.fire(c,intent.getLongExtra("at",0))else PlannerReminderScheduler.refresh(c)}
-        runCatching{CalendarWidgetProvider.refreshAll(c)}
+        val result=goAsync()
+        worker.execute{
+            try{
+                runCatching{if(intent.action=="ir.clockapp.PLANNER_NOTICE")PlannerReminderScheduler.fire(c,intent.getLongExtra("at",0))else PlannerReminderScheduler.refresh(c)}
+                    .onFailure{android.util.Log.w("SepidehPlanner","Calendar reminder refresh failed",it)}
+                runCatching{CalendarWidgetProvider.refreshAll(c)}
+            }finally{result.finish()}
+        }
     }
+    companion object{private val worker=java.util.concurrent.Executors.newSingleThreadExecutor()}
 }

@@ -72,6 +72,10 @@ internal fun monthTitle(date:LocalDate,solar:Boolean,fa:Boolean):String{
     var repeat by rememberSaveable(initial.id){mutableStateOf(initial.repeat.name)}
     var basis by rememberSaveable(initial.id){mutableStateOf(initial.basis.name)}
     var short by rememberSaveable(initial.id){mutableStateOf(initial.shortMonth.name)}
+    var interval by rememberSaveable(initial.id){mutableStateOf(initial.interval.toString())}
+    var weekdays by rememberSaveable(initial.id){mutableIntStateOf(initial.weekdaysMask)}
+    var nth by rememberSaveable(initial.id){mutableStateOf(initial.nthWeekday)}
+    var allDayMinute by rememberSaveable(initial.id){mutableIntStateOf(initial.allDayMinute)}
     var color by rememberSaveable(initial.id){mutableIntStateOf(initial.color)}
     var leads by rememberSaveable(initial.id){mutableStateOf(initial.reminders.sorted().joinToString(","))}
     val reminders=leads.split(",").mapNotNull{it.toIntOrNull()}.toSet()
@@ -80,13 +84,14 @@ internal fun monthTitle(date:LocalDate,solar:Boolean,fa:Boolean):String{
     var permission by remember{mutableStateOf(PrayerReminderScheduler.canNotify(c))}
     val request=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){permission=PrayerReminderScheduler.canNotify(c)}
     val mode=EventRepeat.valueOf(repeat)
-    val valid=title.isNotBlank()&&(allDay||!endOn||end>start)&&(until==null||until>=date)
+    val valid=title.isNotBlank()&&(allDay||!endOn||end>start)&&(until==null||until>=date)&&
+        (mode==EventRepeat.NONE||interval.toIntOrNull()?.let{it in 1..365}==true)
     fun format(d:LocalDate)=ClockFormat.date(d,if(solar)CalendarMode.PERSIAN else CalendarMode.GREGORIAN,DateStyle.SHORT,if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN,fa)
     fun chooseTime(minute:Int,save:(Int)->Unit){TimePickerDialog(c,{_,h,m->save(h*60+m)},(minute/60).coerceAtMost(23),minute%60,true).show()}
     ChallengeFullPage(local(fa,"Personal event","رویداد شخصی"),fa,{if(!busy)onClose()}){
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             OutlinedTextField(title,{title=it.take(150)},label={Text(local(fa,"Title","عنوان"))},singleLine=true,modifier=Modifier.fillMaxWidth())
-            ChoiceMenu(EventCategory.valueOf(category),EventCategory.entries,{eventCategory(it,fa)}){category=it.name;if(it==EventCategory.BIRTHDAY||it==EventCategory.ANNIVERSARY){repeat=EventRepeat.YEARLY.name;allDay=true}}
+            ChoiceMenu(EventCategory.valueOf(category),EventCategory.entries,{eventCategory(it,fa)}){category=it.name;if(it==EventCategory.BIRTHDAY||it==EventCategory.ANNIVERSARY){if(repeat!=EventRepeat.YEARLY.name){interval="1";weekdays=0;nth=null};repeat=EventRepeat.YEARLY.name;allDay=true}}
             OutlinedButton(onClick={pick=1},modifier=Modifier.fillMaxWidth()){Text(format(date))}
             Row(verticalAlignment=Alignment.CenterVertically){Text(local(fa,"All day","تمام روز"),Modifier.weight(1f));Switch(allDay,{allDay=it})}
             if(!allDay){
@@ -96,12 +101,33 @@ internal fun monthTitle(date:LocalDate,solar:Boolean,fa:Boolean):String{
                     if(end<=start)Text(local(fa,"End must be after start on the same day.","پایان باید بعد از شروع در همان روز باشد."),color=MaterialTheme.colorScheme.error)}
             }
             Text(local(fa,"Repeat","تکرار"),style=MaterialTheme.typography.titleLarge)
-            ChoiceMenu(mode,EventRepeat.entries,{when(it){EventRepeat.NONE->local(fa,"Never","بدون تکرار");EventRepeat.DAILY->local(fa,"Daily","روزانه");EventRepeat.WEEKLY->local(fa,"Weekly","هفتگی");EventRepeat.MONTHLY->local(fa,"Monthly","ماهانه");EventRepeat.YEARLY->local(fa,"Yearly","سالانه")}}){repeat=it.name;if(it==EventRepeat.NONE)untilRaw=null}
+            ChoiceMenu(mode,EventRepeat.entries,{when(it){EventRepeat.NONE->local(fa,"Never","بدون تکرار");EventRepeat.DAILY->local(fa,"Daily","روزانه");EventRepeat.WEEKLY->local(fa,"Weekly","هفتگی");EventRepeat.MONTHLY->local(fa,"Monthly","ماهانه");EventRepeat.YEARLY->local(fa,"Yearly","سالانه")}}){if(repeat!=it.name){interval="1";weekdays=0;nth=null};repeat=it.name;if(it==EventRepeat.NONE)untilRaw=null}
             if(mode in listOf(EventRepeat.MONTHLY,EventRepeat.YEARLY)){
                 ChoiceMenu(RepeatCalendar.valueOf(basis),RepeatCalendar.entries,{if(it==RepeatCalendar.SOLAR)local(fa,"Solar Hijri recurrence","تکرار شمسی")else local(fa,"Gregorian recurrence","تکرار میلادی")}){basis=it.name}
                 ChoiceMenu(ShortMonthRule.valueOf(short),ShortMonthRule.entries,{if(it==ShortMonthRule.LAST_DAY)local(fa,"Short month: last day","ماه کوتاه: روز آخر")else local(fa,"Short month: skip","ماه کوتاه: رد شود")}){short=it.name}
             }
             if(mode!=EventRepeat.NONE){
+                DisclosureSection(local(fa,"Custom repeat pattern","الگوی تکرار اختصاصی"),local(fa,"Every $interval cycle(s)","هر $interval دوره")){
+                    OutlinedTextField(interval,{interval=ClockFormat.digits(it,ClockDigits.LATIN).filter{ch->ch in '0'..'9'}.take(3)},
+                        label={Text(local(fa,"Repeat interval (1–365)","فاصله تکرار (۱ تا ۳۶۵)"))},singleLine=true,
+                        isError=interval.toIntOrNull()?.let{it in 1..365}!=true,modifier=Modifier.fillMaxWidth())
+                    if(mode==EventRepeat.WEEKLY){
+                        Text(local(fa,"Days of the week; none means the original weekday.","روزهای هفته؛ بدون انتخاب یعنی روز هفته تاریخ شروع."))
+                        java.time.DayOfWeek.entries.forEach{day->
+                            val bit=1 shl (day.value-1)
+                            CheckOption(day.getDisplayName(java.time.format.TextStyle.FULL,if(fa)Locale.forLanguageTag("fa")else Locale.ENGLISH),
+                                weekdays and bit!=0,{on->weekdays=if(on)weekdays or bit else weekdays and bit.inv()})
+                        }
+                    }
+                    if(mode==EventRepeat.MONTHLY||mode==EventRepeat.YEARLY){
+                        val options=listOf(0,1,2,3,4,5,-1)
+                        ChoiceMenu(nth?:0,options,{n->when(n){
+                            0->local(fa,"Same day of month","همان روز ماه")
+                            -1->local(fa,"Last matching weekday","آخرین روز هفته مطابق تاریخ شروع")
+                            else->local(fa,"Weekday occurrence $n","روز هفته شماره $n مطابق تاریخ شروع")
+                        }}){nth=it.takeUnless{n->n==0}}
+                    }
+                }
                 OutlinedButton(onClick={pick=2},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Repeat until: ","تکرار تا: ")+(until?.let(::format)?:local(fa,"No end date","بدون پایان")))}
                 if(until!=null)TextButton(onClick={untilRaw=null}){Text(local(fa,"Remove end date","حذف تاریخ پایان"))}
             }
@@ -110,14 +136,17 @@ internal fun monthTitle(date:LocalDate,solar:Boolean,fa:Boolean):String{
             SharedColorField(fa,local(fa,"Event color","رنگ رویداد"),PaletteCatalog.opaque(color),0xff7861c7L,{it?.let{color=it.toInt()}})
             }
             DisclosureSection(local(fa,"Reminders","یادآوری‌ها"),if(enabled&&reminders.isNotEmpty())local(fa,"${reminders.size} active","${reminders.size} فعال")else local(fa,"Off","خاموش"),initiallyOpen=initial.remindersEnabled&&initial.reminders.isNotEmpty()){
-            Text(local(fa,"Notification only. All-day events use 09:00 local time. No alarm or challenge is started.","فقط اعلان؛ رویداد تمام‌روز ساعت ۹ صبح محلی مبنا دارد. زنگ یا چالش اجرا نمی‌شود."),style=MaterialTheme.typography.bodySmall)
+            Text(local(fa,"Notification only. No alarm or challenge is started.","فقط اعلان؛ زنگ یا چالش اجرا نمی‌شود."),style=MaterialTheme.typography.bodySmall)
+            if(allDay)OutlinedButton(onClick={chooseTime(allDayMinute){allDayMinute=it}},modifier=Modifier.fillMaxWidth()){
+                Text(local(fa,"All-day reminder reference: ","ساعت مبنای یادآوری تمام‌روز: ")+eventTime(allDayMinute))
+            }
             Row(verticalAlignment=Alignment.CenterVertically){Text(local(fa,"Enable reminders","فعال‌سازی یادآوری"),Modifier.weight(1f));Switch(enabled,{enabled=it})}
             reminders.sorted().forEach{m->Row(verticalAlignment=Alignment.CenterVertically){Text(local(fa,"$m minutes before","$m دقیقه قبل"),Modifier.weight(1f));TextButton(onClick={leads=(reminders-m).sorted().joinToString(",")}){Text(local(fa,"Remove","حذف"))}}}
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 OutlinedTextField(leadText,{leadText=ClockFormat.digits(it,ClockDigits.LATIN).filter{ch->ch in '0'..'9'}.take(5)},label={Text(local(fa,"Minutes before","دقیقه قبل"))},singleLine=true,modifier=Modifier.weight(1f))
-                TextButton(enabled=reminders.size<5&&leadText.toIntOrNull()?.let{it in 0..10080&&it !in reminders}==true,onClick={leads=(reminders+leadText.toInt()).sorted().joinToString(",")}){Text(local(fa,"Add","افزودن"))}
+                TextButton(enabled=reminders.size<20&&leadText.toIntOrNull()?.let{it in 0..10080&&it !in reminders}==true,onClick={leads=(reminders+leadText.toInt()).sorted().joinToString(",")}){Text(local(fa,"Add","افزودن"))}
             }
-            Text(local(fa,"Up to five reminders, zero to 10080 minutes before.","تا پنج یادآوری، صفر تا ۱۰٬۰۸۰ دقیقه قبل."),style=MaterialTheme.typography.bodySmall)
+            Text(local(fa,"Up to 20 reminders, zero to 10080 minutes before.","تا ۲۰ یادآوری، صفر تا ۱۰٬۰۸۰ دقیقه قبل."),style=MaterialTheme.typography.bodySmall)
             if(enabled&&reminders.isNotEmpty()&&!permission){
                 Text(local(fa,"Notification permission is missing.","مجوز اعلان داده نشده است."),color=MaterialTheme.colorScheme.error)
                 if(Build.VERSION.SDK_INT>=33)OutlinedButton(onClick={request.launch(Manifest.permission.POST_NOTIFICATIONS)}){Text(local(fa,"Allow notifications","اجازه اعلان"))}
@@ -129,7 +158,9 @@ internal fun monthTitle(date:LocalDate,solar:Boolean,fa:Boolean):String{
         if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
         if(saveStatus.isNotBlank())Text(saveStatus,style=MaterialTheme.typography.bodySmall)
         Button(enabled=valid&&!busy,onClick={
-            onSave(initial.copy(title=title.trim(),date=date,startMinute=if(allDay)null else start,endMinute=if(allDay||!endOn)null else end,notes=notes,category=EventCategory.valueOf(category),color=color,repeat=mode,basis=RepeatCalendar.valueOf(basis),shortMonth=ShortMonthRule.valueOf(short),until=until,reminders=reminders,remindersEnabled=enabled,exceptions=initial.exceptions.filter{it>=date}.toSet()))
+            onSave(initial.copy(title=title.trim(),date=date,startMinute=if(allDay)null else start,endMinute=if(allDay||!endOn)null else end,notes=notes,category=EventCategory.valueOf(category),color=color,repeat=mode,basis=RepeatCalendar.valueOf(basis),shortMonth=ShortMonthRule.valueOf(short),until=until,reminders=reminders,remindersEnabled=enabled,exceptions=initial.exceptions.filter{it>=date}.toSet(),
+                interval=if(mode==EventRepeat.NONE)1 else interval.toInt(),weekdaysMask=if(mode==EventRepeat.WEEKLY)weekdays else 0,
+                nthWeekday=if(mode==EventRepeat.MONTHLY||mode==EventRepeat.YEARLY)nth else null,allDayMinute=allDayMinute))
         },modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Save event","ذخیره رویداد"))}
     }
     if(pick!=0)PlannerDatePicker(fa,if(pick==1)date else until?:date,solar,{pick=0}){d->if(pick==1){dateRaw=d.toString();if(until!=null&&until<d)untilRaw=null}else if(d>=date)untilRaw=d.toString();pick=0}

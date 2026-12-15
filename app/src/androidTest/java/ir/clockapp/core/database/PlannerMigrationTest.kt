@@ -50,7 +50,7 @@ class PlannerMigrationTest{
             val detail=TaskDetails(task,List(100){PlannerSubtask("s$it","Step $it",it%2==0)},
                 setOf("work","study"),List(20){TaskReminder("r"+it.toString().padStart(2,'0'),ReminderAnchor.DUE,it)})
             PlannerRepository.saveDetails(db,detail)
-            assertEquals(detail,PlannerRepository.details(dao,task.id))
+            assertEquals(detail,PlannerRepository.details(db,task.id))
             // Parent update must not cascade-delete children; list delete moves tasks to inbox.
             dao.saveTask(PlannerTaskEntity.from(task.copy(title="Edited",updatedAt=2)))
             assertEquals(100,dao.subtasks(task.id).size)
@@ -123,7 +123,7 @@ class PlannerMigrationTest{
             old.version=2
         }
         try{
-            val db=Room.databaseBuilder(context,ClockDatabase::class.java,name).addMigrations(ClockDatabase.MIGRATION_1_2,ClockDatabase.MIGRATION_2_3).build()
+            val db=Room.databaseBuilder(context,ClockDatabase::class.java,name).addMigrations(ClockDatabase.MIGRATION_1_2,ClockDatabase.MIGRATION_2_3,ClockDatabase.MIGRATION_3_4).build()
             try{
                 assertEquals("p",db.timeTools().presets(50,0).single().id)
                 assertEquals("r",db.timeTools().records(50,0).single().id)

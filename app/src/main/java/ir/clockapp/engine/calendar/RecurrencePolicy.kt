@@ -77,6 +77,20 @@ object RecurrencePolicy{
         }
         return null
     }
-    fun occurs(anchor:LocalDate,r:RecurrenceRule,date:LocalDate,excluded:Set<LocalDate> = emptySet())=
-        next(anchor,r,date,excluded)==date
+    fun occurs(anchor:LocalDate,r:RecurrenceRule,date:LocalDate,excluded:Set<LocalDate> = emptySet()):Boolean{
+        if(date<anchor||date !in PlannerDates.min..PlannerDates.max||r.until!=null&&date>r.until||date in excluded)return false
+        return when(r.repeat){
+            EventRepeat.NONE->date==anchor
+            EventRepeat.DAILY->ChronoUnit.DAYS.between(anchor,date)%r.interval==0L
+            EventRepeat.WEEKLY->{
+                val mask=if(r.weekdaysMask==0)1 shl (anchor.dayOfWeek.value-1)else r.weekdaysMask
+                ChronoUnit.WEEKS.between(weekStart(anchor),weekStart(date))%r.interval==0L&&mask and (1 shl (date.dayOfWeek.value-1))!=0
+            }
+            EventRepeat.MONTHLY,EventRepeat.YEARLY->{
+                val a=parts(anchor,r.basis);val index=monthIndex(parts(date,r.basis))
+                val stride=r.interval.toLong()*if(r.repeat==EventRepeat.YEARLY)12 else 1
+                (index-monthIndex(a))%stride==0L&&monthCandidate(index,a,anchor,r)==date
+            }
+        }
+    }
 }

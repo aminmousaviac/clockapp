@@ -80,7 +80,7 @@ object BackupCodec{
     }
     private fun clock(o:ClockOptions)=ClockOptionsStore.encode(o)
     private fun clock(j:JSONObject)=ClockOptionsStore.decode(j)
-    fun encode(d:BackupData)=JSONObject().put("format","clockapp-backup").put("version",2)
+    fun encode(d:BackupData)=JSONObject().put("format","clockapp-backup").put("version",if(d.plannerEvents.any{it.interval!=1||it.weekdaysMask!=0||it.nthWeekday!=null||it.allDayMinute!=540||it.reminders.size>5})3 else 2)
         .put("settings",JSONObject().put("language",d.settings.language.name).put("theme",d.settings.theme.name))
         .put("clock",clock(d.clock)).put("zones",array(d.zones))
         .put("custom",d.custom?.encode()?:JSONObject.NULL)
@@ -99,7 +99,7 @@ object BackupCodec{
         .put("qr",array(d.qr.map{JSONObject().put("id",it.id).put("name",it.name).put("token",it.token)})).toString()
     fun decode(raw:String):BackupData{
         require(raw.toByteArray(Charsets.UTF_8).size<=MAX_BYTES)
-        val j=JSONObject(raw);require(j.getString("format")=="clockapp-backup"&&j.getInt("version") in 1..2)
+        val j=JSONObject(raw);require(j.getString("format")=="clockapp-backup"&&j.getInt("version") in 1..3)
         val s=j.getJSONObject("settings")
         val a=j.getJSONArray("alarms");val p=j.getJSONArray("profiles");val m=j.getJSONArray("playlists");val q=j.getJSONArray("qr");val z=j.getJSONArray("zones")
         val data=BackupData(AppSettings(AppLanguage.valueOf(s.getString("language")),AppTheme.valueOf(s.getString("theme")),true),

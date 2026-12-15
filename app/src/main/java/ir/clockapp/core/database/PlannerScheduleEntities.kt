@@ -43,6 +43,8 @@ data class TaskDeliveryEntity(@PrimaryKey val key:String,val taskId:String,val r
     @Query("SELECT * FROM planner_deliveries WHERE `key`=:key") fun delivery(key:String):TaskDeliveryEntity?
     @Insert(onConflict=OnConflictStrategy.ABORT) fun insertDelivery(row:TaskDeliveryEntity)
     @Update fun updateDelivery(row:TaskDeliveryEntity)
+    @Query("SELECT * FROM planner_deliveries WHERE firedAt=:stamp AND actioned=0 ORDER BY `key` LIMIT :limit OFFSET :offset")
+    fun claimed(stamp:Long,limit:Int,offset:Int):List<TaskDeliveryEntity>
     @Query("SELECT * FROM planner_deliveries WHERE firedAt IS NULL AND actioned=0 AND dueAt>=:after ORDER BY dueAt,`key` LIMIT :limit OFFSET :offset")
     fun snoozed(after:Long,limit:Int,offset:Int):List<TaskDeliveryEntity>
     @Query("SELECT * FROM planner_deliveries WHERE firedAt IS NULL AND actioned=0 AND dueAt<:before ORDER BY dueAt,`key` LIMIT :limit")

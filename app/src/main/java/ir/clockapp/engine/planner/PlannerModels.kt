@@ -9,6 +9,7 @@ object PlannerLimits {
     const val SUBTASKS=100
     const val REMINDERS=20
     const val TAGS=20
+    const val OCCURRENCES=10_000
     const val PAGE_SIZE=50
     fun id(value:String){require(value.isNotBlank()&&value.length<=200)}
     fun date(value:LocalDate?){require(value==null||value.year in 1900..2200)}
@@ -46,7 +47,7 @@ data class PlannerTask(val id:String,val title:String,val notes:String="",val li
 data class PlannerSubtask(val id:String,val title:String,val done:Boolean=false){
     init{PlannerLimits.id(id);require(title.isNotBlank()&&title.length<=150)}
 }
-/** Stored intent only. C02 owns actual notification/alarm scheduling and permission checks. */
+/** Full-screen mode is reserved until safe alarm-journal integration; other modes are scheduled locally. */
 data class TaskReminder(val id:String,val anchor:ReminderAnchor,val leadMinutes:Int=0,
     val mode:ReminderMode=ReminderMode.NOTIFICATION,val enabled:Boolean=false){
     init{PlannerLimits.id(id);require(leadMinutes in 0..10080)}

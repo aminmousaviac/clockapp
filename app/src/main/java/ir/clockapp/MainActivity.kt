@@ -83,6 +83,7 @@ class MainActivity : ComponentActivity() {
         runCatching { AlarmEngine.reconcile(this) }.onFailure{android.util.Log.w("SepidehHealth","Alarm reconcile failed",it)}
         runCatching { PrayerReminderScheduler.reschedule(this) }.onFailure{android.util.Log.w("SepidehHealth","Prayer scheduling failed",it)}
         runCatching { PrayerWidgetProvider.refreshAll(this) }.onFailure{android.util.Log.w("SepidehHealth","Prayer widget refresh failed",it)}
+        ir.clockapp.engine.planner.TaskReminderScheduler.request(this)
         runCatching { ir.clockapp.engine.calendar.PlannerReminderScheduler.refresh(this) }.onFailure{android.util.Log.w("SepidehHealth","Calendar scheduling failed",it)}
         runCatching { ir.clockapp.feature.widget.CalendarWidgetProvider.refreshAll(this) }.onFailure{android.util.Log.w("SepidehHealth","Calendar widget refresh failed",it)}
     }
