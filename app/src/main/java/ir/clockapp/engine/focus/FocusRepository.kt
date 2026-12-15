@@ -51,7 +51,10 @@ object FocusRepository{
             val dao=db.focus()
             val old=dao.active()?.model()
             val value=block(dao,clock,alarmActive)
-            if(old!=null&&value!=null&&!value.active&&old.id==value.id)credit(db,value)
+            if(old!=null&&value!=null&&!value.active&&old.id==value.id){
+                credit(db,value)
+                ir.clockapp.engine.activity.ActivityRepository.focus(db,value)
+            }
             flowReminder=old!=null&&value!=null&&old.id==value.id&&value.flowNotified>old.flowNotified
             value
         }
@@ -180,6 +183,7 @@ object FocusRepository{
                     db.habits().entry(h,HabitSource.FOCUS.name,id)?.let{db.habits().putEntry(it.copy(amount=0))}
                 }
                 db.focus().deleteHistory(id)
+                ir.clockapp.engine.activity.ActivityRepository.revokeSource(db,ir.clockapp.engine.activity.ActivityKind.FOCUS,id)
             }
         };changes.update{it+1};PlannerRepository.notifyChange()
     }

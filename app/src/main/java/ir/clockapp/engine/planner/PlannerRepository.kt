@@ -1,6 +1,7 @@
 package ir.clockapp.engine.planner
 
 import android.content.Context
+import ir.clockapp.engine.activity.*
 import android.os.Looper
 import android.os.UserManager
 import ir.clockapp.ClockApplication
@@ -152,8 +153,14 @@ object PlannerRepository{
             val rows=ids.map{requireNotNull(dao.task(it)).model()}
             val now=System.currentTimeMillis()
             rows.forEach{t->
-                if(action==BulkTaskAction.DELETE)dao.deleteTask(t.id)
-                else dao.saveTask(PlannerTaskEntity.from(PlannerSearchPolicy.bulkValue(t,action,listId,now)))
+                if(action==BulkTaskAction.DELETE){
+                    dao.deleteTask(t.id);ActivityRepository.revokeSource(db,ActivityKind.TASK,t.id)
+                }else{
+                    val next=PlannerSearchPolicy.bulkValue(t,action,listId,now)
+                    dao.saveTask(PlannerTaskEntity.from(next))
+                    val recurring=db.plannerSchedule().rule(t.id)?.rule()?.repeat?.let{it!=EventRepeat.NONE}?:false
+                    ActivityRepository.task(db,t,next,recurring)
+                }
             }
         }};taskChanged(c)
     }
@@ -214,6 +221,7 @@ object PlannerRepository{
     internal fun saveDetails(db:ClockDatabase,value:TaskDetails){
         tx(db){
             val dao=db.planner();val t=value.task
+            val old=dao.task(t.id)?.model()
             require(dao.task(t.id)!=null||dao.taskCount()+dao.eventCount()<PlannerLimits.ITEMS){"Planner capacity exceeded"}
             require(t.listId==null||dao.list(t.listId)!=null){"Unknown planner list"}
             require(value.reminders.none{it.enabled&&it.mode==ReminderMode.FULL_ALARM}){"Full-screen task alarms are not supported yet"}
@@ -221,6 +229,7 @@ object PlannerRepository{
             // A changed recurrence does not silently delete completed/skipped history.
             dao.saveTask(PlannerTaskEntity.from(t))
             db.plannerSchedule().saveRule(TaskRuleEntity.from(value))
+            ActivityRepository.task(db,old,t,value.recurrence.repeat!=EventRepeat.NONE)
             dao.deleteSubtasks(t.id);dao.deleteTags(t.id);dao.deleteReminders(t.id)
             dao.insertSubtasks(value.subtasks.mapIndexed{i,s->PlannerSubtaskEntity(t.id,s.id,s.title,s.done,i)})
             dao.insertTags(value.tags.sorted().map{PlannerTagEntity(t.id,it)})
@@ -229,13 +238,15 @@ object PlannerRepository{
     }
     private fun taskChanged(c:Context){notifyChange();TaskReminderScheduler.request(c)}
     suspend fun saveTask(c:Context,value:TaskDetails){access(c){db,_->saveDetails(db,value)};taskChanged(c)}
-    suspend fun deleteTask(c:Context,id:String){access(c){db,dao->tx(db){dao.deleteTask(id)}};taskChanged(c)}
+    suspend fun deleteTask(c:Context,id:String){access(c){db,dao->tx(db){dao.deleteTask(id);ActivityRepository.revokeSource(db,ActivityKind.TASK,id)}};taskChanged(c)}
     suspend fun setStatus(c:Context,id:String,status:TaskStatus,now:Long=System.currentTimeMillis()){
         access(c){db,dao->tx(db){
             val old=requireNotNull(dao.task(id)).model()
             val at=maxOf(now,old.updatedAt)
             val completed=if(status==TaskStatus.COMPLETED)old.completedAt?:at else null
-            dao.saveTask(PlannerTaskEntity.from(old.copy(status=status,completedAt=completed,updatedAt=at)))
+            val next=old.copy(status=status,completedAt=completed,updatedAt=at)
+            dao.saveTask(PlannerTaskEntity.from(next))
+            ActivityRepository.task(db,old,next,db.plannerSchedule().rule(id)?.rule()?.repeat?.let{it!=EventRepeat.NONE}?:false)
         }};taskChanged(c)
     }
     suspend fun setArchived(c:Context,id:String,archived:Boolean,now:Long=System.currentTimeMillis()){
@@ -254,13 +265,15 @@ object PlannerRepository{
         require(d.recurrence.repeat!=EventRepeat.NONE&&RecurrencePolicy.occurs(anchor,d.recurrence,value.date)){"Not a recurring occurrence"}
         val dao=db.plannerSchedule()
         require(dao.occurrence(id,value.date.toEpochDay())!=null||dao.occurrences(id).size<PlannerLimits.OCCURRENCES){"Occurrence history capacity exceeded"}
+        val old=dao.occurrence(id,value.date.toEpochDay())
         dao.saveOccurrence(TaskOccurrenceEntity.from(id,value))
+        if(old?.status!=TaskOccurrenceStatus.COMPLETED.name||value.status!=TaskOccurrenceStatus.COMPLETED)ActivityRepository.occurrence(db,id,value)
     }
     suspend fun setOccurrence(c:Context,id:String,value:TaskOccurrenceOverride){
         access(c){db,_->tx(db){saveOccurrence(db,id,value)}};taskChanged(c)
     }
     suspend fun clearOccurrence(c:Context,id:String,date:LocalDate){
-        access(c){db,_->tx(db){db.plannerSchedule().removeOccurrence(id,date.toEpochDay())}};taskChanged(c)
+        access(c){db,_->tx(db){db.plannerSchedule().removeOccurrence(id,date.toEpochDay());ActivityRepository.revoke(db,ActivityKind.TASK,id,date.toString())}};taskChanged(c)
     }
 
     // Existing event screen and backup retain their old 500-event compatibility limit until C02/C03/E02.

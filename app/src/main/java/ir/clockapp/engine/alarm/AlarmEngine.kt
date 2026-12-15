@@ -296,6 +296,7 @@ object AlarmEngine {
         }
         occurrence(a, AlarmKind.SNOOZE)?.takeIf { it != snoozed }?.let { cancel(c, it) }
         storage(c).event(o, outcome, now, a)
+        if(outcome==AlarmOutcome.AWAKE_CONFIRMED&&!a.test&&a.timerDurationMs==0L)ir.clockapp.engine.activity.ActivityRepository.requestWake(c)
         if (a.profileId != null) reconcile(c)
         return true
     }
@@ -436,6 +437,7 @@ object AlarmEngine {
         RingUiState.confirmed(RingReceipt(token,check?.nextAt,a.checkIndex,p.checks.count))
         storage(c).event(o,AlarmOutcome.AWAKE_CONFIRMED,now,a)
         WakeStore.record(c,p,session,a.checkIndex,"CONFIRMED",now)
+        if(a.checkIndex==0&&!a.test)ir.clockapp.engine.activity.ActivityRepository.requestWake(c)
         reconcile(c)
         return true
     }

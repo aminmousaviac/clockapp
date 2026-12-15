@@ -30,6 +30,7 @@ import ir.clockapp.core.navigation.ClockRoute
         IranTimeSettings(fa)
     }
     HorizontalDivider()
+    ActivityPreferencesPanel(fa)
     SettingsGroup(local(fa,"Data & help","اطلاعات و راهنما")){
         DestinationCard(local(fa,"Backup & restore","پشتیبان‌گیری و بازیابی"),"",Icons.Default.Build){onRoute(ClockRoute.BACKUP)}
         DestinationCard(local(fa,"App guide","راهنمای سپیده"),"",Icons.Default.Info,onTour)
