@@ -13,6 +13,8 @@ import ir.clockapp.engine.calendar.*
 import ir.clockapp.engine.focus.FocusRepository
 import ir.clockapp.engine.planner.PlannerRepository
 import ir.clockapp.feature.clock.clockNow
+import ir.clockapp.core.time.AppTime
+import java.time.Instant
 import kotlinx.coroutines.CancellationException
 
 private fun number(n:Long,fa:Boolean)=ClockFormat.digits(n.toString(),if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN)
@@ -34,12 +36,13 @@ private fun tierName(tier:Int,fa:Boolean)=when(tier){
     val activity by ActivityRepository.revision.collectAsState()
     val planner by PlannerRepository.revision.collectAsState()
     val focus by FocusRepository.revision.collectAsState()
-    val tick=clockNow(false)
+    val instant=Instant.ofEpochMilli(clockNow(false))
+    val day=instant.atZone(AppTime.localZone(instant)).toLocalDate()
     var snapshot by remember{mutableStateOf<AchievementSnapshot?>(null)}
     var failed by remember{mutableStateOf(false)}
     var retry by remember{mutableIntStateOf(0)}
     var expanded by rememberSaveable{mutableStateOf(false)}
-    LaunchedEffect(activity,planner,focus,tick,retry){
+    LaunchedEffect(activity,planner,focus,day,retry){
         try{snapshot=AchievementRepository.snapshot(c);failed=false}
         catch(e:CancellationException){throw e}catch(_:Exception){snapshot=null;failed=true}
     }
@@ -48,7 +51,7 @@ private fun tierName(tier:Int,fa:Boolean)=when(tier){
             local(fa,"Saved activity was not reset.","سابقه فعالیت بازنشانی نشده است."),local(fa,"Retry","تلاش مجدد"),{retry++})
     }else if(snapshot==null)LinearProgressIndicator(Modifier.fillMaxWidth())
     snapshot?.let{s->
-        SettingsGroup(local(fa,"Your progress","مسیر پیشرفت")){
+        SettingsGroup(local(fa,"Progress overview","خلاصه مسیر پیشرفت")){
             val l=s.level
             Text(local(fa,"Level ","سطح ")+number(l.level.toLong(),fa),style=MaterialTheme.typography.headlineSmall)
             Text(number(l.xp,fa)+local(fa," XP"," امتیاز")+" · "+number(l.next-l.xp,fa)+local(fa," to next level"," تا سطح بعد"))

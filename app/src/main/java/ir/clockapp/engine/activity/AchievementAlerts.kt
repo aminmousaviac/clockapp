@@ -23,12 +23,17 @@ object AchievementAlerts{
     private const val CHANNEL="sepideh_achievements_v1"
     private const val NOTICE=26030
     private val lock=Mutex()
+    private val markerLock=Any()
     private fun store(c:Context)=c.getSharedPreferences("sepideh_achievement_alerts",Context.MODE_PRIVATE)
     private fun seen(c:Context)=store(c).getStringSet("seen",emptySet()).orEmpty().toSet()
     private fun ids(s:AchievementSnapshot)=s.medals.filter{it.reached}.map{it.id}.toSet()
     /** Do not announce existing medals when the user explicitly enables alerts. */
-    internal fun baseline(c:Context,s:AchievementSnapshot){
+    internal fun baseline(c:Context,s:AchievementSnapshot)=synchronized(markerLock){
         check(store(c).edit().putStringSet("seen",seen(c)+ids(s)).commit())
+    }
+    private fun claim(c:Context,s:AchievementSnapshot):Boolean=synchronized(markerLock){
+        val old=seen(c);val fresh=ids(s)-old
+        fresh.isNotEmpty()&&store(c).edit().putStringSet("seen",old+fresh).commit()
     }
     @SuppressLint("MissingPermission")
     suspend fun refresh(c:Context,fa:Boolean)=withContext(Dispatchers.IO){
@@ -48,7 +53,7 @@ object AchievementAlerts{
             })
             if(manager.getNotificationChannel(CHANNEL)?.importance==NotificationManager.IMPORTANCE_NONE)return@withLock
             // Commit before dispatch: may miss an alert after interruption, but never replay a seen ID.
-            if(!store(c).edit().putStringSet("seen",old+fresh).commit())return@withLock
+            if(!claim(c,s))return@withLock
             if(d.activity().preferences()?.let{it.enabled&&it.notifications}!=true)return@withLock
             val intent=Intent(c,MainActivity::class.java).putExtra("open_today",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             val pending=PendingIntent.getActivity(c,NOTICE,intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)

@@ -89,7 +89,7 @@ private fun description(d:MissionDefinition,fa:Boolean)=when(d.metric){
             finally{busy=false}
         }
     }
-    Text(local(fa,"Your missions","مأموریت‌های من"),style=MaterialTheme.typography.headlineSmall)
+    Text(local(fa,"Your progress","مسیر پیشرفت من"),style=MaterialTheme.typography.headlineSmall)
     Text(local(fa,"Choose what matters to you. Rest is part of the plan; no penalties or lost access.","فقط هدف‌های مورد نیاز خودت را انتخاب کن. استراحت بخشی از برنامه است؛ بدون جریمه یا محدودیت امکانات."))
     if(failed)StatusNotice(NoticeKind.ERROR,local(fa,"Missions unavailable","مأموریت‌ها در دسترس نیستند"),
         local(fa,"Saved progress was not reset.","پیشرفت ذخیره‌شده بازنشانی نشده است."),local(fa,"Retry","تلاش مجدد"),{retry++})
@@ -103,6 +103,7 @@ private fun description(d:MissionDefinition,fa:Boolean)=when(d.metric){
             }
         }else{
             AchievementsPanel(fa)
+            Text(local(fa,"Your missions","مأموریت‌های من"),style=MaterialTheme.typography.titleLarge)
             val active=b.current.filter{it.state!=MissionState.DECLINED}
             if(active.isEmpty())Text(local(fa,"No active missions. Select a category below to begin.","مأموریت فعالی نیست؛ برای شروع یکی از دسته‌های زیر را انتخاب کن."))
             MissionCycle.entries.forEach{cycle->

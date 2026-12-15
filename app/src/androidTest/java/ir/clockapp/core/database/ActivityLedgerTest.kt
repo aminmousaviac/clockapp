@@ -33,6 +33,28 @@ class ActivityLedgerTest{
             assertEquals(0L,dao.activeCount());assertEquals(1L,dao.count())
         }finally{db.close()}
     }
+    @Test fun achievementsUseOnlyActiveLedgerAndFrozenDay(){
+        val db=Room.inMemoryDatabaseBuilder(InstrumentationRegistry.getInstrumentation().targetContext,ClockDatabase::class.java).build()
+        try{
+            val dao=db.activity()
+            dao.savePreferences(ActivityPreferencesEntity(enabled=true,notifications=false,enabledSince=0))
+            PlannerRepository.tx(db){
+                repeat(5){i->ActivityRepository.record(db,event(id="task-$i"))}
+                ActivityRepository.record(db,event(ActivityKind.WAKE,"wake").copy(onTime=true))
+                ActivityRepository.record(db,event(ActivityKind.FOCUS,"focus").copy(value=1_500_000L))
+            }
+            val first=AchievementCatalog.snapshot(dao.achievementDays(),day)
+            assertEquals(40L,first.level.xp)
+            assertTrue(first.medals.first{it.metric==AchievementMetric.TASKS}.reached)
+            assertTrue(first.medals.first{it.metric==AchievementMetric.WAKE_DAYS}.reached)
+            assertTrue(first.medals.first{it.metric==AchievementMetric.FOCUS_MINUTES}.reached)
+            PlannerRepository.tx(db){ActivityRepository.revoke(db,ActivityKind.TASK,"task-0","single")}
+            assertFalse(AchievementCatalog.snapshot(dao.achievementDays(),day).medals.first{it.metric==AchievementMetric.TASKS}.reached)
+            PlannerRepository.tx(db){repeat(2){ActivityRepository.record(db,event(id="task-0").copy(day=day.plusDays(1),at=2000))}}
+            assertEquals(5L,dao.achievementDays().first{it.kind==ActivityKind.TASK.name}.events)
+            assertEquals(40L,AchievementCatalog.snapshot(dao.achievementDays(),day).level.xp)
+        }finally{db.close()}
+    }
     @Test fun sourceAndLedgerRollBackTogether(){
         val db=Room.inMemoryDatabaseBuilder(InstrumentationRegistry.getInstrumentation().targetContext,ClockDatabase::class.java).build()
         try{
