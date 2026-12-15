@@ -52,7 +52,7 @@ object HabitRepository{
     internal fun record(dao:HabitDao,h:Habit,e:HabitEntry,today:LocalDate){
         require(e.habitId==h.id)
         require(e.amount<=if(h.unit==HabitUnit.COUNT)100000 else 31*86400)
-        require(e.source!=HabitSource.FOCUS||h.unit==HabitUnit.TIME)
+        require(e.source!=HabitSource.FOCUS||h.unit==HabitUnit.TIME||e.amount in 0..1)
         require(e.source!=HabitSource.TASK||h.unit==HabitUnit.COUNT&&e.amount in 0..1)
         val old=dao.entry(h.id,e.source.name,e.sourceId)
         if(old?.model()==e)return

@@ -12,13 +12,15 @@ object FocusCodec{
     private fun JSONObject.nullLong(k:String)=if(isNull(k))null else getLong(k)
     fun preset(p:FocusPreset)=JSONObject().put("v",1).put("id",p.id).put("title",p.title).put("kind",p.kind.name)
         .put("auto",p.autoAdvance).put("alarm",p.alarmPolicy.name).put("flowBreak",p.flowBreakMs?:JSONObject.NULL)
+        .put("sound",JSONObject().put("uri",p.sound.uri?:JSONObject.NULL).put("volume",p.sound.volume).put("cue",p.sound.cue).put("vibrate",p.sound.vibrate))
         .put("phases",JSONArray(p.phases.map{JSONObject().put("kind",it.kind.name).put("duration",it.durationMs?:JSONObject.NULL)}))
     fun preset(j:JSONObject):FocusPreset{
         require(j.getInt("v")==1)
         val a=j.getJSONArray("phases")
         return FocusPreset(j.getString("id"),j.getString("title"),FocusKind.valueOf(j.getString("kind")),
             items(a,120){a.getJSONObject(it).let{p->FocusPhase(PhaseKind.valueOf(p.getString("kind")),p.nullLong("duration"))}},
-            j.getBoolean("auto"),AlarmPolicy.valueOf(j.getString("alarm")),j.nullLong("flowBreak"))
+            j.getBoolean("auto"),AlarmPolicy.valueOf(j.getString("alarm")),j.nullLong("flowBreak"),
+            j.optJSONObject("sound")?.let{FocusSound(it.nullString("uri"),it.getInt("volume"),it.getBoolean("cue"),it.getBoolean("vibrate"))}?:FocusSound())
     }
     fun encode(s:FocusSession):String=JSONObject().put("v",1).put("id",s.id).put("title",s.title).put("preset",preset(s.preset))
         .put("link",JSONObject().put("task",s.link.taskId?:JSONObject.NULL).put("project",s.link.projectId?:JSONObject.NULL)

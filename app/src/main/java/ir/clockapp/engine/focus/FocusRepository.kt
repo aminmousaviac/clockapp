@@ -13,6 +13,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import java.time.Instant
+import java.time.LocalDate
+import ir.clockapp.core.time.AppTime
+import ir.clockapp.engine.habits.*
+import ir.clockapp.engine.planner.*
 import java.util.concurrent.Callable
 
 data class FocusPage<T>(val items:List<T>,val total:Int,val offset:Int)
@@ -46,12 +51,30 @@ object FocusRepository{
             val dao=db.focus()
             val old=dao.active()?.model()
             val value=block(dao,clock,alarmActive)
+            if(old!=null&&value!=null&&!value.active&&old.id==value.id)credit(db,value)
             flowReminder=old!=null&&value!=null&&old.id==value.id&&value.flowNotified>old.flowNotified
             value
         }
         changes.update{it+1}
+        if(result!=null&&!result.active)PlannerRepository.notifyChange()
         FocusScheduler.reconcile(c,result,flowReminder)
         return result
+    }
+    /** Credit a linked goal on the completion civil day. No goal eligibility failure blocks history.
+     * Same Room transaction and stable session ID, so a replay cannot double count. */
+    internal fun credit(db:ClockDatabase,s:FocusSession):Boolean{
+        val id=s.link.habitId?:return false
+        val dao=db.habits()
+        val h=dao.habit(id)?.model()?:return false
+        val old=dao.entry(id,HabitSource.FOCUS.name,s.id)
+        if(old!=null)return old.amount>0
+        val stamp=Instant.ofEpochMilli(requireNotNull(s.finishedAt))
+        val date=stamp.atZone(AppTime.localZone(stamp)).toLocalDate()
+        val amount=FocusReports.creditAmount(s,h.unit)
+        if(amount<=0||!HabitPolicy.canRecord(h,date,AppTime.localDate(),dao.rest(id,date.toEpochDay()))||
+            date.year !in 1900..2200||dao.entryCount(id)>=HabitRepository.MAX_ENTRIES)return false
+        HabitRepository.record(dao,h,HabitEntry(id,HabitSource.FOCUS,s.id,date,amount),AppTime.localDate())
+        return true
     }
     private fun observeLive(s:FocusSession,clock:FocusClock,alarm:Boolean):FocusSession=
         if(alarm&&s.preset.alarmPolicy==AlarmPolicy.PAUSE)FocusPolicy.pause(s,clock,PauseReason.ALARM)
@@ -133,4 +156,54 @@ object FocusRepository{
         FocusPage(dao.history(50,at).map{it.model()},total,at)
     }
     suspend fun historyItem(c:Context,id:String):FocusSession?=read(c){it.history(id)?.model()}
+    suspend fun editHistory(c:Context,id:String,title:String,taskId:String?,projectId:String?,tags:Set<String>){
+        withContext(Dispatchers.IO){
+            val db=db(c);tx(db){
+                val old=requireNotNull(db.focus().history(id)).model()
+                require(taskId==null||db.planner().task(taskId)!=null)
+                require(projectId==null||db.planner().list(projectId)!=null)
+                db.focus().updateHistory(FocusHistoryEntity.from(old.copy(title=title.trim(),link=old.link.copy(taskId=taskId,projectId=projectId,tags=tags))))
+            }
+        };changes.update{it+1};PlannerRepository.notifyChange()
+    }
+    suspend fun deleteHistory(c:Context,id:String){
+        withContext(Dispatchers.IO){
+            val db=db(c);tx(db){
+                val s=requireNotNull(db.focus().history(id)).model()
+                s.link.habitId?.let{h->
+                    db.habits().entry(h,HabitSource.FOCUS.name,id)?.let{db.habits().putEntry(it.copy(amount=0))}
+                }
+                db.focus().deleteHistory(id)
+            }
+        };changes.update{it+1};PlannerRepository.notifyChange()
+    }
+    suspend fun goalCredited(c:Context,s:FocusSession):Boolean=withContext(Dispatchers.IO){
+        val id=s.link.habitId?:return@withContext false
+        (db(c).habits().entry(id,HabitSource.FOCUS.name,s.id)?.amount?:0)>0
+    }
+    suspend fun taskTime(c:Context,id:String):Long=read(c){it.taskTime(id)}
+    suspend fun projectTime(c:Context,id:String):Long=read(c){it.projectTime(id)}
+    suspend fun report(c:Context,from:LocalDate,through:LocalDate):FocusReport=read(c){dao->
+        require(through>=from&&java.time.temporal.ChronoUnit.DAYS.between(from,through)<=366)
+        val start=from.atStartOfDay(AppTime.localZone(from.year)).toInstant().toEpochMilli()
+        val end=through.plusDays(1).let{it.atStartOfDay(AppTime.localZone(it.year)).toInstant().toEpochMilli()}
+        val acc=FocusReportBuilder(from,through){stamp->Instant.ofEpochMilli(stamp).let{it.atZone(AppTime.localZone(it)).toLocalDateTime()}}
+        var offset=0
+        while(true){
+            val batch=dao.range(start,end,200,offset)
+            batch.forEach{acc.add(it.model())};offset+=batch.size;if(batch.size<200)break
+        }
+        acc.build()
+    }
+    /** Explicit CSV export is bounded; caller must report if history exceeds this limit. */
+    suspend fun csv(c:Context):String=read(c){dao->
+        require(dao.historyCount()<=10_000){"CSV limit 10000 sessions"}
+        val out=StringBuilder(FocusReports.csvHeader)
+        var offset=0
+        while(true){
+            val batch=dao.history(200,offset);batch.forEach{out.append(FocusReports.csvRow(it.model()))}
+            offset+=batch.size;if(batch.size<200)break
+        }
+        out.toString()
+    }
 }

@@ -9,8 +9,11 @@ enum class AlarmPolicy { PAUSE, CONTINUE }
 data class FocusPhase(val kind:PhaseKind,val durationMs:Long?){
     init { require(durationMs==null&&kind==PhaseKind.WORK||durationMs!=null&&durationMs in 1000L..86_400_000L) }
 }
+data class FocusSound(val uri:String?=null,val volume:Int=30,val cue:Boolean=false,val vibrate:Boolean=false){
+    init{require(uri==null||uri.startsWith("content://")&&uri.length<=4000);require(volume in 0..100)}
+}
 data class FocusPreset(val id:String,val title:String,val kind:FocusKind,val phases:List<FocusPhase>,
-    val autoAdvance:Boolean=false,val alarmPolicy:AlarmPolicy=AlarmPolicy.PAUSE,val flowBreakMs:Long?=null){
+    val autoAdvance:Boolean=false,val alarmPolicy:AlarmPolicy=AlarmPolicy.PAUSE,val flowBreakMs:Long?=null,val sound:FocusSound=FocusSound()){
     init {
         require(id.isNotBlank()&&id.length<=200&&title.isNotBlank()&&title.length<=150)
         require(phases.size in 1..120&&phases.first().kind==PhaseKind.WORK)

@@ -38,4 +38,10 @@ data class FocusHistoryEntity(@PrimaryKey val id:String,val title:String,val sta
     @Query("SELECT COUNT(*) FROM focus_history") fun historyCount():Int
     @Query("SELECT * FROM focus_history ORDER BY finishedAt DESC,id LIMIT :limit OFFSET :offset") fun history(limit:Int,offset:Int):List<FocusHistoryEntity>
     @Query("SELECT * FROM focus_history WHERE id=:id") fun history(id:String):FocusHistoryEntity?
+    @Update fun updateHistory(row:FocusHistoryEntity)
+    @Query("DELETE FROM focus_history WHERE id=:id") fun deleteHistory(id:String)
+    @Query("SELECT * FROM focus_history WHERE finishedAt>=:from AND finishedAt<:until ORDER BY finishedAt,id LIMIT :limit OFFSET :offset")
+    fun range(from:Long,until:Long,limit:Int,offset:Int):List<FocusHistoryEntity>
+    @Query("SELECT COALESCE(SUM(focusMs),0) FROM focus_history WHERE taskId=:id") fun taskTime(id:String):Long
+    @Query("SELECT COALESCE(SUM(focusMs),0) FROM focus_history WHERE projectId=:id") fun projectTime(id:String):Long
 }
