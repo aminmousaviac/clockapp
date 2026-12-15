@@ -28,6 +28,14 @@ class BackupV2Test{
         assertEquals(listOf(widget),decoded.namedWidgetTemplates)
         assertTrue(BackupCodec.decode(JSONObject(raw).apply{remove("plannerEvents")}.toString()).plannerEvents.isEmpty())
     }
+    @Test fun advancedEventRequiresV3AndRoundTrips(){
+        val e=ir.clockapp.engine.calendar.PlannerEvent("e","Repeat",java.time.LocalDate.of(2027,1,1),
+            repeat=ir.clockapp.engine.calendar.EventRepeat.DAILY,interval=3,allDayMinute=480)
+        val data=BackupData(AppSettings(),ClockOptions(),emptyList(),emptyList(),emptyList(),emptyList(),emptyList(),plannerEvents=listOf(e))
+        val raw=BackupCodec.encode(data)
+        assertEquals(3,JSONObject(raw).getInt("version"))
+        assertEquals(listOf(e),BackupCodec.decode(raw).plannerEvents)
+    }
     @Test fun widgetTemplatesBackupRoundTrip(){
         val clock=ir.clockapp.engine.calendar.WidgetTemplate("c","Clock",clock=ClockOptions(primaryZone="Asia/Tokyo"))
         val prayer=ir.clockapp.engine.calendar.WidgetTemplate("p","Prayer",prayer=ir.clockapp.engine.calendar.PrayerWidgetOptions(layout=ir.clockapp.engine.calendar.PrayerWidgetLayout.TABLE,opacity=55))

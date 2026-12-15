@@ -26,6 +26,25 @@ object TaskReminderPolicy{
         val a=anchor(d)?:return false
         return active(d)&&RecurrencePolicy.occurs(a,d.recurrence,date,excluded)
     }
+    fun occurrences(d:TaskDetails,from:LocalDate,through:LocalDate,overrides:List<TaskOccurrenceOverride> = emptyList()):List<TaskOccurrence>{
+        require(!through.isBefore(from)&&ChronoUnit.DAYS.between(from,through)<=366)
+        val a=anchor(d)?:return emptyList()
+        if(!active(d))return emptyList()
+        val excluded=overrides.map{it.date}.toSet()
+        val result=mutableListOf<TaskOccurrence>()
+        var cursor=from
+        while(cursor<=through){
+            val date=RecurrencePolicy.next(a,d.recurrence,cursor,excluded)?:break
+            if(date>through)break
+            result+=TaskOccurrence(d.task.id,date)
+            cursor=date.plusDays(1)
+        }
+        overrides.filter{it.status==TaskOccurrenceStatus.MOVED&&it.movedTo!=null&&it.movedTo in from..through&&
+            RecurrencePolicy.occurs(a,d.recurrence,it.date)}.forEach{
+            result+=TaskOccurrence(d.task.id,it.date,requireNotNull(it.movedTo))
+        }
+        return result.sortedWith(compareBy<TaskOccurrence>{it.actualDate}.thenBy{it.date})
+    }
     fun notice(d:TaskDetails,r:TaskReminder,date:LocalDate,zoneForYear:(Int)->ZoneId,
         override:TaskOccurrenceOverride?=null):PlannedTaskNotice?{
         if(!active(d)||!r.enabled||r.mode==ReminderMode.FULL_ALARM||!occurrence(d,date))return null

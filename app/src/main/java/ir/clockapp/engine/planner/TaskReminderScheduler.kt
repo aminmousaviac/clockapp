@@ -74,7 +74,7 @@ object TaskReminderScheduler{
         return TaskDetails(task,reminders=dao.reminders(id).map{it.model()},recurrence=rule?.rule()?:ir.clockapp.engine.calendar.RecurrenceRule(),
             allDayMinute=rule?.allDayMinute?:540)
     }
-    private fun eachCandidate(db:ClockDatabase,after:Long,visit:(PlannedTaskNotice)->Unit){
+    private fun eachCandidate(db:ClockDatabase,after:Long,through:Long?=null,visit:(PlannedTaskNotice)->Unit){
         val dao=db.plannerSchedule()
         var cursor=""
         while(true){
@@ -84,7 +84,14 @@ object TaskReminderScheduler{
                 val d=detailsForSchedule(db,id)?:continue
                 val overrides=dao.occurrences(id).map{it.model()}
                 d.reminders.forEach{r->
-                    TaskReminderPolicy.next(d,r,after,{year->AppTime.localZone(year)},overrides){key->dao.delivery(key)!=null}?.let(visit)
+                    while(true){
+                        val next=TaskReminderPolicy.next(d,r,after,{year->AppTime.localZone(year)},overrides){key->dao.delivery(key)!=null}?:break
+                        if(through!=null&&next.at>through)break
+                        visit(next)
+                        // A range visitor must claim each item so the next lookup skips its identity.
+                        if(through==null)break
+                        check(dao.delivery(next.key)!=null)
+                    }
                 }
             }
             cursor=ids.last()
@@ -110,17 +117,16 @@ object TaskReminderScheduler{
         val manager=c.getSystemService(NotificationManager::class.java)
         // Revoke stale notifications after deletion, completion, rule edit or reminder disabling.
         manager.activeNotifications.filter{it.tag?.startsWith(TAG)==true}.forEach{active->
-            val row=db.plannerSchedule().delivery(active.tag.removePrefix(TAG))
-            if(row==null||row.actioned||current(db,row)==null)manager.cancel(active.tag,active.id)
+            val tag=active.tag?:return@forEach
+            val row=db.plannerSchedule().delivery(tag.removePrefix(TAG))
+            if(row==null||row.actioned||row.firedAt==null||current(db,row)==null)manager.cancel(tag,active.id)
         }
         // Claim and post one occurrence at a time; no large list of future occurrences.
         if(previous>0&&now-previous in 0L..GRACE){
             PlannerRepository.tx(db){
-                eachCandidate(db,previous-1){n->
-                    if(n.at==previous){
-                        val row=TaskDeliveryEntity(n.key,n.taskId,n.reminderId,n.occurrence.toEpochDay(),n.at,n.at,now)
-                        db.plannerSchedule().insertDelivery(row)
-                    }
+                eachCandidate(db,previous-1,now){n->
+                    val row=TaskDeliveryEntity(n.key,n.taskId,n.reminderId,n.occurrence.toEpochDay(),n.at,n.at,now)
+                    db.plannerSchedule().insertDelivery(row)
                 }
             }
             // Posting happens after commit; a crash between claim and post is at-most-once, not exactly-once.

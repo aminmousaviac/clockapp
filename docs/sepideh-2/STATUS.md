@@ -6,8 +6,8 @@
 - شاخه یکپارچه توسعه: sepideh/v2.0.0
 - مبنای قطعی سورس: v1.4.1 / 33e590ffeff9ba782af819cc7fd2b75ba297a665
 - main با fast-forward بدون force از b9a5666 به کامیت دقیق v1.4.1 منتقل شد. شاخه sepideh/v1.4.0 همان مبناست؛ شاخه publish/sepideh-1.4.1-signed فقط توزیع APK است.
-- وضعیت: A01 تا B04 ادغام و CI موفق. B05 CI نخست به خطای scope کامپایل خورد؛ اصلاح 07de9fd ثبت و CI 49621630176 آغاز شد. C01 روی شاخه مبتنی بر B05 اصلاح‌شده پیاده‌سازی؛ CI و پذیرش مهاجرت/حجم دستگاه باقی. بدون انتشار رسمی.
-- پیشرفت: 11/28 پارت دارای پیاده‌سازی (39.29%)؛ 9/28 CI موفق در شروع C01. B05 اصلاح‌شده و C01 در بررسی.
+- وضعیت: A01 تا C01 ادغام و CI موفق (B05 اصلاح‌شده 49621630176؛ C01 اصلاح‌شده 49624023795). C02 موتور تکرار/اعلان در شاخه کاری؛ CI و پذیرش دستگاه باقی. FULL_ALARM عمداً مسدود تا اتصال ایمن Journal؛ این بخش C02 هنوز تکمیل نهایی نیست. بدون انتشار رسمی.
+- پیشرفت: 11/28 پارت CI موفق (39.29%)؛ C02 پیاده‌سازی بخش اصلی، CI و اتصال زنگ تمام‌صفحه باقی.
 - تصمیم قطعی مالک: UX ساده در همه بخش‌ها (حتی تغییر منطق کاربری)، امکانات جدید کامل، Focus حرفه‌ای، برنامه‌ریز جامع، ویجت‌های تقویم و شرعی بازطراحی بنیادی و جایگاه تنظیمات اصلاح شود، دستاورد اختیاری، راهنمای شناور غیرعملیاتی، اصلاح زمان ایران با تأیید، آفلاین بودن.
 
 ## ادامه دقیق از این نقطه
@@ -27,9 +27,9 @@ A01 تا B03 ادغام شدند. CIهای [A05 ترکیبی](https://github.com
 | B02 | MERGED / CI VERIFIED; UX acceptance pending | Today, navigation, search, quick actions |
 | B03 | MERGED / CI VERIFIED; UX acceptance pending | Alarm creation, smart presets, ring UX |
 | B04 | MERGED / CI VERIFIED; UX acceptance pending | Other existing modules and settings UX |
-| B05 | IMPLEMENTED ON TASK BRANCH / CI pending | Floating feature tour and accessibility |
-| C01 | IMPLEMENTED ON TASK BRANCH / CI pending | Planner data, tasks, events, lists |
-| C02 | TODO | Recurrence, reminders and scheduling |
+| B05 | MERGED / CI VERIFIED; UX acceptance pending | Floating feature tour and accessibility |
+| C01 | MERGED / CI VERIFIED; migration/device acceptance pending | Planner data, tasks, events, lists |
+| C02 | CORE IMPLEMENTED / CI pending; full-alarm integration open | Recurrence, reminders and scheduling |
 | C03 | TODO | Planner UI and views |
 | C04 | TODO | Habits, goals and tracking |
 | C05 | TODO | Search, archive, filters, ICS |
@@ -68,3 +68,6 @@ CI 49621085109 failed compiling SpotlightTour.kt: Box scope hides BoxWithConstra
 
 ## C01 CI correction
 B05 corrected run 49621630176 succeeded and integration fast-forwarded to 07de9fd. C01 run 49622550807 compiled and ran JVM tests but lint reported ProduceStateDoesNotAssignValue. Replaced both calendar load producers with explicit state and LaunchedEffect. Re-run required; instrumentation still pending.
+
+## C02 checkpoint
+C01 corrected run 49624023795 passed; integration advanced to 480e4ce774f6c6db3c95579a4476632b513e9806. C02 branch sepideh/v2.0.0-c02-schedule, see C02_PLANNER_SCHEDULE.md. After CI, fix defects, preserve recurrence/notification rules and review full-alarm integration before claiming full C02 acceptance. C03 uses PlannerRepository and occurrenceRange; do not expose unsupported FULL_ALARM or claim all reminders deliver on Android. E02 full task backup pending.

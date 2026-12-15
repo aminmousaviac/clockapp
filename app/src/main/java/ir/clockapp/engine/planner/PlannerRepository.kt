@@ -116,6 +116,9 @@ object PlannerRepository{
         }};taskChanged(c)
     }
     suspend fun occurrences(c:Context,id:String):List<TaskOccurrenceOverride> = access(c){db,_->db.plannerSchedule().occurrences(id).map{it.model()}}
+    suspend fun occurrenceRange(c:Context,id:String,from:LocalDate,through:LocalDate):List<TaskOccurrence> = access(c){db,_->tx(db){
+        details(db,id)?.let{TaskReminderPolicy.occurrences(it,from,through,db.plannerSchedule().occurrences(id).map{row->row.model()})}.orEmpty()
+    }}
     internal fun saveOccurrence(db:ClockDatabase,id:String,value:TaskOccurrenceOverride){
         val d=requireNotNull(details(db,id));val anchor=requireNotNull(TaskReminderPolicy.anchor(d))
         require(d.recurrence.repeat!=EventRepeat.NONE&&RecurrencePolicy.occurs(anchor,d.recurrence,value.date)){"Not a recurring occurrence"}

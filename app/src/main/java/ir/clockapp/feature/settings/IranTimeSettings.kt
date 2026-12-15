@@ -85,7 +85,7 @@ import java.util.Locale
                         val scheduled=AlarmEngine.changeTimeMode(c.applicationContext,requested)
                         val applied=AppTime.mode()==requested
                         val findings=if(applied)IntegrationHealth.refresh(c.applicationContext)else emptyList()
-                        if(applied)FlipWidgetProvider.scheduleDate(c.applicationContext)
+                        if(applied){FlipWidgetProvider.scheduleDate(c.applicationContext);ir.clockapp.engine.planner.TaskReminderScheduler.request(c.applicationContext)}
                         Triple(applied,scheduled,findings.isEmpty())
                     }
                     active=AppTime.mode()
