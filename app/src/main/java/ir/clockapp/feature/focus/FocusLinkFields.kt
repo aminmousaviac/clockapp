@@ -39,11 +39,13 @@ import kotlinx.coroutines.delay
         Text(local(fa,"A linked time goal receives recorded focus seconds; a count goal receives one completed session. Credit goes to the finish day if eligible.","هدف زمانی، ثانیه‌های تمرکز ثبت‌شده و هدف تعدادی، یک جلسه کامل دریافت می‌کند؛ ثبت در روز پایان و در صورت واجد شرایط بودن انجام می‌شود."),style=MaterialTheme.typography.bodySmall)
     }
     var tags by rememberSaveable{mutableStateOf(link.tags.sorted().joinToString(", "))}
+    val tagItems=tags.split(',','،').map{it.trim()}.filter{it.isNotBlank()}.toSet()
+    val tagValid=tagItems.size<=20&&tagItems.all{it.length<=50}
     OutlinedTextField(tags,{raw->
         tags=raw.take(1020)
         val items=tags.split(',','،').map{it.trim()}.filter{it.isNotBlank()}.toSet()
         if(items.size<=20&&items.all{it.length<=50})onLink(link.copy(tags=items))
-    },label={Text(local(fa,"Tags separated by commas","برچسب‌ها با ویرگول"))},supportingText={Text(local(fa,"Up to 20 tags of 50 characters","حداکثر ۲۰ برچسب ۵۰ نویسه‌ای"))},modifier=Modifier.fillMaxWidth())
+    },label={Text(local(fa,"Tags separated by commas","برچسب‌ها با ویرگول"))},isError=!tagValid,supportingText={Text(if(tagValid)local(fa,"Up to 20 tags of 50 characters","حداکثر ۲۰ برچسب ۵۰ نویسه‌ای")else local(fa,"Invalid tags are not applied.","برچسب‌های نامعتبر اعمال نمی‌شوند."))},modifier=Modifier.fillMaxWidth())
     when(picker){
         "TASK"->FocusTaskPicker(fa,{picker=""}){t->onLink(link.copy(taskId=t?.id,projectId=t?.listId?:link.projectId));picker=""}
         "PROJECT"->ListPicker(fa,link.projectId,{picker=""}){onLink(link.copy(projectId=it));picker=""}

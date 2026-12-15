@@ -348,7 +348,7 @@ class MainActivity : ComponentActivity() {
                                         ClockRoute.PROFILES->ProfileScreen(fa){go(ClockRoute.ALARMS)}
                                         ClockRoute.CLOCK->ClockScreen(fa,onTimeTools={go(ClockRoute.TIME_TOOLS)},onFocus={go(ClockRoute.FOCUS)},
                                             openWorld=screenAction==EntryAction.WORLD_CLOCK.name,onEntryConsumed=::consumeEntry)
-                                        ClockRoute.FOCUS->FocusScreen(fa)
+                                        ClockRoute.FOCUS->{LaunchedEffect(screenAction){if(screenAction==EntryAction.FOCUS.name)consumeEntry()};FocusScreen(fa)}
                                         ClockRoute.TIME_TOOLS->TimeTools(fa,onFocus={go(ClockRoute.FOCUS)},requestedTab=when(screenAction){
                                             EntryAction.TIMER.name->0;EntryAction.STOPWATCH.name->1;else->null
                                         },onEntryConsumed=::consumeEntry)

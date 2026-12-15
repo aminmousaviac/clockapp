@@ -12,6 +12,8 @@ class HomeNavigationTest {
         assertEquals(ClockRoute.CLOCK,HomeNavigation.initial(false,false,true))
         assertEquals(ClockRoute.ALARMS,HomeNavigation.initial(false,false,false))
         assertEquals(ClockRoute.CALENDAR,ClockRoute.restore("CALENDAR"))
+        assertEquals(ClockRoute.FOCUS,HomeNavigation.initial(false,false,false,true))
+        assertEquals(ClockRoute.CLOCK,ClockRoute.FOCUS.parent)
     }
     @Test fun backRespectsContextAndRootPreference(){
         val p=HomePreferences(startToday=true)

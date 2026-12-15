@@ -16,9 +16,10 @@ class FeatureSearchTest {
         assertTrue(FeatureSearch.find("مجوز زنگ دقیق",true).any{it.id=="health"})
         assertTrue(FeatureSearch.find("بکاپ",false).any{it.id=="backup"})
         assertTrue(FeatureSearch.find("xyznotafeature",true).isEmpty())
+        assertEquals(ClockRoute.FOCUS,FeatureSearch.find("مرکز تمرکز",true).first().route)
     }
     @Test fun noFuturePlaceholderResults(){
-        assertTrue(FeatureSearch.entries.none{it.id in setOf("focus","habits","missions","tasks")})
+        assertTrue(FeatureSearch.entries.none{it.id in setOf("missions")})
         assertEquals(FeatureSearch.entries.size,FeatureSearch.entries.map{it.id}.distinct().size)
         assertTrue(FeatureSearch.find("",true).isNotEmpty())
     }

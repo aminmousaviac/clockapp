@@ -44,7 +44,7 @@ object FocusRepository{
      * Alarm callbacks never hold the wake engine monitor while entering Room. */
     @Synchronized private fun change(c:Context,block:(FocusDao,FocusClock,Boolean)->FocusSession?):FocusSession?{
         val clock=now(c)
-        val alarmActive=AlarmEngine.state(c).active.isNotEmpty()
+        val alarmActive=runCatching{AlarmEngine.state(c).active.isNotEmpty()}.getOrDefault(true)
         val db=db(c)
         var flowReminder=false
         val result=tx(db){
@@ -166,8 +166,8 @@ object FocusRepository{
         withContext(Dispatchers.IO){
             val db=db(c);tx(db){
                 val old=requireNotNull(db.focus().history(id)).model()
-                require(taskId==null||db.planner().task(taskId)!=null)
-                require(projectId==null||db.planner().list(projectId)!=null)
+                require(taskId==null||taskId==old.link.taskId||db.planner().task(taskId)!=null)
+                require(projectId==null||projectId==old.link.projectId||db.planner().list(projectId)!=null)
                 db.focus().updateHistory(FocusHistoryEntity.from(old.copy(title=title.trim(),link=old.link.copy(taskId=taskId,projectId=projectId,tags=tags))))
             }
         };changes.update{it+1};PlannerRepository.notifyChange()

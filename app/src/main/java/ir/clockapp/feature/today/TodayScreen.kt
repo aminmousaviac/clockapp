@@ -205,7 +205,7 @@ private data class TodayData(val alarms:AlarmSummary?,val events:List<PlannerEve
         if(failed)Text(local(fa,"Focus status unavailable.","وضعیت تمرکز در دسترس نیست."))
         session?.let{s->
             val elapsed=remember(now,revision){android.os.SystemClock.elapsedRealtime()}
-            val live=FocusPolicy.advance(s,s.clock.copy(elapsed=maxOf(elapsed,s.clock.elapsed)))
+            val live=FocusPolicy.advance(s,remember(now,revision){FocusRepository.now(c)}.copy(elapsed=elapsed.coerceAtLeast(0)))
             Text(s.title,style=MaterialTheme.typography.titleMedium)
             Text((if(live.status==FocusStatus.PAUSED)local(fa,"Paused","مکث")else local(fa,"Active session","جلسه فعال"))+" · "+
                 focusDuration(live.current.durationMs?.minus(live.phaseMs)?:live.phaseMs,fa),style=MaterialTheme.typography.bodySmall)

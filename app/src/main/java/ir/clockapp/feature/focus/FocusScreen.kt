@@ -52,6 +52,7 @@ import java.util.UUID
     var muted by rememberSaveable{mutableStateOf(false)}
     val owner=LocalLifecycleOwner.current
     var visible by remember{mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))}
+    val projectionClock=remember{FocusRepository.now(c)}
     var elapsed by remember{mutableLongStateOf(SystemClock.elapsedRealtime())}
     DisposableEffect(owner){
         val obs=LifecycleEventObserver{_,event->
@@ -88,10 +89,10 @@ import java.util.UUID
             delay(250)
         }
     }
-    val shown=session?.let{s->FocusPolicy.advance(s,s.clock.copy(elapsed=maxOf(s.clock.elapsed,elapsed)))}
-    val playing=session?.let{it.status==FocusStatus.RUNNING&&it.current.kind==PhaseKind.WORK&&visible&&tab==0&&!muted&&!alarmActive}==true
+    val shown=session?.let{s->FocusPolicy.advance(s,projectionClock.copy(elapsed=maxOf(projectionClock.elapsed,elapsed),wall=System.currentTimeMillis().coerceAtLeast(0)))}
+    val playing=shown?.let{it.status==FocusStatus.RUNNING&&it.current.kind==PhaseKind.WORK&&visible&&tab==0&&!muted&&!alarmActive}==true
     DisposableEffect(playing,session?.id,session?.preset?.sound){
-        if(playing)session?.let{FocusAudio.play(c,it.preset.sound){error=local(fa,"Sound unavailable; focus continues silently.","صدا در دسترس نیست؛ تمرکز بی‌صدا ادامه دارد.")}}
+        if(playing)shown?.let{FocusAudio.play(c,it.preset.sound){error=local(fa,"Sound unavailable; focus continues silently.","صدا در دسترس نیست؛ تمرکز بی‌صدا ادامه دارد.")}}
         else FocusAudio.stop()
         onDispose{FocusAudio.stop()}
     }
@@ -99,7 +100,7 @@ import java.util.UUID
     LaunchedEffect(session?.id,session?.phase,recent?.id){
         val now=session?.let{it.id to it.phase}
         val old=priorPhase
-        if(visible&&!alarmActive&&!muted&&old!=null){
+        if(visible&&tab==0&&!alarmActive&&!muted&&old!=null){
             if(now!=null&&old.first==now.first&&old.second!=now.second)session?.let{FocusAudio.cue(c,it.preset.sound)}
             else if(now==null&&recent?.id==old.first)recent?.let{FocusAudio.cue(c,it.preset.sound)}
         }
@@ -128,7 +129,7 @@ import java.util.UUID
             if(active!=null&&shown!=null){
                 ActiveFocusCard(fa,shown,alarmActive,busy,
                     onPrimary={mutate{
-                        if(active.status==FocusStatus.RUNNING)FocusRepository.pause(c,active.id)
+                        if(shown.status==FocusStatus.RUNNING)FocusRepository.pause(c,active.id)
                         else FocusRepository.resume(c,active.id)
                     }},onFinish={confirmFinish=true})
                 if(active.preset.sound.uri!=null)CheckOption(local(fa,"Mute focus audio","بی‌صدا کردن تمرکز"),muted,{muted=it})
@@ -161,7 +162,7 @@ import java.util.UUID
                     }
                 }}
             }
-            if(!PrayerReminderScheduler.canNotify(c))StatusNotice(NoticeKind.WARNING,local(fa,"Notifications disabled","اعلان‌ها غیرفعال‌اند"),
+            if(!PrayerReminderScheduler.canNotify(c))StatusNotice(NoticeKind.ATTENTION,local(fa,"Notifications disabled","اعلان‌ها غیرفعال‌اند"),
                 local(fa,"Session controls will not be available in notifications.","کنترل جلسه از اعلان در دسترس نیست."))
             if(!PrayerReminderScheduler.exact(c))Text(local(fa,"Android may delay phase reminders. Elapsed time is still measured independently.","اندروید ممکن است اعلان مرحله را با تأخیر اجرا کند؛ مدت جلسه مستقل اندازه‌گیری می‌شود."),style=MaterialTheme.typography.bodySmall)
         }

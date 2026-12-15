@@ -6,8 +6,8 @@
 - شاخه یکپارچه توسعه: sepideh/v2.0.0
 - مبنای قطعی سورس: v1.4.1 / 33e590ffeff9ba782af819cc7fd2b75ba297a665
 - main با fast-forward بدون force از b9a5666 به کامیت دقیق v1.4.1 منتقل شد. شاخه sepideh/v1.4.0 همان مبناست؛ شاخه publish/sepideh-1.4.1-signed فقط توزیع APK است.
-- وضعیت: A01 تا C01 و هسته C02/C03 و C04/C05 ادغام و CI موفق؛ C04 run 49631910379، C05 run 49633842066. FULL_ALARM و مقیاس رویداد/ICS گسترده باز. F01 موتور تمرکز و Room v6 در شاخه کاری؛ CI و دستگاه باقی؛ رابط و صوت و اتصال واقعی هدف در F02. بدون انتشار رسمی.
-- پیشرفت: 15/28 پارت یا هسته دارای CI موفق (53.57%)؛ F01 کد موتور، CI و پذیرش باقی (16/28 دارای پیاده‌سازی).
+- وضعیت: A01 تا C05 و F01 (هسته‌ها) ادغام و CI موفق؛ F01 run 49635532463. F02 رابط واقعی تمرکز، پیوند هدف و گزارش/تاریخچه و صوت محلی هنگام نمایش صفحه، در شاخه کاری؛ CI و پذیرش دستگاه باقی. FULL_ALARM و مقیاس رویداد/ICS گسترده باز؛ صوت پس‌زمینه پایدار و هشدار صوتی مرحله هنگام بسته بودن صفحه هنوز باز. بدون انتشار رسمی.
+- پیشرفت: 16/28 پارت یا هسته دارای CI موفق (57.14%)؛ F02 کد بخش اصلی، CI و پذیرش باقی (17/28 دارای پیاده‌سازی).
 - تصمیم قطعی مالک: UX ساده در همه بخش‌ها (حتی تغییر منطق کاربری)، امکانات جدید کامل، Focus حرفه‌ای، برنامه‌ریز جامع، ویجت‌های تقویم و شرعی بازطراحی بنیادی و جایگاه تنظیمات اصلاح شود، دستاورد اختیاری، راهنمای شناور غیرعملیاتی، اصلاح زمان ایران با تأیید، آفلاین بودن.
 
 ## ادامه دقیق از این نقطه
@@ -33,8 +33,8 @@ A01 تا B03 ادغام شدند. CIهای [A05 ترکیبی](https://github.com
 | C03 | CORE MERGED / CI VERIFIED; event scale and device acceptance open | Planner UI and views |
 | C04 | MERGED / CI VERIFIED; Focus linkage F02 | Habits, goals and tracking |
 | C05 | CORE MERGED / CI VERIFIED; bounded ICS subset and scale acceptance open | Search, archive, filters, ICS |
-| F01 | CORE IMPLEMENTED / CI pending; runtime acceptance open | Full focus session engine |
-| F02 | TODO | Focus UX, history, audio, tasks and goals |
+| F01 | CORE MERGED / CI VERIFIED; runtime acceptance open | Full focus session engine |
+| F02 | CORE IMPLEMENTED / CI pending; background audio and runtime acceptance open | Focus UX, history, audio, tasks and goals |
 | W01 | TODO | Visual redesign: clock/calendar/prayer widget gallery |
 | W02 | TODO | New planner/focus widgets, per-instance settings and migration |
 | D01 | TODO | Event ledger and scoring |
@@ -87,3 +87,6 @@ C03 corrected CI 49630391731 succeeded; integration fast-forwarded to 80b7453b5d
 
 ## F01 checkpoint
 C04 and C05 CI successful, integration fast-forwarded to db9a1ec0df42fa76432133c13096440cc298b735. F01 branch sepideh/v2.0.0-f01-focus-engine; see [F01_FOCUS_ENGINE.md](F01_FOCUS_ENGINE.md). Pure monotonic state machine, presets, Room v6 single active slot and history, elapsed alarm boundary, silent notification, wake priority hook. CI and runtime tests pending. F02 must connect actual UI, user-selected audio, direct notification entry, history edit/delete, task/project/habit records and health warning. No placeholder Focus entry. E02 backup and D01 ledger pending.
+
+## F02 checkpoint
+F01 CI 49635532463 passed and integration fast-forwarded to ad2d6d5c3cfc767f41d18fb71216a1e591b25bd2. F02 branch sepideh/v2.0.0-f02-focus-studio; see [F02_FOCUS_STUDIO.md](F02_FOCUS_STUDIO.md). Real Focus UI, navigation, presets, history edit/delete/CSV, reports, explicit task/project/goal links and atomic completion-day goal credit, foreground local audio priority. CI and real device verification pending. Audio in background and closed-screen audible boundary remain open; no guarantee of exact delivery. W01 next after CI check; W02 real focus widget; D01 ledger, E02 full backup, E03/Q01 integration. Do not mark prior open gates accepted.
