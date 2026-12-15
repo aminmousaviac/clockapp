@@ -28,13 +28,18 @@ object PrayerStore{
     fun encodeNotices(n:PrayerNoticeConfig)=JSONObject().put("estimated",n.allowEstimated)
         .put("lead",JSONObject().apply{n.lead.forEach{(e,m)->put(e.name,m)}})
         .put("atTime",org.json.JSONArray(n.atTime.map{it.name})).put("sounds",JSONObject().apply{n.sounds.forEach{(e,v)->put(e.name,v.name)}})
+        .put("adhanUri",n.adhanUri?:JSONObject.NULL).put("adhanEvents",org.json.JSONArray(n.adhanEvents.map{it.name}))
+        .put("adhanVolume",n.adhanVolume).put("adhanVibrate",n.adhanVibrate)
     fun decodeNotices(j:JSONObject):PrayerNoticeConfig{
         val lead=j.optJSONObject("lead")?:JSONObject()
         val times=j.optJSONArray("atTime")?:org.json.JSONArray()
         val sounds=j.optJSONObject("sounds")?:JSONObject()
         return PrayerNoticeConfig(PrayerEvent.entries.filter{lead.has(it.name)}.associateWith{lead.getInt(it.name)},j.optBoolean("estimated",false),
             (0 until times.length()).mapNotNull{i->PrayerEvent.entries.firstOrNull{it.name==times.optString(i)}}.toSet(),
-            PrayerEvent.entries.filter{sounds.has(it.name)}.associateWith{PrayerNoticeSound.entries.firstOrNull{v->v.name==sounds.optString(it.name)}?:PrayerNoticeSound.DEFAULT})
+            PrayerEvent.entries.filter{sounds.has(it.name)}.associateWith{PrayerNoticeSound.entries.firstOrNull{v->v.name==sounds.optString(it.name)}?:PrayerNoticeSound.DEFAULT},
+            j.optString("adhanUri","").takeIf{it.startsWith("content://")},
+            ADHAN_EVENTS.filter{e->val a=j.optJSONArray("adhanEvents");a!=null&&(0 until a.length()).any{a.optString(it)==e.name}}.toSet(),
+            j.optInt("adhanVolume",60).coerceIn(0,100),j.optBoolean("adhanVibrate",false))
     }
     fun notices(c:Context)=runCatching{decodeNotices(JSONObject(prefs(c).getString("notices","{}")!!))}.getOrDefault(PrayerNoticeConfig())
     fun saveNotices(c:Context,n:PrayerNoticeConfig){

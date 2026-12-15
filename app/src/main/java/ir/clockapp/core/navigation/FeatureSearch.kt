@@ -17,6 +17,7 @@ object FeatureSearch {
         FeatureEntry("world","World clock","ساعت جهانی","Cities and time conversion","شهرها و تبدیل زمان",ClockRoute.CLOCK,EntryAction.WORLD_CLOCK,"timezone time zone DST اختلاف ساعت"),
         FeatureEntry("focus","Focus studio","مرکز تمرکز","Pomodoro, deep focus, flow and session reports","پومودورو، تمرکز عمیق، تمرکز آزاد و گزارش جلسات",ClockRoute.FOCUS,EntryAction.FOCUS,"study concentration productivity focus پومودورو مطالعه تمرکز"),
         FeatureEntry("timer","Timer","تایمر","Countdown and presets","شمارش معکوس و تایمرهای پرکاربرد",ClockRoute.TIME_TOOLS,EntryAction.TIMER),
+        FeatureEntry("countdown","Event countdowns","شمارش معکوس رویداد","Important dates and bedtime reminder","موعدهای مهم و یادآوری خواب",ClockRoute.TIME_TOOLS,EntryAction.COUNTDOWNS,"deadline countdown bedtime sleep reminder شمارش معکوس موعد تولد خواب"),
         FeatureEntry("stopwatch","Stopwatch","کرنومتر","Laps and saved sessions","دورها و آرشیو جلسات",ClockRoute.TIME_TOOLS,EntryAction.STOPWATCH,"stop watch زمان سنج"),
         FeatureEntry("calendar","Calendar & plans","تقویم و برنامه‌ها","Day, month, year and events","روز، ماه، سال و رویدادها",ClockRoute.CALENDAR,keywords="planner agenda شمسی میلادی مناسبت تعطیلات"),
         FeatureEntry("habit_goals","Habits & goals","عادت‌ها و اهداف","Track count or time goals in Plans","ثبت هدف تعدادی یا زمانی در برنامه‌ها",ClockRoute.CALENDAR,EntryAction.HABITS,"habit goal routine عادت هدف مطالعه ورزش"),

@@ -3,7 +3,7 @@ package ir.clockapp.core.navigation
 /** Stable direct-entry targets. Do not list features that are not implemented. */
 enum class EntryAction(val route:ClockRoute){
     NEW_ALARM(ClockRoute.ALARMS), NEW_EVENT(ClockRoute.CALENDAR), NEW_TASK(ClockRoute.CALENDAR), HABITS(ClockRoute.CALENDAR),
-    FOCUS(ClockRoute.FOCUS), TIMER(ClockRoute.TIME_TOOLS), STOPWATCH(ClockRoute.TIME_TOOLS),
+    FOCUS(ClockRoute.FOCUS), TIMER(ClockRoute.TIME_TOOLS), STOPWATCH(ClockRoute.TIME_TOOLS), COUNTDOWNS(ClockRoute.TIME_TOOLS),
     WORLD_CLOCK(ClockRoute.CLOCK), WIDGETS(ClockRoute.CLOCK)
 }
 data class HomePreferences(val startToday:Boolean=false,val showEvents:Boolean=true,val showTimers:Boolean=true)

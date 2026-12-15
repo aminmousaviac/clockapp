@@ -6,8 +6,8 @@
 - شاخه یکپارچه توسعه: sepideh/v2.0.0
 - مبنای قطعی سورس: v1.4.1 / 33e590ffeff9ba782af819cc7fd2b75ba297a665
 - main با fast-forward بدون force از b9a5666 به کامیت دقیق v1.4.1 منتقل شد. شاخه sepideh/v1.4.0 همان مبناست؛ شاخه publish/sepideh-1.4.1-signed فقط توزیع APK است.
-- وضعیت: A01 تا D02 (هسته‌ها) ادغام و CI موفق؛ D03 و D04 در شاخه‌های کاری وابسته؛ CI و پذیرش دستگاه باقی. بدون انتشار رسمی.
-- پیشرفت: 21/28 دارای CI موفق (75%)؛ D03 و D04 دارای پیاده‌سازی بخش اصلی (23/28، 82.14%)؛ تأیید دقیق CI باقی.
+- وضعیت: A01 تا D02 (هسته‌ها) ادغام و CI موفق؛ D03، D04 و E01 در شاخه‌های کاری وابسته؛ CI و پذیرش دستگاه باقی. بدون انتشار رسمی.
+- پیشرفت: 21/28 دارای CI موفق (75%)؛ D03، D04 و E01 دارای پیاده‌سازی بخش اصلی (24/28، 85.71%)؛ تأیید دقیق CI باقی.
 - تصمیم قطعی مالک: UX ساده در همه بخش‌ها (حتی تغییر منطق کاربری)، امکانات جدید کامل، Focus حرفه‌ای، برنامه‌ریز جامع، ویجت‌های تقویم و شرعی بازطراحی بنیادی و جایگاه تنظیمات اصلاح شود، دستاورد اختیاری، راهنمای شناور غیرعملیاتی، اصلاح زمان ایران با تأیید، آفلاین بودن.
 
 ## ادامه دقیق از این نقطه
@@ -41,7 +41,7 @@ A01 تا B03 ادغام شدند. CIهای [A05 ترکیبی](https://github.com
 | D02 | CORE MERGED / CI VERIFIED; cycle and runtime acceptance open | Missions |
 | D03 | CORE IMPLEMENTED / CI pending; notification and device acceptance open | Achievements, medals, streaks |
 | D04 | CORE IMPLEMENTED / CI pending; long-term history, timeline, scale and device acceptance open | Simplified analytics and reports |
-| E01 | TODO | Prayer audio and other agreed extras |
+| E01 | CORE IMPLEMENTED / CI pending; device acceptance open | Prayer audio and other agreed extras |
 | E02 | TODO | Complete backup and restoration |
 | E03 | TODO | Integration, performance, UX review |
 | Q01 | TODO | Regression, migration, security, test APK |
@@ -108,3 +108,6 @@ D02 CI 49647532290 succeeded and integration advanced without force to 3ffa92171
 
 ## D04 checkpoint
 D04 branch sepideh/v2.0.0-d04-analytics, [PR #20](https://github.com/aminmousaviac/clockapp/pull/20), based on D03 3f86be797dde9a3aff8548149d29d564e2164924. D03 CI 49649918395 pending at initial checkpoint. See [D04_ANALYTICS.md](D04_ANALYTICS.md). Unified independent reports on actual source data, 7/30/90 completed days and equal previous period, existing detailed wake report preserved, bounded trend, searchable paged task/focus/habit details and aggregate CSV. Four JVM tests and one Room instrumentation test authored; CI/real device pending. Long-term wake history and unified timeline/deletion still open; do not claim full acceptance. Verify both exact CI runs before integration, then E01. No official release.
+
+## E01 checkpoint
+Stacked branch sepideh/v2.0.0-e01-extras based on D04 6f8b3de899b8243c011c72d5d9aa90e0b153dd5f; user approved continuing while prior tests run. [E01_EXTRAS.md](E01_EXTRAS.md). Optional local adhan service, alarm preemption, countdown CRUD, quiet daily bedtime, launcher shortcuts and Today/search entries. Five JVM tests authored; CI and physical acceptance pending. E02 next; verify exact D03/D04/E01 CI before integration. No release.

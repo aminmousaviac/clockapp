@@ -37,13 +37,14 @@ import kotlinx.coroutines.CancellationException
 @Composable fun TimeTools(fa:Boolean,requestedTab:Int?=null,onEntryConsumed:()->Unit={},onFocus:()->Unit={}){
     OutlinedButton(onClick=onFocus,modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Open Focus studio","مرکز تمرکز"))}
     var tab by rememberSaveable{mutableIntStateOf(0)}
-    LaunchedEffect(requestedTab){if(requestedTab!=null){tab=requestedTab.coerceIn(0,1);onEntryConsumed()}}
+    LaunchedEffect(requestedTab){if(requestedTab!=null){tab=requestedTab.coerceIn(0,2);onEntryConsumed()}}
     TabRow(selectedTabIndex=tab){
         Tab(tab==0,{tab=0},text={Text(cl(fa,"Timer","تایمر"))})
         Tab(tab==1,{tab=1},text={Text(cl(fa,"Stopwatch","کرنومتر"))})
+        Tab(tab==2,{tab=2},text={Text(cl(fa,"Events","رویدادها"))})
     }
     val holder=rememberSaveableStateHolder()
-    holder.SaveableStateProvider(tab){if(tab==0)TimerScreen(fa)else StopwatchScreen(fa)}
+    holder.SaveableStateProvider(tab){when(tab){0->TimerScreen(fa);1->StopwatchScreen(fa);else->{CountdownPanel(fa);BedtimePanel(fa)}}}
 }
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable private fun TimerScreen(fa:Boolean){

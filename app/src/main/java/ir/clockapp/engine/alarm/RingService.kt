@@ -160,6 +160,7 @@ class RingService : Service() {
             wakeLock = getSystemService(PowerManager::class.java)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "clockapp:ring").apply { acquire(wait+timeout+5000) }
             publish(started,spec,wait>0,false)
+            runCatching { ir.clockapp.engine.prayer.AdhanPlaybackService.stopForAlarm(this) }
             ir.clockapp.engine.music.MusicPreviewGate.stop()
             runCatching { ir.clockapp.engine.focus.FocusAudio.stop() }
             runCatching { ir.clockapp.engine.focus.FocusScheduler.onAlarm(this) }.onFailure { Log.w("SepidehFocus", "Focus interruption unavailable", it) }
