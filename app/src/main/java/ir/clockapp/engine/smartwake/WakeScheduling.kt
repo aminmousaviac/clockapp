@@ -13,7 +13,7 @@ data class HolidayRule(val behavior:HolidayBehavior=HolidayBehavior.NORMAL,val m
     fun applies(date:LocalDate):Boolean{
         if(includeFriday&&date.dayOfWeek==DayOfWeek.FRIDAY)return true
         val p=runCatching{PersianCalendar.fromGregorian(date)}.getOrNull()?:return false
-        return p.year in 1405..1406&&IranHolidays.official(p)!=null
+        return IranHolidays.schedulingHoliday(p) != null
     }
 }
 data class PrayerWakeRule(val settings:PrayerSettings,val event:PrayerEvent=PrayerEvent.FAJR,val offsetMinutes:Int=-20,val allowEstimated:Boolean=false){

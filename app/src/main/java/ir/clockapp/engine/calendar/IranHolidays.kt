@@ -7,7 +7,22 @@ data class IranOccasion(val en:String,val fa:String,val holiday:Boolean=true){
 }
 /** Published annual dates, not a tabular lunar extrapolation. Fridays are separate. */
 object IranHolidays{
-    val supportedYears=HistoricalHolidays.years+setOf(1405,1406)
+    // Single registry for coverage; only annual datasets approved for scheduling may suppress alarms.
+    const val datasetRevision = "annual-1405-1406-v1"
+    val schedulingYears: Set<Int> = setOf(1405, 1406)
+    val supportedYears = HistoricalHolidays.years + schedulingYears
+
+    enum class Coverage { SCHEDULING, HISTORICAL_DISPLAY_ONLY, UNKNOWN }
+
+    fun coverage(year: Int): Coverage = when (year) {
+        in schedulingYears -> Coverage.SCHEDULING
+        in supportedYears -> Coverage.HISTORICAL_DISPLAY_ONLY
+        else -> Coverage.UNKNOWN
+    }
+
+    /** Unknown and historical-only dates must never automatically silence an alarm. */
+    fun schedulingHoliday(p: PersianDate): IranOccasion? =
+        if (coverage(p.year) == Coverage.SCHEDULING) official(p)?.takeIf { it.holiday } else null
     private val holidays=mapOf(
         PersianDate(1405,1,1) to IranOccasion("Nowruz / Eid al-Fitr","نوروز و عید فطر"),
         PersianDate(1405,1,2) to IranOccasion("Nowruz / Eid al-Fitr","نوروز و عید فطر"),

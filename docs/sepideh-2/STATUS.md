@@ -12,7 +12,7 @@
 
 ## ادامه دقیق از این نقطه
 
-A01: تکمیل شد؛ [گزارش اجرایی](A01_FOUNDATION.md) و [CI موفق](https://github.com/aminmousaviac/clockapp/actions/runs/49594183428). A02 در حال انجام: [checkpoint](A02_ALARM_RELIABILITY.md). ابتدا CI کامیت مرحله اول و اعتبارسنجی Journal را بررسی کنید؛ سپس تراکنش پروفایل/چالش، بازیابی قطع فرایند و reconciliation امن را پیاده‌سازی و تست کنید. R01 بسته؛ R02–R12 باز.
+A01: تکمیل شد؛ [گزارش اجرایی](A01_FOUNDATION.md) و [CI موفق](https://github.com/aminmousaviac/clockapp/actions/runs/49594183428). A02 در حال انجام: [checkpoint](A02_ALARM_RELIABILITY.md). ابتدا CI کامیت مرحله اول و اعتبارسنجی Journal را بررسی کنید؛ سپس تراکنش پروفایل/چالش، بازیابی قطع فرایند و reconciliation امن را پیاده‌سازی و تست کنید. R01 بسته؛ R02–R12 باز. A03 به درخواست مالک هم‌زمان در شاخه sepideh/v2.0.0-a03-time شروع شد تا CI پارت A02 روی شاخه اصلی لغو نشود. [مستند](A03_TIME_POLICY.md). این شاخه آزمایشی است و نباید قبل از تکمیل A02 بدون بررسی diff و تست به شاخه اصلی منتقل شود.
 
 ## 28-part checklist
 
@@ -20,7 +20,7 @@ A01: تکمیل شد؛ [گزارش اجرایی](A01_FOUNDATION.md) و [CI مو�
 |---|---|---|
 | A01 | VERIFIED | Branch, documentation, inventory, version/CI contract |
 | A02 | IN PROGRESS | Alarm journal recovery, transactional profile save |
-| A03 | TODO | Time provider, Iran timezone, holidays |
+| A03 | IN PROGRESS (isolated branch) | Time provider, Iran timezone, holidays |
 | A04 | TODO | Conflicts, challenge lifecycle, audio resilience |
 | A05 | TODO | Storage architecture, migration, capacity |
 | B01 | TODO | Design system and all user journeys |
