@@ -6,10 +6,10 @@ import org.json.JSONObject
 import java.util.UUID
 
 /** Widget IDs belong to the launcher. Backups contain portable snapshots, not host IDs. */
-data class WidgetTemplate(val id:String,val name:String,val clock:ClockOptions?=null,val prayer:PrayerWidgetOptions?=null,val calendar:CalendarWidgetOptions?=null){
-    init{require(id.isNotBlank()&&id.length<=200&&name.isNotBlank()&&name.length<=100);require(listOfNotNull(clock,prayer,calendar).size==1)}
+data class WidgetTemplate(val id:String,val name:String,val clock:ClockOptions?=null,val prayer:PrayerWidgetOptions?=null,val calendar:CalendarWidgetOptions?=null,val dashboard:DashboardOptions?=null){
+    init{require(id.isNotBlank()&&id.length<=200&&name.isNotBlank()&&name.length<=100);require(listOfNotNull(clock,prayer,calendar,dashboard).size==1)}
     val isPrayer get()=prayer!=null
-    val kind get()=if(calendar!=null)2 else if(prayer!=null)1 else 0
+    val kind get()=if(dashboard!=null)3 else if(calendar!=null)2 else if(prayer!=null)1 else 0
 }
 object WidgetTemplateCodec{
     const val LIMIT=60
@@ -17,12 +17,12 @@ object WidgetTemplateCodec{
         require(items.size<=LIMIT&&items.map{it.id}.distinct().size==items.size)
         return JSONArray().apply{items.forEach{t->put(JSONObject().put("id",t.id).put("name",t.name)
             .put("clock",t.clock?.let(ClockOptionsStore::encode)?:JSONObject.NULL)
-            .put("prayer",t.prayer?.let(PrayerWidgetCodec::encode)?:JSONObject.NULL).put("calendar",t.calendar?.let(CalendarWidgetCodec::encode)?:JSONObject.NULL))}}
+            .put("prayer",t.prayer?.let(PrayerWidgetCodec::encode)?:JSONObject.NULL).put("calendar",t.calendar?.let(CalendarWidgetCodec::encode)?:JSONObject.NULL).put("dashboard",t.dashboard?.let(DashboardCodec::encode)?:JSONObject.NULL))}}
     }
     fun decode(a:JSONArray):List<WidgetTemplate>{
         require(a.length()<=LIMIT)
         return List(a.length()){i->a.getJSONObject(i).let{j->WidgetTemplate(j.getString("id"),j.getString("name"),
-            j.optJSONObject("clock")?.let(ClockOptionsStore::decode),j.optJSONObject("prayer")?.let(PrayerWidgetCodec::decode),j.optJSONObject("calendar")?.let(CalendarWidgetCodec::decode))}}
+            j.optJSONObject("clock")?.let(ClockOptionsStore::decode),j.optJSONObject("prayer")?.let(PrayerWidgetCodec::decode),j.optJSONObject("calendar")?.let(CalendarWidgetCodec::decode),j.optJSONObject("dashboard")?.let(DashboardCodec::decode))}}
             .also{require(it.map{p->p.id}.distinct().size==it.size)}
     }
     fun merge(old:List<WidgetTemplate>,incoming:List<WidgetTemplate>):List<WidgetTemplate>{
@@ -47,7 +47,9 @@ object WidgetProfiles{
     }
     fun calendarAnchor(c:Context,id:Int):java.time.LocalDate?=prefs(c).getString("calendar_anchor_$id",null)?.let{runCatching{java.time.LocalDate.parse(it).coerceIn(PlannerDates.min,PlannerDates.max)}.getOrNull()}
     fun saveCalendarAnchor(c:Context,id:Int,date:java.time.LocalDate?){require(id>0);check(prefs(c).edit().putString("calendar_anchor_$id",date?.toString()).commit())}
-    fun delete(c:Context,id:Int){prefs(c).edit().remove("name_$id").remove("prayer_$id").remove("calendar_$id").remove("calendar_anchor_$id").apply()}
+    fun dashboard(c:Context,id:Int)=DashboardCodec.decode(JSONObject(prefs(c).getString("dashboard_$id","{}")!!))
+    fun saveDashboard(c:Context,id:Int,name:String,o:DashboardOptions){require(id>0&&name.length<=100);check(prefs(c).edit().putString("name_$id",name.trim()).putString("dashboard_$id",DashboardCodec.encode(o).toString()).commit())}
+    fun delete(c:Context,id:Int){prefs(c).edit().remove("name_$id").remove("prayer_$id").remove("calendar_$id").remove("calendar_anchor_$id").remove("dashboard_$id").apply()}
     fun templates(c:Context)=runCatching{WidgetTemplateCodec.decode(JSONArray(prefs(c).getString("templates","[]")!!))}.getOrDefault(emptyList())
     @Synchronized fun saveTemplate(c:Context,t:WidgetTemplate){
         val old=templates(c);val next=if(old.any{it.id==t.id})old.map{if(it.id==t.id)t else it}else old+t
