@@ -165,7 +165,7 @@ internal fun viewTitle(v:TaskView,fa:Boolean)=when(v){
         if(message.isNotBlank())Text(message,color=MaterialTheme.colorScheme.error)
     }
     if(pickDate)PlannerDatePicker(fa,selectedDate,fa,{pickDate=false}){onSelectDate(it);reset();pickDate=false}
-    if(listPicker)ListPicker(fa,listId,{listPicker=false}){listId=it;reset();listPicker=false}
+    if(listPicker)ListPicker(fa,listId,{listPicker=false},allLists=true){listId=it;reset();listPicker=false}
     if(directory)ListDirectory(fa,{directory=false}){listId=it.id;choose(TaskView.ALL);directory=false}
     editId?.let{id->key(id){
         val value=editValue
@@ -228,7 +228,7 @@ internal fun viewTitle(v:TaskView,fa:Boolean)=when(v){
                 }
             }
             row.actualDate?.let{Text(local(fa,"Occurrence: ","رخداد: ")+plannerDate(it,fa),style=MaterialTheme.typography.bodySmall)}
-            row.due?.let{Text(local(fa,"Due: ","مهلت: ")+plannerDate(it,fa)+(t.dueMinute?.let{" · "+ir.clockapp.feature.calendar.eventTime(it)}?:""),style=MaterialTheme.typography.bodySmall)}
+            row.due?.let{Text((if(row.recurring&&row.occurrence==null)local(fa,"Series initial due date: ","مهلت اولیه سری: ")else local(fa,"Due: ","مهلت: "))+plannerDate(it,fa)+(t.dueMinute?.let{" · "+ir.clockapp.feature.calendar.eventTime(it)}?:""),style=MaterialTheme.typography.bodySmall)}
             if(t.priority!=TaskPriority.NONE)Text(local(fa,"Priority: ","اولویت: ")+taskPriority(t.priority,fa),style=MaterialTheme.typography.bodySmall)
             Row{
                 TextButton(enabled=enabled,onClick=onOpen){Text(local(fa,"Open","بازکردن"))}

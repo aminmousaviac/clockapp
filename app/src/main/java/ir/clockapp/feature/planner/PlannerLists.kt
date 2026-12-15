@@ -16,7 +16,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.util.UUID
 
-@Composable internal fun ListPicker(fa:Boolean,selected:String?,onClose:()->Unit,onChoose:(String?)->Unit){
+@Composable internal fun ListPicker(fa:Boolean,selected:String?,onClose:()->Unit,allLists:Boolean=false,onChoose:(String?)->Unit){
     val c=LocalContext.current
     val revision by PlannerRepository.revision.collectAsState()
     var offset by rememberSaveable{mutableIntStateOf(0)}
@@ -31,7 +31,7 @@ import java.util.UUID
     }
     AlertDialog(onDismissRequest=onClose,title={Text(local(fa,"Choose list or project","انتخاب فهرست یا پروژه"))},text={
         Column(Modifier.heightIn(max=450.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
-            GoalChoice(local(fa,"Inbox","صندوق ورودی"),local(fa,"No list assigned","بدون فهرست"),selected==null,{onChoose(null)})
+            GoalChoice(if(allLists)local(fa,"All lists","همه فهرست‌ها")else local(fa,"Inbox","صندوق ورودی"),if(allLists)local(fa,"No list filter","بدون فیلتر فهرست")else local(fa,"No list assigned","بدون فهرست"),selected==null,{onChoose(null)})
             if(error)StatusNotice(NoticeKind.ERROR,local(fa,"Could not read lists","خواندن فهرست‌ها ناموفق بود"),local(fa,"Retry to read saved data.","برای خواندن دوباره تلاش کن."),local(fa,"Retry","تلاش مجدد"),{retry++})
             else if(page==null)LinearProgressIndicator(Modifier.fillMaxWidth())
             page?.let{p->

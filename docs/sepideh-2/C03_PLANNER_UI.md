@@ -1,6 +1,6 @@
 # C03 — Planner UI and workflows
 
-Base: C02 corrected ed0ba1a2fbf80d9ab03e42dbffc5d9f77f2f29e2. Initial C02 CI failed the obsolete unknown-backup-version test; version 4 is now the unsupported test (v3 is supported). Corrected CI 49628584648 started. C03 is stacked; verify before integration.
+Base: C02 corrected ed0ba1a2fbf80d9ab03e42dbffc5d9f77f2f29e2. Initial C02 CI failed the obsolete unknown-backup-version test; version 4 is now the unsupported test (v3 is supported). Corrected CI 49628584648 succeeded; C02 core fast-forwarded into integration at ed0ba1a. Full-screen task alarm remains open. C03 must pass its own CI before integration.
 
 ## Implemented
 - Real Plans root with Tasks and Calendar tabs, existing calendar preserved. Quick new task from Today and feature search. Task notification opens actual task editor, deleted task gives explicit unavailable message. Existing dated event/widget/prayer deep links preserved; guide highlights new tabs.

@@ -6,8 +6,8 @@
 - شاخه یکپارچه توسعه: sepideh/v2.0.0
 - مبنای قطعی سورس: v1.4.1 / 33e590ffeff9ba782af819cc7fd2b75ba297a665
 - main با fast-forward بدون force از b9a5666 به کامیت دقیق v1.4.1 منتقل شد. شاخه sepideh/v1.4.0 همان مبناست؛ شاخه publish/sepideh-1.4.1-signed فقط توزیع APK است.
-- وضعیت: A01 تا C01 ادغام و CI موفق. C02 نخستین CI در آزمون نسخه پشتیبان شکست خورد؛ آزمون نسخه ۴ در ed0ba1a اصلاح و CI 49628584648 آغاز شد. C03 رابط کارها/تقویم و پروژه‌ها در شاخه کاری مستقل؛ نتیجه CI و پذیرش دستگاه باقی. FULL_ALARM و افزایش مقیاس رویدادهای قدیمی هنوز باز هستند. بدون انتشار رسمی.
-- پیشرفت: 11/28 پارت دارای CI موفق در شروع C03 (39.29%)؛ C02 بخش اصلی و C03 پیاده‌سازی شده ولی پذیرش و CI نهایی باقی.
+- وضعیت: A01 تا C01 ادغام و CI موفق. هسته C02 پس از اصلاح آزمون نسخه پشتیبان CI موفق 49628584648 و با fast-forward به ed0ba1a ادغام شد؛ FULL_ALARM همچنان باز. C03 رابط کارها/تقویم و پروژه‌ها در شاخه کاری؛ CI و پذیرش دستگاه و مقیاس رویداد باقی. بدون انتشار رسمی.
+- پیشرفت: 11/28 پارت CI موفق از نظر کل دامنه کد قبلی (39.29%)؛ هسته C02 نیز CI موفق و ادغام شده ولی FULL_ALARM باز؛ C03 پیاده‌سازی بخش اصلی، CI و تکمیل پذیرش باقی.
 - تصمیم قطعی مالک: UX ساده در همه بخش‌ها (حتی تغییر منطق کاربری)، امکانات جدید کامل، Focus حرفه‌ای، برنامه‌ریز جامع، ویجت‌های تقویم و شرعی بازطراحی بنیادی و جایگاه تنظیمات اصلاح شود، دستاورد اختیاری، راهنمای شناور غیرعملیاتی، اصلاح زمان ایران با تأیید، آفلاین بودن.
 
 ## ادامه دقیق از این نقطه
@@ -29,7 +29,7 @@ A01 تا B03 ادغام شدند. CIهای [A05 ترکیبی](https://github.com
 | B04 | MERGED / CI VERIFIED; UX acceptance pending | Other existing modules and settings UX |
 | B05 | MERGED / CI VERIFIED; UX acceptance pending | Floating feature tour and accessibility |
 | C01 | MERGED / CI VERIFIED; migration/device acceptance pending | Planner data, tasks, events, lists |
-| C02 | CORE IMPLEMENTED / CI pending; full-alarm integration open | Recurrence, reminders and scheduling |
+| C02 | CORE MERGED / CI VERIFIED; full-alarm integration open | Recurrence, reminders and scheduling |
 | C03 | CORE IMPLEMENTED / CI pending; event scale and device acceptance open | Planner UI and views |
 | C04 | TODO | Habits, goals and tracking |
 | C05 | TODO | Search, archive, filters, ICS |
@@ -74,3 +74,5 @@ C01 corrected run 49624023795 passed; integration advanced to 480e4ce774f6c6db3c
 
 ## C03 checkpoint
 C02 corrected backup version test at ed0ba1a2fbf80d9ab03e42dbffc5d9f77f2f29e2. C03 branch sepideh/v2.0.0-c03-planner-ui. See [C03_PLANNER_UI.md](C03_PLANNER_UI.md). Verify C02 and C03 CI before integration. Actual task/list editor, bounded views, occurrence actions/history, calendar day/week, Today and notification deep links. C04 habits/goals, C05 advanced search/filter/ICS/bulk; E02 task backup. Do not mark C02 full alarm or C03 legacy event scale complete; no device/novice acceptance yet.
+
+C02 corrected CI 49628584648 succeeded; integration moved without force to ed0ba1a2fbf80d9ab03e42dbffc5d9f77f2f29e2. C03 first run 49630026211 started; follow branch HEAD for latest run. C03 PR #10.
