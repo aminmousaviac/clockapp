@@ -16,6 +16,8 @@ import ir.clockapp.core.time.TimeModeStore
 import ir.clockapp.engine.alarm.AlarmEngine
 import ir.clockapp.engine.calendar.*
 import ir.clockapp.engine.planner.*
+import ir.clockapp.engine.habits.HabitRepository
+import ir.clockapp.engine.habits.HabitSummary
 import ir.clockapp.feature.clock.clockNow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +28,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private data class AlarmSummary(val overview:TodayAlarmOverview,val title:String?,val policyPending:Boolean)
-private data class TodayData(val alarms:AlarmSummary?,val events:List<PlannerEvent>?,val tasks:TaskViewPage?)
+private data class TodayData(val alarms:AlarmSummary?,val events:List<PlannerEvent>?,val tasks:TaskViewPage?,val habits:List<HabitSummary>?)
 
 @Composable internal fun TodayScreen(fa:Boolean,health:AlarmHealth,refresh:Int,prefs:HomePreferences?,
     onPreferences:suspend (HomePreferences)->Unit,onRoute:(ClockRoute)->Unit,onAction:(EntryAction)->Unit,
@@ -54,7 +56,8 @@ private data class TodayData(val alarms:AlarmSummary?,val events:List<PlannerEve
             }.getOrNull()
             val events=if(prefs?.showEvents==false)emptyList()else runCatching{PlannerPolicy.day(PlannerStore.events(c),today)}.getOrNull()
             val tasks=if(prefs?.showEvents==false)TaskViewPage(emptyList(),null)else runCatching{PlannerRepository.browse(c,TaskView.TODAY,today,limit=3)}.getOrNull()
-            TodayData(alarm,events,tasks)
+            val habits=if(prefs?.showEvents==false)emptyList()else runCatching{HabitRepository.page(c,today).items.filter{!it.habit.paused}.take(3)}.getOrNull()
+            TodayData(alarm,events,tasks,habits)
         }
     }
     val digits=if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN
@@ -121,6 +124,17 @@ private data class TodayData(val alarms:AlarmSummary?,val events:List<PlannerEve
             }
             if(tasks?.nextCursor!=null)Text(local(fa,"More tasks in Plans","کارهای بیشتر در برنامه‌ها"),style=MaterialTheme.typography.bodySmall)
             TextButton(onClick=onCalendarToday){Text(local(fa,"Open today's calendar","تقویم امروز"))}
+            val habits=data?.habits
+            if(!habits.isNullOrEmpty()){
+                HorizontalDivider()
+                Text(local(fa,"Habit goals","اهداف عادت‌ها"),style=MaterialTheme.typography.titleSmall)
+                habits.forEach{item->
+                    Text(item.habit.title,style=MaterialTheme.typography.bodyMedium)
+                    LinearProgressIndicator(progress={item.progress.ratio},modifier=Modifier.fillMaxWidth())
+                    Text(if(item.today.rest)local(fa,"Rest day","روز استراحت")else if(item.progress.reached)local(fa,"Goal reached","هدف محقق شد")else local(fa,"Recorded progress","پیشرفت ثبت‌شده"),style=MaterialTheme.typography.bodySmall)
+                }
+                TextButton(onClick={onAction(EntryAction.HABITS)}){Text(local(fa,"All habits","همه عادت‌ها"))}
+            }else if(data!=null&&habits==null)Text(local(fa,"Habit progress unavailable.","پیشرفت عادت‌ها در دسترس نیست."),style=MaterialTheme.typography.bodySmall)
         }
     }
     if(prefs?.showTimers!=false&&overview!=null&&(overview.runningTimers+overview.pausedTimers)>0){
