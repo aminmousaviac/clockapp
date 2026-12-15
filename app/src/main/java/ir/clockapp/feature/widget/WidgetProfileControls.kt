@@ -17,7 +17,7 @@ import ir.clockapp.core.designsystem.local
 import ir.clockapp.engine.calendar.*
 import java.util.UUID
 
-internal fun openWidgetManager(c:Context,fa:Boolean,kind:Int=0){c.startActivity(Intent(c,WidgetManagerActivity::class.java).putExtra("fa",fa).putExtra("kind",kind.coerceIn(0,2)))}
+internal fun openWidgetManager(c:Context,fa:Boolean,kind:Int=0){c.startActivity(Intent(c,WidgetManagerActivity::class.java).putExtra("fa",fa).putExtra("kind",kind.coerceIn(0,3)))}
 @Composable internal fun WidgetPreviewSizes(fa:Boolean,id:Int,content:@Composable (Float,Float,Modifier)->Unit){
     val c=LocalContext.current
     val actual=remember(id){WidgetBounds.reported(c,id)}
@@ -38,7 +38,7 @@ internal fun openWidgetManager(c:Context,fa:Boolean,kind:Int=0){c.startActivity(
     Text(local(fa,"Preview uses the actual widget renderer. Launcher padding and font size may change the result.","پیش‌نمایش با موتور واقعی ویجت ساخته می‌شود؛ حاشیه لانچر و اندازه قلم ممکن است نتیجه را تغییر دهند."),style=MaterialTheme.typography.bodySmall)
 }
 
-@Composable internal fun WidgetProfileControls(fa:Boolean,id:Int,clock:ClockOptions?=null,prayer:PrayerWidgetOptions?=null,calendar:CalendarWidgetOptions?=null,apply:(WidgetTemplate)->Unit){
+@Composable internal fun WidgetProfileControls(fa:Boolean,id:Int,clock:ClockOptions?=null,prayer:PrayerWidgetOptions?=null,calendar:CalendarWidgetOptions?=null,dashboard:DashboardOptions?=null,apply:(WidgetTemplate)->Unit){
     val c=LocalContext.current
     var items by remember{mutableStateOf(WidgetProfiles.templates(c))}
     var expanded by rememberSaveable{mutableStateOf(false)}
@@ -47,8 +47,8 @@ internal fun openWidgetManager(c:Context,fa:Boolean,kind:Int=0){c.startActivity(
     var deleteId by rememberSaveable{mutableStateOf<String?>(null)}
     var name by rememberSaveable{mutableStateOf("")}
     var error by rememberSaveable{mutableStateOf(false)}
-    val kind=if(calendar!=null)2 else if(prayer!=null)1 else 0
-    val others=remember(id,kind){(when(kind){2->CalendarWidgetProvider.ids(c);1->PrayerWidgetProvider.ids(c);else->FlipWidgetProvider.ids(c)}).filter{it!=id}}
+    val kind=if(dashboard!=null)3 else if(calendar!=null)2 else if(prayer!=null)1 else 0
+    val others=remember(id,kind){(when(kind){3->DashboardWidgetProvider.ids(c);2->CalendarWidgetProvider.ids(c);1->PrayerWidgetProvider.ids(c);else->FlipWidgetProvider.ids(c)}).filter{it!=id}}
     fun title(other:Int)=WidgetProfiles.name(c,other).ifBlank{local(fa,"Widget","ویجت")+" #"+other}
     OutlinedButton(onClick={expanded=!expanded},modifier=Modifier.fillMaxWidth()){
         Text(local(fa,"Templates and copy settings","الگوها و کپی تنظیمات")+" "+if(expanded)"−"else"+")
@@ -57,7 +57,7 @@ internal fun openWidgetManager(c:Context,fa:Boolean,kind:Int=0){c.startActivity(
         Text(local(fa,"Applying a template or another widget copies its settings into this draft. Neither the source widget nor prayer reminders are changed.","اعمال الگو یا کپی ویجت دیگر، فقط پیش‌نویس این ویجت را تغییر می‌دهد؛ ویجت مبدأ و یادآوری‌های مذهبی تغییر نمی‌کنند."),style=MaterialTheme.typography.bodySmall)
         others.forEach{other->
             OutlinedButton(onClick={
-                apply(when(kind){2->WidgetTemplate("copy",title(other),calendar=WidgetProfiles.calendar(c,other));1->WidgetTemplate("copy",title(other),prayer=WidgetProfiles.prayer(c,other));else->WidgetTemplate("copy",title(other),clock=ClockOptionsStore.read(c,FlipWidgetProvider.key(other)))})
+                apply(when(kind){3->WidgetTemplate("copy",title(other),dashboard=WidgetProfiles.dashboard(c,other));2->WidgetTemplate("copy",title(other),calendar=WidgetProfiles.calendar(c,other));1->WidgetTemplate("copy",title(other),prayer=WidgetProfiles.prayer(c,other));else->WidgetTemplate("copy",title(other),clock=ClockOptionsStore.read(c,FlipWidgetProvider.key(other)))})
             },modifier=Modifier.fillMaxWidth()){Text(local(fa,"Copy from ","کپی از ")+title(other))}
         }
         items.filter{it.kind==kind}.forEach{t->
@@ -69,7 +69,7 @@ internal fun openWidgetManager(c:Context,fa:Boolean,kind:Int=0){c.startActivity(
                         TextButton(onClick={editId=t.id;name=t.name;error=false;saving=true},modifier=Modifier.weight(1f)){Text(local(fa,"Rename","نام‌گذاری"))}
                         TextButton(onClick={deleteId=t.id},modifier=Modifier.weight(1f)){Text(local(fa,"Delete","حذف"))}
                     }
-                    TextButton(onClick={runCatching{WidgetProfiles.saveTemplate(c,t.copy(clock=clock,prayer=prayer,calendar=calendar));items=WidgetProfiles.templates(c)}.onFailure{error=true}}){Text(local(fa,"Update from current draft","به‌روزرسانی از پیش‌نویس فعلی"))}
+                    TextButton(onClick={runCatching{WidgetProfiles.saveTemplate(c,t.copy(clock=clock,prayer=prayer,calendar=calendar,dashboard=dashboard));items=WidgetProfiles.templates(c)}.onFailure{error=true}}){Text(local(fa,"Update from current draft","به‌روزرسانی از پیش‌نویس فعلی"))}
                 }
             }
         }
@@ -85,7 +85,7 @@ internal fun openWidgetManager(c:Context,fa:Boolean,kind:Int=0){c.startActivity(
     },confirmButton={TextButton(enabled=name.isNotBlank(),onClick={
         runCatching{
             val old=items.firstOrNull{it.id==editId}
-            val value=old?.copy(name=name.trim())?:WidgetTemplate(UUID.randomUUID().toString(),name.trim(),clock,prayer,calendar)
+            val value=old?.copy(name=name.trim())?:WidgetTemplate(UUID.randomUUID().toString(),name.trim(),clock,prayer,calendar,dashboard)
             WidgetProfiles.saveTemplate(c,value);items=WidgetProfiles.templates(c)
         }.onSuccess{saving=false;error=false}.onFailure{error=true}
     }){Text(local(fa,"Save","ذخیره"))}},dismissButton={TextButton(onClick={saving=false}){Text(local(fa,"Cancel","انصراف"))}})

@@ -35,20 +35,21 @@ class WidgetManagerActivity:ComponentActivity(){
             val clocks=remember(revision){FlipWidgetProvider.ids(c).sorted()}
             val prayers=remember(revision){PrayerWidgetProvider.ids(c).sorted()}
             val calendars=remember(revision){CalendarWidgetProvider.ids(c).sorted()}
+            val dashboards=remember(revision){DashboardWidgetProvider.ids(c).sorted()}
             var status by rememberSaveable{mutableStateOf("")}
             var gallery by rememberSaveable{mutableStateOf(false)}
-            var kind by rememberSaveable{mutableIntStateOf(intent.getIntExtra("kind",0).coerceIn(0,2))}
+            var kind by rememberSaveable{mutableIntStateOf(intent.getIntExtra("kind",0).coerceIn(0,3))}
             WidgetAppTheme{
                 CompositionLocalProvider(LocalLayoutDirection provides if(fa)LayoutDirection.Rtl else LayoutDirection.Ltr){
                     Surface(Modifier.fillMaxSize()){
                         Column(Modifier.fillMaxSize().sepidehSafeContent().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                             Row(verticalAlignment=Alignment.CenterVertically){TextButton(onClick={finish()}){Text(local(fa,"Back","بازگشت"))};Text(local(fa,"My widgets","ویجت‌های من"),style=MaterialTheme.typography.headlineSmall)}
-                            TabRow(selectedTabIndex=kind){
-                                listOf(local(fa,"Clock","ساعت")+" (${clocks.size})",local(fa,"Prayer","اوقات شرعی")+" (${prayers.size})",local(fa,"Calendar","تقویم")+" (${calendars.size})").forEachIndexed{i,title->
+                            ScrollableTabRow(selectedTabIndex=kind){
+                                listOf(local(fa,"Clock","ساعت")+" (${clocks.size})",local(fa,"Prayer","اوقات شرعی")+" (${prayers.size})",local(fa,"Calendar","تقویم")+" (${calendars.size})",local(fa,"Plans & focus","برنامه‌ها و تمرکز")+" (${dashboards.size})").forEachIndexed{i,title->
                                     Tab(kind==i,{kind=i;status=""},text={Text(title)})
                                 }
                             }
-                            OutlinedButton(onClick={gallery=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Browse designs","گالری طرح‌ها"))}
+                            if(kind!=3)OutlinedButton(onClick={gallery=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Browse designs","گالری طرح‌ها"))}
                             Text(local(fa,"Select an installed widget below to edit it, including hidden settings buttons.","برای ویرایش، یکی از ویجت‌های نصب‌شده را از فهرست زیر انتخاب کن؛ حتی اگر دکمه تنظیمات آن پنهان باشد."),style=MaterialTheme.typography.bodySmall)
                             if(gallery){
                                 val base=when(kind){
@@ -63,8 +64,8 @@ class WidgetManagerActivity:ComponentActivity(){
                                 }
                             }
                             val m=AppWidgetManager.getInstance(c)
-                            val provider=when(kind){0->FlipWidgetProvider::class.java;1->PrayerWidgetProvider::class.java;else->CalendarWidgetProvider::class.java}
-                            val ids=when(kind){0->clocks;1->prayers;else->calendars}
+                            val provider=when(kind){0->FlipWidgetProvider::class.java;1->PrayerWidgetProvider::class.java;2->CalendarWidgetProvider::class.java;else->DashboardWidgetProvider::class.java}
+                            val ids=when(kind){0->clocks;1->prayers;2->calendars;else->dashboards}
                             if(m.isRequestPinAppWidgetSupported){
                                 Button(onClick={
                                     val accepted=runCatching{m.requestPinAppWidget(ComponentName(c,provider),null,null)}.getOrDefault(false)
@@ -75,12 +76,14 @@ class WidgetManagerActivity:ComponentActivity(){
                             if(ids.isEmpty())Text(local(fa,"No widgets of this type installed.","ویجتی از این نوع نصب نشده است."),color=MaterialTheme.colorScheme.onSurfaceVariant)
                             ids.forEach{id->key(kind,id){
                                 val name=remember(revision,id){WidgetProfiles.name(c,id)}
-                                val fallback=when(kind){0->local(fa,"Clock","ساعت");1->local(fa,"Prayer times","اوقات شرعی");else->local(fa,"Calendar","تقویم")}
-                                val config=when(kind){0->WidgetConfigActivity::class.java;1->PrayerWidgetConfigActivity::class.java;else->CalendarWidgetConfigActivity::class.java}
+                                val fallback=when(kind){0->local(fa,"Clock","ساعت");1->local(fa,"Prayer times","اوقات شرعی");2->local(fa,"Calendar","تقویم");else->local(fa,"Plans & focus","برنامه‌ها و تمرکز")}
+                                val config=when(kind){0->WidgetConfigActivity::class.java;1->PrayerWidgetConfigActivity::class.java;2->CalendarWidgetConfigActivity::class.java;else->DashboardConfigActivity::class.java}
                                 val clock=if(kind==0)remember(revision,id){ClockOptionsStore.read(c,FlipWidgetProvider.key(id))}else null
                                 val prayer=if(kind==1)remember(revision,id){WidgetProfiles.prayer(c,id)}else null
                                 val calendar=if(kind==2)remember(revision,id){WidgetProfiles.calendar(c,id)}else null
+                                val dashboard=if(kind==3)remember(revision,id){runCatching{WidgetProfiles.dashboard(c,id)}.getOrNull()}else null
                                 val subtitle=when{
+                                    dashboard!=null->DashboardWidgetProvider.label(dashboard.kind,fa)
                                     clock!=null->WidgetZones.title(WidgetZones.primary(clock).id,fa)+(WidgetZones.secondary(clock)?.let{" · "+WidgetZones.title(it.id,fa)}?:"")
                                     prayer!=null->prayer.settings(PrayerStore.read(c)).place.title(fa)
                                     else->local(fa,"Calendar widget","ویجت تقویم")
@@ -93,6 +96,7 @@ class WidgetManagerActivity:ComponentActivity(){
                                         clock!=null->WidgetPreviewSizes(fa,id){w,h,v->WidgetLivePreview(clock,w,h,v)}
                                         prayer!=null->WidgetPreviewSizes(fa,id){w,h,v->PrayerWidgetPreview(prayer,fa,w,h,v)}
                                         calendar!=null->WidgetPreviewSizes(fa,id){w,h,v->CalendarWidgetPreview(calendar,fa,w,h,v)}
+                                        dashboard!=null->WidgetPreviewSizes(fa,id){w,h,v->DashboardPreview(dashboard,fa,w,h,v)}
                                     }
                                 }
                                 HorizontalDivider()
