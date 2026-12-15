@@ -102,6 +102,7 @@ private fun description(d:MissionDefinition,fa:Boolean)=when(d.metric){
                 Text(local(fa,"Enable progress","فعال‌سازی پیشرفت"))
             }
         }else{
+            AchievementsPanel(fa)
             val active=b.current.filter{it.state!=MissionState.DECLINED}
             if(active.isEmpty())Text(local(fa,"No active missions. Select a category below to begin.","مأموریت فعالی نیست؛ برای شروع یکی از دسته‌های زیر را انتخاب کن."))
             MissionCycle.entries.forEach{cycle->

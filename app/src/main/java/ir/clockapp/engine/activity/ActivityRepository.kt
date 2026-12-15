@@ -31,6 +31,7 @@ object ActivityRepository{
     suspend fun configure(c:Context,enabled:Boolean,notifications:Boolean)=withContext(Dispatchers.IO){
         val d=db(c);d.runInTransaction(Callable{
             val dao=d.activity();val old=prefs(dao)
+            if(enabled&&notifications&&!old.notifications)AchievementAlerts.baseline(c,AchievementRepository.calculate(d))
             dao.savePreferences(ActivityPreferencesEntity(enabled=enabled,notifications=enabled&&notifications,
                 enabledSince=if(enabled&&!old.enabled)System.currentTimeMillis() else old.enabledSince))
         });changed()

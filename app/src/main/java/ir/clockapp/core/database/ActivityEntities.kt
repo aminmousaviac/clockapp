@@ -26,6 +26,8 @@ data class ActivityBucket(val day:Long,val kind:String,val points:Long)
     @Upsert fun putLedger(row:XpLedgerEntity)
     @Query("UPDATE activity_events SET active=0 WHERE id=:id") fun revoke(id:String)
     @Query("UPDATE activity_events SET active=0 WHERE kind=:kind AND sourceId=:sourceId") fun revokeSource(kind:String,sourceId:String)
+    @Query("SELECT e.day AS day,e.kind AS kind,COUNT(*) AS events,SUM(e.value) AS value,SUM(CASE WHEN e.onTime=1 THEN 1 ELSE 0 END) AS onTimeDays,SUM(l.points) AS points FROM activity_events e JOIN xp_ledger l ON l.eventId=e.id WHERE e.active=1 GROUP BY e.day,e.kind ORDER BY e.day,e.kind")
+    fun achievementDays():List<AchievementDay>
     @Query("SELECT COUNT(*) FROM activity_events WHERE active=1") fun activeCount():Long
     @Query("SELECT COUNT(*) FROM activity_events") fun count():Long
     @Query("SELECT e.day AS day,e.kind AS kind,SUM(l.points) AS points FROM activity_events e JOIN xp_ledger l ON l.eventId=e.id WHERE e.active=1 GROUP BY e.day,e.kind")

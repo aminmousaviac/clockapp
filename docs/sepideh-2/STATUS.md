@@ -6,8 +6,8 @@
 - شاخه یکپارچه توسعه: sepideh/v2.0.0
 - مبنای قطعی سورس: v1.4.1 / 33e590ffeff9ba782af819cc7fd2b75ba297a665
 - main با fast-forward بدون force از b9a5666 به کامیت دقیق v1.4.1 منتقل شد. شاخه sepideh/v1.4.0 همان مبناست؛ شاخه publish/sepideh-1.4.1-signed فقط توزیع APK است.
-- وضعیت: A01 تا D01 (هسته‌ها) ادغام و CI موفق؛ W02 run 49643538597، D01 run 49644324193. D02 دوره مأموریت، انتخاب دسته و هدف، روز استراحت، پیشرفت مبتنی بر دفتر رخداد و رابط واقعی در شاخه کاری؛ CI و پذیرش دستگاه باقی. بدون انتشار رسمی.
-- پیشرفت: 20/28 پارت یا هسته دارای CI موفق (71.43%)؛ D02 دارای کد بخش اصلی، CI باقی (21/28 دارای پیاده‌سازی).
+- وضعیت: A01 تا D02 (هسته‌ها) ادغام و CI موفق؛ D02 run 49647532290. D03 هسته مدال، سطح، استمرار هفتگی، رکورد و اعلان اختیاری در شاخه کاری؛ CI و پذیرش دستگاه باقی. بدون انتشار رسمی.
+- پیشرفت: 21/28 پارت یا هسته دارای CI موفق (75%)؛ D03 دارای پیاده‌سازی بخش اصلی، CI باقی (22/28، 78.57%).
 - تصمیم قطعی مالک: UX ساده در همه بخش‌ها (حتی تغییر منطق کاربری)، امکانات جدید کامل، Focus حرفه‌ای، برنامه‌ریز جامع، ویجت‌های تقویم و شرعی بازطراحی بنیادی و جایگاه تنظیمات اصلاح شود، دستاورد اختیاری، راهنمای شناور غیرعملیاتی، اصلاح زمان ایران با تأیید، آفلاین بودن.
 
 ## ادامه دقیق از این نقطه
@@ -38,8 +38,8 @@ A01 تا B03 ادغام شدند. CIهای [A05 ترکیبی](https://github.com
 | W01 | CORE MERGED / CI VERIFIED; launcher and visual acceptance open | Visual redesign: clock/calendar/prayer widget gallery |
 | W02 | CORE MERGED / CI VERIFIED; launcher, scale and actions acceptance open | New planner/focus widgets, per-instance settings and migration |
 | D01 | CORE MERGED / CI VERIFIED; restore and runtime acceptance open | Event ledger and scoring |
-| D02 | CORE IMPLEMENTED / CI pending; cycle and runtime acceptance open | Missions |
-| D03 | TODO | Achievements, medals, streaks |
+| D02 | CORE MERGED / CI VERIFIED; cycle and runtime acceptance open | Missions |
+| D03 | CORE IMPLEMENTED / CI pending; notification and device acceptance open | Achievements, medals, streaks |
 | D04 | TODO | Simplified analytics and reports |
 | E01 | TODO | Prayer audio and other agreed extras |
 | E02 | TODO | Complete backup and restoration |
@@ -102,3 +102,6 @@ W02 initial run 49642537814 failed Kotlin pagination parser; fix 9ba8a7a4ff1f195
 
 ## D02 checkpoint
 W02 corrected CI 49643538597 passed; integration advanced to 92306bc5ff05c29b89c34e86197d96a6b2cdcb52. D01 CI 49644324193 passed; integration advanced to b089d8c9f4e333aecedf3045a7b3d69427555aee. D02 branch sepideh/v2.0.0-d02-missions. See D02_MISSIONS.md. Five opt-in categories and daily/weekly/monthly choices, immutable period zone/bounds/target, scheduled weekdays and rest dates, decline, actual source ledger queries, current board/history and Today entry. Habit mission is percent of manual practice days, not percent of actual quantity goal. Mission completion no extra XP yet. CI and device tests pending, E02 full backup, D03 achievements/levels/notifications next. No official release.
+
+## D03 checkpoint
+D02 CI 49647532290 succeeded and integration advanced without force to 3ffa92171f34e5a2fa9ac5bb76eb6b8ce4b119fc. D03 branch sepideh/v2.0.0-d03-achievements; see [D03_ACHIEVEMENTS.md](D03_ACHIEVEMENTS.md). Derived v1 18 medals and level from active D01 ledger, flexible 3-day weeks, personal records, compact bilingual progress UI, optional silent deduplicated local alerts on main UI refresh. No new schema or XP. Five JVM tests authored, CI and physical acceptance pending; notification restore markers E02, schedule integration and scale open. Verify exact D03 CI before fast-forward. Next D04 after verification; no release.

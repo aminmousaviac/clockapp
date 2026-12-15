@@ -44,7 +44,8 @@ import kotlinx.coroutines.launch
                     Text(local(fa,"Today's XP: ","امتیاز امروز: ")+s.todayXp)
                     Text(local(fa,"Recorded activities: ","فعالیت‌های ثبت‌شده: ")+s.activeEvents)
                 }
-                Text(local(fa,"Find optional missions in More. Achievement alerts and levels come later.","مأموریت‌های اختیاری در بخش بیشتر در دسترس‌اند؛ اعلان دستاورد و سطح‌ها در مراحل بعد اضافه می‌شوند."),style=MaterialTheme.typography.bodySmall)
+                CheckOption(local(fa,"Achievement notifications","اعلان دستاوردها"),p.notifications,{save(true,it)},enabled=!busy)
+                Text(local(fa,"Silent optional alerts for new medals when the app refreshes. Android notification settings also apply. Find levels and missions in More.","اعلان بی‌صدای اختیاری برای مدال تازه هنگام به‌روزرسانی برنامه؛ تنظیمات اعلان اندروید نیز اعمال می‌شود. سطح‌ها و مأموریت‌ها در بخش بیشتر در دسترس‌اند."),style=MaterialTheme.typography.bodySmall)
             }
         }
         if(failed)TextButton(onClick={retry++}){Text(local(fa,"Retry reading progress","تلاش مجدد برای خواندن پیشرفت"))}

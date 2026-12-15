@@ -122,6 +122,14 @@ class MainActivity : ComponentActivity() {
             val homePrefs by store.homePreferences.collectAsState(initial=null as HomePreferences?)
             val scope=rememberCoroutineScope()
             val fa=settings.language==AppLanguage.FA
+            val rewardRevision by ir.clockapp.engine.activity.ActivityRepository.revision.collectAsState()
+            val rewardPlanner by ir.clockapp.engine.planner.PlannerRepository.revision.collectAsState()
+            val rewardFocus by ir.clockapp.engine.focus.FocusRepository.revision.collectAsState()
+            LaunchedEffect(rewardRevision,rewardPlanner,rewardFocus,healthRefresh,fa){
+                try{ir.clockapp.engine.activity.AchievementAlerts.refresh(this@MainActivity,fa)}
+                catch(e:kotlinx.coroutines.CancellationException){throw e}
+                catch(e:Exception){android.util.Log.w("SepidehAchievement","Optional alert unavailable",e)}
+            }
             val externalLaunch=intent.getBooleanExtra("open_calendar",false)||intent.getBooleanExtra("open_prayer",false)||intent.getBooleanExtra("open_clock",false)||intent.getBooleanExtra("open_focus",false)||intent.getBooleanExtra("open_today",false)
             var routeName by rememberSaveable{mutableStateOf(if(intent.getBooleanExtra("open_today",false))ClockRoute.TODAY.name else HomeNavigation.initial(intent.getBooleanExtra("open_calendar",false),
                 intent.getBooleanExtra("open_prayer",false),intent.getBooleanExtra("open_clock",false),intent.getBooleanExtra("open_focus",false)).name)}
@@ -369,7 +377,7 @@ class MainActivity : ComponentActivity() {
                                             SettingsGroup(local(fa,"Tools & history","ابزارها و تاریخچه")){
                                                 DestinationCard(local(fa,"Music","موسیقی"),local(fa,"Alarm sounds and playlists","صدای زنگ و پلی‌لیست‌ها"),Icons.Default.PlayArrow){go(ClockRoute.MUSIC)}
                                                 DestinationCard(local(fa,"Challenges","چالش‌ها"),local(fa,"Practice and QR codes","تمرین و کدهای QR"),Icons.Default.Build){go(ClockRoute.CHALLENGES)}
-                                                DestinationCard(local(fa,"Missions","مأموریت‌ها"),local(fa,"Optional personal goals and progress","هدف‌ها و پیشرفت اختیاری"),Icons.Default.Info){go(ClockRoute.MISSIONS)}
+                                                DestinationCard(local(fa,"Progress & missions","پیشرفت و مأموریت‌ها"),local(fa,"Optional levels, medals and goals","سطح، مدال و هدف‌های اختیاری"),Icons.Default.Info){go(ClockRoute.MISSIONS)}
                                                 DestinationCard(local(fa,"Wake-up history","تاریخچه بیدارباش"),local(fa,"Statistics and recorded events","آمار و رویدادهای ثبت‌شده"),Icons.Default.Info){go(ClockRoute.INSIGHTS)}
                                             }
                                             HorizontalDivider()
@@ -472,7 +480,7 @@ private fun routeTitle(r:ClockRoute,fa:Boolean)=when(r){
     ClockRoute.CALENDAR->local(fa,"Plans","برنامه‌ها")
     ClockRoute.CHALLENGES->local(fa,"Challenges","چالش‌ها")
     ClockRoute.INSIGHTS->local(fa,"Wake-up history","تاریخچه بیدارباش")
-    ClockRoute.MISSIONS->local(fa,"Missions","مأموریت‌ها")
+    ClockRoute.MISSIONS->local(fa,"Progress & missions","پیشرفت و مأموریت‌ها")
     ClockRoute.SETTINGS->local(fa,"Settings","تنظیمات")
     ClockRoute.GENERAL->local(fa,"General settings","تنظیمات عمومی")
     ClockRoute.ALARM_BEHAVIOR->local(fa,"Alarm behavior","رفتار بیدارباش")
