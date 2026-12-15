@@ -27,6 +27,8 @@ import ir.clockapp.feature.clock.cl
 import ir.clockapp.core.designsystem.DisclosureSection
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 
 @Composable fun TimeTools(fa:Boolean){
     var tab by rememberSaveable{mutableIntStateOf(0)}
@@ -49,7 +51,30 @@ import kotlinx.coroutines.delay
     var vibrate by rememberSaveable{mutableStateOf(true)}
     var now by remember{mutableLongStateOf(SystemClock.elapsedRealtime())}
     var error by remember{mutableStateOf("")}
-    var presets by remember{mutableStateOf(TimeToolLibrary.presets(c))}
+    val libraryScope=rememberCoroutineScope()
+    var presetsPage by remember{mutableStateOf<LibraryPage<TimerPreset>?>(null)}
+    var presetOffset by rememberSaveable{mutableIntStateOf(0)}
+    var presetReload by remember{mutableIntStateOf(0)}
+    var libraryBusy by remember{mutableStateOf(true)}
+    var libraryError by remember{mutableStateOf(false)}
+    val presets=presetsPage?.items.orEmpty()
+    LaunchedEffect(presetOffset,presetReload){
+        libraryBusy=true;libraryError=false
+        try{presetsPage=TimeToolLibrary.presetPage(c,presetOffset)}
+        catch(e:CancellationException){throw e}
+        catch(_:Exception){libraryError=true}
+        finally{libraryBusy=false}
+    }
+    fun presetAction(block:suspend ()->Unit,after:()->Unit={}){
+        if(libraryBusy)return
+        libraryBusy=true;libraryError=false
+        libraryScope.launch{
+            try{block();after();presetReload++}
+            catch(e:CancellationException){throw e}
+            catch(_:Exception){libraryError=true}
+            finally{libraryBusy=false}
+        }
+    }
     var editing by remember{mutableStateOf<TimerPreset?>(null)}
     var remove by remember{mutableStateOf<Long?>(null)}
     var rename by remember{mutableStateOf<Long?>(null)}
@@ -77,7 +102,7 @@ import kotlinx.coroutines.delay
             Row(verticalAlignment=Alignment.CenterVertically){Text(cl(fa,"Vibrate","لرزش"),Modifier.weight(1f));Switch(vibrate,{vibrate=it})}
             }
             Button(enabled=duration!=null&&duration>0&&timers.size<20,onClick={act{AlarmEngine.startTimer(c,duration!!,label=name,volume=volume,vibrate=vibrate)};if(error.isBlank())newOpen=false},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Start","شروع"))}
-            OutlinedButton(enabled=duration!=null&&duration>0&&presets.size<50,onClick={editing=TimerPreset(java.util.UUID.randomUUID().toString(),name.ifBlank{cl(fa,"Timer","تایمر")+" "+TimerMath.format(duration!!)},duration!!,volume,vibrate)},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Save preset","ذخیره تایمر پرکاربرد"))}
+            OutlinedButton(enabled=duration!=null&&duration>0&&!libraryBusy&&!libraryError&&presetsPage!=null&&presetsPage!!.total<TimeToolCodec.PRESET_LIMIT,onClick={editing=TimerPreset(java.util.UUID.randomUUID().toString(),name.ifBlank{cl(fa,"Timer","تایمر")+" "+TimerMath.format(duration!!)},duration!!,volume,vibrate)},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Save preset","ذخیره تایمر پرکاربرد"))}
         }
     }
     if(timers.size>=20)Text(cl(fa,"20 timer slots used; remove a completed timer.","۲۰ جایگاه تایمر پر است؛ یک تایمر پایان‌یافته را حذف کن."))
@@ -101,14 +126,27 @@ import kotlinx.coroutines.delay
             }
         }}
     }}
-    DisclosureSection(cl(fa,"Saved presets","تایمرهای پرکاربرد"),cl(fa,"${presets.size} saved","${presets.size} ذخیره‌شده")){
-    if(presets.isEmpty())Text(cl(fa,"Save a timer to reuse it here.","تایمر ذخیره‌شده‌ای وجود ندارد."))
+    DisclosureSection(cl(fa,"Saved presets","تایمرهای پرکاربرد"),presetsPage?.let{cl(fa,"${it.total} saved","${it.total} ذخیره‌شده")}.orEmpty()){
+    if(libraryBusy)LinearProgressIndicator(Modifier.fillMaxWidth())
+    if(libraryError){
+        Text(cl(fa,"Could not read or save the timer library. Stored data was not reset.","خواندن یا ذخیره کتابخانه تایمر ناموفق بود. اطلاعات ذخیره‌شده بازنشانی نشده است."),color=MaterialTheme.colorScheme.error)
+        TextButton(enabled=!libraryBusy,onClick={presetReload++}){Text(cl(fa,"Retry","تلاش مجدد"))}
+    }
+    if(!libraryBusy&&!libraryError&&presetsPage?.total==0)Text(cl(fa,"Save a timer to reuse it here.","تایمر ذخیره‌شده‌ای وجود ندارد."))
+    if(presetsPage?.total==TimeToolCodec.PRESET_LIMIT)Text(cl(fa,"Preset library is full; remove an unused preset first.","ظرفیت الگوها تکمیل است؛ ابتدا یک الگوی غیرضروری حذف کن."))
     presets.forEach{p->OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){
         Text(p.name+" · "+TimerMath.format(p.duration))
-        Row{TextButton(onClick={fill(p);newOpen=true;showForm=true}){Text(cl(fa,"Load","بارگذاری"))};TextButton(enabled=timers.size<20,onClick={act{AlarmEngine.startTimer(c,p.duration,label=p.name,volume=p.volume,vibrate=p.vibrate)}}){Text(cl(fa,"Start","شروع"))};TextButton(onClick={editing=p}){Text(cl(fa,"Rename","نام"))};TextButton(onClick={act{TimeToolLibrary.deletePreset(c,p.id);presets=TimeToolLibrary.presets(c);true}}){Text(cl(fa,"Delete","حذف"))}}
+        Row{TextButton(onClick={fill(p);newOpen=true;showForm=true}){Text(cl(fa,"Load","بارگذاری"))};TextButton(enabled=timers.size<20,onClick={act{AlarmEngine.startTimer(c,p.duration,label=p.name,volume=p.volume,vibrate=p.vibrate)}}){Text(cl(fa,"Start","شروع"))};TextButton(enabled=!libraryBusy,onClick={editing=p}){Text(cl(fa,"Rename","نام"))};TextButton(enabled=!libraryBusy,onClick={presetAction({TimeToolLibrary.deletePreset(c,p.id)})}){Text(cl(fa,"Delete","حذف"))}}
     }}}
+    presetsPage?.let{page->if(page.total>TimeToolLibrary.PAGE_SIZE){
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+            TextButton(enabled=!libraryBusy&&page.offset>0,onClick={presetOffset=(page.offset-TimeToolLibrary.PAGE_SIZE).coerceAtLeast(0)}){Text(cl(fa,"Previous","قبلی"))}
+            Text("${page.offset+1}–${page.offset+page.items.size} / ${page.total}",style=MaterialTheme.typography.bodySmall)
+            TextButton(enabled=!libraryBusy&&page.hasMore,onClick={presetOffset=page.offset+TimeToolLibrary.PAGE_SIZE}){Text(cl(fa,"Next","بعدی"))}
+        }
+    }}
     }
-    editing?.let{p->var title by remember(p.id){mutableStateOf(p.name)};AlertDialog(onDismissRequest={editing=null},title={Text(cl(fa,"Preset name","نام تایمر پرکاربرد"))},text={OutlinedTextField(title,{title=it.take(100)},singleLine=true)},confirmButton={TextButton(enabled=title.isNotBlank(),onClick={act{TimeToolLibrary.save(c,p.copy(name=title.trim()));presets=TimeToolLibrary.presets(c);true};editing=null}){Text(cl(fa,"Save","ذخیره"))}},dismissButton={TextButton(onClick={editing=null}){Text(cl(fa,"Cancel","انصراف"))}})}
+    editing?.let{p->var title by remember(p.id){mutableStateOf(p.name)};AlertDialog(onDismissRequest={editing=null},title={Text(cl(fa,"Preset name","نام تایمر پرکاربرد"))},text={Column{OutlinedTextField(title,{title=it.take(100)},singleLine=true);if(libraryError)Text(cl(fa,"Save failed; retry.","ذخیره ناموفق؛ دوباره تلاش کن."),color=MaterialTheme.colorScheme.error)}},confirmButton={TextButton(enabled=title.isNotBlank()&&!libraryBusy,onClick={presetAction({TimeToolLibrary.save(c,p.copy(name=title.trim()))},{editing=null})}){Text(cl(fa,"Save","ذخیره"))}},dismissButton={TextButton(onClick={editing=null}){Text(cl(fa,"Cancel","انصراف"))}})}
     remove?.let{id->AlertDialog(onDismissRequest={remove=null},title={Text(cl(fa,"Stop and remove this timer?","این تایمر قطع و حذف شود؟"))},text={Text(cl(fa,"Other timers remain unchanged.","سایر تایمرها بدون تغییر می‌مانند."))},confirmButton={TextButton(onClick={act{AlarmEngine.resetTimer(c,id);true};remove=null}){Text(cl(fa,"Remove","حذف"))}},dismissButton={TextButton(onClick={remove=null}){Text(cl(fa,"Cancel","انصراف"))}})}
     rename?.let{id->AlertDialog(onDismissRequest={rename=null},title={Text(cl(fa,"Timer name","نام تایمر"))},text={OutlinedTextField(renameText,{renameText=it.take(100)},singleLine=true)},confirmButton={TextButton(onClick={act{AlarmEngine.renameTimer(c,id,renameText);true};rename=null}){Text(cl(fa,"Save","ذخیره"))}},dismissButton={TextButton(onClick={rename=null}){Text(cl(fa,"Cancel","انصراف"))}})}
     if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
