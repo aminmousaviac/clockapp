@@ -1,6 +1,5 @@
 package ir.clockapp.feature.backup
 
-import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,9 +36,10 @@ private fun sectionName(fa:Boolean,s:LibrarySection)=when(s){
     var pendingBytes by remember{mutableStateOf<ByteArray?>(null)}
     var pendingExport by remember{mutableStateOf<ExportRequest?>(null)}
     var passwordMode by remember{mutableStateOf<String?>(null)}
-    var exportOptions by rememberSaveable{mutableStateOf(true)}
     var includeCore by rememberSaveable{mutableStateOf(true)}
     var includeLibrary by rememberSaveable{mutableStateOf(true)}
+    var exportLibraryNames by rememberSaveable{mutableStateOf(LibrarySection.entries.joinToString(","){it.name})}
+    val exportSections=exportLibraryNames.split(',').filter{it.isNotBlank()}.map(LibrarySection::valueOf).toSet()
     var includeHistory by rememberSaveable{mutableStateOf(true)}
     var photos by rememberSaveable{mutableStateOf(true)}
     var encrypted by rememberSaveable{mutableStateOf(true)}
@@ -53,6 +53,7 @@ private fun sectionName(fa:Boolean,s:LibrarySection)=when(s){
     var prayer by remember{mutableStateOf(false)}
     var notices by remember{mutableStateOf(false)}
     var extras by remember{mutableStateOf(false)}
+    var timeMode by remember{mutableStateOf(false)}
     var history by remember{mutableStateOf(false)}
     var librarySections by remember{mutableStateOf(emptySet<LibrarySection>())}
     fun review(value:TransferPackage){
@@ -61,7 +62,7 @@ private fun sectionName(fa:Boolean,s:LibrarySection)=when(s){
         calendar=value.core?.plannerEvents?.isNotEmpty()==true
         timeTools=value.core?.let{it.timerPresets.isNotEmpty()||it.stopwatchRecords.isNotEmpty()}==true
         librarySections=value.library?.let{RoomTransfer.counts(it).filterValues{n->n>0}.keys.toSet()}.orEmpty()
-        history=value.history?.let{HistoryArchive.count(it)>0}==true;extras=value.extras!=null
+        history=value.history?.let{HistoryArchive.count(it)>0}==true;extras=value.extras!=null;timeMode=false
         message="";isError=false
     }
     fun error(en:String,per:String){message=cl(fa,en,per);isError=true}
@@ -83,7 +84,7 @@ private fun sectionName(fa:Boolean,s:LibrarySection)=when(s){
     }
     fun chooseDestination(password:CharArray?){
         clearExport()
-        pendingExport=ExportRequest(TransferExportOptions(includeCore,includeLibrary,includeHistory,photos&&includeCore),password)
+        pendingExport=ExportRequest(TransferExportOptions(includeCore,includeLibrary&&exportSections.isNotEmpty(),includeHistory,photos&&includeCore,exportSections),password)
         export.launch(if(password!=null)"Sepideh-backup.sepideh" else "Sepideh-backup.json")
     }
     val importFile=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
@@ -110,11 +111,16 @@ private fun sectionName(fa:Boolean,s:LibrarySection)=when(s){
         DisclosureSection(cl(fa,"Choose what to include","انتخاب اطلاعات پشتیبان"),cl(fa,"Full backup by default","پشتیبان کامل به‌صورت پیش‌فرض")){
             CheckOption(cl(fa,"Alarms, settings and extras","زنگ‌ها، تنظیمات و امکانات تکمیلی"),includeCore,{includeCore=it},!busy)
             CheckOption(cl(fa,"Planner, focus, progress and time tools","برنامه‌ریز، تمرکز، پیشرفت و ابزارهای زمان"),includeLibrary,{includeLibrary=it},!busy)
+            if(includeLibrary)DisclosureSection(cl(fa,"Library sections","بخش‌های کتابخانه")){
+                LibrarySection.entries.forEach{section->CheckOption(sectionName(fa,section),section in exportSections,{on->
+                    exportLibraryNames=(if(on)exportSections+section else exportSections-section).joinToString(","){it.name}
+                },!busy)}
+            }
             CheckOption(cl(fa,"Wake-up and other recorded history","تاریخچه بیدارباش و رویدادهای ثبت‌شده"),includeHistory,{includeHistory=it},!busy)
             if(includeCore)CheckOption(cl(fa,"Include alarm background photos","تصاویر پس‌زمینه زنگ"),photos,{photos=it},!busy)
             Text(cl(fa,"Portable file limit: 24 MB. Large libraries can be exported separately; data are never silently truncated.","سقف فایل قابل انتقال ۲۴ مگابایت است. برای داده‌های حجیم، بخش‌ها را جدا ذخیره کن؛ اطلاعات بی‌صدا حذف نمی‌شوند."),style=MaterialTheme.typography.bodySmall)
         }
-        Button(enabled=!busy&&(includeCore||includeLibrary||includeHistory),onClick={if(encrypted)passwordMode="export" else chooseDestination(null)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(cl(fa,"Save backup","ذخیره پشتیبان"))}
+        Button(enabled=!busy&&(includeCore||includeLibrary&&exportSections.isNotEmpty()||includeHistory),onClick={if(encrypted)passwordMode="export" else chooseDestination(null)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(cl(fa,"Save backup","ذخیره پشتیبان"))}
     }
     HorizontalDivider()
     TaskPanel(cl(fa,"Restore from a file","بازیابی از فایل"),cl(fa,"Review the contents first, then choose what to restore.","ابتدا محتوای فایل را ببین و سپس بخش‌های موردنظر را انتخاب کن.")){
@@ -173,7 +179,10 @@ private fun sectionName(fa:Boolean,s:LibrarySection)=when(s){
                 if(LibrarySection.FOCUS in librarySections&&LibrarySection.PLANS !in librarySections&&counts.getOrDefault(LibrarySection.PLANS,0)>0)
                     Text(cl(fa,"Select Plans as well to retain linked tasks and habits on a new phone.","برای حفظ ارتباط با کارها و عادت‌ها در گوشی جدید، برنامه‌ها را هم انتخاب کن."),style=MaterialTheme.typography.bodySmall)
                 if(d.history!=null)CheckOption(cl(fa,"Recorded wake history","تاریخچه ثبت‌شده بیدارباش"),history,{history=it},detail="${HistoryArchive.count(d.history)} "+cl(fa,"records","رکورد"))
-                if(d.extras!=null)CheckOption(cl(fa,"Countdowns, bedtime and Today settings","شمارش معکوس، خواب و تنظیمات امروز"),extras,{extras=it})
+                if(d.extras!=null){
+                    CheckOption(cl(fa,"Countdowns, bedtime and Today settings","شمارش معکوس، خواب و تنظیمات امروز"),extras,{extras=it;if(!it)timeMode=false})
+                    if(extras&&d.extras.timeMode!=null)CheckOption(cl(fa,"Apply source time-zone correction","اعمال اصلاح ساعت گوشی مبدأ"),timeMode,{timeMode=it},detail=cl(fa,"May reschedule existing alarms","ممکن است زمان زنگ‌های موجود را تغییر دهد"))
+                }
                 Text(cl(fa,"QR targets need reactivation; local audio must be relinked. If a legacy restore was interrupted, do not repeat it blindly.","QR نیازمند فعال‌سازی مجدد و صوت محلی نیازمند اتصال دوباره است. اگر بازیابی قدیمی نیمه‌کاره ماند، بی‌بررسی آن را تکرار نکن."),style=MaterialTheme.typography.bodySmall)
             }
         },confirmButton={TextButton(enabled=selected,onClick={
@@ -191,7 +200,7 @@ private fun sectionName(fa:Boolean,s:LibrarySection)=when(s){
                         results+=cl(fa,"History: $n added","تاریخچه: $n رکورد اضافه")
                     }catch(e:CancellationException){throw e}catch(_:Exception){failed=true;results+=cl(fa,"History not restored","تاریخچه بازیابی نشد")}
                     if(d.extras!=null&&extras)try{
-                        val n=BackupManager.restoreExtras(c,d.extras)
+                        val n=BackupManager.restoreExtras(c,d.extras,timeMode)
                         results+=cl(fa,"Extras: $n countdowns added","امکانات تکمیلی: $n شمارش اضافه")
                     }catch(e:CancellationException){throw e}catch(_:Exception){failed=true;results+=cl(fa,"Extras incomplete","بازیابی امکانات تکمیلی ناقص")}
                     if(old!=null&&(core||appearance||behavior||prayer||calendar||timeTools)){

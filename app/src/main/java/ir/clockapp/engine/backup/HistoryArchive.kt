@@ -14,7 +14,7 @@ import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.util.UUID
 
-data class RecordedHistory(val alarms:List<AlarmEvent>,val wakes:List<WakeEvent>,val music:List<MusicPlaybackEvent>,val challenges:List<ChallengeEvent>)
+data class RecordedHistory(val alarms:List<AlarmEvent>,val wakes:List<WakeEvent>,val music:List<MusicPlaybackEvent>,val challenges:List<ChallengeEvent>,val liveCapped:Boolean=false)
 
 /** Imported history is an inert archive, never part of the alarm journal or XP event ingestion.
  * Source IDs are namespaced only for reporting, preserving occurrence/session links. */
@@ -41,7 +41,10 @@ object HistoryArchive{
     }
     private fun index(a:JSONArray,i:Int)=number(a,i).also{require(it<=100)}.toInt()
     private fun flag(a:JSONArray,i:Int):Boolean{val v=a.get(i);require(v is Boolean);return v}
-    private fun live(c:Context)=RecordedHistory(AlarmEngine.events(c).filter{!it.timer&&!it.test},WakeStore.events(c),MusicStore.playbackHistory(c),ChallengeStore.events(c))
+    private fun live(c:Context):RecordedHistory{
+        val a=AlarmEngine.events(c);val w=WakeStore.events(c);val m=MusicStore.playbackHistory(c);val ch=ChallengeStore.events(c)
+        return RecordedHistory(a.filter{!it.timer&&!it.test},w,m,ch,listOf(a.size,w.size,m.size,ch.size).any{it>=2000})
+    }
     private fun encode(h:RecordedHistory)=JSONObject()
         .put("alarms",array(h.alarms.map{arr(it.id,it.scheduledAt,it.recordedAt,it.outcome.name,it.profileId,it.session,it.checkIndex,it.timer,it.test,it.kind?.name)}))
         .put("wakes",array(h.wakes.map{arr(it.profileId,it.title,it.session,it.checkIndex,it.outcome,it.at,it.targetAt)}))
@@ -123,6 +126,6 @@ object HistoryArchive{
     fun combined(c:Context):RecordedHistory{
         val current=live(c);val archived=stored(c)
         val all=archived.keys().asSequence().map{source->namespaced(source,decode(archived.getJSONObject(source)))}.toList()+current
-        return RecordedHistory(all.flatMap{it.alarms},all.flatMap{it.wakes},all.flatMap{it.music},all.flatMap{it.challenges})
+        return RecordedHistory(all.flatMap{it.alarms},all.flatMap{it.wakes},all.flatMap{it.music},all.flatMap{it.challenges},current.liveCapped)
     }
 }

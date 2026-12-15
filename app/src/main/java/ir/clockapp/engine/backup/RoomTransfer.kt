@@ -8,6 +8,8 @@ import ir.clockapp.core.database.*
 import ir.clockapp.engine.activity.*
 import ir.clockapp.engine.planner.*
 import ir.clockapp.engine.focus.*
+import ir.clockapp.engine.habits.*
+import ir.clockapp.engine.calendar.RecurrenceRule
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
@@ -35,7 +37,10 @@ object RoomTransfer{
             for(i in t.columns.indices){
                 val v=a.get(i);val type=t.types[i]
                 if(v===JSONObject.NULL){require(type.endsWith("?"));continue}
-                if(type.startsWith("s"))require(v is String&&v.length<=MAX_TEXT)
+                if(type.startsWith("s")){
+                    require(v is String&&v.length<=MAX_TEXT)
+                    if(t.columns[i] in setOf("payload","remindersJson","exceptionsJson","lapsJson"))BackupJsonGuard.checkDepth(v)
+                }
                 else {
                     require(v is Int||v is Long)
                     val l=(v as Number).toLong()
@@ -116,10 +121,11 @@ object RoomTransfer{
     }
     private fun columns(t:Table)=t.columns.joinToString(","){"`$it`"}
     private fun count(db:SupportSQLiteDatabase,t:Table)=db.query("SELECT COUNT(*) FROM `${t.name}`").use{it.moveToFirst();it.getInt(0)}
-    fun snapshot(db:ClockDatabase):JSONObject=db.runInTransaction(Callable{
+    fun snapshot(db:ClockDatabase,selected:Set<LibrarySection> = LibrarySection.entries.toSet()):JSONObject=db.runInTransaction(Callable{
         val sql=db.openHelper.writableDatabase;val out=JSONObject();var total=0;var approx=0L
         tables.forEach{t->
             val rows=JSONArray()
+            if(t.section !in selected){out.put(t.name,rows);return@forEach}
             sql.query("SELECT ${columns(t)} FROM `${t.name}` ORDER BY "+t.pk.joinToString(","){"`$it`"}).use{c->
                 while(c.moveToNext()){
                     require(++total<=MAX_ROWS&&rows.length()<t.cap){"Library exceeds portable row limit"}
@@ -150,6 +156,27 @@ object RoomTransfer{
             require(list(name).all{it.s("taskId") in tasks})
         for(name in listOf("habit_entries","habit_rest"))require(list(name).all{it.s("habitId") in habits})
         require(list("mission_rest").all{it.s("periodId") in periods})
+        val habitMap=list("habits").associateBy{it.s("id")}
+        list("habit_entries").forEach{v->
+            val unit=HabitUnit.valueOf(habitMap.getValue(v.s("habitId")).s("unit"))
+            val amount=v.i("amount");val source=HabitSource.valueOf(v.s("source"))
+            require(amount<=if(unit==HabitUnit.COUNT)100000 else 31*86400)
+            require(source!=HabitSource.TASK||unit==HabitUnit.COUNT&&amount in 0..1)
+            require(source!=HabitSource.FOCUS||unit==HabitUnit.TIME||amount in 0..1)
+        }
+        val rules=list("planner_task_rules").associateBy{it.s("taskId")}
+        val reminders=list("planner_task_reminders").groupBy{it.s("taskId")}
+        val subtasks=list("planner_subtasks").groupBy{it.s("taskId")}
+        val tags=list("planner_tags").groupBy{it.s("taskId")}
+        list("planner_tasks").forEach{v->
+            val task=PlannerTaskEntity(v.s("id"),v.s("title"),v.s("notes"),v.sn("listId"),v.ln("startDay"),v.intn("startMinute"),v.ln("dueDay"),v.intn("dueMinute"),v.i("priority"),v.s("status"),v.intn("estimateMinutes"),v.l("createdAt"),v.l("updatedAt"),v.ln("completedAt"),v.ln("archivedAt")).model()
+            val rule=rules[task.id]
+            val recurrence=rule?.let{q->TaskRuleEntity(q.s("taskId"),q.s("repeat"),q.i("interval"),q.i("weekdaysMask"),q.intn("nthWeekday"),q.s("basis"),q.s("shortMonth"),q.ln("untilDay"),q.i("allDayMinute")).rule()}?:RecurrenceRule()
+            TaskDetails(task,subtasks[task.id].orEmpty().map{PlannerSubtask(it.s("id"),it.s("title"),it.b("done"))},
+                tags[task.id].orEmpty().map{it.s("label")}.toSet(),
+                reminders[task.id].orEmpty().map{PlannerTaskReminderEntity(it.s("taskId"),it.s("id"),it.s("anchor"),it.i("leadMinutes"),it.s("mode"),it.b("enabled")).model()},
+                recurrence,rule?.i("allDayMinute")?:540)
+        }
         val activity=list("activity_events").associateBy{it.s("id")}
         require(ids("xp_ledger","eventId")==activity.keys)
         list("xp_ledger").forEach{v->
@@ -193,11 +220,16 @@ object RoomTransfer{
                         same++
                     }else{
                         require(size<t.cap){"Destination library capacity exceeded"}
-                        check(sql.insert(t.name,SQLiteDatabase.CONFLICT_ABORT,v.values())!=-1L)
+                        val values=v.values()
+                        if(t.name=="activity_preferences"&&v.b("enabled"))values.put("enabledSince",maxOf(v.l("enabledSince"),System.currentTimeMillis()))
+                        check(sql.insert(t.name,SQLiteDatabase.CONFLICT_ABORT,values)!=-1L)
                         inserted++;size++
                     }
                 }
             }
+            for((name,cap) in listOf("planner_subtasks" to 100,"planner_tags" to 20,"planner_task_reminders" to 20,"planner_occurrences" to 10000))
+                sql.query("SELECT taskId FROM $name GROUP BY taskId HAVING COUNT(*)>$cap LIMIT 1").use{require(!it.moveToFirst()){"Destination task capacity exceeded"}}
+            sql.query("SELECT habitId FROM habit_entries GROUP BY habitId HAVING COUNT(*)>100000 LIMIT 1").use{require(!it.moveToFirst()){"Destination habit capacity exceeded"}}
             sql.query("PRAGMA foreign_key_check").use{require(!it.moveToFirst()){"Foreign key mismatch"}}
             LibraryResult(inserted,same)
         })

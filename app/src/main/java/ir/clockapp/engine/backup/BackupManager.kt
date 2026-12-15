@@ -71,12 +71,12 @@ object BackupManager{
         requireNotNull(c.contentResolver.openOutputStream(uri,"w")).use{it.write(bytes)}
     }}
     suspend fun exportTransfer(c:Context,uri:Uri,options:TransferExportOptions,password:CharArray?)=operation.withLock{withContext(Dispatchers.IO){
-        require(MusicStore.unlocked(c));require(options.core||options.library||options.history)
+        require(MusicStore.unlocked(c));require(options.core||options.library&&options.librarySections.isNotEmpty()||options.history)
         val app=c.applicationContext as ClockApplication
         val core=if(options.core)collect(c,options.photos,false)else null
-        val library=if(options.library){TimeToolLibrary.prepare(c);RoomTransfer.snapshot(ir.clockapp.engine.planner.PlannerRepository.database(c))}else null
+        val library=if(options.library){TimeToolLibrary.prepare(c);RoomTransfer.snapshot(ir.clockapp.engine.planner.PlannerRepository.database(c),options.librarySections)}else null
         val history=if(options.history)HistoryArchive.snapshot(c)else null
-        val extras=if(options.core)PortableExtras(ir.clockapp.engine.tools.ExtraTimeStore.countdowns(c),ir.clockapp.engine.tools.ExtraTimeStore.bedtime(c),app.settings.homePreferences.first())else null
+        val extras=if(options.core)PortableExtras(ir.clockapp.engine.tools.ExtraTimeStore.countdowns(c),ir.clockapp.engine.tools.ExtraTimeStore.bedtime(c),app.settings.homePreferences.first(),ir.clockapp.core.time.AppTime.mode())else null
         val plain=TransferPackageCodec.encode(TransferPackage(core,library,history,extras))
         try{
             TransferPackageCodec.decode(plain) // Validate before touching the destination.
@@ -102,6 +102,11 @@ object BackupManager{
         TimeToolLibrary.prepare(c)
         val db=ir.clockapp.engine.planner.PlannerRepository.database(c)
         val result=RoomTransfer.restore(db,data,sections)
+        if(LibrarySection.PROGRESS in sections){
+            // Baseline restored medals before publishing a revision, including on an already opted-in device.
+            val snapshot=db.runInTransaction(java.util.concurrent.Callable{ir.clockapp.engine.activity.AchievementRepository.calculate(db)})
+            ir.clockapp.engine.activity.AchievementAlerts.baseline(c,snapshot)
+        }
         ir.clockapp.engine.planner.PlannerRepository.notifyChange()
         ir.clockapp.engine.insights.InsightUpdates.changed()
         ir.clockapp.engine.focus.FocusRepository.notifyRestored()
@@ -111,7 +116,7 @@ object BackupManager{
         result
     }}
     suspend fun restoreHistory(c:Context,data:org.json.JSONObject):Int=operation.withLock{withContext(Dispatchers.IO+NonCancellable){HistoryArchive.restore(c,data)}}
-    suspend fun restoreExtras(c:Context,data:PortableExtras):Int=operation.withLock{withContext(Dispatchers.IO+NonCancellable){
+    suspend fun restoreExtras(c:Context,data:PortableExtras,applyTimeMode:Boolean=false):Int=operation.withLock{withContext(Dispatchers.IO+NonCancellable){
         val old=ir.clockapp.engine.tools.ExtraTimeStore.countdowns(c)
         val byId=old.associateBy{it.id}
         require(data.countdowns.all{byId[it.id]==null||byId[it.id]==it}){"Conflicting countdowns"}
@@ -121,6 +126,7 @@ object BackupManager{
         if(!ir.clockapp.engine.tools.ExtraTimeStore.hasBedtime(c))
             ir.clockapp.engine.tools.ExtraTimeStore.saveBedtime(c,data.bedtime.copy(enabled=false))
         (c.applicationContext as ClockApplication).settings.saveHome(data.home)
+        if(applyTimeMode)data.timeMode?.let{mode->check(AlarmEngine.changeTimeMode(c,mode));PrayerReminderScheduler.reschedule(c);ir.clockapp.engine.tools.BedtimeScheduler.reschedule(c)}
         new.size-old.size
     }}
     suspend fun read(c:Context,uri:Uri):BackupData=withContext(Dispatchers.IO){
@@ -197,7 +203,7 @@ object BackupManager{
         if(behavior)d.alarmBehavior?.let{v->runCatching{check(AlarmBehaviorStore.save(c,v))}.onFailure{failure("behavior")}}
         if(prayerSettings){
             d.prayer?.let{v->runCatching{PrayerStore.save(c,v)}.onFailure{failure("prayer")}}
-            if(enablePrayerNotices)d.prayerNotices?.let{v->runCatching{PrayerStore.saveNotices(c,v.copy(adhanUri=null,adhanEvents=emptySet()))}.onFailure{failure("prayerNotices")}}
+            if(enablePrayerNotices)d.prayerNotices?.let{v->runCatching{PrayerStore.saveNotices(c,v.copy(adhanUri=null))}.onFailure{failure("prayerNotices")}}
             runCatching{PrayerReminderScheduler.reschedule(c)}.onFailure{failure("prayerRefresh")}
         }
         if(appearance){

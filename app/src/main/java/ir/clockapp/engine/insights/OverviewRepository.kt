@@ -35,7 +35,7 @@ object OverviewRepository{
         val wa=wake(current);val wb=wake(previous)
         val db=readOrNull{(c.applicationContext as ClockApplication).database}
         if(db==null)return@withContext OverviewReport(OverviewSlice(current,wa,null,null,null),
-            OverviewSlice(previous,wb,null,null,null),null,a.orEmpty().size>=2000||w.orEmpty().size>=2000)
+            OverviewSlice(previous,wb,null,null,null),null,archived?.liveCapped==true)
         fun tasks(d:ClockDatabase,p:ReportWindow):TaskReport{
             val from=p.start(zone);val until=p.end(zone)
             val recurring=d.plannerSchedule().reportRecurringCompletions(from,until)
@@ -48,10 +48,10 @@ object OverviewRepository{
                 readOrNull{tasks(db,p)},readOrNull{focus(db,p)},readOrNull{habits(db,p)})
             val x=slice(current,wa);val y=slice(previous,wb)
             val trend=readOrNull{current.buckets().map{p->OverviewTrend(p,tasks(db,p).completed,focus(db,p).focusMs,habits(db,p).habitDays)}}
-            OverviewReport(x,y,trend,a.orEmpty().size>=2000||w.orEmpty().size>=2000)
+            OverviewReport(x,y,trend,archived?.liveCapped==true)
         })}
         result?:OverviewReport(OverviewSlice(current,wa,null,null,null),OverviewSlice(previous,wb,null,null,null),null,
-            a.orEmpty().size>=2000||w.orEmpty().size>=2000)
+            archived?.liveCapped==true)
     }
 
     suspend fun details(c:Context,window:ReportWindow,source:ReportSource,query:String,offset:Int=0):DetailPage=withContext(Dispatchers.IO){
