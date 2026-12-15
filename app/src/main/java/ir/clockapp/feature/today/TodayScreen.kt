@@ -145,6 +145,7 @@ private data class TodayData(val alarms:AlarmSummary?,val events:List<PlannerEve
             TextButton(onClick={onAction(EntryAction.TIMER)}){Text(local(fa,"Manage timers","مدیریت تایمرها"))}
         }
     }
+    ir.clockapp.feature.tools.CountdownPanel(fa,compact=true)
     FocusTodayCard(fa){onAction(EntryAction.FOCUS)}
     ir.clockapp.feature.activity.MissionTodaySummary(fa){onRoute(ClockRoute.MISSIONS)}
     HorizontalDivider()
@@ -152,6 +153,8 @@ private data class TodayData(val alarms:AlarmSummary?,val events:List<PlannerEve
         Button(onClick={onAction(EntryAction.NEW_TASK)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"New task","کار جدید"))}
         OutlinedButton(onClick={onAction(EntryAction.NEW_EVENT)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"New event","رویداد جدید"))}
         FormActions(local(fa,"Timer","تایمر"),{onAction(EntryAction.TIMER)},local(fa,"Stopwatch","کرنومتر"),{onAction(EntryAction.STOPWATCH)})
+        TextButton(onClick={onAction(EntryAction.COUNTDOWNS)}){Text(local(fa,"Countdowns & bedtime","شمارش معکوس و زمان خواب"))}
+        TextButton(onClick={onRoute(ClockRoute.PRAYER)}){Text(local(fa,"Prayer times","اوقات شرعی"))}
         TextButton(onClick={onAction(EntryAction.WIDGETS)}){Text(local(fa,"My widgets","ویجت‌های من"))}
     }
     if(prefs!=null)HomeCustomization(fa,prefs,onPreferences)

@@ -85,6 +85,7 @@ class MainActivity : ComponentActivity() {
         health=AlarmHealthCheck.read(this)
         healthRefresh++
         runCatching { AlarmEngine.reconcile(this) }.onFailure{android.util.Log.w("SepidehHealth","Alarm reconcile failed",it)}
+        runCatching { ir.clockapp.engine.tools.BedtimeScheduler.reschedule(this) }.onFailure{android.util.Log.w("SepidehHealth","Bedtime scheduling failed",it)}
         runCatching { PrayerReminderScheduler.reschedule(this) }.onFailure{android.util.Log.w("SepidehHealth","Prayer scheduling failed",it)}
         runCatching { PrayerWidgetProvider.refreshAll(this) }.onFailure{android.util.Log.w("SepidehHealth","Prayer widget refresh failed",it)}
         ir.clockapp.engine.planner.TaskReminderScheduler.request(this)
@@ -364,7 +365,8 @@ class MainActivity : ComponentActivity() {
                                             openWorld=screenAction==EntryAction.WORLD_CLOCK.name,onEntryConsumed=::consumeEntry)
                                         ClockRoute.FOCUS->{LaunchedEffect(screenAction){if(screenAction==EntryAction.FOCUS.name)consumeEntry()};FocusScreen(fa)}
                                         ClockRoute.TIME_TOOLS->TimeTools(fa,onFocus={go(ClockRoute.FOCUS)},requestedTab=when(screenAction){
-                                            EntryAction.TIMER.name->0;EntryAction.STOPWATCH.name->1;else->null
+                                            EntryAction.TIMER.name->0;EntryAction.STOPWATCH.name->1
+                                            EntryAction.COUNTDOWNS.name->2;else->null
                                         },onEntryConsumed=::consumeEntry)
                                         ClockRoute.PRAYER->PrayerScreen(fa,prayerDate?.let{runCatching{java.time.LocalDate.parse(it)}.getOrNull()})
                                         ClockRoute.CALENDAR->PlannerScreen(fa,(if(spotlightStep==null)calendarDate else null)?.let{runCatching{java.time.LocalDate.parse(it)}.getOrNull()},
