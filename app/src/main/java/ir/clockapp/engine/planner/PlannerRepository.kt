@@ -141,10 +141,9 @@ object PlannerRepository{
     suspend fun importIcs(c:Context,preview:PlannerIcs.Preview):IcsImportResult {
         val result=access(c){db,dao->tx(db){
             var ec=0;var tc=0;var duplicates=0
-            val known=eventRows(dao).map{it.copy(id="compare",remindersEnabled=false)}.toMutableSet()
             preview.events.forEach{e->
                 val safe=e.copy(remindersEnabled=false)
-                if(dao.event(e.id)!=null||!known.add(safe.copy(id="compare")))duplicates++
+                if(dao.event(e.id)!=null)duplicates++
                 else{putEvent(dao,safe);ec++}
             }
             preview.tasks.forEach{d->

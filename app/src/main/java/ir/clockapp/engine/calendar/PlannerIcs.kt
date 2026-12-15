@@ -3,6 +3,7 @@ package ir.clockapp.engine.calendar
 import ir.clockapp.engine.planner.*
 import java.time.*
 import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 import java.security.MessageDigest
 import java.nio.charset.StandardCharsets
 import java.util.Locale
@@ -18,7 +19,7 @@ object PlannerIcs {
     private data class Property(val name:String,val params:Map<String,String>,val value:String)
     private data class Civil(val date:LocalDate,val minute:Int?)
     private val dateFormat=DateTimeFormatter.BASIC_ISO_DATE
-    private val stampFormat=DateTimeFormatter.ofPattern("uuuuMMdd'T'HHmmss",Locale.ROOT)
+    private val stampFormat=DateTimeFormatter.ofPattern("uuuuMMdd'T'HHmmss",Locale.ROOT).withResolverStyle(ResolverStyle.STRICT)
     private val dayNames=listOf("MO","TU","WE","TH","FR","SA","SU")
     private val nativeId=Regex("[A-Za-z0-9_-]{1,160}")
     private fun fail(code:String):Nothing=throw IllegalArgumentException(code)
@@ -58,7 +59,7 @@ object PlannerIcs {
     private fun parseCivil(p:Property,zone:ZoneId,recurring:Boolean):Civil{
         need(p.params.keys.all{it in setOf("VALUE","TZID")},"unsupported date parameter")
         if(p.params["VALUE"]=="DATE"||p.value.matches(Regex("[0-9]{8}"))){
-            need(p.params["TZID"]==null,"TZID on date")
+            need(p.params["TZID"]==null&&(p.params["VALUE"]==null||p.params["VALUE"]=="DATE"),"invalid date parameter")
             return Civil(LocalDate.parse(p.value,dateFormat),null)
         }
         val utc=p.value.endsWith("Z")
@@ -120,8 +121,9 @@ object PlannerIcs {
         }
         need(lines.firstOrNull()?.equals("BEGIN:VCALENDAR",true)==true&&lines.lastOrNull()?.equals("END:VCALENDAR",true)==true,"invalid VCALENDAR")
         val events=mutableListOf<PlannerEvent>();val tasks=mutableListOf<TaskDetails>();val issues=mutableListOf<Issue>()
+        var versionSeen=false
         val seen=mutableSetOf<String>()
-        var kind:String?=null;var nested=0;var component=0;var props=mutableListOf<Property>();var invalid=false;var alarms=false
+        var kind:String?=null;val nested=ArrayDeque<String>();var component=0;var props=mutableListOf<Property>();var invalid=false;var alarms=false
         fun issue(code:String){issues+=Issue(component,code)}
         fun finish(k:String){
             if(k !in setOf("VEVENT","VTODO")){issue("unsupported component");return}
@@ -136,6 +138,8 @@ object PlannerIcs {
                 val title=text(one(props,"SUMMARY")?.value?:fail("missing summary"))
                 val notes=text(one(props,"DESCRIPTION")?.value?:"")
                 val recurring=one(props,"RRULE")!=null
+                // VTIMEZONE definitions can override even familiar IANA names; no custom TZ evaluation.
+                need(props.none{it.name in setOf("DTSTART","DTEND","DUE","EXDATE")&&it.params.containsKey("TZID")}||lines.none{it.equals("BEGIN:VTIMEZONE",true)},"custom timezone unsupported")
                 val start=one(props,"DTSTART")?.let{parseCivil(it,zone,recurring)}
                 if(props.any{it.name !in setOf("UID","SUMMARY","DESCRIPTION","DTSTART","DTEND","DUE","RRULE","EXDATE","DTSTAMP","STATUS","PRIORITY","COMPLETED","CREATED","LAST-MODIFIED","SEQUENCE","TRANSP")})issue("extra properties omitted")
                 if(alarms)issue("alarms omitted and disabled")
@@ -179,27 +183,33 @@ object PlannerIcs {
             if(upper.startsWith("BEGIN:")){
                 if(kind==null){
                     kind=upper.substringAfter(':');component++;need(component<=MAX_ITEMS,"too many components")
-                    nested=0;props=mutableListOf();invalid=false;alarms=false
-                }else{nested++;if(upper=="BEGIN:VALARM")alarms=true}
+                    nested.clear();props=mutableListOf();invalid=false;alarms=false
+                }else{nested.addLast(upper.substringAfter(':'));if(upper=="BEGIN:VALARM")alarms=true else invalid=true}
             }else if(upper.startsWith("END:")){
-                if(nested>0)nested--
+                if(nested.isNotEmpty()){need(upper=="END:"+nested.removeLast(),"mismatched nested component")}
                 else{
                     val k=kind?:fail("unexpected END")
                     need(upper=="END:$k","mismatched component")
                     finish(k);kind=null
                 }
-            }else if(kind!=null&&nested==0){
+            }else if(kind!=null&&nested.isEmpty()){
                 try{props+=property(line)}catch(_:Exception){invalid=true}
+            }else if(kind==null){
+                val p=property(line)
+                if(p.name=="VERSION"){need(!versionSeen&&p.value=="2.0","unsupported calendar version");versionSeen=true}
+                if(p.name=="METHOD")need(p.value.uppercase(Locale.ROOT)=="PUBLISH","unsupported calendar method")
+                if(p.name=="CALSCALE")need(p.value.uppercase(Locale.ROOT)=="GREGORIAN","unsupported calendar scale")
             }
         }
-        need(kind==null&&nested==0,"unfinished component")
+        need(kind==null&&nested.isEmpty(),"unfinished component")
+        need(versionSeen,"missing calendar version")
         return Preview(events,tasks,issues)
     }
     private val knownErrors=setOf("invalid property","missing UID","invalid UID","duplicate UID","unsupported occurrence or duration","cancelled event",
         "missing summary","missing DTSTART","multi-day all-day event unsupported","mixed event date types","multi-day timed event unsupported","exception time differs from start",
         "recurring task unsupported","unsupported recurrence rule","non-Monday recurrence week","unsupported frequency","unsupported weekday","unsupported monthly BYDAY",
         "weekday differs from anchor","unsupported BYDAY","start does not match recurrence","recurring timezone not local","ambiguous or nonexistent source time",
-        "unsupported date parameter","sub-minute time unsupported","sub-minute local time unsupported","unsupported task status","invalid priority","invalid completion time")
+        "unsupported date parameter","custom timezone unsupported","sub-minute time unsupported","sub-minute local time unsupported","unsupported task status","invalid priority","invalid completion time")
     private fun civil(name:String,date:LocalDate,minute:Int?)=if(minute==null)"$name;VALUE=DATE:"+date.format(dateFormat)
         else "$name:"+date.atStartOfDay().plusMinutes(minute.toLong()).format(stampFormat)
     private fun rule(e:PlannerEvent):String?{
@@ -214,7 +224,7 @@ object PlannerIcs {
             if(e.weekdaysMask!=0)out+="BYDAY="+dayNames.filterIndexed{i,_->e.weekdaysMask and (1 shl i)!=0}.joinToString(",")
         }
         e.nthWeekday?.let{out+="BYDAY="+it+dayNames[e.date.dayOfWeek.value-1]}
-        e.until?.let{out+="UNTIL="+if(e.startMinute==null)it.format(dateFormat)else it.atTime(23,59,59).format(stampFormat)}
+        e.until?.let{out+="UNTIL="+if(e.startMinute==null)it.format(dateFormat)else it.atStartOfDay().plusMinutes(requireNotNull(e.startMinute).toLong()).format(stampFormat)}
         return "RRULE:"+out.joinToString(";")
     }
     private fun fold(line:String):String{

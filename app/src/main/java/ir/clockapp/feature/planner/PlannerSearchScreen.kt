@@ -147,10 +147,10 @@ private fun bulkTitle(s:BulkTaskAction,fa:Boolean)=when(s){
                 else{
                     Text(local(fa,"${p.total} matching tasks","${p.total} کار منطبق"))
                     if(!selecting)TextButton(onClick={selecting=true},enabled=p.items.isNotEmpty()){Text(local(fa,"Select tasks","انتخاب کارها"))}
-                    else TextButton(onClick={selected=ArrayList((selected+p.items.map{it.id}).distinct().take(100))}){Text(local(fa,"Select this page","انتخاب این صفحه"))}
-                    p.items.forEach{t->key(t.id){OutlinedCard(onClick={if(selecting)toggle(t.id)else taskId=t.id},modifier=Modifier.fillMaxWidth()){
+                    else TextButton(enabled=!busy,onClick={selected=ArrayList((selected+p.items.map{it.id}).distinct().take(100))}){Text(local(fa,"Select this page","انتخاب این صفحه"))}
+                    p.items.forEach{t->key(t.id){OutlinedCard(modifier=Modifier.fillMaxWidth()){
                         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
-                            if(selecting)CheckOption(t.title,t.id in selected,{toggle(t.id)})else Text(t.title,style=MaterialTheme.typography.titleMedium)
+                            if(selecting)CheckOption(t.title,t.id in selected,{toggle(t.id)})else {Text(t.title,style=MaterialTheme.typography.titleMedium);TextButton(enabled=!busy,onClick={taskId=t.id}){Text(local(fa,"Open","بازکردن"))}}
                             Text(taskStatus(t.status,fa)+" · "+taskPriority(t.priority,fa),style=MaterialTheme.typography.bodySmall)
                             t.dueDate?.let{Text(local(fa,"Initial due: ","مهلت اولیه: ")+plannerDate(it,fa),style=MaterialTheme.typography.bodySmall)}
                             if(t.archivedAt!=null)Text(local(fa,"Archived","آرشیوشده"),style=MaterialTheme.typography.bodySmall)
