@@ -15,6 +15,7 @@ import ir.clockapp.core.time.AppTime
 import ir.clockapp.core.time.TimeModeStore
 import ir.clockapp.engine.alarm.AlarmEngine
 import ir.clockapp.engine.calendar.*
+import ir.clockapp.engine.planner.*
 import ir.clockapp.feature.clock.clockNow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +26,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private data class AlarmSummary(val overview:TodayAlarmOverview,val title:String?,val policyPending:Boolean)
-private data class TodayData(val alarms:AlarmSummary?,val events:List<PlannerEvent>?)
+private data class TodayData(val alarms:AlarmSummary?,val events:List<PlannerEvent>?,val tasks:TaskViewPage?)
 
 @Composable internal fun TodayScreen(fa:Boolean,health:AlarmHealth,refresh:Int,prefs:HomePreferences?,
     onPreferences:suspend (HomePreferences)->Unit,onRoute:(ClockRoute)->Unit,onAction:(EntryAction)->Unit,
@@ -52,7 +53,8 @@ private data class TodayData(val alarms:AlarmSummary?,val events:List<PlannerEve
                 AlarmSummary(overview,name,TimeModeStore.pending(c)!=null)
             }.getOrNull()
             val events=if(prefs?.showEvents==false)emptyList()else runCatching{PlannerPolicy.day(PlannerStore.events(c),today)}.getOrNull()
-            TodayData(alarm,events)
+            val tasks=if(prefs?.showEvents==false)TaskViewPage(emptyList(),null)else runCatching{PlannerRepository.browse(c,TaskView.TODAY,today,limit=3)}.getOrNull()
+            TodayData(alarm,events,tasks)
         }
     }
     val digits=if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN
@@ -108,6 +110,16 @@ private data class TodayData(val alarms:AlarmSummary?,val events:List<PlannerEve
                     if(events.size>3)Text(local(fa,"${events.size-3} more events","${events.size-3} رویداد دیگر"),style=MaterialTheme.typography.bodySmall)
                 }
             }
+            HorizontalDivider()
+            Text(local(fa,"Today's tasks","کارهای امروز"),style=MaterialTheme.typography.titleSmall)
+            val tasks=data?.tasks
+            when{
+                data==null->LinearProgressIndicator(Modifier.fillMaxWidth())
+                tasks==null->Text(local(fa,"Could not read saved tasks.","خواندن کارهای ذخیره‌شده ناموفق بود."))
+                tasks.rows.isEmpty()->Text(local(fa,"No unfinished tasks today.","کار انجام‌نشده‌ای برای امروز نیست."))
+                else->tasks.rows.forEach{row->Text(row.task.title)}
+            }
+            if(tasks?.nextCursor!=null)Text(local(fa,"More tasks in Plans","کارهای بیشتر در برنامه‌ها"),style=MaterialTheme.typography.bodySmall)
             TextButton(onClick=onCalendarToday){Text(local(fa,"Open today's calendar","تقویم امروز"))}
         }
     }
@@ -119,6 +131,7 @@ private data class TodayData(val alarms:AlarmSummary?,val events:List<PlannerEve
     }
     HorizontalDivider()
     SettingsGroup(local(fa,"Quick actions","دسترسی سریع")){
+        Button(onClick={onAction(EntryAction.NEW_TASK)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"New task","کار جدید"))}
         OutlinedButton(onClick={onAction(EntryAction.NEW_EVENT)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"New event","رویداد جدید"))}
         FormActions(local(fa,"Timer","تایمر"),{onAction(EntryAction.TIMER)},local(fa,"Stopwatch","کرنومتر"),{onAction(EntryAction.STOPWATCH)})
         TextButton(onClick={onAction(EntryAction.WIDGETS)}){Text(local(fa,"My widgets","ویجت‌های من"))}

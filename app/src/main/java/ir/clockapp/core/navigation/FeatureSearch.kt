@@ -18,6 +18,7 @@ object FeatureSearch {
         FeatureEntry("timer","Timer","تایمر","Countdown and presets","شمارش معکوس و تایمرهای پرکاربرد",ClockRoute.TIME_TOOLS,EntryAction.TIMER),
         FeatureEntry("stopwatch","Stopwatch","کرنومتر","Laps and saved sessions","دورها و آرشیو جلسات",ClockRoute.TIME_TOOLS,EntryAction.STOPWATCH,"stop watch زمان سنج"),
         FeatureEntry("calendar","Calendar & plans","تقویم و برنامه‌ها","Day, month, year and events","روز، ماه، سال و رویدادها",ClockRoute.CALENDAR,keywords="planner agenda شمسی میلادی مناسبت تعطیلات"),
+        FeatureEntry("task","New task","کار جدید","Create a task or checklist","ساخت کار یا چک‌لیست",ClockRoute.CALENDAR,EntryAction.NEW_TASK,"todo project list checklist deadline کار پروژه فهرست وظیفه"),
         FeatureEntry("event","New event","رویداد جدید","Open today's event editor","ساخت رویداد برای امروز",ClockRoute.CALENDAR,EntryAction.NEW_EVENT,"add reminder event یادآوری جلسه تولد"),
         FeatureEntry("prayer","Prayer times","اوقات شرعی","Prayer schedule and reminders","وقت نماز و یادآوری",ClockRoute.PRAYER,keywords="اذان نماز افطار سحر"),
         FeatureEntry("widgets","My widgets","ویجت‌های من","Add or edit home-screen widgets","افزودن و ویرایش ابزارک",ClockRoute.CLOCK,EntryAction.WIDGETS,"widget ابزارک ویدجت"),

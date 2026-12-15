@@ -66,6 +66,8 @@ data class PlannerTaskReminderEntity(val taskId:String,val id:String,val anchor:
 }
 
 @Dao interface PlannerDao{
+    @Query("SELECT * FROM planner_tasks WHERE id>:afterId AND (:listId IS NULL OR listId=:listId) AND ((:scope='ARCHIVED' AND archivedAt IS NOT NULL) OR (:scope='DONE' AND archivedAt IS NULL AND status IN ('COMPLETED','CANCELLED')) OR (:scope NOT IN ('ARCHIVED','DONE') AND archivedAt IS NULL AND status IN ('OPEN','IN_PROGRESS'))) AND (:scope!='INBOX' OR listId IS NULL) AND (:scope!='UNSCHEDULED' OR (startDay IS NULL AND dueDay IS NULL)) ORDER BY id LIMIT :limit")
+    fun browseTasks(afterId:String,listId:String?,scope:String,limit:Int):List<PlannerTaskEntity>
     @Query("SELECT COUNT(*) FROM planner_events") fun eventCount():Int
     @Query("SELECT COUNT(*) FROM planner_tasks") fun taskCount():Int
     @Query("SELECT COUNT(*) FROM planner_lists") fun listCount():Int

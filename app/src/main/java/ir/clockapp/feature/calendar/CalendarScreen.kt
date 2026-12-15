@@ -1,7 +1,6 @@
 package ir.clockapp.feature.calendar
 
-import ir.clockapp.feature.onboarding.spotlightAnchor
-import ir.clockapp.core.navigation.SpotlightStep
+import ir.clockapp.feature.planner.TaskDayPreview
 
 import ir.clockapp.core.time.AppTime
 
@@ -36,7 +35,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@Composable fun CalendarScreen(fa:Boolean,initialDate:LocalDate?=null,openNewEvent:Boolean=false,onEntryConsumed:()->Unit={},onPrayer:(LocalDate)->Unit){
+@Composable fun CalendarScreen(fa:Boolean,initialDate:LocalDate?=null,openNewEvent:Boolean=false,onEntryConsumed:()->Unit={},onPrayer:(LocalDate)->Unit,onTasksForDate:((LocalDate)->Unit)?=null){
     val c=LocalContext.current
     val today=AppTime.localDate()
     var dateRaw by rememberSaveable(initialDate){mutableStateOf((initialDate?.coerceIn(PlannerDates.min,PlannerDates.max)?:today).toString())}
@@ -123,13 +122,25 @@ import kotlinx.coroutines.withContext
         FilterChip(!solar,{solar=false},label={Text(local(fa,"Gregorian","میلادی"))})
         TextButton(onClick={select(today)}){Text(local(fa,"Today","امروز"))}
     }
-    TabRow(selectedTabIndex=mode,modifier=Modifier.spotlightAnchor(SpotlightStep.CALENDAR)){listOf(local(fa,"Month","ماه"),local(fa,"Year","سال"),local(fa,"Agenda","برنامه‌ها")).forEachIndexed{i,title->Tab(mode==i,{mode=i},text={Text(title)})}}
+    ir.clockapp.feature.music.ChoiceMenu(mode,listOf(0,1,2,3,4),{i->when(i){
+        0->local(fa,"Month view","نمای ماه")
+        1->local(fa,"Year view","نمای سال")
+        2->local(fa,"Agenda","دستور کار")
+        3->local(fa,"Day view","نمای روز")
+        else->local(fa,"Week view","نمای هفته")
+    }}){mode=it}
+    fun shift(direction:Int)=when(mode){
+        1->PlannerDates.moveMonth(date,12*direction,solar)
+        3->date.plusDays(direction.toLong())
+        4->date.plusWeeks(direction.toLong())
+        else->PlannerDates.moveMonth(date,direction,solar)
+    }
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-        TextButton(onClick={select(PlannerDates.moveMonth(date,if(mode==1)-12 else -1,solar))},
-            modifier=Modifier.heightIn(min=48.dp).semantics{contentDescription=if(mode==1)local(fa,"Previous year","سال قبل")else local(fa,"Previous month","ماه قبل")}){Text(if(fa)"›"else"‹")}
-        OutlinedButton(onClick={pick=true},modifier=Modifier.weight(1f)){Text(monthTitle(date,solar,fa)+" ▾")}
-        TextButton(onClick={select(PlannerDates.moveMonth(date,if(mode==1)12 else 1,solar))},
-            modifier=Modifier.heightIn(min=48.dp).semantics{contentDescription=if(mode==1)local(fa,"Next year","سال بعد")else local(fa,"Next month","ماه بعد")}){Text(if(fa)"‹"else"›")}
+        TextButton(onClick={select(shift(-1))},
+            modifier=Modifier.heightIn(min=48.dp).semantics{contentDescription=local(fa,"Previous period","بازه قبل")}){Text(if(fa)"›"else"‹")}
+        OutlinedButton(onClick={pick=true},modifier=Modifier.weight(1f)){Text((if(mode==3||mode==4)ClockFormat.date(date,if(solar)CalendarMode.PERSIAN else CalendarMode.GREGORIAN,DateStyle.SHORT,digits,fa)else monthTitle(date,solar,fa))+" ▾")}
+        TextButton(onClick={select(shift(1))},
+            modifier=Modifier.heightIn(min=48.dp).semantics{contentDescription=local(fa,"Next period","بازه بعد")}){Text(if(fa)"‹"else"›")}
     }
     val p=PersianCalendar.fromGregorian(date)
     if(p.year !in IranHolidays.supportedYears)Text(local(fa,"No complete annual holiday dataset for this year.","داده کامل تعطیلات رسمی این سال در دسترس نیست."),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
@@ -148,7 +159,17 @@ import kotlinx.coroutines.withContext
                 }
             }
         }}
-    }else{
+    }else if(mode==4){
+        val first=date.minusDays(((date.dayOfWeek.value+1)%7).toLong())
+        (0L..6L).forEach{delta->
+            val day=first.plusDays(delta)
+            if(day in PlannerDates.min..PlannerDates.max){
+                val count=events.count{it.occurs(day)}
+                GoalChoice(ClockFormat.date(day,if(solar)CalendarMode.PERSIAN else CalendarMode.GREGORIAN,DateStyle.FULL,digits,fa),
+                    local(fa,"$count events","$count رویداد"),day==date,{select(day)})
+            }
+        }
+    }else if(mode==2){
         OutlinedTextField(query,{query=it},label={Text(local(fa,"Search upcoming events and occasions","جست‌وجوی رویدادها و مناسبت‌ها"))},singleLine=true,modifier=Modifier.fillMaxWidth())
         Text(local(fa,"Next 30 days from the selected date","۳۰ روز از تاریخ انتخاب‌شده"),style=MaterialTheme.typography.bodySmall)
         val items=remember(events,date,query){PlannerPolicy.agenda(events,date).filter{it.event.title.contains(query,true)||it.event.notes.contains(query,true)}.take(150)}
@@ -191,6 +212,7 @@ import kotlinx.coroutines.withContext
             }
         }
     }
+    if(onTasksForDate!=null)TaskDayPreview(fa,date){onTasksForDate(date)}
     HorizontalDivider()
     Text(local(fa,"Planned alarms","زنگ‌های این روز"),style=MaterialTheme.typography.titleMedium)
     val zone=AppTime.localZone()
