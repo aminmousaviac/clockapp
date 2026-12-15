@@ -84,7 +84,7 @@ object MissionPolicy{
     fun progress(p:MissionPeriod,now:Long,rest:Set<LocalDate>,values:Map<LocalDate,Long>):MissionProgress{
         val days=days(p,rest)
         val eligible=days.size
-        val sum=days.filter{it<=p.date(minOf(now,p.declinedAt?:now))}.sumOf{values[it]?.coerceAtLeast(0)?:0}
+        val sum=days.filter{it<=p.date(minOf(now,p.declinedAt?:now))}.sumOf{date->val n=values[date]?.coerceAtLeast(0)?:0L;if(p.definition.metric.isDays)minOf(n,1L)else n}
         val value=if(p.definition.metric==MissionMetric.FOCUS_MINUTES)sum/60_000L else sum
         val target=when(p.definition.metric){
             MissionMetric.HABIT_PERCENT->(eligible*p.definition.target+99)/100

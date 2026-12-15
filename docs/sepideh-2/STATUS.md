@@ -6,8 +6,8 @@
 - شاخه یکپارچه توسعه: sepideh/v2.0.0
 - مبنای قطعی سورس: v1.4.1 / 33e590ffeff9ba782af819cc7fd2b75ba297a665
 - main با fast-forward بدون force از b9a5666 به کامیت دقیق v1.4.1 منتقل شد. شاخه sepideh/v1.4.0 همان مبناست؛ شاخه publish/sepideh-1.4.1-signed فقط توزیع APK است.
-- وضعیت: A01 تا W01 (هسته‌ها) ادغام و CI موفق؛ W02 دو خطای کامپایل اصلاح شد، CI مجدد 49643538597 هنوز در بررسی آخر؛ D01 دفتر رخداد و XP، Room v7، اتصال منابع و تنظیم اختیاری در شاخه کاری مبتنی بر W02 اصلاح‌شده؛ CI و پذیرش باقی. بدون انتشار رسمی.
-- پیشرفت: 18/28 پارت یا هسته دارای CI موفق (64.29%)؛ W02 و D01 دارای کد بخش اصلی، CI باقی (20/28 دارای پیاده‌سازی).
+- وضعیت: A01 تا D01 (هسته‌ها) ادغام و CI موفق؛ W02 run 49643538597، D01 run 49644324193. D02 دوره مأموریت، انتخاب دسته و هدف، روز استراحت، پیشرفت مبتنی بر دفتر رخداد و رابط واقعی در شاخه کاری؛ CI و پذیرش دستگاه باقی. بدون انتشار رسمی.
+- پیشرفت: 20/28 پارت یا هسته دارای CI موفق (71.43%)؛ D02 دارای کد بخش اصلی، CI باقی (21/28 دارای پیاده‌سازی).
 - تصمیم قطعی مالک: UX ساده در همه بخش‌ها (حتی تغییر منطق کاربری)، امکانات جدید کامل، Focus حرفه‌ای، برنامه‌ریز جامع، ویجت‌های تقویم و شرعی بازطراحی بنیادی و جایگاه تنظیمات اصلاح شود، دستاورد اختیاری، راهنمای شناور غیرعملیاتی، اصلاح زمان ایران با تأیید، آفلاین بودن.
 
 ## ادامه دقیق از این نقطه
@@ -36,9 +36,9 @@ A01 تا B03 ادغام شدند. CIهای [A05 ترکیبی](https://github.com
 | F01 | CORE MERGED / CI VERIFIED; runtime acceptance open | Full focus session engine |
 | F02 | CORE MERGED / CI VERIFIED; background audio and runtime acceptance open | Focus UX, history, audio, tasks and goals |
 | W01 | CORE MERGED / CI VERIFIED; launcher and visual acceptance open | Visual redesign: clock/calendar/prayer widget gallery |
-| W02 | CORE IMPLEMENTED / CI pending; launcher, scale and actions acceptance open | New planner/focus widgets, per-instance settings and migration |
-| D01 | CORE IMPLEMENTED / CI pending; restore and runtime acceptance open | Event ledger and scoring |
-| D02 | TODO | Missions |
+| W02 | CORE MERGED / CI VERIFIED; launcher, scale and actions acceptance open | New planner/focus widgets, per-instance settings and migration |
+| D01 | CORE MERGED / CI VERIFIED; restore and runtime acceptance open | Event ledger and scoring |
+| D02 | CORE IMPLEMENTED / CI pending; cycle and runtime acceptance open | Missions |
 | D03 | TODO | Achievements, medals, streaks |
 | D04 | TODO | Simplified analytics and reports |
 | E01 | TODO | Prayer audio and other agreed extras |
@@ -99,3 +99,6 @@ W01 CI 49640151075 succeeded; integration fast-forwarded to 99cd59963ace48ed73ef
 
 ## D01 checkpoint
 W02 initial run 49642537814 failed Kotlin pagination parser; fix 9ba8a7a4ff1f1952e46f0d8c815faf6f90fa6c73; run 49643121911 failed companion data reference, fixed 92306bc5ff05c29b89c34e86197d96a6b2cdcb52; run 49643538597 pending at checkpoint. D01 based on corrected W02, separate branch sepideh/v2.0.0-d01-activity-ledger. See D01_ACTIVITY_LEDGER.md. Room v7, idempotent event+XP, opt-in and summary, transactional task/focus/manual habit hooks, asynchronous confirmed-wake evidence. No historical XP. Mission/levels D02/D03; complete backup/import E02. Do not fast-forward until exact CI verified. No official release.
+
+## D02 checkpoint
+W02 corrected CI 49643538597 passed; integration advanced to 92306bc5ff05c29b89c34e86197d96a6b2cdcb52. D01 CI 49644324193 passed; integration advanced to b089d8c9f4e333aecedf3045a7b3d69427555aee. D02 branch sepideh/v2.0.0-d02-missions. See D02_MISSIONS.md. Five opt-in categories and daily/weekly/monthly choices, immutable period zone/bounds/target, scheduled weekdays and rest dates, decline, actual source ledger queries, current board/history and Today entry. Habit mission is percent of manual practice days, not percent of actual quantity goal. Mission completion no extra XP yet. CI and device tests pending, E02 full backup, D03 achievements/levels/notifications next. No official release.
