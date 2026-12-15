@@ -6,20 +6,20 @@
 - شاخه یکپارچه توسعه: sepideh/v2.0.0
 - مبنای قطعی سورس: v1.4.1 / 33e590ffeff9ba782af819cc7fd2b75ba297a665
 - main با fast-forward بدون force از b9a5666 به کامیت دقیق v1.4.1 منتقل شد. شاخه sepideh/v1.4.0 همان مبناست؛ شاخه publish/sepideh-1.4.1-signed فقط توزیع APK است.
-- وضعیت: A01 تکمیل و تأیید شده (VERIFIED)؛ اجرای Android CI شماره 49594183428 برای کامیت 1e9b347 موفق، تمام مراحل verify سبز. هیچ تغییر کد اپ یا انتشار رسمی انجام نشده است.
+- وضعیت: A01 تکمیل و تأیید شده (VERIFIED)؛ اجرای Android CI شماره 49594183428 برای کامیت 1e9b347 موفق، تمام مراحل verify سبز. A02 در حال انجام؛ مرحله اولیه بازیابی Journal پیاده‌سازی شده؛ تأیید CI و تراکنش پروفایل باقی است. انتشار رسمی انجام نشده است.
 - پیشرفت: 1/28 پارت تکمیل و تأیید شده (3.57%).
 - تصمیم قطعی مالک: UX ساده در همه بخش‌ها (حتی تغییر منطق کاربری)، امکانات جدید کامل، Focus حرفه‌ای، برنامه‌ریز جامع، ویجت‌های تقویم و شرعی بازطراحی بنیادی و جایگاه تنظیمات اصلاح شود، دستاورد اختیاری، راهنمای شناور غیرعملیاتی، اصلاح زمان ایران با تأیید، آفلاین بودن.
 
 ## ادامه دقیق از این نقطه
 
-A01: تکمیل شد؛ [گزارش اجرایی](A01_FOUNDATION.md) و [CI موفق](https://github.com/aminmousaviac/clockapp/actions/runs/49594183428). پارت بعدی A02: بررسی AlarmStorage و AlarmEngine و ذخیره پروفایل/چالش، طراحی بازیابی آخرین نسخه معتبر و تراکنش قابل بازگشت بدون حذف داده، تست خرابی و بازیابی، حفظ Direct Boot و زمان‌بندی. R01 بسته؛ R02–R12 باز.
+A01: تکمیل شد؛ [گزارش اجرایی](A01_FOUNDATION.md) و [CI موفق](https://github.com/aminmousaviac/clockapp/actions/runs/49594183428). A02 در حال انجام: [checkpoint](A02_ALARM_RELIABILITY.md). ابتدا CI کامیت مرحله اول و اعتبارسنجی Journal را بررسی کنید؛ سپس تراکنش پروفایل/چالش، بازیابی قطع فرایند و reconciliation امن را پیاده‌سازی و تست کنید. R01 بسته؛ R02–R12 باز.
 
 ## 28-part checklist
 
 | Part | Status | Deliverable |
 |---|---|---|
 | A01 | VERIFIED | Branch, documentation, inventory, version/CI contract |
-| A02 | TODO | Alarm journal recovery, transactional profile save |
+| A02 | IN PROGRESS | Alarm journal recovery, transactional profile save |
 | A03 | TODO | Time provider, Iran timezone, holidays |
 | A04 | TODO | Conflicts, challenge lifecycle, audio resilience |
 | A05 | TODO | Storage architecture, migration, capacity |
