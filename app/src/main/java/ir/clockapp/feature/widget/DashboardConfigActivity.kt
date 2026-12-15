@@ -85,7 +85,7 @@ class DashboardConfigActivity:ComponentActivity(){
     val pRev by PlannerRepository.revision.collectAsState()
     val fRev by FocusRepository.revision.collectAsState()
     val now=ir.clockapp.feature.clock.clockNow(false)
-    var data by remember(o){mutableStateOf<DashboardWidgetProvider.Data?>(null)}
+    var data by remember(o){mutableStateOf<DashboardWidgetProvider.Companion.Data?>(null)}
     var failed by remember(o){mutableStateOf(false)}
     LaunchedEffect(o,pRev,fRev,now){
         try{data=DashboardWidgetProvider.load(c,o,AppTime.localDate(),fa);failed=false}
