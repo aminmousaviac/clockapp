@@ -134,7 +134,7 @@ class DashboardConfigActivity:ComponentActivity(){
         if(failed)Text(local(fa,"Saved presets unavailable","الگوهای ذخیره‌شده در دسترس نیستند"))
         page?.let{p->
             p.items.forEach{item->GoalChoice(item.title,item.kind.name,o.focusPreset==item,{change(o.copy(focusPreset=item))})}
-            if(p.total>50)ActionPair(local(fa,"Next","بعد"),{offset=p.offset+50},local(fa,"Previous","قبل"),{offset=(p.offset-50).coerceAtLeast(0)},p.offset+p.items.size<p.total,p.offset>0)
+            if(p.total>50)ActionPair(local(fa,"Next","بعد"),{offset=p.offset+50},local(fa,"Previous","قبل"),{offset=(p.offset-50).coerceAtLeast(0)},(p.offset+p.items.size<p.total),(p.offset>0))
         }
         Text(local(fa,"Quick start uses a saved snapshot, without task or goal linkage. Small widgets open Focus instead of showing controls.","شروع سریع از نسخه ذخیره‌شده الگو بدون پیوند کار یا هدف استفاده می‌کند. در ویجت کوچک، مرکز تمرکز باز می‌شود."),style=MaterialTheme.typography.bodySmall)
     }
