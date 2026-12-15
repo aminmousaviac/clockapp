@@ -6,8 +6,8 @@
 - شاخه یکپارچه توسعه: sepideh/v2.0.0
 - مبنای قطعی سورس: v1.4.1 / 33e590ffeff9ba782af819cc7fd2b75ba297a665
 - main با fast-forward بدون force از b9a5666 به کامیت دقیق v1.4.1 منتقل شد. شاخه sepideh/v1.4.0 همان مبناست؛ شاخه publish/sepideh-1.4.1-signed فقط توزیع APK است.
-- وضعیت: A01 تا D02 (هسته‌ها) ادغام و CI موفق؛ D02 run 49647532290. D03 هسته مدال، سطح، استمرار هفتگی، رکورد و اعلان اختیاری در شاخه کاری؛ CI و پذیرش دستگاه باقی. بدون انتشار رسمی.
-- پیشرفت: 21/28 پارت یا هسته دارای CI موفق (75%)؛ D03 دارای پیاده‌سازی بخش اصلی، CI باقی (22/28، 78.57%).
+- وضعیت: A01 تا D02 (هسته‌ها) ادغام و CI موفق؛ D03 و D04 در شاخه‌های کاری وابسته؛ CI و پذیرش دستگاه باقی. بدون انتشار رسمی.
+- پیشرفت: 21/28 دارای CI موفق (75%)؛ D03 و D04 دارای پیاده‌سازی بخش اصلی (23/28، 82.14%)؛ تأیید دقیق CI باقی.
 - تصمیم قطعی مالک: UX ساده در همه بخش‌ها (حتی تغییر منطق کاربری)، امکانات جدید کامل، Focus حرفه‌ای، برنامه‌ریز جامع، ویجت‌های تقویم و شرعی بازطراحی بنیادی و جایگاه تنظیمات اصلاح شود، دستاورد اختیاری، راهنمای شناور غیرعملیاتی، اصلاح زمان ایران با تأیید، آفلاین بودن.
 
 ## ادامه دقیق از این نقطه
@@ -40,7 +40,7 @@ A01 تا B03 ادغام شدند. CIهای [A05 ترکیبی](https://github.com
 | D01 | CORE MERGED / CI VERIFIED; restore and runtime acceptance open | Event ledger and scoring |
 | D02 | CORE MERGED / CI VERIFIED; cycle and runtime acceptance open | Missions |
 | D03 | CORE IMPLEMENTED / CI pending; notification and device acceptance open | Achievements, medals, streaks |
-| D04 | TODO | Simplified analytics and reports |
+| D04 | CORE IMPLEMENTED / CI pending; long-term history, timeline, scale and device acceptance open | Simplified analytics and reports |
 | E01 | TODO | Prayer audio and other agreed extras |
 | E02 | TODO | Complete backup and restoration |
 | E03 | TODO | Integration, performance, UX review |
@@ -105,3 +105,6 @@ W02 corrected CI 49643538597 passed; integration advanced to 92306bc5ff05c29b89c
 
 ## D03 checkpoint
 D02 CI 49647532290 succeeded and integration advanced without force to 3ffa92171f34e5a2fa9ac5bb76eb6b8ce4b119fc. D03 branch sepideh/v2.0.0-d03-achievements, [PR #19](https://github.com/aminmousaviac/clockapp/pull/19); see [D03_ACHIEVEMENTS.md](D03_ACHIEVEMENTS.md). Derived v1 18 medals and level from active D01 ledger, flexible 3-day weeks, personal records, compact bilingual progress UI, optional silent deduplicated local alerts on main UI refresh. No new schema or XP. Five JVM tests and one Room instrumentation test authored, CI and physical acceptance pending; notification restore markers E02, schedule integration and scale open. Verify exact D03 CI before fast-forward. Next D04 after verification; no release.
+
+## D04 checkpoint
+D04 branch sepideh/v2.0.0-d04-analytics based on D03 3f86be797dde9a3aff8548149d29d564e2164924. D03 CI 49649918395 pending at initial checkpoint. See [D04_ANALYTICS.md](D04_ANALYTICS.md). Unified independent reports on actual source data, 7/30/90 completed days and equal previous period, existing detailed wake report preserved, bounded trend and aggregate CSV. Four JVM tests authored; CI/real device pending. Long-term wake history and unified timeline/deletion still open; do not claim full acceptance. Verify both exact CI runs before integration, then E01. No official release.

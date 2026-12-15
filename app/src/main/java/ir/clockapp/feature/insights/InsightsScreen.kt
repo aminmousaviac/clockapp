@@ -34,8 +34,19 @@ import kotlinx.coroutines.launch
 import java.time.*
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable fun InsightsScreen(fa:Boolean){
+    var detailed by rememberSaveable{mutableStateOf(false)}
+    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        FilterChip(!detailed,{detailed=false},label={Text(cl(fa,"Overview","خلاصه جامع"))},modifier=Modifier.weight(1f))
+        FilterChip(detailed,{detailed=true},label={Text(cl(fa,"Wake details","جزئیات بیدارباش"))},modifier=Modifier.weight(1f))
+    }
+    if(detailed)WakeInsightsScreen(fa) else {
+        Text(cl(fa,"Reports & history","آمار و گزارش‌ها"),modifier=Modifier.fillMaxWidth().spotlightAnchor(SpotlightStep.HISTORY),style=MaterialTheme.typography.bodySmall)
+        OverviewPanel(fa)
+    }
+}
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun WakeInsightsScreen(fa:Boolean){
     val c=LocalContext.current
     val scope=rememberCoroutineScope()
     var period by rememberSaveable{mutableIntStateOf(30)}

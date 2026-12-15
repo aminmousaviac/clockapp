@@ -378,7 +378,7 @@ class MainActivity : ComponentActivity() {
                                                 DestinationCard(local(fa,"Music","موسیقی"),local(fa,"Alarm sounds and playlists","صدای زنگ و پلی‌لیست‌ها"),Icons.Default.PlayArrow){go(ClockRoute.MUSIC)}
                                                 DestinationCard(local(fa,"Challenges","چالش‌ها"),local(fa,"Practice and QR codes","تمرین و کدهای QR"),Icons.Default.Build){go(ClockRoute.CHALLENGES)}
                                                 DestinationCard(local(fa,"Progress & missions","پیشرفت و مأموریت‌ها"),local(fa,"Optional levels, medals and goals","سطح، مدال و هدف‌های اختیاری"),Icons.Default.Info){go(ClockRoute.MISSIONS)}
-                                                DestinationCard(local(fa,"Wake-up history","تاریخچه بیدارباش"),local(fa,"Statistics and recorded events","آمار و رویدادهای ثبت‌شده"),Icons.Default.Info){go(ClockRoute.INSIGHTS)}
+                                                DestinationCard(local(fa,"Reports & history","آمار و گزارش‌ها"),local(fa,"Wake, tasks, focus and habits","بیدارباش، کارها، تمرکز و عادت‌ها"),Icons.Default.Info){go(ClockRoute.INSIGHTS)}
                                             }
                                             HorizontalDivider()
                                             SettingsGroup(local(fa,"App preferences","تنظیمات برنامه")){
@@ -479,7 +479,7 @@ private fun routeTitle(r:ClockRoute,fa:Boolean)=when(r){
     ClockRoute.PRAYER->local(fa,"Prayer times","اوقات شرعی")
     ClockRoute.CALENDAR->local(fa,"Plans","برنامه‌ها")
     ClockRoute.CHALLENGES->local(fa,"Challenges","چالش‌ها")
-    ClockRoute.INSIGHTS->local(fa,"Wake-up history","تاریخچه بیدارباش")
+    ClockRoute.INSIGHTS->local(fa,"Reports & history","آمار و گزارش‌ها")
     ClockRoute.MISSIONS->local(fa,"Progress & missions","پیشرفت و مأموریت‌ها")
     ClockRoute.SETTINGS->local(fa,"Settings","تنظیمات")
     ClockRoute.GENERAL->local(fa,"General settings","تنظیمات عمومی")

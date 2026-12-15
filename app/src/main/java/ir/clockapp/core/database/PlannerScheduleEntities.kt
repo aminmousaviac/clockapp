@@ -31,6 +31,8 @@ data class TaskDeliveryEntity(@PrimaryKey val key:String,val taskId:String,val r
     val originalAt:Long,val dueAt:Long,val firedAt:Long?,val actioned:Boolean=false)
 
 @Dao interface PlannerScheduleDao{
+    @Query("SELECT COUNT(*) FROM planner_occurrences WHERE status='COMPLETED' AND changedAt>=:from AND changedAt<:until")
+    fun reportRecurringCompletions(from:Long,until:Long):Long
     @Query("SELECT * FROM planner_task_rules WHERE taskId=:id") fun rule(id:String):TaskRuleEntity?
     @Upsert fun saveRule(row:TaskRuleEntity)
     @Query("SELECT * FROM planner_occurrences WHERE taskId=:id ORDER BY day") fun occurrences(id:String):List<TaskOccurrenceEntity>
