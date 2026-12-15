@@ -33,8 +33,8 @@ object TimeToolLibrary{
                 val r=TimeToolCodec.records(JSONArray(recordsRaw()))
                 val dao=db.timeTools()
                 check(dao.presetCount()==0&&dao.recordCount()==0){"Library has data without migration marker"}
-                dao.insertPresets(p.map(TimerPresetEntity::from))
-                dao.insertRecords(r.map(StopwatchRecordEntity::from))
+                dao.insertPresets(p.map{TimerPresetEntity.from(it)})
+                dao.insertRecords(r.map{StopwatchRecordEntity.from(it)})
                 check(dao.presetCount()==p.size&&dao.recordCount()==r.size){"Legacy library count mismatch"}
                 db.migrations().insert(DataMigrationEntity(LEGACY_MIGRATION,p.size+r.size))
             }
@@ -59,6 +59,8 @@ object TimeToolLibrary{
         LibraryPage(dao.records(PAGE_SIZE,at).map{it.model()},total,at)
     }}
     suspend fun snapshot(c:Context):TimeToolSnapshot=access(c){db,dao->tx(db){
+        require(dao.presetCount()<=TimeToolCodec.PRESET_LIMIT&&dao.recordCount()<=TimeToolCodec.RECORD_LIMIT){"Library exceeds supported export capacity"}
+        require(dao.recordPayloadBytes()<=10L*1024*1024){"Archive exceeds current backup size limit; no data was removed"}
         TimeToolSnapshot(dao.presets(TimeToolCodec.PRESET_LIMIT,0).map{it.model()},
             dao.records(TimeToolCodec.RECORD_LIMIT,0).map{it.model()})
     }}
@@ -73,9 +75,10 @@ object TimeToolLibrary{
     }}
     suspend fun deleteRecord(c:Context,id:String)=access(c){db,dao->tx(db){dao.deleteRecord(id)}}
     suspend fun merge(c:Context,p:List<TimerPreset>,r:List<StopwatchRecord>)=access(c){db,dao->tx(db){
-        val additions=TimeToolMerge.plan(dao.presets(TimeToolCodec.PRESET_LIMIT,0).map{it.model()},
-            dao.records(TimeToolCodec.RECORD_LIMIT,0).map{it.model()},p,r)
-        dao.insertPresets(additions.presets.map(TimerPresetEntity::from))
-        dao.insertRecords(additions.records.map(StopwatchRecordEntity::from))
+        val additions=TimeToolMerge.planIndexed(dao.presetCount(),dao.recordCount(),p,r,
+            {dao.hasPresetContent(it.name,it.duration,it.volume,it.vibrate)},
+            {dao.hasRecordContent(it.at,it.title,it.duration,JSONArray(it.laps).toString())})
+        dao.insertPresets(additions.presets.map{TimerPresetEntity.from(it)})
+        dao.insertRecords(additions.records.map{StopwatchRecordEntity.from(it)})
     }}
 }

@@ -138,7 +138,6 @@ import kotlinx.coroutines.CancellationException
         Text(p.name+" · "+TimerMath.format(p.duration))
         Row{TextButton(onClick={fill(p);newOpen=true;showForm=true}){Text(cl(fa,"Load","بارگذاری"))};TextButton(enabled=timers.size<20,onClick={act{AlarmEngine.startTimer(c,p.duration,label=p.name,volume=p.volume,vibrate=p.vibrate)}}){Text(cl(fa,"Start","شروع"))};TextButton(enabled=!libraryBusy,onClick={editing=p}){Text(cl(fa,"Rename","نام"))};TextButton(enabled=!libraryBusy,onClick={presetAction({TimeToolLibrary.deletePreset(c,p.id)})}){Text(cl(fa,"Delete","حذف"))}}
     }}}
-    }
     presetsPage?.let{page->if(page.total>TimeToolLibrary.PAGE_SIZE){
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
             TextButton(enabled=!libraryBusy&&page.offset>0,onClick={presetOffset=(page.offset-TimeToolLibrary.PAGE_SIZE).coerceAtLeast(0)}){Text(cl(fa,"Previous","قبلی"))}
@@ -146,6 +145,7 @@ import kotlinx.coroutines.CancellationException
             TextButton(enabled=!libraryBusy&&page.hasMore,onClick={presetOffset=page.offset+TimeToolLibrary.PAGE_SIZE}){Text(cl(fa,"Next","بعدی"))}
         }
     }}
+    }
     editing?.let{p->var title by remember(p.id){mutableStateOf(p.name)};AlertDialog(onDismissRequest={editing=null},title={Text(cl(fa,"Preset name","نام تایمر پرکاربرد"))},text={Column{OutlinedTextField(title,{title=it.take(100)},singleLine=true);if(libraryError)Text(cl(fa,"Save failed; retry.","ذخیره ناموفق؛ دوباره تلاش کن."),color=MaterialTheme.colorScheme.error)}},confirmButton={TextButton(enabled=title.isNotBlank()&&!libraryBusy,onClick={presetAction({TimeToolLibrary.save(c,p.copy(name=title.trim()))},{editing=null})}){Text(cl(fa,"Save","ذخیره"))}},dismissButton={TextButton(onClick={editing=null}){Text(cl(fa,"Cancel","انصراف"))}})}
     remove?.let{id->AlertDialog(onDismissRequest={remove=null},title={Text(cl(fa,"Stop and remove this timer?","این تایمر قطع و حذف شود؟"))},text={Text(cl(fa,"Other timers remain unchanged.","سایر تایمرها بدون تغییر می‌مانند."))},confirmButton={TextButton(onClick={act{AlarmEngine.resetTimer(c,id);true};remove=null}){Text(cl(fa,"Remove","حذف"))}},dismissButton={TextButton(onClick={remove=null}){Text(cl(fa,"Cancel","انصراف"))}})}
     rename?.let{id->AlertDialog(onDismissRequest={rename=null},title={Text(cl(fa,"Timer name","نام تایمر"))},text={OutlinedTextField(renameText,{renameText=it.take(100)},singleLine=true)},confirmButton={TextButton(onClick={act{AlarmEngine.renameTimer(c,id,renameText);true};rename=null}){Text(cl(fa,"Save","ذخیره"))}},dismissButton={TextButton(onClick={rename=null}){Text(cl(fa,"Cancel","انصراف"))}})}

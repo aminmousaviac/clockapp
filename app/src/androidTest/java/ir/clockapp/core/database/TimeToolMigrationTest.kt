@@ -25,17 +25,19 @@ class TimeToolMigrationTest {
             old.version=1
         }
         try {
-            Room.databaseBuilder(context,ClockDatabase::class.java,name).addMigrations(ClockDatabase.MIGRATION_1_2).build().use{db->
+            val db=Room.databaseBuilder(context,ClockDatabase::class.java,name).addMigrations(ClockDatabase.MIGRATION_1_2).build()
+            try{
                 assertEquals(AlarmEntity(9,"Old",6,30,true,31),runBlocking{db.alarms().observeAll().first().single()})
                 assertEquals(0,db.timeTools().presetCount())
                 assertEquals(0,db.timeTools().recordCount())
                 assertNull(db.migrations().get(TimeToolLibrary.LEGACY_MIGRATION))
-            }
+            }finally{db.close()}
         }finally{context.deleteDatabase(name)}
     }
 
     @Test fun importIsAtomicRetryableAndDoesNotResurrectDeletedRows(){
-        Room.inMemoryDatabaseBuilder(context,ClockDatabase::class.java).build().use{db->
+        val db=Room.inMemoryDatabaseBuilder(context,ClockDatabase::class.java).build()
+        try{
             val p=TimerPreset("p","Study",60000,80,false)
             val r=StopwatchRecord("r","Session",1234,10000,listOf(1000L,3000L))
             val pRaw=TimeToolCodec.presets(listOf(p)).toString()
@@ -53,11 +55,12 @@ class TimeToolMigrationTest {
             TimeToolLibrary.importLegacy(db,{error("Must not reread legacy")},{error("Must not reread legacy")})
             assertEquals(0,db.timeTools().recordCount())
             assertEquals(1,db.timeTools().presetCount())
-        }
+        }finally{db.close()}
     }
 
     @Test fun indexedPaginationKeepsStableRows(){
-        Room.inMemoryDatabaseBuilder(context,ClockDatabase::class.java).build().use{db->
+        val db=Room.inMemoryDatabaseBuilder(context,ClockDatabase::class.java).build()
+        try{
             val rows=List(125){StopwatchRecordEntity.from(StopwatchRecord("r$it","Session",it+1L,1000,emptyList()))}
             db.timeTools().insertRecords(rows)
             val first=db.timeTools().records(50,0)
@@ -67,6 +70,6 @@ class TimeToolMigrationTest {
             assertEquals(125,(first+second+third).map{it.id}.distinct().size)
             assertEquals(125L,first.first().recordedAt)
             assertEquals(1L,third.last().recordedAt)
-        }
+        }finally{db.close()}
     }
 }

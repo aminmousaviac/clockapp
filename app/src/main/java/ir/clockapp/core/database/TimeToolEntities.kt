@@ -41,6 +41,13 @@ interface TimeToolDao {
     @Query("SELECT COUNT(*) FROM stopwatch_records") fun recordCount():Int
     @Query("SELECT EXISTS(SELECT 1 FROM timer_presets WHERE id = :id)") fun hasPreset(id:String):Boolean
     @Query("SELECT EXISTS(SELECT 1 FROM stopwatch_records WHERE id = :id)") fun hasRecord(id:String):Boolean
+    @Query("SELECT EXISTS(SELECT 1 FROM timer_presets WHERE name=:name AND duration=:duration AND volume=:volume AND vibrate=:vibrate)")
+    fun hasPresetContent(name:String,duration:Long,volume:Int,vibrate:Boolean):Boolean
+    @Query("SELECT EXISTS(SELECT 1 FROM stopwatch_records WHERE recordedAt=:at AND title=:title AND duration=:duration AND lapsJson=:laps)")
+    fun hasRecordContent(at:Long,title:String,duration:Long,laps:String):Boolean
+    // A lower bound on encoded size; the full backup codec still verifies its exact byte limit.
+    @Query("SELECT COALESCE(SUM(length(CAST(lapsJson AS BLOB)) + length(CAST(title AS BLOB)) + length(CAST(id AS BLOB))),0) FROM stopwatch_records")
+    fun recordPayloadBytes():Long
     @Query("SELECT * FROM timer_presets ORDER BY name,id LIMIT :limit OFFSET :offset")
     fun presets(limit:Int,offset:Int):List<TimerPresetEntity>
     @Query("SELECT * FROM stopwatch_records ORDER BY recordedAt DESC,id LIMIT :limit OFFSET :offset")
