@@ -50,6 +50,17 @@ object WidgetProfiles{
     fun dashboard(c:Context,id:Int)=DashboardCodec.decode(JSONObject(prefs(c).getString("dashboard_$id","{}")!!))
     fun saveDashboard(c:Context,id:Int,name:String,o:DashboardOptions){require(id>0&&name.length<=100);check(prefs(c).edit().putString("name_$id",name.trim()).putString("dashboard_$id",DashboardCodec.encode(o).toString()).commit())}
     fun delete(c:Context,id:Int){prefs(c).edit().remove("name_$id").remove("prayer_$id").remove("calendar_$id").remove("calendar_anchor_$id").remove("dashboard_$id").apply()}
+    /** Host-provided mapping only; snapshot before writing so overlapping IDs are safe.
+     * Keep source keys: a different live host may still own one of those IDs. */
+    @Synchronized fun restoreIds(c:Context,old:IntArray,new:IntArray,kind:Int){
+        require(old.size==new.size&&old.all{it>0}&&new.all{it>0}&&new.distinct().size==new.size)
+        val p=prefs(c)
+        val prefixes=listOf("name_",when(kind){0->"name_";1->"prayer_";2->"calendar_";3->"dashboard_";else->error("kind")}).distinct()
+        val snapshot=old.map{id->prefixes.associateWith{prefix->p.getString(prefix+id,null)}}
+        val editor=p.edit()
+        new.forEachIndexed{i,id->snapshot[i].forEach{(prefix,value)->if(value!=null)editor.putString(prefix+id,value)}}
+        check(editor.commit())
+    }
     fun templates(c:Context)=runCatching{WidgetTemplateCodec.decode(JSONArray(prefs(c).getString("templates","[]")!!))}.getOrDefault(emptyList())
     @Synchronized fun saveTemplate(c:Context,t:WidgetTemplate){
         val old=templates(c);val next=if(old.any{it.id==t.id})old.map{if(it.id==t.id)t else it}else old+t

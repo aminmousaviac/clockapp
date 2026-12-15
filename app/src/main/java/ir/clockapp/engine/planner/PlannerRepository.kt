@@ -94,6 +94,31 @@ object PlannerRepository{
         }
         TaskViewPage(rows.take(limit),if(rows.size>limit)rows[limit-1].task.id else null)
     }}
+    /** Widget broadcasts have a short lifetime. Bound the definition scan and mark partial results,
+     * rather than claim an exact count or run an unbounded query in a receiver. */
+    suspend fun widgetToday(c:Context,date:LocalDate,listId:String?,limit:Int):TaskViewPage=access(c){db,dao->tx(db){
+        require(limit in 1..5)
+        val rows=mutableListOf<TaskViewRow>()
+        var cursor=""
+        var more=false
+        for(batchIndex in 0 until 5){
+            val batch=dao.browseTasks(cursor,listId,TaskView.TODAY.name,100)
+            if(batch.isEmpty())break
+            for(entity in batch){
+                val task=entity.model()
+                val rule=db.plannerSchedule().rule(task.id)
+                val d=TaskDetails(task,recurrence=rule?.rule()?:RecurrenceRule(),allDayMinute=rule?.allDayMinute?:540)
+                val overrides=if(d.recurrence.repeat!=EventRepeat.NONE)db.plannerSchedule().occurrences(task.id).map{it.model()}else emptyList()
+                TaskViewPolicy.row(d,overrides,TaskView.TODAY,date)?.let{rows+=it}
+                if(rows.size>limit)break
+            }
+            cursor=batch.last().id
+            if(rows.size>limit){more=true;break}
+            if(batch.size<100)break
+            if(batchIndex==4)more=true
+        }
+        TaskViewPage(rows.take(limit),if(more)cursor else null)
+    }}
     /** Page after all filters; order is global, not merely sorting the current UI page. */
     suspend fun search(c:Context,filter:PlannerSearchFilter,offset:Int=0):PlannerPage<PlannerTask> = access(c){db,dao->tx(db){
         require(offset>=0)

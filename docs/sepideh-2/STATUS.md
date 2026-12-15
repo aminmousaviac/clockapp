@@ -6,8 +6,8 @@
 - شاخه یکپارچه توسعه: sepideh/v2.0.0
 - مبنای قطعی سورس: v1.4.1 / 33e590ffeff9ba782af819cc7fd2b75ba297a665
 - main با fast-forward بدون force از b9a5666 به کامیت دقیق v1.4.1 منتقل شد. شاخه sepideh/v1.4.0 همان مبناست؛ شاخه publish/sepideh-1.4.1-signed فقط توزیع APK است.
-- وضعیت: A01 تا C05 و F01/F02 (هسته‌ها) ادغام و CI موفق؛ F02 run 49638216936. W01 طراحی Studio انتخابی، گالری سه خانواده و رندرهای واقعی در شاخه کاری؛ CI و پذیرش لانچر باقی. FULL_ALARM، مقیاس رویداد/ICS گسترده، صوت تمرکز در پس‌زمینه و تنظیمات مستقل شرعی باز. بدون انتشار رسمی.
-- پیشرفت: 17/28 پارت یا هسته دارای CI موفق (60.71%)؛ W01 بخش اصلی پیاده‌سازی، CI و پذیرش باقی (18/28 دارای پیاده‌سازی).
+- وضعیت: A01 تا W01 (هسته‌ها) ادغام و CI موفق؛ W01 run 49640151075. W02 ویجت‌های برنامه/تمرکز، تنظیمات مستقل شرعی، مدیریت و remap شناسه در شاخه کاری؛ CI و پذیرش لانچر باقی. FULL_ALARM، مقیاس رویداد/ICS گسترده، صوت تمرکز در پس‌زمینه همچنان باز. بدون انتشار رسمی.
+- پیشرفت: 18/28 پارت یا هسته دارای CI موفق (64.29%)؛ W02 بخش اصلی پیاده‌سازی، CI و پذیرش باقی (19/28 دارای پیاده‌سازی).
 - تصمیم قطعی مالک: UX ساده در همه بخش‌ها (حتی تغییر منطق کاربری)، امکانات جدید کامل، Focus حرفه‌ای، برنامه‌ریز جامع، ویجت‌های تقویم و شرعی بازطراحی بنیادی و جایگاه تنظیمات اصلاح شود، دستاورد اختیاری، راهنمای شناور غیرعملیاتی، اصلاح زمان ایران با تأیید، آفلاین بودن.
 
 ## ادامه دقیق از این نقطه
@@ -35,8 +35,8 @@ A01 تا B03 ادغام شدند. CIهای [A05 ترکیبی](https://github.com
 | C05 | CORE MERGED / CI VERIFIED; bounded ICS subset and scale acceptance open | Search, archive, filters, ICS |
 | F01 | CORE MERGED / CI VERIFIED; runtime acceptance open | Full focus session engine |
 | F02 | CORE MERGED / CI VERIFIED; background audio and runtime acceptance open | Focus UX, history, audio, tasks and goals |
-| W01 | CORE IMPLEMENTED / CI pending; launcher and visual acceptance open | Visual redesign: clock/calendar/prayer widget gallery |
-| W02 | TODO | New planner/focus widgets, per-instance settings and migration |
+| W01 | CORE MERGED / CI VERIFIED; launcher and visual acceptance open | Visual redesign: clock/calendar/prayer widget gallery |
+| W02 | CORE IMPLEMENTED / CI pending; launcher, scale and actions acceptance open | New planner/focus widgets, per-instance settings and migration |
 | D01 | TODO | Event ledger and scoring |
 | D02 | TODO | Missions |
 | D03 | TODO | Achievements, medals, streaks |
@@ -93,3 +93,6 @@ F01 CI 49635532463 passed and integration fast-forwarded to ad2d6d5c3cfc767f41d1
 
 ## W01 checkpoint
 F02 CI 49638216936 succeeded and integration advanced to acac9176050ccc2bb8e50527d4b3f13e3c25eb33. W01 branch sepideh/v2.0.0-w01-widget-design; see [W01_WIDGET_DESIGN.md](W01_WIDGET_DESIGN.md). Three opt-in Studio layouts, gallery and four visual themes, old snapshots remain Classic, control visibility by actual size and font scale, calendar day markers and prayer time hierarchy. CI and device visual checks pending. W02 new planner/focus widgets, independent prayer calculation, action/migration and launcher checks. No release or claim of physical acceptance.
+
+## W02 checkpoint
+W01 CI 49640151075 succeeded; integration fast-forwarded to 99cd59963ace48ed73efa93e45aa6454053445c2. W02 branch sepideh/v2.0.0-w02-widget-actions; see W02_WIDGET_ACTIONS.md. Five dashboard modes, full independent prayer snapshot, native previews and manager/copy/templates, bounded data reads, focus commands and host ID restore handling. CI and device tests pending; task/goal editing opens app, countdown civil days only, launcher touch/resize/restore and query scale unverified. Next D01 ledger, not scoring before reliable events. No official release.

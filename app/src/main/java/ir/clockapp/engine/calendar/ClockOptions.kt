@@ -62,5 +62,11 @@ object ClockOptionsStore{
         val a=org.json.JSONArray();values.distinct().take(30).forEach{a.put(encode(it))}
         check(prefs(c).edit().putString("widget_templates",a.toString()).commit())
     }
+    @Synchronized fun restoreWidgetIds(c:Context,old:IntArray,new:IntArray){
+        require(old.size==new.size&&old.all{it>0}&&new.all{it>0}&&new.distinct().size==new.size)
+        val p=prefs(c);val snapshot=old.map{p.getString("widget_$it",null)}
+        val editor=p.edit();new.forEachIndexed{i,id->snapshot[i]?.let{editor.putString("widget_$id",it)}}
+        check(editor.commit())
+    }
     fun delete(c:Context,key:String){prefs(c).edit().remove(key).apply()}
 }

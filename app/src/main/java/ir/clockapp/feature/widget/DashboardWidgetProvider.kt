@@ -39,6 +39,11 @@ class DashboardWidgetProvider:AppWidgetProvider(){
         scope.launch{
             try{
                 if(PrayerReminderScheduler.unlocked(app)){
+                    if(i.action==AppWidgetManager.ACTION_APPWIDGET_RESTORED){
+                        val old=i.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_OLD_IDS)
+                        val new=i.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)
+                        if(old!=null&&new!=null)WidgetProfiles.restoreIds(app,old,new,3)
+                    }
                     if(i.action==CONTROL)runCatching{control(app,i)}.onFailure{android.util.Log.w("SepidehWidget","Focus action unavailable",it)}
                     refresh(app)
                 }
@@ -53,11 +58,21 @@ class DashboardWidgetProvider:AppWidgetProvider(){
         private val scope=CoroutineScope(SupervisorJob()+Dispatchers.IO)
         private val lock=Mutex()
         private var job:Job?=null
+        private var requested=false
         fun ids(c:Context)=AppWidgetManager.getInstance(c).getAppWidgetIds(ComponentName(c,DashboardWidgetProvider::class.java))
         @Synchronized fun enqueue(c:Context){
             val app=c.applicationContext
-            job?.cancel()
-            job=scope.launch{delay(200);runCatching{refresh(app)}.onFailure{if(it !is CancellationException)android.util.Log.w("SepidehWidget","Dashboard refresh failed",it)}}
+            requested=true
+            if(job?.isActive==true)return
+            job=scope.launch{
+                delay(200)
+                while(true){
+                    val pending=synchronized(Companion){if(!requested){job=null;false}else{requested=false;true}}
+                    if(!pending)break
+                    runCatching{refresh(app)}.onFailure{if(it !is CancellationException)android.util.Log.w("SepidehWidget","Dashboard refresh failed",it)}
+                    delay(200)
+                }
+            }
         }
         private fun midnight(c:Context)=PendingIntent.getBroadcast(c,1892,Intent(c,DashboardWidgetProvider::class.java).setAction(REFRESH),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         private suspend fun refresh(c:Context)=lock.withLock{
@@ -100,9 +115,11 @@ class DashboardWidgetProvider:AppWidgetProvider(){
             return when(o.kind){
                 DashboardKind.TODAY,DashboardKind.TASKS->{
                     // Bounded result list; never display a page count as the total.
-                    val page=PlannerRepository.browse(c,TaskView.TODAY,date,o.listId,limit=o.rows)
+                    if(o.listId!=null&&PlannerRepository.list(c,o.listId)?.archivedAt!=null)return Data(title,if(fa)"فهرست آرشیوشده" else "Archived list")
+                    if(o.listId!=null&&PlannerRepository.list(c,o.listId)==null)return Data(title,if(fa)"فهرست ناموجود" else "List unavailable")
+                    val page=PlannerRepository.widgetToday(c,date,o.listId,o.rows)
                     val lines=page.rows.mapIndexed{i,row->Line(if(o.showPrivate)row.task.title else (if(fa)"کار " else "Task ")+number((i+1).toLong(),fa),row.task.id)}
-                    val summary=number(lines.size.toLong(),fa)+(if(page.nextCursor!=null)"+" else "")+(if(fa)" کار" else " tasks")
+                    val summary=if(page.nextCursor!=null&&lines.isEmpty())if(fa)"فهرست را باز کن" else "Open list" else number(lines.size.toLong(),fa)+(if(page.nextCursor!=null)"+" else "")+(if(fa)" کار" else " tasks")
                     val dateText=ClockFormat.date(date,CalendarMode.PERSIAN,DateStyle.SHORT,if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN,fa)
                     Data(if(o.kind==DashboardKind.TODAY)dateText else title,summary,lines)
                 }
@@ -116,6 +133,7 @@ class DashboardWidgetProvider:AppWidgetProvider(){
                         val value=if(p.restToday)if(fa)"استراحت" else "Rest" else if(p.target<=0)"—" else number((p.ratio*100).toLong(),fa)+"%"
                         Line(name+" · "+value)
                     }
+                    if(selected!=null&&values.isEmpty())return Data(title,if(fa)"هدف در دسترس نیست" else "Goal unavailable")
                     Data(title,if(values.size==1&&values[0].progress.target>0)number((values[0].progress.ratio*100).toLong(),fa)+"%" else "",lines)
                 }
                 DashboardKind.COUNTDOWN->{
@@ -200,7 +218,7 @@ class DashboardWidgetProvider:AppWidgetProvider(){
             if(s!=null){
                 val remaining=s.current.durationMs?.minus(s.phaseMs)
                 if(s.status==FocusStatus.RUNNING){
-                    val base=SystemClock.elapsedRealtime()+(remaining?:-s.phaseMs)
+                    val base=s.clock.elapsed+(remaining?:-s.phaseMs)
                     v.setChronometer(R.id.dashboard_chrono,base,null,true)
                     v.setChronometerCountDown(R.id.dashboard_chrono,remaining!=null)
                     v.setTextColor(R.id.dashboard_chrono,ink)

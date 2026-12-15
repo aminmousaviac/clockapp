@@ -34,6 +34,13 @@ import kotlin.math.min
 class FlipWidgetProvider:AppWidgetProvider(){
     override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){ids.forEach{update(c,it)};scheduleDate(c)}
     override fun onAppWidgetOptionsChanged(c:Context,m:AppWidgetManager,id:Int,options:Bundle){update(c,id)}
+    override fun onRestored(c:Context,oldWidgetIds:IntArray,newWidgetIds:IntArray){
+        if(!c.getSystemService(android.os.UserManager::class.java).isUserUnlocked)return
+        runCatching{
+            ClockOptionsStore.restoreWidgetIds(c,oldWidgetIds,newWidgetIds)
+            WidgetProfiles.restoreIds(c,oldWidgetIds,newWidgetIds,0)
+        }.onFailure{android.util.Log.w("SepidehWidget","Widget ID restore unavailable",it)}
+    }
     override fun onDeleted(c:Context,ids:IntArray){ids.forEach{ClockOptionsStore.delete(c,key(it));WidgetProfiles.delete(c,it)};scheduleDate(c)}
     override fun onDisabled(c:Context){c.getSystemService(AlarmManager::class.java).cancel(dateIntent(c))}
     override fun onReceive(c:Context,intent:Intent){

@@ -19,6 +19,12 @@ import kotlin.math.min
 class CalendarWidgetProvider:AppWidgetProvider(){
     override fun onUpdate(c:Context,m:AppWidgetManager,ids:IntArray){refreshAll(c)}
     override fun onAppWidgetOptionsChanged(c:Context,m:AppWidgetManager,id:Int,options:android.os.Bundle){refreshAll(c)}
+    override fun onRestored(c:Context,oldWidgetIds:IntArray,newWidgetIds:IntArray){
+        if(!c.getSystemService(android.os.UserManager::class.java).isUserUnlocked)return
+        runCatching{
+            WidgetProfiles.restoreIds(c,oldWidgetIds,newWidgetIds,2)
+        }.onFailure{android.util.Log.w("SepidehWidget","Widget ID restore unavailable",it)}
+    }
     override fun onDeleted(c:Context,ids:IntArray){ids.forEach{WidgetProfiles.delete(c,it)};refreshAll(c,ids.toSet())}
     override fun onDisabled(c:Context){c.getSystemService(AlarmManager::class.java).cancel(pending(c))}
     override fun onReceive(c:Context,intent:Intent){

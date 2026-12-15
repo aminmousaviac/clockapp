@@ -112,6 +112,9 @@ class DashboardConfigActivity:ComponentActivity(){
         Slider(o.rows.toFloat(),{change(o.copy(rows=it.toInt().coerceIn(1,5)))},valueRange=1f..5f,steps=3)
     }
     if(o.kind==DashboardKind.COUNTDOWN){
+        var picker by rememberSaveable{mutableStateOf(false)}
+        Button(onClick={picker=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Choose date","انتخاب تاریخ"))}
+        if(picker)ir.clockapp.feature.calendar.PlannerDatePicker(fa,o.countdownDate?:AppTime.localDate(),fa,{picker=false}){date->change(o.copy(countdownDate=date));picker=false}
         var raw by rememberSaveable(o.countdownDate){mutableStateOf(o.countdownDate?.toString().orEmpty())}
         // Keep draft text independent of applied valid date.
         val parsed=runCatching{LocalDate.parse(ClockFormat.digits(raw,ClockDigits.LATIN))}.getOrNull()?.takeIf{it in PlannerDates.min..PlannerDates.max}
