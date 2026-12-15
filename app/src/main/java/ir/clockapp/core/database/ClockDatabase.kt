@@ -28,8 +28,8 @@ interface AlarmDao {
 /** Credential-protected library only. AlarmEngine's device-protected journal remains authoritative. */
 @Database(entities = [AlarmEntity::class, TimerPresetEntity::class, StopwatchRecordEntity::class, DataMigrationEntity::class,
     PlannerEventEntity::class, PlannerListEntity::class, PlannerTaskEntity::class, PlannerSubtaskEntity::class,
-    PlannerTagEntity::class, PlannerTaskReminderEntity::class, TaskRuleEntity::class, TaskOccurrenceEntity::class, TaskDeliveryEntity::class, HabitEntity::class, HabitEntryEntity::class, HabitRestEntity::class],
-    version = 5, exportSchema = true)
+    PlannerTagEntity::class, PlannerTaskReminderEntity::class, TaskRuleEntity::class, TaskOccurrenceEntity::class, TaskDeliveryEntity::class, HabitEntity::class, HabitEntryEntity::class, HabitRestEntity::class, FocusPresetEntity::class, FocusActiveEntity::class, FocusHistoryEntity::class],
+    version = 6, exportSchema = true)
 abstract class ClockDatabase : RoomDatabase() {
     abstract fun alarms(): AlarmDao
     abstract fun timeTools(): TimeToolDao
@@ -37,6 +37,7 @@ abstract class ClockDatabase : RoomDatabase() {
     abstract fun planner(): PlannerDao
     abstract fun plannerSchedule(): PlannerScheduleDao
     abstract fun habits(): HabitDao
+    abstract fun focus(): FocusDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -90,9 +91,19 @@ abstract class ClockDatabase : RoomDatabase() {
                 db.execSQL("CREATE TABLE IF NOT EXISTS habit_rest (habitId TEXT NOT NULL,day INTEGER NOT NULL,PRIMARY KEY(habitId,day),FOREIGN KEY(habitId) REFERENCES habits(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
             }
         }
+        val MIGRATION_5_6 = object : Migration(5,6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS focus_presets (id TEXT NOT NULL PRIMARY KEY,title TEXT NOT NULL,payload TEXT NOT NULL)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS focus_active (slot INTEGER NOT NULL PRIMARY KEY,payload TEXT NOT NULL)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS focus_history (id TEXT NOT NULL PRIMARY KEY,title TEXT NOT NULL,startedAt INTEGER NOT NULL,finishedAt INTEGER NOT NULL,focusMs INTEGER NOT NULL,restMs INTEGER NOT NULL,status TEXT NOT NULL,taskId TEXT,projectId TEXT,habitId TEXT,payload TEXT NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_focus_history_finishedAt ON focus_history(finishedAt)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_focus_history_taskId ON focus_history(taskId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_focus_history_projectId ON focus_history(projectId)")
+            }
+        }
         fun create(context: Context): ClockDatabase =
             Room.databaseBuilder(context.applicationContext, ClockDatabase::class.java, "clock.db")
-                .addMigrations(MIGRATION_1_2,MIGRATION_2_3,MIGRATION_3_4,MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2,MIGRATION_2_3,MIGRATION_3_4,MIGRATION_4_5,MIGRATION_5_6)
                 .build()
     }
 }
