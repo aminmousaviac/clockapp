@@ -23,8 +23,9 @@ object OverviewRepository{
         val current=ReportWindow.ending(instant.atZone(zone).toLocalDate().minusDays(1),days)
         val previous=current.previous()
         // Snapshot alarm-side files before touching Room. Never call into the alarm engine inside a DB transaction.
-        val a=readOrNull{AlarmEngine.events(c)};val w=readOrNull{WakeStore.events(c)}
-        val m=readOrNull{MusicStore.playbackHistory(c)};val ch=readOrNull{ChallengeStore.events(c)}
+        val archived=readOrNull{ir.clockapp.engine.backup.HistoryArchive.combined(c)}
+        val a=archived?.alarms;val w=archived?.wakes
+        val m=archived?.music;val ch=archived?.challenges
         fun wake(p:ReportWindow):InsightReport?{
             if(a==null||w==null)return null
             val end=p.end(zone)

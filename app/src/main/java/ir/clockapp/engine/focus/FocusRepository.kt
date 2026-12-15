@@ -27,6 +27,7 @@ object FocusRepository{
     private val process=UUID.randomUUID().toString()
     private val changes=MutableStateFlow(0)
     val revision=changes.asStateFlow()
+    internal fun notifyRestored(){changes.update{it+1}}
     internal fun now(c:Context)=FocusClock(SystemClock.elapsedRealtime(),System.currentTimeMillis().coerceAtLeast(0),TimerMath.boot(c),process)
     private fun db(c:Context):ClockDatabase{
         check(PrayerReminderScheduler.unlocked(c)){"Focus storage is locked"}

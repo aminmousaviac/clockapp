@@ -19,6 +19,7 @@ object ExtraTimeStore{
         val a=JSONArray();items.forEach{a.put(JSONObject().put("id",it.id).put("title",it.title).put("date",it.date.toString()).put("minute",it.minute))}
         check(prefs(c).edit().putString("countdowns",a.toString()).commit())
     }
+    fun hasBedtime(c:Context)=prefs(c).contains("bedtime_enabled")
     fun bedtime(c:Context)=BedtimeConfig(prefs(c).getBoolean("bedtime_enabled",false),prefs(c).getInt("bedtime_minute",1350))
     fun saveBedtime(c:Context,value:BedtimeConfig){
         check(prefs(c).edit().putBoolean("bedtime_enabled",value.enabled).putInt("bedtime_minute",value.minute).putLong("bedtime_planned",0).commit())

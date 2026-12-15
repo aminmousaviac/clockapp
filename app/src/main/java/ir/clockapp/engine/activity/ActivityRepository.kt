@@ -22,6 +22,7 @@ object ActivityRepository{
     const val MAX_EVENTS=500_000L
     private val changes=MutableStateFlow(0L)
     val revision=changes.asStateFlow()
+    internal fun notifyRestored(){changes.update{it+1}}
     private val worker=CoroutineScope(SupervisorJob()+Dispatchers.IO)
     private fun db(c:Context)=(c.applicationContext as ClockApplication).database
     private fun prefs(dao:ActivityDao)=dao.preferences()?.model()?:ActivityPreferences()

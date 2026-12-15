@@ -34,7 +34,7 @@ data class RestoreResult(val alarms:Int,val profiles:Int,val playlists:Int,val q
 object BackupManager{
     private val operation=Mutex()
     private fun zones(c:Context)=c.getSharedPreferences("world_clock_v1",Context.MODE_PRIVATE)
-    suspend fun export(c:Context,uri:Uri,includePhotos:Boolean=true)=operation.withLock{withContext(Dispatchers.IO){
+    private suspend fun collect(c:Context,includePhotos:Boolean,legacyLibraries:Boolean):BackupData{
         val settings=(c.applicationContext as ClockApplication).settings.values.first()
         val state=AlarmEngine.state(c)
         val definitions=WakeStore.profiles(c)
@@ -58,14 +58,68 @@ object BackupManager{
         val portable=(named+activeClocks+activePrayers+activeCalendars).distinctBy{it.copy(id="compare")}
         require(portable.size<=WidgetTemplateCodec.LIMIT){"Widget template backup limit"}
         val custom=(c.applicationContext as ClockApplication).settings.customPalette.first()
-        val timeTools=TimeToolLibrary.snapshot(c)
-        val data=BackupData(settings,ClockOptionsStore.read(c),zones(c).getString("zones","Asia/Tehran,Europe/Berlin,America/New_York,Asia/Tokyo")!!.split(',').filter{it.isNotBlank()},
+        val timeTools=if(legacyLibraries)TimeToolLibrary.snapshot(c)else null
+        return BackupData(settings,ClockOptionsStore.read(c),zones(c).getString("zones","Asia/Tehran,Europe/Berlin,America/New_York,Asia/Tokyo")!!.split(',').filter{it.isNotBlank()},
             legacy.map{a->
                 SavedAlarm(a,AlarmEngine.label(c,a.id),MusicStore.alarmPlaylist(c,a.id),ChallengeStore.config(c,"a_${a.id}"),a.id)},
             definitions.map{p->SavedProfile(p,ChallengeStore.config(c,"p_${p.id}"),ChallengeStore.config(c,"check_p_${p.id}"))},
-            MusicStore.playlists(c),ChallengeStore.targets(c),custom,ring,images,widgetStyles,ChallengeStore.playlists(c),(c.applicationContext as ClockApplication).settings.savedThemes.first(),looks,AlarmBehaviorStore.read(c),PrayerStore.read(c),PrayerStore.notices(c),(c.applicationContext as ClockApplication).settings.colorCollection.first(),portable,PlannerStore.events(c),timeTools.presets,timeTools.records)
-        val bytes=BackupPolicy.verifiedBytes(data)
+            MusicStore.playlists(c),ChallengeStore.targets(c),custom,ring,images,widgetStyles,ChallengeStore.playlists(c),(c.applicationContext as ClockApplication).settings.savedThemes.first(),looks,AlarmBehaviorStore.read(c),PrayerStore.read(c),PrayerStore.notices(c),(c.applicationContext as ClockApplication).settings.colorCollection.first(),portable,if(legacyLibraries)PlannerStore.events(c)else emptyList(),timeTools?.presets.orEmpty(),timeTools?.records.orEmpty())
+    }
+    suspend fun export(c:Context,uri:Uri,includePhotos:Boolean=true)=operation.withLock{withContext(Dispatchers.IO){
+        val bytes=BackupPolicy.verifiedBytes(collect(c,includePhotos,true))
         requireNotNull(c.contentResolver.openOutputStream(uri,"w")).use{it.write(bytes)}
+    }}
+    suspend fun exportTransfer(c:Context,uri:Uri,options:TransferExportOptions,password:CharArray?)=operation.withLock{withContext(Dispatchers.IO){
+        require(MusicStore.unlocked(c));require(options.core||options.library||options.history)
+        val app=c.applicationContext as ClockApplication
+        val core=if(options.core)collect(c,options.photos,false)else null
+        val library=if(options.library)RoomTransfer.snapshot(app.database)else null
+        val history=if(options.history)HistoryArchive.snapshot(c)else null
+        val extras=if(options.core)PortableExtras(ir.clockapp.engine.tools.ExtraTimeStore.countdowns(c),ir.clockapp.engine.tools.ExtraTimeStore.bedtime(c),app.settings.homePreferences.first())else null
+        val plain=TransferPackageCodec.encode(TransferPackage(core,library,history,extras))
+        try{
+            TransferPackageCodec.decode(plain) // Validate before touching the destination.
+            val bytes=if(password==null)plain else TransferCrypto.seal(plain,password)
+            requireNotNull(c.contentResolver.openOutputStream(uri,"w")).use{it.write(bytes)}
+        }finally{plain.fill(0)}
+    }}
+    suspend fun readTransferBytes(c:Context,uri:Uri):ByteArray=withContext(Dispatchers.IO){
+        val out=ByteArrayOutputStream()
+        requireNotNull(c.contentResolver.openInputStream(uri)).use{input->
+            val buf=ByteArray(8192)
+            while(true){val n=input.read(buf);if(n<0)break;require(out.size()+n<=TransferCrypto.MAX_FILE);out.write(buf,0,n)}
+        }
+        out.toByteArray()
+    }
+    suspend fun decodeTransfer(bytes:ByteArray,password:CharArray?):TransferPackage=withContext(Dispatchers.Default){
+        val encrypted=TransferCrypto.encrypted(bytes)
+        val plain=if(encrypted)TransferCrypto.open(bytes,requireNotNull(password))else bytes
+        try{TransferPackageCodec.decode(plain)}finally{if(encrypted)plain.fill(0)}
+    }
+    suspend fun restoreLibrary(c:Context,data:org.json.JSONObject,sections:Set<LibrarySection>):LibraryResult=operation.withLock{withContext(Dispatchers.IO+NonCancellable){
+        require(MusicStore.unlocked(c))
+        val db=(c.applicationContext as ClockApplication).database
+        val result=RoomTransfer.restore(db,data,sections)
+        ir.clockapp.engine.planner.PlannerRepository.notifyChange()
+        ir.clockapp.engine.insights.InsightUpdates.changed()
+        ir.clockapp.engine.focus.FocusRepository.notifyRestored()
+        ir.clockapp.engine.activity.ActivityRepository.notifyRestored()
+        ir.clockapp.engine.activity.MissionRepository.notifyRestored()
+        ir.clockapp.feature.widget.WidgetRefresh.request(c)
+        result
+    }}
+    suspend fun restoreHistory(c:Context,data:org.json.JSONObject):Int=operation.withLock{withContext(Dispatchers.IO+NonCancellable){HistoryArchive.restore(c,data)}}
+    suspend fun restoreExtras(c:Context,data:PortableExtras):Int=operation.withLock{withContext(Dispatchers.IO+NonCancellable){
+        val old=ir.clockapp.engine.tools.ExtraTimeStore.countdowns(c)
+        val byId=old.associateBy{it.id}
+        require(data.countdowns.all{byId[it.id]==null||byId[it.id]==it}){"Conflicting countdowns"}
+        val new=old+data.countdowns.filter{it.id !in byId}
+        ir.clockapp.engine.tools.ExtraTimeStore.saveCountdowns(c,new)
+        // Do not change the destination's existing bedtime setting; on a fresh install import disabled.
+        if(!ir.clockapp.engine.tools.ExtraTimeStore.hasBedtime(c))
+            ir.clockapp.engine.tools.ExtraTimeStore.saveBedtime(c,data.bedtime.copy(enabled=false))
+        (c.applicationContext as ClockApplication).settings.saveHome(data.home)
+        new.size-old.size
     }}
     suspend fun read(c:Context,uri:Uri):BackupData=withContext(Dispatchers.IO){
         val out=ByteArrayOutputStream()
@@ -135,7 +189,7 @@ object BackupManager{
         if(behavior)d.alarmBehavior?.let{v->runCatching{check(AlarmBehaviorStore.save(c,v))}.onFailure{failure("behavior")}}
         if(prayerSettings){
             d.prayer?.let{v->runCatching{PrayerStore.save(c,v)}.onFailure{failure("prayer")}}
-            if(enablePrayerNotices)d.prayerNotices?.let{v->runCatching{PrayerStore.saveNotices(c,v)}.onFailure{failure("prayerNotices")}}
+            if(enablePrayerNotices)d.prayerNotices?.let{v->runCatching{PrayerStore.saveNotices(c,v.copy(adhanUri=null,adhanEvents=emptySet()))}.onFailure{failure("prayerNotices")}}
             runCatching{PrayerReminderScheduler.reschedule(c)}.onFailure{failure("prayerRefresh")}
         }
         if(appearance){

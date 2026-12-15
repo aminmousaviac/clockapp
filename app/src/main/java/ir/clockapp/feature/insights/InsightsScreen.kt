@@ -74,10 +74,10 @@ import java.util.Locale
         report=null;csv="";loading=true;error=""
         try{
             val result=withContext(Dispatchers.IO){
-                val a=AlarmEngine.events(c);val w=WakeStore.events(c)
+                val h=ir.clockapp.engine.backup.HistoryArchive.combined(c);val a=h.alarms;val w=h.wakes
                 val n=w.associate{it.profileId to it.title}+a.mapNotNull{it.profileId}.distinct().associateWith{id->w.lastOrNull{it.profileId==id}?.title?:id}+AlarmEngine.profiles(c).associate{it.id to (if(it.groupId!=null)it.groupName+" · "+it.title else it.title)}
                 val since=if(period==0)0L else AppTime.localDate().minusDays((period-1).toLong()).atStartOfDay(AppTime.localZone()).toInstant().toEpochMilli()
-                val r=InsightMath.report(a,w,MusicStore.playbackHistory(c),ChallengeStore.events(c),since,profile)
+                val r=InsightMath.report(a,w,h.music,h.challenges,since,profile)
                 Pair(Triple(r,n,InsightExport.csv(a,w,since,profile)),InsightTimeline.rows(a,w,since,profile,n))
             }
             report=result.first.first;names=result.first.second;csv=result.first.third;timeline=result.second
@@ -170,7 +170,7 @@ import java.util.Locale
     },Modifier.padding(12.dp))}}
     }}
     DisclosureSection(cl(fa,"About these statistics","درباره این آمار")){
-        Text(cl(fa,"Confirmation means using the awake action, including any required challenge. Suggestions never change alarms. History is limited to 2,000 rows per source and may omit pre-unlock events.","تأیید یعنی انتخاب «بیدارم» و انجام چالش لازم. پیشنهادها تنظیمات زنگ را تغییر نمی‌دهند. هر منبع حداکثر ۲۰۰۰ رویداد دارد و رویدادهای قبل از باز شدن قفل ممکن است ثبت نشده باشند."),style=MaterialTheme.typography.bodySmall)
+        Text(cl(fa,"Confirmation means using the awake action, including any required challenge. Suggestions never change alarms. Live history retains up to 2,000 rows per source; imported archives are included separately and pre-unlock events may be missing.","تأیید یعنی انتخاب «بیدارم» و انجام چالش لازم. پیشنهادها تنظیمات زنگ را تغییر نمی‌دهند. تاریخچه زنده هر منبع حداکثر ۲۰۰۰ رویداد دارد؛ آرشیو بازیابی‌شده جداگانه اضافه می‌شود و رویدادهای قبل از باز شدن قفل ممکن است ثبت نشده باشند."),style=MaterialTheme.typography.bodySmall)
     }
 }
 @Composable private fun Metric(label:String,value:String){

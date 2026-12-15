@@ -17,6 +17,7 @@ object MissionRepository{
     const val MAX_PERIODS=50_000
     private val changes=MutableStateFlow(0L)
     val revision=changes.asStateFlow()
+    internal fun notifyRestored(){changes.update{it+1}}
     private fun db(c:Context)=(c.applicationContext as ClockApplication).database
     private fun enabled(db:ClockDatabase)=db.activity().preferences()?.enabled==true
     private fun definitions(dao:MissionDao):List<MissionDefinition>{
