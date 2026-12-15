@@ -35,6 +35,10 @@ import java.time.LocalDate
         else if(openNewTask||entryTaskId!=null)tab=0
         else if(openNewEvent)tab=1
     }
+    var tools by rememberSaveable{mutableStateOf("")}
+    ActionPair(local(fa,"Search & organize","جست‌وجو و سازمان‌دهی"),{tools="SEARCH"},local(fa,"Calendar files","فایل تقویم"),{tools="ICS"})
+    if(tools=="SEARCH")PlannerSearchScreen(fa){tools=""}
+    if(tools=="ICS")PlannerIcsScreen(fa){tools=""}
     val date=LocalDate.parse(rawDate)
     TabRow(tab,modifier=Modifier.spotlightAnchor(SpotlightStep.CALENDAR)){
         Tab(tab==0,{tab=0},text={Text(local(fa,"Tasks","کارها"))})
