@@ -22,7 +22,15 @@ import ir.clockapp.feature.music.ChoiceMenu
 @Composable fun ProfileScreen(fa:Boolean,onBack:()->Unit){
     val c=LocalContext.current
     val revision by AlarmEngine.revision.collectAsState()
-    val groups=remember(revision){AlarmEngine.profiles(c).filter{it.groupId!=null}.groupBy{it.groupId!!}}
+    var retry by remember{mutableIntStateOf(0)}
+    val loaded=remember(revision,retry){runCatching{AlarmEngine.profiles(c).filter{it.groupId!=null}.groupBy{it.groupId!!}}}
+    val groups=loaded.getOrNull()
+    if(groups==null){
+        StatusNotice(NoticeKind.ERROR,local(fa,"Profiles unavailable","پروفایل‌ها در دسترس نیستند"),
+            local(fa,"Stored alarms were not reset. Check alarm health if recovery fails.","زنگ‌های ذخیره‌شده بازنشانی نشده‌اند؛ در صورت شکست بازیابی، سلامت زنگ را بررسی کن."),
+            local(fa,"Retry","تلاش مجدد"),{retry++})
+        return
+    }
     var groupId by rememberSaveable{mutableStateOf<String?>(null)}
     var editing by rememberSaveable{mutableStateOf<String?>(null)}
     var newId by rememberSaveable{mutableStateOf<String?>(null)}

@@ -127,12 +127,13 @@ import kotlin.random.Random
                                         Stepper(ct(fa,"Steps per round","قدم در هر دور"),cfg.steps,5,200,5){cfg=cfg.copy(steps=it)}
                                         Slider(cfg.steps.toFloat(),{cfg=cfg.copy(steps=it.roundToInt())},valueRange=5f..200f)
                                         Text(ct(fa,"Requires a supported sensor and motion permission.","به حسگر سازگار و مجوز فعالیت حرکتی نیاز دارد."),style=MaterialTheme.typography.bodySmall)
-                                        ChallengeReadinessControls(fa,cfg.copy(kinds=listOf(k),mode=ChallengeMode.SINGLE))
                                     }
                                     else->Unit
                                 }
                                 }
+                                if(k==ChallengeKind.STEPS)ChallengeReadinessControls(fa,cfg.copy(kinds=listOf(k),mode=ChallengeMode.SINGLE))
                                 if(k==ChallengeKind.QR){
+                                    if(cfg.mode!=ChallengeMode.RANDOM)Stepper(ct(fa,"Rounds","تعداد دور"),cfg.roundsFor(k),1,5){n->cfg=cfg.copy(roundsByKind=cfg.roundsByKind+(k to n))}
                                         Text(cfg.qrIds.map{id->targets.firstOrNull{it.id==id}?.name?:ct(fa,"Missing code","کد ناموجود")}.joinToString(" · ").ifBlank{ct(fa,"No code selected","هنوز کدی انتخاب نشده")})
                                         Text(qrModeTitle(cfg.qrMode,fa),style=MaterialTheme.typography.bodySmall)
                                         Text(qrModeHint(cfg.qrMode,fa),style=MaterialTheme.typography.bodySmall)

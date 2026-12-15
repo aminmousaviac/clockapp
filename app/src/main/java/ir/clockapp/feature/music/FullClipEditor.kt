@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import ir.clockapp.core.designsystem.ScrollActionPage
 import androidx.compose.material3.*
+import ir.clockapp.core.designsystem.FormActions
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -93,7 +94,7 @@ import kotlin.random.Random
         startText=PlaylistEditing.timeText(r.startMs);endText=PlaylistEditing.timeText(r.endMs);mode=SegmentMode.CUSTOM.name
     }
     ScrollActionPage(Modifier.weight(1f),actions={
-    Button(enabled=rule!=null,onClick={stop();onSave(rule!!)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Save section","ذخیره بازه"))}
+    FormActions(mt(fa,"Save section","ذخیره بازه"),{stop();rule?.let(onSave)},mt(fa,"Cancel","انصراف"),{stop();onClose()},enabled=rule!=null)
     }){
         Text(track?.title?:mt(fa,"Shared playback section","بازه مشترک پخش"),style=MaterialTheme.typography.headlineSmall)
         if(track!=null)Text(track.artist+" · "+duration(maxMs),style=MaterialTheme.typography.bodyMedium)
@@ -104,8 +105,10 @@ import kotlin.random.Random
         }}
         if(selectedMode!=SegmentMode.FULL&&selectedMode!=SegmentMode.CUSTOM){
             TimeField(fa,mt(fa,"Section length","مدت بازه"),length,len==null){stop();length=it}
-            Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                listOf(30,60,90,120).forEach{n->FilterChip(len==n*1000L,{stop();length=PlaylistEditing.timeText(n*1000L)},label={Text(duration(n*1000L))})}
+            listOf(30,60,90,120).chunked(2).forEach{group->
+                Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                    group.forEach{n->FilterChip(len==n*1000L,{stop();length=PlaylistEditing.timeText(n*1000L)},label={Text(duration(n*1000L))},modifier=Modifier.weight(1f))}
+                }
             }
         }
         if(track!=null){
@@ -170,8 +173,11 @@ import kotlin.random.Random
                 Text(mt(fa,"This is one example; the alarm picks a new random section.","این یک نمونه است؛ زنگ هر بار یک بخش تصادفی انتخاب می‌کند."),style=MaterialTheme.typography.bodySmall)
                 TextButton(onClick={stop();sampleSeed=Random.nextInt()}){Text(mt(fa,"Another sample","نمونه دیگر"))}
             }
-            Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                listOf(30,60,90,120).forEach{n->FilterChip(false,{val start=shown.startMs.coerceAtMost((maxMs-n*1000L).coerceAtLeast(0));setRange(start,(start+n*1000L).coerceAtMost(maxMs))},label={Text(duration(n*1000L))})}
+            Text(mt(fa,"Choose a custom section length","انتخاب مدت بازه دلخواه"),style=MaterialTheme.typography.labelLarge)
+            listOf(30,60,90,120).chunked(2).forEach{group->
+                Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                    group.forEach{n->FilterChip(false,{val start=shown.startMs.coerceAtMost((maxMs-n*1000L).coerceAtLeast(0));setRange(start,(start+n*1000L).coerceAtMost(maxMs))},label={Text(duration(n*1000L))},modifier=Modifier.weight(1f))}
+                }
             }
         }
         if(selectedMode==SegmentMode.CUSTOM){
@@ -195,8 +201,7 @@ import kotlin.random.Random
                 Text(mt(fa,"Selected duration: ","مدت انتخابی: ")+PlaylistEditing.timeText(span.endMs-span.startMs))
             }
         }
-        TextButton(onClick={stop();onClose()},modifier=Modifier.fillMaxWidth()){Text(mt(fa,"Cancel changes","لغو تغییرات بازه"))}
-        if(onReset!=null)OutlinedButton(onClick={stop();onReset()},modifier=Modifier.fillMaxWidth()){Text(mt(fa,"Use playlist default","استفاده از پیش‌فرض پلی‌لیست"))}
+         if(onReset!=null)OutlinedButton(onClick={stop();onReset()},modifier=Modifier.fillMaxWidth()){Text(mt(fa,"Use playlist default","استفاده از پیش‌فرض پلی‌لیست"))}
     }
 
 }

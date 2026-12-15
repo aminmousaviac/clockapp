@@ -10,6 +10,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import ir.clockapp.core.designsystem.TaskPanel
+import ir.clockapp.core.designsystem.SettingsGroup
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -38,10 +40,12 @@ import java.util.Locale
     fun format(z:ZonedDateTime)=ClockFormat.digits(z.format(fmt),options.digits)
     ChallengeFullPage(cl(fa,"Time zone converter","تبدیل زمان میان شهرها"),fa,onClose){
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
-            Text(cl(fa,"Source time zone","منطقه مبدأ"))
-            OutlinedButton(onClick={picker=1},modifier=Modifier.fillMaxWidth()){Text(WidgetZones.title(source,fa)+" · "+source)}
-            Text(cl(fa,"Destination time zone","منطقه مقصد"))
-            OutlinedButton(onClick={picker=2},modifier=Modifier.fillMaxWidth()){Text(WidgetZones.title(dest,fa)+" · "+dest)}
+            SettingsGroup(cl(fa,"From","مبدأ")){
+                OutlinedButton(onClick={picker=1},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(WidgetZones.title(source,fa)+" · "+source)}
+            }
+            SettingsGroup(cl(fa,"To","مقصد")){
+                OutlinedButton(onClick={picker=2},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(WidgetZones.title(dest,fa)+" · "+dest)}
+            }
             OutlinedButton(onClick={val old=source;source=dest;dest=old;date=result.destination.toLocalDate().toString();hour=result.destination.hour;minute=result.destination.minute;later=result.destination.offset==result.destination.zone.rules.getValidOffsets(result.destination.toLocalDateTime()).lastOrNull()},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Swap while preserving instant","جابه‌جایی مبدأ و مقصد با حفظ لحظه"))}
             OutlinedButton(onClick={picker=3},modifier=Modifier.fillMaxWidth()){Text(ClockFormat.date(d,options.calendar,DateStyle.SHORT,options.digits,fa))}
             OutlinedButton(onClick={TimePickerDialog(c,{_,h,m->hour=h;minute=m},hour,minute,true).show()},modifier=Modifier.fillMaxWidth()){Text(String.format(Locale.ROOT,"%02d:%02d",hour,minute))}
@@ -51,7 +55,7 @@ import java.util.Locale
                 Text(cl(fa,"This time occurs twice. Choose the earlier or later occurrence.","این ساعت دو بار رخ می‌دهد؛ نوبت اول یا دوم را انتخاب کن."))
                 Row{FilterChip(!later,{later=false},label={Text(cl(fa,"Earlier","اول"))});FilterChip(later,{later=true},label={Text(cl(fa,"Later","دوم"))})}
             }
-            ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            TaskPanel(cl(fa,"Converted time","زمان تبدیل‌شده")){
                 Text(WidgetZones.title(source,fa)+" · UTC"+result.source.offset.id)
                 Text(format(result.source)+" · "+ClockFormat.date(result.source.toLocalDate(),options.calendar,DateStyle.SHORT,options.digits,fa))
                 HorizontalDivider()
@@ -60,7 +64,7 @@ import java.util.Locale
                 Text(ClockFormat.date(result.destination.toLocalDate(),options.calendar,DateStyle.FULL,options.digits,fa))
                 val diff=result.destination.toLocalDate().toEpochDay()-result.source.toLocalDate().toEpochDay()
                 if(diff!=0L)Text(cl(fa,"Day difference: $diff","اختلاف روز: $diff"))
-            }}
+            }
             Text(cl(fa,"Uses offline time-zone rules for the chosen date, including the selected Iran correction policy. Other future rule changes require updated Android time-zone data.","محاسبه آفلاین با قواعد منطقه زمانی در تاریخ انتخابی و اصلاح انتخابی ایران؛ سایر تغییرات آینده نیازمند داده‌های به‌روز اندروید است."),style=MaterialTheme.typography.bodySmall)
         }
     }

@@ -31,7 +31,8 @@ private data class Target(val key:String,val title:String,val group:String?=null
 @Composable fun RingAppearanceScreen(fa:Boolean){
     val c=LocalContext.current
     val rev by AlarmEngine.revision.collectAsState()
-    val targets=remember(rev,fa){
+    var retry by remember{mutableIntStateOf(0)}
+    val loaded=remember(rev,fa,retry){runCatching{
         val defs=AlarmEngine.profiles(c)
         listOf(Target(RingAppearanceStore.DEFAULT,local(fa,"Default for all alarms","پیش‌فرض همه زنگ‌ها")))+
             defs.filter{it.groupId!=null}.distinctBy{it.groupId}.map{Target(RingAppearanceStore.group(it.groupId!!),local(fa,"Profile: ","پروفایل: ")+it.groupName)}+
@@ -39,11 +40,23 @@ private data class Target(val key:String,val title:String,val group:String?=null
             AlarmEngine.state(c).alarms.filter{it.profileId==null&&!it.test&&it.timerDurationMs==0L}.map{
                 Target(RingAppearanceStore.alarm("legacy-"+it.id),local(fa,"Alarm: ","زنگ: ")+AlarmEngine.label(c,it.id)+" · "+String.format(java.util.Locale.ROOT,"%02d:%02d",it.hour,it.minute))
             }
+    }}
+    val targets=loaded.getOrNull()
+    if(targets==null){
+        StatusNotice(NoticeKind.ERROR,local(fa,"Alarm information unavailable","اطلاعات زنگ در دسترس نیست"),
+            local(fa,"Saved looks were not reset. Retry before choosing which alarms to edit.","ظاهرهای ذخیره‌شده بازنشانی نشده‌اند؛ پیش از انتخاب زنگ دوباره تلاش کن."),
+            local(fa,"Retry","تلاش مجدد"),{retry++})
+        return
     }
     var selectedKey by rememberSaveable{mutableStateOf(RingAppearanceStore.DEFAULT)}
     val selected=targets.firstOrNull{it.key==selectedKey}?:targets.first()
-    Text(local(fa,"Choose which alarms use this appearance.","ظاهر کدام زنگ‌ها را تغییر می‌دهی؟"),style=MaterialTheme.typography.bodyMedium)
-    ChoiceMenu(selected.key,targets.map{it.key},{k->targets.firstOrNull{it.key==k}?.title?:k}){selectedKey=it}
+    SettingsGroup(local(fa,"Appearance applies to","ظاهر برای"),selected.title){
+        GoalChoice(local(fa,"Default look","ظاهر مشترک"),local(fa,"Used unless an alarm or profile has its own look.","برای زنگ‌هایی که ظاهر اختصاصی ندارند."),selected.key==RingAppearanceStore.DEFAULT,{selectedKey=RingAppearanceStore.DEFAULT})
+        if(targets.size>1)DisclosureSection(local(fa,"Choose a specific profile or alarm","انتخاب پروفایل یا زنگ اختصاصی"),
+            if(selected.key==RingAppearanceStore.DEFAULT)local(fa,"Optional","اختیاری")else selected.title){
+            ChoiceMenu(selected.key,targets.map{it.key},{k->targets.firstOrNull{it.key==k}?.title?:k}){selectedKey=it}
+        }
+    }
     key(selected.key){RingAppearanceEditor(fa,selected.key,selected.group)}
 }
 @Composable fun RingAppearanceEditor(fa:Boolean,scopeKey:String,groupKey:String?=null){
@@ -55,6 +68,7 @@ private data class Target(val key:String,val title:String,val group:String?=null
     var message by remember{mutableStateOf("")}
     var pendingImage by remember{mutableStateOf<String?>(null)}
     var preview by rememberSaveable{mutableStateOf(false)}
+    var resetConfirm by rememberSaveable(scopeKey){mutableStateOf(false)}
     var looks by remember{mutableStateOf(RingAppearanceStore.looks(c))}
     var lookId by rememberSaveable{mutableStateOf<String?>(null)}
     var deleteId by rememberSaveable{mutableStateOf<String?>(null)}
@@ -76,8 +90,10 @@ private data class Target(val key:String,val title:String,val group:String?=null
         }
     }
     if(scopeKey!=RingAppearanceStore.DEFAULT)Text(if(saved==null)local(fa,"Using inherited appearance","در حال استفاده از ظاهر مشترک")else local(fa,"Custom appearance enabled","ظاهر اختصاصی فعال است"),style=MaterialTheme.typography.labelMedium)
-    RingSample(fa,o)
-    Button(enabled=!busy,onClick={preview=true},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Open full-screen preview","پیش‌نمایش تمام‌صفحه"))}
+    TaskPanel(local(fa,"Alarm look preview","پیش‌نمایش ظاهر زنگ"),local(fa,"Save appearance applies this draft independently of the alarm editor. Preview does not ring.","ذخیره ظاهر، این پیش‌نویس را مستقل از ویرایش زنگ اعمال می‌کند؛ پیش‌نمایش زنگ واقعی نیست.")){
+        RingSample(fa,o)
+        Button(enabled=!busy,onClick={preview=true},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Open full-screen preview","پیش‌نمایش تمام‌صفحه"))}
+    }
     if(preview){
         val id=scopeKey.removePrefix("alarm:")
         val p=AlarmEngine.profiles(c).firstOrNull{it.id==id||scopeKey==RingAppearanceStore.group(it.groupId.orEmpty())}
@@ -175,13 +191,17 @@ private data class Target(val key:String,val title:String,val group:String?=null
             message=local(fa,"Appearance saved","ظاهر ذخیره شد")
         }.onFailure{message=local(fa,"Save failed","ذخیره ناموفق")}
     },modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Save appearance","ذخیره ظاهر"))}
-    OutlinedButton(enabled=!busy,onClick={
-        runCatching{RingAppearanceStore.clear(c,scopeKey)}.onSuccess{
-            val old=saved?.image;saved=null;o=RingAppearanceStore.resolve(c,scopeKey,groupKey)
-            RingAppearanceStore.discardUnused(c,old);RingAppearanceStore.discardUnused(c,pendingImage);pendingImage=null
-            message=local(fa,"Restored default / inherited appearance","ظاهر پیش‌فرض یا مشترک بازیابی شد")
-        }.onFailure{message=local(fa,"Reset failed","بازنشانی ناموفق")}
-    },modifier=Modifier.fillMaxWidth()){Text(local(fa,"Reset / use inherited appearance","بازنشانی / استفاده از ظاهر مشترک"))}
+    OutlinedButton(enabled=!busy,onClick={resetConfirm=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Reset / use inherited appearance","بازنشانی / استفاده از ظاهر مشترک"))}
+    if(resetConfirm)AlertDialog(onDismissRequest={resetConfirm=false},title={Text(local(fa,"Reset this appearance?","این ظاهر بازنشانی شود؟"))},
+        text={Text(local(fa,"This changes the saved look for this scope immediately. Other saved looks remain.","ظاهر ذخیره‌شده این محدوده بلافاصله بازنشانی می‌شود؛ سایر ظاهرهای ذخیره‌شده باقی می‌مانند."))},
+        confirmButton={TextButton(enabled=!busy,onClick={
+            resetConfirm=false
+            runCatching{RingAppearanceStore.clear(c,scopeKey)}.onSuccess{
+                val old=saved?.image;saved=null;o=RingAppearanceStore.resolve(c,scopeKey,groupKey)
+                RingAppearanceStore.discardUnused(c,old);RingAppearanceStore.discardUnused(c,pendingImage);pendingImage=null
+                message=local(fa,"Restored default / inherited appearance","ظاهر پیش‌فرض یا مشترک بازیابی شد")
+            }.onFailure{message=local(fa,"Reset failed","بازنشانی ناموفق")}
+        }){Text(local(fa,"Reset","بازنشانی"))}},dismissButton={TextButton(onClick={resetConfirm=false}){Text(local(fa,"Cancel","انصراف"))}})
     if(message.isNotBlank())Text(message)
 }
 @Composable private fun Adjust(label:String,value:Int,min:Int,max:Int,change:(Int)->Unit){

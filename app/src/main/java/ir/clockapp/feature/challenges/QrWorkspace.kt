@@ -86,11 +86,12 @@ import kotlinx.coroutines.launch
             TextButton(onClick={onSelect(selection-missing.toSet())}){Text(ct(fa,"Remove unavailable selections","حذف انتخاب‌های ناموجود"))}
         }
     }
-    Button(onClick={creating=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(ct(fa,"+ New location code","+ ساخت کد محل جدید"))}
+    Button(onClick={message="";creating=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(ct(fa,"+ New location code","+ ساخت کد محل جدید"))}
     if(creating)AlertDialog(onDismissRequest={creating=false},title={Text(ct(fa,"Create location code","ساخت کد محل"))},text={
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text(ct(fa,"Name it, print or display the code, then scan it once to activate it. The code is saved to your library.","نام محل را وارد کن؛ کد را چاپ یا نمایش بده و یک بار اسکن کن تا فعال شود. کد در کتابخانه ذخیره می‌شود."))
             OutlinedTextField(name,{name=it.take(100)},label={Text(ct(fa,"Location, e.g. Kitchen","محل نصب، مثلاً آشپزخانه"))},singleLine=true,modifier=Modifier.fillMaxWidth())
+            if(message.isNotBlank())Text(message,color=MaterialTheme.colorScheme.error)
         }
     },confirmButton={TextButton(enabled=name.isNotBlank(),onClick={
         runCatching{ChallengeStore.create(c,name)}.onSuccess{refresh();detailId=it.id;name="";message="";creating=false}
@@ -128,8 +129,10 @@ import kotlinx.coroutines.launch
                         }
                     }
                 }
-                ActionPair(if(q.active)ct(fa,"Verify scan","آزمایش اسکن")else ct(fa,"Activate code","فعال‌سازی کد"),{scanId=q.id},
+                if(q.active)ActionPair(ct(fa,"Verify scan","آزمایش اسکن"),{scanId=q.id},
                     ct(fa,"Show code / PDF","نمایش کد / PDF"),{detailId=q.id})
+                else ActionPair(ct(fa,"Show code / PDF","نمایش کد / PDF"),{detailId=q.id},
+                    ct(fa,"Activate code","فعال‌سازی کد"),{scanId=q.id})
             }
         }
     }}

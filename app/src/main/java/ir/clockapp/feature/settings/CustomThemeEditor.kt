@@ -32,7 +32,7 @@ private fun parse(s:String)=s.takeIf{it.length==6}?.toLongOrNull(16)?.or(0xff000
     fun change(v:String){when(target){0->bg=v;1->panel=v;else->primary=v}}
     ChallengeFullPage(local(fa,"Custom theme","تم دلخواه"),fa,onClose){
         ScrollActionPage(Modifier.weight(1f),actions={
-            Button(enabled=draft!=null,onClick={draft?.let(onSave)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Save theme","ذخیره پوسته"))}
+            FormActions(local(fa,"Save theme","ذخیره پوسته"),{draft?.let(onSave)},local(fa,"Cancel","انصراف"),onClose,enabled=draft!=null)
         }){
             ClockTheme(AppTheme.MIDNIGHT,draft?:initial){
                 Surface(color=MaterialTheme.colorScheme.background,shape=MaterialTheme.shapes.large){
@@ -48,8 +48,12 @@ private fun parse(s:String)=s.takeIf{it.length==6}?.toLongOrNull(16)?.or(0xff000
             }
             Text(local(fa,"Select a color to edit.","رنگ بخش دلخواه را انتخاب کن."),style=MaterialTheme.typography.bodySmall)
             val names=listOf(local(fa,"Background","پس‌زمینه"),local(fa,"Cards","کارت‌ها"),local(fa,"Accent","رنگ اصلی"))
-            Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                names.forEachIndexed{i,n->FilterChip(target==i,{target=i},label={Text(n)},modifier=Modifier.weight(1f))}
+            names.chunked(2).forEachIndexed{row,group->
+                Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    group.forEachIndexed{i,n->val index=row*2+i
+                        FilterChip(target==index,{target=index},label={Text(n)},modifier=Modifier.weight(1f))
+                    }
+                }
             }
             key(target){
                 SharedColorField(fa,names[target],parse(current),when(target){0->initial.background;1->initial.surface;else->initial.primary},{it?.let{change(hex(it))}})

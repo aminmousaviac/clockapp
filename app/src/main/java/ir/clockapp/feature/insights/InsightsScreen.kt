@@ -70,8 +70,11 @@ import java.util.Locale
         }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){error=cl(fa,"Unable to read history","خواندن تاریخچه ناموفق بود")}finally{loading=false}
     }
     Text(cl(fa,"Recorded confirmations, not sleep measurements.","تأییدهای ثبت‌شده بیدارباش؛ نه اندازه‌گیری خواب."),style=MaterialTheme.typography.bodySmall)
-    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-        listOf(7,30,90,0).forEach{d->FilterChip(period==d,{period=d},label={Text(if(d==0)cl(fa,"All","همه")else cl(fa,"$d days","$d روز"))})}
+    Text(cl(fa,"Period","بازه گزارش"),style=MaterialTheme.typography.labelLarge)
+    listOf(7,30,90,0).chunked(2).forEach{group->
+        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            group.forEach{d->FilterChip(period==d,{period=d},label={Text(if(d==0)cl(fa,"All","همه")else cl(fa,"$d days","$d روز"))},modifier=Modifier.weight(1f))}
+        }
     }
     DisclosureSection(cl(fa,"Filter & export","فیلتر و خروجی"),profile?.let{names[it]?:cl(fa,"Selected alarm","زنگ انتخاب‌شده")}?:cl(fa,"All alarms","همه زنگ‌ها")){
         ChoiceMenu(profile,listOf<String?>(null)+names.keys.toList(),{it?.let{names[it]?:it}?:cl(fa,"All profiles and alarms","همه پروفایل‌ها و زنگ‌ها")}){profile=it}
@@ -80,7 +83,7 @@ import java.util.Locale
     if(error.isNotBlank())Text(error,style=MaterialTheme.typography.bodySmall)
     val r=report?:run{if(loading)LinearProgressIndicator(Modifier.fillMaxWidth());return}
     if(r.fired==0&&r.confirmedSessions==0&&r.missed==0)Text(cl(fa,"No recorded wake-up data yet.","هنوز داده بیدارباش ثبت نشده است."))
-    val sections=listOf(cl(fa,"Overview","خلاصه"),cl(fa,"History","روند"),cl(fa,"Music","موسیقی"),cl(fa,"Tasks","چالش‌ها"),cl(fa,"Events","رویدادها"))
+    val sections=listOf(cl(fa,"Overview","خلاصه"),cl(fa,"History","روند"),cl(fa,"Music","موسیقی"),cl(fa,"Challenges","چالش‌ها"),cl(fa,"Events","رویدادها"))
     ScrollableTabRow(selectedTabIndex=section,edgePadding=0.dp){
         sections.forEachIndexed{i,label->Tab(section==i,{section=i},text={Text(label)})}
     }

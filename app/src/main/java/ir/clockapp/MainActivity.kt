@@ -319,7 +319,7 @@ class MainActivity : ComponentActivity() {
                                         ClockRoute.CHALLENGES->ChallengeTools(fa)
                                         ClockRoute.INSIGHTS->InsightsScreen(fa)
                                         ClockRoute.SETTINGS,ClockRoute.GENERAL->SettingsDirectory(fa,
-                                            onRoute={r->if(r==ClockRoute.PERMISSIONS)permissions(ClockRoute.SETTINGS)else go(r)},
+                                            onRoute={r->if(r==ClockRoute.PERMISSIONS)permissions(ClockRoute.SETTINGS)else {if(r==ClockRoute.PRAYER)prayerDate=null;go(r,contextual=true)}},
                                             onTour={startGuide()},onWhatsNew={releaseOpen=true})
                                         ClockRoute.ALARM_BEHAVIOR->AlarmBehaviorScreen(fa)
                                         ClockRoute.APPEARANCE->AppearanceScreen(fa,settings.theme,{scope.launch{store.theme(it)}},{scope.launch{store.language(it)}},custom,{scope.launch{store.custom(it)}})
