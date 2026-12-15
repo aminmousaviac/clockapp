@@ -29,3 +29,6 @@ Recursive tree for v1.4.1: 363 entries (files and directories); prior v2 checkpo
 
 ## A01 acceptance
 Repository foundation, docs, baseline inventory, branch policy and version/signing contract are delivered. The Android CI configuration is intended to be validated by fresh run on integration branch. Status distinguishes infrastructure completion from actual CI/physical acceptance. R01 closed once main and integration refs verified; remaining R02–R12 assigned to their parts.
+
+## CI guard follow-up
+A local isolated shell check of the version-resolution step exposed Bash errexit's AND-list exception for a wrong major/minor version (1.5.0 / 24). Split the two predicates into independent fail-closed checks. Fresh CI must target this follow-up HEAD, not the superseded run 49594010506.

@@ -37,7 +37,8 @@ jobs:
             if [[ "$VERSION" == "1.4.1" ]]; then
               [[ "$CODE" == "23" ]]
             else
-              [[ "$VERSION" =~ ^2\.0\.0(-[A-Za-z0-9.]+)?$ ]] && (( CODE > 23 ))
+              [[ "$VERSION" =~ ^2\.0\.0(-[A-Za-z0-9.]+)?$ ]]
+              (( CODE > 23 ))
             fi
           fi
           printf 'APP_VERSION=%s\nAPP_VERSION_CODE=%s\n' "$VERSION" "$CODE" >> "$GITHUB_ENV"
