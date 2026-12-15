@@ -12,7 +12,7 @@ data class PrayerNoticeConfig(val lead:Map<PrayerEvent,Int> = emptyMap(),val all
 data class PrayerNotice(val event:PrayerEvent,val prayerAt:Instant,val deliverAt:Instant,val estimated:Boolean,val leadMinutes:Int=0)
 object PrayerNoticePolicy{
     fun upcoming(now:Instant,s:PrayerSettings,c:PrayerNoticeConfig):List<PrayerNotice>{
-        val d=now.atZone(s.place.zoneId).toLocalDate()
+        val d=now.atZone(s.place.effectiveZone(now)).toLocalDate()
         return (-1L..3L).flatMap{PrayerEngine.calculate(d.plusDays(it),s).times}.flatMap{t->
             val at=t.at?:return@flatMap emptyList()
             val estimated=t.quality==PrayerQuality.ESTIMATED

@@ -1,5 +1,7 @@
 package ir.clockapp.feature.calendar
 
+import ir.clockapp.core.time.AppTime
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.semantics.selected
@@ -29,7 +31,7 @@ import java.util.UUID
 
 @Composable fun CalendarScreen(fa:Boolean,initialDate:LocalDate?=null,onPrayer:(LocalDate)->Unit){
     val c=LocalContext.current
-    val today=LocalDate.now()
+    val today=AppTime.localDate()
     var dateRaw by rememberSaveable(initialDate){mutableStateOf((initialDate?.coerceIn(PlannerDates.min,PlannerDates.max)?:today).toString())}
     val date=LocalDate.parse(dateRaw)
     var solar by rememberSaveable{mutableStateOf(true)}
@@ -56,7 +58,7 @@ import java.util.UUID
         }.onFailure{status=local(fa,"Could not save calendar changes","ذخیره تغییرات تقویم ناموفق")}.isSuccess
     }
     alarmId?.let{id->
-        val now=LocalTime.now().plusMinutes(5)
+        val now=AppTime.localTime().plusMinutes(5)
         val initial=remember(id){WakeProfile(id,local(fa,"Calendar alarm","زنگ تقویم"),alarm=AlarmSpec(hour=if(date==today)now.hour else 7,minute=if(date==today)now.minute else 0,days=0),window=plainWindow(),groupId=null,onceDate=date,dateLocked=true)}
         key(id){LaunchedEffect(id){status=""};DefinitionEditor(fa,initial,ChallengeConfig(),ChallengeConfig(),onCancel={alarmId=null},onSave={p,ch,ck->
             runCatching{AlarmEngine.saveProfile(c,p,ch,ck,fixedDate=date)}.onSuccess{ok->
@@ -141,11 +143,11 @@ import java.util.UUID
     }
     HorizontalDivider()
     Text(local(fa,"Planned alarms","زنگ‌های این روز"),style=MaterialTheme.typography.titleMedium)
-    val zone=ZoneId.systemDefault()
+    val zone=AppTime.localZone()
     val targets=profiles.flatMap{p->(-2L..2L).mapNotNull{delta->val d=date.plusDays(delta);val t=p.targetInstant(d,zone)
         if(t!=null&&t.atZone(zone).toLocalDate()==date&&!WakeStore.closed(c,p.session(d)))p to t.atZone(zone).toLocalTime() else null}}
     targets.forEach{(p,t)->Text(p.title+" · "+t.toString()+(if(p.window.count>1)local(fa," · smart"," · هوشمند")else ""))}
-    alarms.filter{a->a.enabled&&(a.days!=0&&(a.days and (1 shl (date.dayOfWeek.value-1)))!=0||a.days==0&&a.nextAt>0&&Instant.ofEpochMilli(a.nextAt).atZone(ZoneId.systemDefault()).toLocalDate()==date)}.forEach{a->Text(AlarmEngine.label(c,a.id)+" · "+eventTime(a.hour*60+a.minute))}
+    alarms.filter{a->a.enabled&&(a.days!=0&&(a.days and (1 shl (date.dayOfWeek.value-1)))!=0||a.days==0&&a.nextAt>0&&Instant.ofEpochMilli(a.nextAt).atZone(AppTime.localZone()).toLocalDate()==date)}.forEach{a->Text(AlarmEngine.label(c,a.id)+" · "+eventTime(a.hour*60+a.minute))}
     OutlinedButton(enabled=date>=today,onClick={alarmId=UUID.randomUUID().toString()},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Create alarm for this date","ساخت زنگ برای این تاریخ"))}
     DisclosureSection(local(fa,"Calendar options","گزینه‌های تقویم")){
     OutlinedButton(onClick={openWidgetManager(c,fa,kind=2)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"My widgets","ویجت‌های من"))}

@@ -1,4 +1,6 @@
 package ir.clockapp.feature.insights
+
+import ir.clockapp.core.time.AppTime
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -14,7 +16,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable internal fun TimelinePanel(fa:Boolean,rows:List<TimelineItem>,report:InsightReport){
-    val zone=ZoneId.systemDefault()
+    val zone=AppTime.localZone()
     val days=remember(rows,report,zone){InsightTimeline.days(rows,report,zone)}
     val weekdays=remember(report,zone){InsightTimeline.weekdays(report,zone)}
     var query by rememberSaveable{mutableStateOf("")}

@@ -36,7 +36,9 @@ internal class AlarmStorage(context: Context) {
         }
     }
 
-    fun read(): AlarmState {
+    fun read(): AlarmState = readInternal(false)
+
+    private fun readInternal(requireDurablePrimary:Boolean):AlarmState {
         val primary = raw(dp)
         val backup = raw(mirror)
         val ready = mirrorReady(backup)
@@ -53,8 +55,10 @@ internal class AlarmStorage(context: Context) {
             }
             AlarmJournalCodec.Source.MIRROR -> {
                 Log.w("AlarmJournal", "Recovering alarm journal from validated mirror")
-                if (!persist(dp, requireNotNull(selected.raw)))
+                if (!persist(dp, requireNotNull(selected.raw))) {
                     Log.e("AlarmJournal", "Primary repair failed; mirror retained")
+                    if(requireDurablePrimary)throw AlarmJournalUnavailableException()
+                }
             }
             AlarmJournalCodec.Source.EMPTY -> Unit
         }
@@ -64,7 +68,7 @@ internal class AlarmStorage(context: Context) {
     fun write(state: AlarmState) {
         val value = AlarmJournalCodec.encode(state)
         // Do not overwrite an unreadable journal even if a caller supplies a new state.
-        read()
+        readInternal(true)
         val previous = raw(dp)
         // Invalidate the mirror durably BEFORE changing primary. An interrupted write must
         // not let an older mirror replay a previously consumed/deleted occurrence.

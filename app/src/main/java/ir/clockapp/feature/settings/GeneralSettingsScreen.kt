@@ -23,6 +23,7 @@ import ir.clockapp.core.navigation.ClockRoute
         DestinationCard(local(fa,"Alarm behavior","رفتار زنگ"),local(fa,"Volume buttons, QR and lock screen","دکمه‌های صدا، QR و صفحه قفل"),Icons.Default.Notifications){onRoute(ClockRoute.ALARM_BEHAVIOR)}
         DestinationCard(local(fa,"Alarm health","سلامت زنگ"),local(fa,"Permissions, battery and test alarm","مجوزها، باتری و زنگ آزمایشی"),Icons.Default.Info){onRoute(ClockRoute.PERMISSIONS)}
     }
+    IranTimeSettings(fa)
     HorizontalDivider()
     Column(Modifier.fillMaxWidth()){
         Text(local(fa,"Data & help","اطلاعات و راهنما"),style=MaterialTheme.typography.titleSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)

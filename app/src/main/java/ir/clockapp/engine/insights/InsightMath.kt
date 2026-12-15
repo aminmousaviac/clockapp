@@ -1,5 +1,7 @@
 package ir.clockapp.engine.insights
 
+import ir.clockapp.core.time.AppTime
+
 import ir.clockapp.engine.alarm.*
 import ir.clockapp.engine.smartwake.WakeEvent
 import ir.clockapp.engine.music.MusicPlaybackEvent
@@ -21,7 +23,7 @@ object InsightMath {
         return (a[(a.size-1)/2]+a[a.size/2])/2
     }
     fun report(alarms:List<AlarmEvent>,wakes:List<WakeEvent>,music:List<MusicPlaybackEvent>,challenges:List<ChallengeEvent>,
-        since:Long,profile:String?,zone:ZoneId=ZoneId.systemDefault()):InsightReport {
+        since:Long,profile:String?,zone:ZoneId=AppTime.localZone()):InsightReport {
         val a=alarms.filter{!it.timer&&!it.test&&(profile==null||it.profileId==profile)}
         val recent=a.filter{it.recordedAt>=since}
         val w=wakes.filter{it.at>=since&&(profile==null||it.profileId==profile)}

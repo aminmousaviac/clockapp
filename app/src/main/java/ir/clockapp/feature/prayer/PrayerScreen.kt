@@ -1,5 +1,7 @@
 package ir.clockapp.feature.prayer
 
+import ir.clockapp.core.time.AppTime
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -64,7 +66,7 @@ private fun timeText(p:PrayerTime,date:LocalDate,zone:ZoneId,fa:Boolean):String{
     var error by rememberSaveable{mutableStateOf(false)}
     var now by remember{mutableStateOf(Instant.now())}
     LaunchedEffect(Unit){while(true){now=Instant.now();delay(1000)}}
-    val today=now.atZone(s.place.zoneId).toLocalDate()
+    val today=now.atZone(s.place.effectiveZone(now)).toLocalDate()
     val date=selectedPrayerDate(selectedDate,today)
     val day=remember(s,date){PrayerEngine.calculate(date,s)}
     val next=remember(s,now.epochSecond/60){PrayerEngine.next(now,s)}
@@ -79,7 +81,7 @@ private fun timeText(p:PrayerTime,date:LocalDate,zone:ZoneId,fa:Boolean):String{
             }
             if(next!=null){
                 Text(local(fa,"Next prayer (now): ","نزدیک‌ترین وقت شرعی از اکنون: ")+prayerName(next.event,fa),color=MaterialTheme.colorScheme.primary)
-                Text(timeText(next,today,s.place.zoneId,fa),style=MaterialTheme.typography.displaySmall)
+                Text(timeText(next,today,s.place.effectiveZone(next.at!!),fa),style=MaterialTheme.typography.displaySmall)
                 val secs=Duration.between(now,next.at!!).seconds.coerceAtLeast(0)
                 Text(String.format(Locale.ROOT,"%02d:%02d:%02d",secs/3600,secs/60%60,secs%60),style=MaterialTheme.typography.titleMedium)
                 if(next.quality==PrayerQuality.ESTIMATED)Text(local(fa,"Estimated","تخمینی"),style=MaterialTheme.typography.bodySmall)

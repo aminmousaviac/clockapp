@@ -1,5 +1,7 @@
 package ir.clockapp.feature.clock
 
+import ir.clockapp.core.time.AppTime
+
 
 import android.content.Intent
 import androidx.compose.animation.core.Animatable
@@ -74,7 +76,7 @@ internal fun cl(fa:Boolean,en:String,ps:String)=if(fa)ps else en
 @Composable fun FlipFace(o:ClockOptions,modifier:Modifier=Modifier,showNext:Boolean=true,widgetPreview:Boolean=false){
     val c=LocalContext.current
     val now=clockNow(o.seconds)
-    val z=Instant.ofEpochMilli(now).atZone(if(widgetPreview)WidgetZones.primary(o)else ZoneId.systemDefault())
+    val z=Instant.ofEpochMilli(now).atZone(if(widgetPreview)WidgetZones.primary(o)else AppTime.localZone())
     val hour=ClockFormat.two(ClockFormat.hour(z.hour,o.twelve),o.digits)
     val minute=ClockFormat.two(z.minute,o.digits)
     val alpha=o.opacity/100f
@@ -100,7 +102,7 @@ internal fun cl(fa:Boolean,en:String,ps:String)=if(fa)ps else en
         if(o.nextAlarm&&showNext){
             val rev by ir.clockapp.engine.alarm.AlarmEngine.revision.collectAsState()
             val next=remember(rev,now/60_000){nextVisibleAlarm(c)}
-            if(next!=null)Text(cl(o.fa,"Next alarm: ","زنگ بعدی: ")+ClockFormat.digits(Instant.ofEpochMilli(next).atZone(ZoneId.systemDefault())
+            if(next!=null)Text(cl(o.fa,"Next alarm: ","زنگ بعدی: ")+ClockFormat.digits(Instant.ofEpochMilli(next).atZone(AppTime.localZone())
                 .let{z->ir.clockapp.engine.calendar.WeekdayOrder.full(z.dayOfWeek.value-1,o.fa)+" "+z.format(DateTimeFormatter.ofPattern(if(o.twelve)"hh:mm a"else "HH:mm"))},o.digits),color=Color(ink))
         }
     }
@@ -259,7 +261,7 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     var converter by rememberSaveable{mutableStateOf(false)}
     var reorder by rememberSaveable{mutableStateOf(false)}
     val now=clockNow(o.seconds)
-    val localTime=Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
+    val localTime=Instant.ofEpochMilli(now).atZone(AppTime.localZone())
     Text(cl(fa,"Local time","زمان محلی")+" · "+localTime.format(DateTimeFormatter.ofPattern("HH:mm")),style=MaterialTheme.typography.titleLarge)
     fun save(v:List<String>){zones=v;prefs.edit().putString("zones",v.joinToString(",")).apply()}
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
@@ -269,7 +271,7 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     if(converter)WorldTimeConverter(fa,o,zones){converter=false}
     TextButton(onClick={reorder=!reorder}){Text(if(reorder)cl(fa,"Done","پایان ویرایش")else cl(fa,"Manage cities","مدیریت شهرها"))}
     zones.forEachIndexed{index,id->
-        val z=Instant.ofEpochMilli(now).atZone(ZoneId.of(id))
+        val z=Instant.ofEpochMilli(now).atZone(AppTime.namedZone(ZoneId.of(id),Instant.ofEpochMilli(now)))
         Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){
                 Text(zoneTitle(id,fa),style=MaterialTheme.typography.titleMedium)

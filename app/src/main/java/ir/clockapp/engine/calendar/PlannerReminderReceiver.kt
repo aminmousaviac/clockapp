@@ -1,5 +1,7 @@
 package ir.clockapp.engine.calendar
 
+import ir.clockapp.core.time.AppTime
+
 import android.app.*
 import android.content.*
 import androidx.core.app.NotificationCompat
@@ -16,7 +18,7 @@ object PlannerReminderScheduler{
     @Synchronized fun refresh(c:Context){
         if(!PrayerReminderScheduler.unlocked(c))return
         val am=c.getSystemService(AlarmManager::class.java)
-        val now=Instant.now();val zone=ZoneId.systemDefault()
+        val now=Instant.now();val zone=AppTime.localZone()
         if(!PrayerReminderScheduler.canNotify(c)){am.cancel(pending(c,0));PlannerStore.plan(c,0);return}
         val events=PlannerStore.events(c)
         // Recover a due planned notification during resume/reboot if still within grace.

@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import ir.clockapp.core.designsystem.sepidehSafeContent
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -135,8 +136,8 @@ class RingActivity : ComponentActivity() {
                                     (visual.deadlineElapsed-elapsed).coerceAtLeast(0L) else AlarmEngine.promptRemaining(this@RingActivity,current,spec)
                                 val prompting=spec.checkIndex>0&&ms>0&&!(visual.token==current.token&&visual.audible)
                                                                 val cfg=remember(current.token,prompting){if(prompting)ChallengeConfig()else ChallengeStore.forAlarm(this@RingActivity,spec)}
-                                var requested by remember{mutableStateOf(false)}
-                                var solved by remember{mutableStateOf(false)}
+                                var requested by rememberSaveable(current.token){mutableStateOf(false)}
+                                var solved by rememberSaveable(current.token){mutableStateOf(false)}
                                 var emergency by remember{mutableStateOf(false)}
                                 var confirmAt by remember{mutableLongStateOf(0L)}
                                 val p=remember(spec.profileId){WakeStore.profiles(this@RingActivity).firstOrNull{it.id==spec.profileId}}

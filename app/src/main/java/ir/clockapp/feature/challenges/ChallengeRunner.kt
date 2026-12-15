@@ -108,11 +108,16 @@ private val MathQuestionSaver=listSaver<MathQuestion,Any>(
     var attempt by rememberSaveable{mutableIntStateOf(0)}
     val savedPattern=rememberSaveable(attempt,level,grid,practice){ChallengePromptHistory.memory(c,practice,level,grid)}
     val pattern=remember(savedPattern){savedPattern.toSet()}
-    var showing by remember(attempt){mutableStateOf(true)}
+    val revealDuration=Challenges.memoryDisplaySeconds(level,seconds)*1000L
+    val deadline=rememberSaveable(attempt,level,grid,seconds){android.os.SystemClock.elapsedRealtime()+revealDuration}
+    var revealing by rememberSaveable(attempt,level,grid,seconds){mutableStateOf(true)}
+    val showing=revealing&&MemoryReveal.remaining(deadline,android.os.SystemClock.elapsedRealtime(),revealDuration)>0
     var chosen by rememberSaveable(attempt){mutableStateOf(intArrayOf())}
     val selected=chosen.toSet()
     var wrong by remember{mutableStateOf(false)}
-    LaunchedEffect(attempt,level,seconds){delay(Challenges.memoryDisplaySeconds(level,seconds)*1000L);showing=false}
+    LaunchedEffect(attempt,level,grid,seconds){
+        if(revealing){delay(MemoryReveal.remaining(deadline,android.os.SystemClock.elapsedRealtime(),revealDuration));revealing=false}
+    }
     Text(if(showing)ct(fa,"Memorize the highlighted cells","خانه‌های روشن را به خاطر بسپار")else ct(fa,"Reproduce the pattern","الگو را بازسازی کن"))
     repeat(grid){row->Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
         repeat(grid){col->val i=row*grid+col;val lit=if(showing)i in pattern else i in selected
@@ -159,7 +164,7 @@ private val MathQuestionSaver=listSaver<MathQuestion,Any>(
     val launcher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted=it}
     val revision=rememberResumeRevision()
     LaunchedEffect(revision){granted=Build.VERSION.SDK_INT<29||ContextCompat.checkSelfPermission(c,Manifest.permission.ACTIVITY_RECOGNITION)==PackageManager.PERMISSION_GRANTED}
-    var steps by remember{mutableIntStateOf(0)}
+    var steps by rememberSaveable(target){mutableIntStateOf(0)}
     var failed by remember{mutableStateOf(false)}
     val sensor=detector?:counter
     if(!granted&&Build.VERSION.SDK_INT>=29)Button(onClick={launcher.launch(Manifest.permission.ACTIVITY_RECOGNITION)}){Text(ct(fa,"Allow motion permission","مجوز فعالیت حرکتی"))}
@@ -168,13 +173,17 @@ private val MathQuestionSaver=listSaver<MathQuestion,Any>(
         if(alternative!=null)TextButton(onClick=alternative){Text(ct(fa,"Use math instead","چالش ریاضی جایگزین"))}
     }
     if(granted&&sensor!=null&&!failed){
-        DisposableEffect(sensor){
-            var baseline:Float?=null
+        DisposableEffect(sensor,target){
+            var previous:Float?=null
             val l=object:SensorEventListener{
                 override fun onAccuracyChanged(s:Sensor?,accuracy:Int){}
                 override fun onSensorChanged(e:SensorEvent){
-                    if(sensor.type==Sensor.TYPE_STEP_DETECTOR)steps++
-                    else {if(baseline==null)baseline=e.values[0];steps=(e.values[0]-baseline!!).toInt().coerceAtLeast(0)}
+                    if(sensor.type==Sensor.TYPE_STEP_DETECTOR)steps=StepProgress.detector(steps,target)
+                    else if(e.values.isNotEmpty()){
+                        val current=e.values[0]
+                        steps=StepProgress.counter(steps,target,previous,current)
+                        previous=current.takeIf{it.isFinite()&&it>=0f}
+                    }
                 }
             }
             if(!runCatching{sm.registerListener(l,sensor,SensorManager.SENSOR_DELAY_NORMAL)}.getOrDefault(false))failed=true

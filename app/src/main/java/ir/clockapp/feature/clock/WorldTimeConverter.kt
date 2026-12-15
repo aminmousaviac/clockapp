@@ -1,5 +1,8 @@
 package ir.clockapp.feature.clock
 
+import ir.clockapp.core.time.AppTime
+import ir.clockapp.core.time.IranTimeMode
+
 import android.app.TimePickerDialog
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,15 +25,15 @@ import java.util.Locale
 
 @Composable internal fun WorldTimeConverter(fa:Boolean,options:ClockOptions,zones:List<String>,onClose:()->Unit){
     val c=LocalContext.current
-    var source by rememberSaveable{mutableStateOf(ZoneId.systemDefault().id)}
+    var source by rememberSaveable{mutableStateOf(if(AppTime.mode()==IranTimeMode.FIXED_IRAN)"Asia/Tehran" else ZoneId.systemDefault().id)}
     var dest by rememberSaveable{mutableStateOf(zones.firstOrNull{it!=source}?:"Asia/Tehran")}
-    var date by rememberSaveable{mutableStateOf(LocalDate.now().toString())}
-    var hour by rememberSaveable{mutableIntStateOf(LocalTime.now().hour)}
-    var minute by rememberSaveable{mutableIntStateOf(LocalTime.now().minute)}
+    var date by rememberSaveable{mutableStateOf(AppTime.localDate().toString())}
+    var hour by rememberSaveable{mutableIntStateOf(AppTime.localTime().hour)}
+    var minute by rememberSaveable{mutableIntStateOf(AppTime.localTime().minute)}
     var later by rememberSaveable{mutableStateOf(false)}
     var picker by rememberSaveable{mutableIntStateOf(0)}
     val d=LocalDate.parse(date)
-    val result=remember(date,hour,minute,source,dest,later){ZoneConversion.convert(d.atTime(hour,minute),ZoneId.of(source),ZoneId.of(dest),later)}
+    val result=remember(date,hour,minute,source,dest,later){ZoneConversion.convert(d.atTime(hour,minute),AppTime.namedZone(ZoneId.of(source),d.year),AppTime.namedZone(ZoneId.of(dest),d.year),later)}
     val fmt=DateTimeFormatter.ofPattern(if(options.twelve)"hh:mm a"else"HH:mm",Locale.ROOT)
     fun format(z:ZonedDateTime)=ClockFormat.digits(z.format(fmt),options.digits)
     ChallengeFullPage(cl(fa,"Time zone converter","تبدیل زمان میان شهرها"),fa,onClose){
@@ -42,7 +45,7 @@ import java.util.Locale
             OutlinedButton(onClick={val old=source;source=dest;dest=old;date=result.destination.toLocalDate().toString();hour=result.destination.hour;minute=result.destination.minute;later=result.destination.offset==result.destination.zone.rules.getValidOffsets(result.destination.toLocalDateTime()).lastOrNull()},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Swap while preserving instant","جابه‌جایی مبدأ و مقصد با حفظ لحظه"))}
             OutlinedButton(onClick={picker=3},modifier=Modifier.fillMaxWidth()){Text(ClockFormat.date(d,options.calendar,DateStyle.SHORT,options.digits,fa))}
             OutlinedButton(onClick={TimePickerDialog(c,{_,h,m->hour=h;minute=m},hour,minute,true).show()},modifier=Modifier.fillMaxWidth()){Text(String.format(Locale.ROOT,"%02d:%02d",hour,minute))}
-            TextButton(onClick={val z=Instant.now().atZone(ZoneId.of(source));date=z.toLocalDate().toString();hour=z.hour;minute=z.minute;later=z.offset==z.zone.rules.getValidOffsets(z.toLocalDateTime()).lastOrNull()}){Text(cl(fa,"Use current time","استفاده از زمان فعلی"))}
+            TextButton(onClick={val z=Instant.now().let{it.atZone(AppTime.namedZone(ZoneId.of(source),it))};date=z.toLocalDate().toString();hour=z.hour;minute=z.minute;later=z.offset==z.zone.rules.getValidOffsets(z.toLocalDateTime()).lastOrNull()}){Text(cl(fa,"Use current time","استفاده از زمان فعلی"))}
             if(result.resolution==ZoneResolution.GAP)Text(cl(fa,"This local time does not exist due to a clock change. It is shifted forward by the gap.","این زمان محلی به دلیل تغییر ساعت وجود ندارد؛ به اندازه فاصله تغییر ساعت به جلو منتقل شده است."),color=MaterialTheme.colorScheme.error)
             if(result.resolution==ZoneResolution.OVERLAP){
                 Text(cl(fa,"This time occurs twice. Choose the earlier or later occurrence.","این ساعت دو بار رخ می‌دهد؛ نوبت اول یا دوم را انتخاب کن."))
@@ -58,7 +61,7 @@ import java.util.Locale
                 val diff=result.destination.toLocalDate().toEpochDay()-result.source.toLocalDate().toEpochDay()
                 if(diff!=0L)Text(cl(fa,"Day difference: $diff","اختلاف روز: $diff"))
             }}
-            Text(cl(fa,"Uses the device's offline IANA time-zone rules for the chosen date. Future rule changes require updated Android time-zone data.","محاسبه آفلاین براساس قواعد منطقه زمانی دستگاه در تاریخ انتخابی؛ تغییر قوانین آینده نیازمند به‌روزرسانی داده‌های اندروید است."),style=MaterialTheme.typography.bodySmall)
+            Text(cl(fa,"Uses offline time-zone rules for the chosen date, including the selected Iran correction policy. Other future rule changes require updated Android time-zone data.","محاسبه آفلاین با قواعد منطقه زمانی در تاریخ انتخابی و اصلاح انتخابی ایران؛ سایر تغییرات آینده نیازمند داده‌های به‌روز اندروید است."),style=MaterialTheme.typography.bodySmall)
         }
     }
     if(picker in 1..2)ZonePicker(fa,zones,{picker=0}){id->if(picker==1)source=id else dest=id;later=false;picker=0}

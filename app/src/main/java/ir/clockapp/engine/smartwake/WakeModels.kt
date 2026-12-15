@@ -1,6 +1,7 @@
 package ir.clockapp.engine.smartwake
 
 import ir.clockapp.engine.alarm.AlarmSpec
+import ir.clockapp.core.time.AppTime
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -39,7 +40,7 @@ data class WakeProfile(val id: String, val title: String, val icon: String = "wo
         require(exceptions.map { it.date }.distinct().size == exceptions.size)
     }
     fun session(date:LocalDate)=if(alarm.days==0) "$id/$generation/$date" else "$id/$date"
-    fun scheduleZone(device:ZoneId)=prayerRule?.settings?.place?.zoneId?:device
+    fun scheduleZone(device:ZoneId,year:Int=LocalDate.now(device).year)=prayerRule?.settings?.place?.let{AppTime.namedZone(it.zoneId,year)}?:device
     /** Weekdays, exceptions and pauses use the schedule's local target date. */
     fun targetInstant(date:LocalDate,device:ZoneId):java.time.Instant?{
         if(alarm.days==0&&date!=onceDate)return null
@@ -47,7 +48,7 @@ data class WakeProfile(val id: String, val title: String, val icon: String = "wo
         val override=exceptions.firstOrNull{it.date==date}
         if(override?.skip==true)return null
         if(alarm.days!=0&&override==null&&(alarm.days and (1 shl(date.dayOfWeek.value-1)))==0)return null
-        val zone=scheduleZone(device)
+        val zone=scheduleZone(device,date.year)
         if(override?.hour!=null)return date.atTime(override.hour,requireNotNull(override.minute)).atZone(zone).toInstant()
         if(override==null&&holidayRule.applies(date)){
             when(holidayRule.behavior){
@@ -59,7 +60,7 @@ data class WakeProfile(val id: String, val title: String, val icon: String = "wo
         if(prayerRule!=null)return prayerRule.instant(date)
         return date.atTime(alarm.hour,alarm.minute).atZone(zone).toInstant()
     }
-    fun target(date:LocalDate):LocalTime?=targetInstant(date,ZoneId.systemDefault())?.atZone(scheduleZone(ZoneId.systemDefault()))?.toLocalTime()
+    fun target(date:LocalDate):LocalTime?=targetInstant(date,AppTime.localZone(date.year))?.atZone(scheduleZone(AppTime.localZone(date.year),date.year))?.toLocalTime()
 
 }
 data class WakePlan(val offsets: List<Int>, val beforeCount: Int, val afterCount: Int)

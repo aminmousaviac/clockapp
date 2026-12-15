@@ -43,11 +43,15 @@ internal class AlarmAudio(private val context: Context) {
         occurrenceToken = token
         started = SystemClock.elapsedRealtime()
         val g = generation
-        focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-            .setAudioAttributes(attributes).setOnAudioFocusChangeListener { }.build()
-        runCatching { manager.requestAudioFocus(focus!!) }
-        val unlocked = context.getSystemService(UserManager::class.java).isUserUnlocked
-        if (unlocked && !value.test && value.timerDurationMs==0L && LocalMusic.allowed(context)) {
+        // A missing audio-focus service or permission must not prevent the fallback tone.
+        runCatching {
+            val request=AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                .setAudioAttributes(attributes).setOnAudioFocusChangeListener { }.build()
+            focus=request
+            manager.requestAudioFocus(request)
+        }.onFailure{Log.w("ClockApp","Alarm audio focus unavailable",it)}
+        val unlocked = runCatching{context.getSystemService(UserManager::class.java).isUserUnlocked}.getOrDefault(false)
+        if (unlocked && !value.test && value.timerDurationMs==0L && runCatching{LocalMusic.allowed(context)}.getOrDefault(false)) {
             playlist = runCatching {
                 val id = AlarmEngine.playlist(context, value)
                 MusicStore.playlists(context).firstOrNull { it.id == id && it.entries.isNotEmpty() }
@@ -66,7 +70,7 @@ internal class AlarmAudio(private val context: Context) {
         musicAttempt++
         ir.clockapp.engine.ring.RingUiState.track(occurrenceToken,null)
         runCatching { music?.release() }; music = null; playlist = null
-        val unlocked = context.getSystemService(UserManager::class.java).isUserUnlocked
+        val unlocked = runCatching{context.getSystemService(UserManager::class.java).isUserUnlocked}.getOrDefault(false)
         if (spec?.builtInTone != true && unlocked) {
             val uri = runCatching { RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_ALARM) }.getOrNull()
             if (uri != null && open(g, false) { it.setDataSource(context, uri) }) return

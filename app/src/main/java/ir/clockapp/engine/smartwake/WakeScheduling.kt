@@ -61,7 +61,8 @@ object WakeSchedule{
                 for(j in i+1 until sorted.size){
                     val b=sorted[j]
                     if(b.start>a.end+gap)break
-                    if(a.profileId==b.profileId)continue
+                    // Only duplicate rows for the SAME target date are excluded. Distinct dates can overlap.
+                    if(a.profileId==b.profileId&&a.date==b.date)continue
                     val overlap=a.start<=b.end&&b.start<=a.end
                     val closest=a.slots.minOf{x->b.slots.minOf{y->kotlin.math.abs(x.at-y.at)}}
                     if(overlap||closest<=gap)add(WakeConflict(a,b,closest/60000L,overlap))

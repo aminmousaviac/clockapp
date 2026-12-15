@@ -1,5 +1,7 @@
 package ir.clockapp.feature.alarms
 
+import ir.clockapp.core.time.AppTime
+
 
 import android.app.TimePickerDialog
 import android.app.DatePickerDialog
@@ -58,14 +60,27 @@ internal fun legacyDefinition(c:android.content.Context,a:AlarmSpec)=WakeProfile
     window=plainWindow(),playlistId=MusicStore.alarmPlaylist(c,a.id),groupId=null,legacyAlarmId=a.id)
 internal fun challengeFor(c:android.content.Context,p:WakeProfile)=if(p.legacyAlarmId!=null&&AlarmEngine.profiles(c).none{it.id==p.id})
     ChallengeStore.config(c,"a_${p.legacyAlarmId}")else ChallengeStore.config(c,"p_${p.id}")
-internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())
+internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTime.localZone(Instant.ofEpochMilli(at)))
     .format(DateTimeFormatter.ofPattern("EEE, HH:mm",if(fa)Locale.forLanguageTag("fa")else Locale.ENGLISH))
 
 @Composable fun AlarmScreen(fa:Boolean,exact:Boolean,notificationReady:Boolean,fullScreenReady:Boolean,onProfiles:()->Unit,onPermissions:()->Unit){
     val c=LocalContext.current
     val revision by AlarmEngine.revision.collectAsState()
-    val state=remember(revision){AlarmEngine.state(c)}
-    val defs=remember(revision){AlarmEngine.profiles(c)}
+    var retry by remember{mutableIntStateOf(0)}
+    val loaded=remember(revision,retry){runCatching{AlarmEngine.state(c) to AlarmEngine.profiles(c)}}
+    val pair=loaded.getOrNull()
+    if(pair==null){
+        OutlinedCard(Modifier.fillMaxWidth()){
+            Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Text(local(fa,"Alarm data needs attention","اطلاعات زنگ نیاز به بررسی دارد"),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.titleMedium)
+                Text(local(fa,"Saved data was not reset. Alarm scheduling cannot be guaranteed until recovery succeeds. Use another alarm meanwhile.","اطلاعات ذخیره‌شده بازنشانی نشده است. تا بازیابی موفق، اجرای زنگ قابل تضمین نیست؛ فعلاً از یک زنگ دیگر استفاده کن."))
+                Button(onClick={retry++}){Text(local(fa,"Retry recovery","تلاش مجدد برای بازیابی"))}
+                TextButton(onClick=onPermissions){Text(local(fa,"Alarm health and permissions","سلامت و مجوزهای زنگ"))}
+            }
+        }
+        return
+    }
+    val (state,defs)=pair
     val legacy=state.alarms.filter{!it.test&&it.timerDurationMs==0L&&it.profileId==null&&defs.none{p->p.legacyAlarmId==it.id}}
     val all=defs+legacy.map{legacyDefinition(c,it)}
     var editId by rememberSaveable{mutableStateOf<String?>(null)}
@@ -135,7 +150,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
                     .onSuccess{feedback=local(fa,"Disabled copy saved","کپی غیرفعال ذخیره شد")}.onFailure{feedback=local(fa,"Copy failed","کپی ناموفق")}
             })
             if(p.alarm.days!=0&&p.alarm.enabled&&p in defs){
-                val tomorrow=LocalDate.now(p.scheduleZone(ZoneId.systemDefault())).plusDays(1)
+                val tomorrow=LocalDate.now(p.scheduleZone(AppTime.localZone())).plusDays(1)
                 val skipped=p.exceptions.any{it.date==tomorrow&&it.skip}
                 val hasOtherOverride=p.exceptions.any{it.date==tomorrow&&!it.skip}
                 DropdownMenuItem(text={Text(if(skipped)local(fa,"Undo tomorrow skip","لغو رد فردا")else local(fa,"Skip tomorrow","فردا زنگ نزن"))},enabled=!hasOtherOverride,onClick={
@@ -252,7 +267,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
     val musicRev by MusicStore.revision.collectAsState()
     val lists=remember(musicRev){MusicStore.playlists(c)}
     val window=if(!smart)plainWindow()else runCatching{WakeWindow(before,after,count,min,max,if(manual)split else null,vary,hide)}.getOrNull()
-    val previewDate=selectedFixedDate?:runCatching{Instant.ofEpochMilli(AlarmTimes.next(initial.alarm.copy(hour=hour,minute=minute,days=days),System.currentTimeMillis(),ZoneId.systemDefault())).atZone(ZoneId.systemDefault()).toLocalDate()}.getOrDefault(LocalDate.now())
+    val previewDate=selectedFixedDate?:runCatching{Instant.ofEpochMilli(AlarmTimes.next(initial.alarm.copy(hour=hour,minute=minute,days=days),System.currentTimeMillis(),AppTime.localZone())).atZone(AppTime.localZone()).toLocalDate()}.getOrDefault(AppTime.localDate())
     val plan=window?.let{WakePlanner.plan(it,Random(seed.toLong() xor if(vary)previewDate.toEpochDay()else 0L))}
     var greetingRaw by rememberSaveable(initial.id){mutableStateOf(initial.greeting?.let(RingAppearanceStore::encodeGreeting)?.toString())}
     val greeting=remember(greetingRaw){greetingRaw?.let{RingAppearanceStore.decodeGreeting(org.json.JSONObject(it))}}
@@ -262,7 +277,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
     var discard by rememberSaveable{mutableStateOf(false)}
     val scroll=rememberScrollState()
     var scrollToReadiness by remember{mutableStateOf(false)}
-    val valid=plan!=null&&(selectedFixedDate==null||!enabled||selectedFixedDate.atTime(hour,minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()>System.currentTimeMillis())
+    val valid=plan!=null&&(selectedFixedDate==null||!enabled||selectedFixedDate.atTime(hour,minute).atZone(AppTime.localZone(selectedFixedDate.year)).toInstant().toEpochMilli()>System.currentTimeMillis())
     fun draftProfile():WakeProfile{
         val owner=groups.firstOrNull{it.groupId==group}
         return initial.copy(title=alarmDraftName(name,fa),groupId=group,groupName=owner?.groupName?:initial.groupName,icon=owner?.icon?:initial.icon,color=owner?.color?:initial.color,alarm=initial.alarm.copy(hour=hour,minute=minute,days=days,enabled=enabled,
@@ -341,7 +356,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
         }
     }
     Row{TextButton(onClick={days=0}){Text(local(fa,"Once","یک‌بار"))};TextButton(onClick={days=127}){Text(local(fa,"Every day","همه روزها"))}}
-    TextButton(onClick={datePick(c,LocalDate.now().plusDays(1)){dateChoice=it.toString();days=0}}){Text(local(fa,"Choose date","انتخاب تاریخ"))}
+    TextButton(onClick={datePick(c,AppTime.localDate().plusDays(1)){dateChoice=it.toString();days=0}}){Text(local(fa,"Choose date","انتخاب تاریخ"))}
     }
     }
     if(days==0&&(prayer!=null||holiday.behavior!=HolidayBehavior.NORMAL))Text(local(fa,"One-time alarms do not use prayer or holiday rules. Saving will remove these repeating rules.","زنگ یک‌بار از قواعد اوقات شرعی یا تعطیلات استفاده نمی‌کند؛ با ذخیره، این قواعد تکرار حذف می‌شوند."),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
@@ -378,7 +393,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
                     drawLine(muted,Offset(padding,size.height/2),Offset(size.width-padding,size.height/2),strokeWidth=2.dp.toPx())
                     plan.offsets.forEach{offset->drawCircle(if(offset==0)accent else muted,if(offset==0)7.dp.toPx()else 4.dp.toPx(),Offset(x(offset),size.height/2))}
                 }
-                val previewCenter=if(days!=0&&prayer!=null)prayer.instant(previewDate)else previewDate.atTime(hour,minute).atZone(ZoneId.systemDefault()).toInstant()
+                val previewCenter=if(days!=0&&prayer!=null)prayer.instant(previewDate)else previewDate.atTime(hour,minute).atZone(AppTime.localZone(previewDate.year)).toInstant()
                 Text(previewCenter?.let{center->plan.offsets.joinToString(" · "){displayAt(center.plusSeconds(it*60L).toEpochMilli(),fa)}}?:local(fa,"No prayer time available","وقت شرعی ناموجود"),style=MaterialTheme.typography.titleMedium)
                 Text(local(fa,"Preview for $previewDate; future daily patterns may differ.","پیش‌نمایش $previewDate؛ الگوی روزهای بعد ممکن است متفاوت باشد."),style=MaterialTheme.typography.bodySmall)
                 TextButton(onClick={seed=Random.nextInt()}){Text(local(fa,"Refresh preview","تولید مجدد پیش‌نمایش"))}
@@ -450,9 +465,9 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(ZoneI
     if(days!=0){
         ScheduleRules(fa,days,holiday,prayer,{holidayRaw=WakeScheduleCodec.holiday(it).toString()},{prayerRaw=it?.let(WakeScheduleCodec::prayer)?.toString()})
         HorizontalDivider()
-            OutlinedButton(onClick={datePick(c,pause?:LocalDate.now()){pauseRaw=it.toString()}}){Text(local(fa,"Pause through: ","توقف تا پایان: ")+(pause?.toString()?:"—"))}
+            OutlinedButton(onClick={datePick(c,pause?:AppTime.localDate()){pauseRaw=it.toString()}}){Text(local(fa,"Pause through: ","توقف تا پایان: ")+(pause?.toString()?:"—"))}
             if(pause!=null)TextButton(onClick={pauseRaw=null}){Text(local(fa,"Remove pause","لغو توقف"))}
-            Button(onClick={datePick(c,LocalDate.now()){exceptionDate=it}}){Text(local(fa,"Add date exception","افزودن استثنای تاریخ"))}
+            Button(onClick={datePick(c,AppTime.localDate()){exceptionDate=it}}){Text(local(fa,"Add date exception","افزودن استثنای تاریخ"))}
             exceptions.sortedBy{it.date}.forEach{e->Row(verticalAlignment=Alignment.CenterVertically){
                 Text(e.date.toString()+" · "+if(e.skip)local(fa,"Skip","بدون زنگ")else "${e.hour}:${e.minute}",Modifier.weight(1f))
                 TextButton(onClick={exceptionDate=e.date}){Text(local(fa,"Edit","ویرایش"))}

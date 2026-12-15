@@ -6,13 +6,13 @@
 - شاخه یکپارچه توسعه: sepideh/v2.0.0
 - مبنای قطعی سورس: v1.4.1 / 33e590ffeff9ba782af819cc7fd2b75ba297a665
 - main با fast-forward بدون force از b9a5666 به کامیت دقیق v1.4.1 منتقل شد. شاخه sepideh/v1.4.0 همان مبناست؛ شاخه publish/sepideh-1.4.1-signed فقط توزیع APK است.
-- وضعیت: A01 تکمیل و تأیید شده (VERIFIED)؛ اجرای Android CI شماره 49594183428 برای کامیت 1e9b347 موفق، تمام مراحل verify سبز. A02 در حال انجام؛ مرحله اولیه بازیابی Journal پیاده‌سازی شده؛ تأیید CI و تراکنش پروفایل باقی است. انتشار رسمی انجام نشده است.
+- وضعیت: A01 تکمیل و تأیید شده (VERIFIED)؛ اجرای Android CI شماره 49594183428 برای کامیت 1e9b347 موفق، تمام مراحل verify سبز. A02: CI مرحله اول موفق؛ بازیابی Journal، تراکنش قابل ادامه ذخیره پروفایل و صفحه خطای اولیه پیاده‌سازی شده‌اند؛ تأیید CI جدید و بررسی مسیرهای خطا باقی است. انتشار رسمی انجام نشده است.
 - پیشرفت: 1/28 پارت تکمیل و تأیید شده (3.57%).
 - تصمیم قطعی مالک: UX ساده در همه بخش‌ها (حتی تغییر منطق کاربری)، امکانات جدید کامل، Focus حرفه‌ای، برنامه‌ریز جامع، ویجت‌های تقویم و شرعی بازطراحی بنیادی و جایگاه تنظیمات اصلاح شود، دستاورد اختیاری، راهنمای شناور غیرعملیاتی، اصلاح زمان ایران با تأیید، آفلاین بودن.
 
 ## ادامه دقیق از این نقطه
 
-A01: تکمیل شد؛ [گزارش اجرایی](A01_FOUNDATION.md) و [CI موفق](https://github.com/aminmousaviac/clockapp/actions/runs/49594183428). A02 در حال انجام: [checkpoint](A02_ALARM_RELIABILITY.md). ابتدا CI کامیت مرحله اول و اعتبارسنجی Journal را بررسی کنید؛ سپس تراکنش پروفایل/چالش، بازیابی قطع فرایند و reconciliation امن را پیاده‌سازی و تست کنید. R01 بسته؛ R02–R12 باز. A03 به درخواست مالک هم‌زمان در شاخه sepideh/v2.0.0-a03-time شروع شد تا CI پارت A02 روی شاخه اصلی لغو نشود. [مستند](A03_TIME_POLICY.md). این شاخه آزمایشی است و نباید قبل از تکمیل A02 بدون بررسی diff و تست به شاخه اصلی منتقل شود.
+A01: تکمیل شد؛ [گزارش اجرایی](A01_FOUNDATION.md) و [CI موفق](https://github.com/aminmousaviac/clockapp/actions/runs/49594183428). A02 در حال انجام: [checkpoint](A02_ALARM_RELIABILITY.md). CI مرحله اول موفق است. تراکنش ذخیره پروفایل اضافه شد؛ CI جدید و بازبینی حالت‌های قطع فرایند/خطا و Direct Boot را بررسی کنید. A03 شاخه sepideh/v2.0.0-a03-time و PR #1: منطق زمان و تنظیمات، اتصال به زنگ/تقویم/اوقات شرعی/ویجت/ساعت جهانی و پوشش تعطیلات اضافه شد. شاخه شامل آخرین A02/A04 است. قبل از ادغام، CI ترکیبی و بررسی diff؛ موارد تکمیلی در مستند A03. تست دستگاه جامع در Q01/Q02. R01 بسته؛ R02/R03 در بررسی؛ A04: تداخل جلسات و حفظ پیشرفت چالش و fallback صوتی اصلاح شد، [مستند](A04_RING_RESILIENCE.md)؛ CI و بررسی دستگاه باقی است. R04/R05 هنوز تأیید نهایی نشده‌اند. A03 روی PR #1 یکپارچه‌سازی شده؛ تست اولیه مستقل موفق، CI ترکیبی باقی است.
 
 ## 28-part checklist
 
@@ -20,8 +20,8 @@ A01: تکمیل شد؛ [گزارش اجرایی](A01_FOUNDATION.md) و [CI مو�
 |---|---|---|
 | A01 | VERIFIED | Branch, documentation, inventory, version/CI contract |
 | A02 | IN PROGRESS | Alarm journal recovery, transactional profile save |
-| A03 | IN PROGRESS (isolated branch) | Time provider, Iran timezone, holidays |
-| A04 | TODO | Conflicts, challenge lifecycle, audio resilience |
+| A03 | IMPLEMENTED ON TASK BRANCH / CI pending | Time provider, Iran timezone, holidays |
+| A04 | CODE COMPLETE / CI pending (review remaining) | Conflicts, challenge lifecycle, audio resilience |
 | A05 | TODO | Storage architecture, migration, capacity |
 | B01 | TODO | Design system and all user journeys |
 | B02 | TODO | Today, navigation, search, quick actions |

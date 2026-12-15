@@ -82,7 +82,7 @@ data class PrayerWidgetSizing(val padding:Int,val headerSp:Float,val detailSp:Fl
 }
 object PrayerWidgetPolicy{
     fun refreshAt(now:Instant,s:PrayerSettings,next:Instant?):Instant{
-        val midnight=now.atZone(s.place.zoneId).toLocalDate().plusDays(1).atStartOfDay(s.place.zoneId).toInstant()
+        val midnight=now.atZone(s.place.effectiveZone(now)).toLocalDate().plusDays(1).atStartOfDay(s.place.effectiveZone(now)).toInstant()
         return minOf(next?.takeIf{it>now}?:midnight,midnight).plusSeconds(1)
     }
 }

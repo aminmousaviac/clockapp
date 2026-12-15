@@ -13,9 +13,9 @@ object ChallengeStore {
     private fun key(a:AlarmSpec)=a.profileId?.let{if(a.checkIndex>0)"check_p_$it" else "p_$it"}?:"a_${a.id}"
     private fun strings(a:JSONArray)=List(a.length()){a.getString(it)}
     private fun array(s:List<String>)=JSONArray().apply{s.forEach{put(it)}}
-    private fun encode(v:ChallengeConfig)=ChallengeOverrides.write(JSONObject().put("kinds",array(v.kinds.map{it.name})).put("mode",v.mode.name)
+    internal fun encode(v:ChallengeConfig)=ChallengeOverrides.write(JSONObject().put("kinds",array(v.kinds.map{it.name})).put("mode",v.mode.name)
         .put("difficulty",v.difficulty).put("rounds",v.rounds).put("steps",v.steps).put("qrIds",array(v.qrIds)).put("qrMode",v.qrMode.name),v)
-    private fun decode(j:JSONObject)=ChallengeOverrides.read(j,ChallengeConfig(strings(j.getJSONArray("kinds")).map{ChallengeKind.valueOf(it)},ChallengeMode.valueOf(j.getString("mode")),
+    internal fun decode(j:JSONObject)=ChallengeOverrides.read(j,ChallengeConfig(strings(j.getJSONArray("kinds")).map{ChallengeKind.valueOf(it)},ChallengeMode.valueOf(j.getString("mode")),
         j.getInt("difficulty"),j.getInt("rounds"),j.getInt("steps"),strings(j.getJSONArray("qrIds")),QrMode.valueOf(j.getString("qrMode"))))
     @Synchronized fun playlists(c:Context):List<ChallengePlaylist>{
         if(!MusicStore.unlocked(c))return emptyList()
@@ -51,6 +51,15 @@ object ChallengeStore {
         if(a.test||a.timerDurationMs>0)return ChallengeConfig()
         val own=config(c,key(a))
         return if(a.checkIndex>0&&!own.enabled&&a.profileId!=null)config(c,"p_${a.profileId}")else own
+    }
+    @Synchronized internal fun installProfilePrivate(c:Context,id:String,main:JSONObject,checkConfig:JSONObject){
+        check(MusicStore.unlocked(c))
+        // Validate both snapshots before changing either.
+        decode(main);decode(checkConfig)
+        check(cp(c).edit().putString("p_$id",main.toString()).putString("check_p_$id",checkConfig.toString()).commit())
+    }
+    @Synchronized internal fun installProfileFlags(c:Context,id:String,main:Boolean,checkEnabled:Boolean){
+        check(dp(c).edit().putBoolean("p_$id",main).putBoolean("check_p_$id",checkEnabled).commit())
     }
     @Synchronized fun save(c:Context,key:String,v:ChallengeConfig){
         check(MusicStore.unlocked(c))

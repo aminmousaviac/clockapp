@@ -24,7 +24,7 @@ object PrayerEngine{
         return Solar(asin(sin(e)*sin(l)),eq)
     }
     private fun transit(date:LocalDate,p:PrayerPlace):Instant{
-        val localNoon=date.atTime(12,0).atZone(p.zoneId).toInstant()
+        val localNoon=date.atTime(12,0).atZone(p.effectiveZone(date)).toInstant()
         val utc=date.atStartOfDay(ZoneOffset.UTC).toInstant().plusSeconds(((720-4*p.longitude)*60).roundToLong())
         val center=(-1..1).map{utc.plusSeconds(it*86400L)}.minBy{abs(Duration.between(localNoon,it).seconds)}
         var t=center
@@ -90,7 +90,7 @@ object PrayerEngine{
             PrayerEvent.DHUHR to Value(r.noon),PrayerEvent.ASR to Value(r.asr,r.polarEstimate),
             PrayerEvent.SUNSET to Value(r.set,r.polarEstimate),PrayerEvent.MAGHRIB to mag,
             PrayerEvent.ISHA to isha,PrayerEvent.MIDNIGHT to midnight)
-        return PrayerDay(date,s.place.zoneId,PrayerEvent.entries.map{e->
+        return PrayerDay(date,s.place.effectiveZone(date),PrayerEvent.entries.map{e->
             val v=values.getValue(e)
             val at=v.at?.plusSeconds((s.offsets[e]?:0)*60L)?.let{Instant.ofEpochSecond(Math.floorDiv(it.epochSecond+30L,60L)*60L)}
             PrayerTime(e,at,if(at==null)PrayerQuality.UNAVAILABLE else if(v.estimated)PrayerQuality.ESTIMATED else PrayerQuality.CALCULATED)
@@ -98,7 +98,7 @@ object PrayerEngine{
     }
     /** Midnight may fall on the following civil date. Compare absolute instants, not HH:mm. */
     fun next(now:Instant,s:PrayerSettings,events:Set<PrayerEvent> = PrayerEvent.entries.toSet()):PrayerTime?{
-        val date=now.atZone(s.place.zoneId).toLocalDate()
+        val date=now.atZone(s.place.effectiveZone(now)).toLocalDate()
         return (-1L..2L).flatMap{calculate(date.plusDays(it),s).times}.filter{it.event in events&&it.at!=null&&it.at>now}.minByOrNull{it.at!!}
     }
 }

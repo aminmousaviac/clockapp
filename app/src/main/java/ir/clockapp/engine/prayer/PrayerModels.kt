@@ -1,5 +1,7 @@
 package ir.clockapp.engine.prayer
 
+import ir.clockapp.core.time.AppTime
+
 import java.time.*
 import kotlin.math.*
 
@@ -21,6 +23,8 @@ data class PrayerPlace(val id:String,val en:String,val fa:String,val latitude:Do
         require(zone in ZoneId.getAvailableZoneIds())
     }
     val zoneId get()=ZoneId.of(zone)
+    fun effectiveZone(date:LocalDate):ZoneId=AppTime.namedZone(zoneId,date.year)
+    fun effectiveZone(at:Instant):ZoneId=AppTime.namedZone(zoneId,at)
     fun title(persian:Boolean)=if(persian)fa else en
 }
 data class PrayerSettings(val place:PrayerPlace=PrayerCities.tehran,val method:PrayerMethod=PrayerMethod.TEHRAN,

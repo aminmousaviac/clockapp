@@ -1,5 +1,7 @@
 package ir.clockapp.feature.alarms
 
+import ir.clockapp.core.time.AppTime
+
 import android.app.TimePickerDialog
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.verticalScroll
@@ -13,6 +15,8 @@ import ir.clockapp.core.designsystem.*
 import ir.clockapp.engine.alarm.*
 import ir.clockapp.engine.smartwake.*
 import ir.clockapp.engine.prayer.*
+import ir.clockapp.engine.calendar.IranHolidays
+import ir.clockapp.engine.calendar.PersianCalendar
 import ir.clockapp.feature.music.ChoiceMenu
 import java.time.*
 import kotlin.math.roundToInt
@@ -31,7 +35,10 @@ import kotlin.math.roundToInt
         if(holiday.behavior==HolidayBehavior.ALTERNATE)OutlinedButton(onClick={
             TimePickerDialog(c,{_,h,m->onHoliday(holiday.copy(minuteOfDay=h*60+m))},holiday.minuteOfDay/60,holiday.minuteOfDay%60,true).show()
         }){Text(local(fa,"Holiday time: ","ساعت تعطیلات: ")+LocalTime.of(holiday.minuteOfDay/60,holiday.minuteOfDay%60))}
-        Text(local(fa,"Automatic public-holiday rules cover 1405–1406 only. Unknown dates ring normally. Explicit date exceptions take priority.","قواعد خودکار تعطیلات رسمی فعلاً فقط ۱۴۰۵ و ۱۴۰۶ را پوشش می‌دهند. تاریخ نامعلوم طبق برنامه عادی زنگ می‌زند. استثنای دستی اولویت دارد."),style=MaterialTheme.typography.bodySmall)
+        val years=IranHolidays.schedulingYears.sorted().joinToString("، ")
+        Text(local(fa,"Automatic holiday coverage: $years. Unknown dates ring normally; date exceptions take priority.","پوشش خودکار تعطیلات: $years. تاریخ‌های نامعلوم طبق برنامه عادی زنگ می‌زنند؛ استثنای دستی اولویت دارد."),style=MaterialTheme.typography.bodySmall)
+        if((0L..30L).any{IranHolidays.coverage(PersianCalendar.fromGregorian(AppTime.localDate().plusDays(it)).year)!=IranHolidays.Coverage.SCHEDULING})
+            Text(local(fa,"Holiday coverage is missing for part of the next 30 days.","پوشش تعطیلات برای بخشی از ۳۰ روز آینده موجود نیست."),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
     }
     HorizontalDivider()
     Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
@@ -47,9 +54,9 @@ import kotlin.math.roundToInt
         Slider(r.offsetMinutes.toFloat(),{onPrayer(r.copy(offsetMinutes=it.roundToInt()))},valueRange=-180f..180f)
         Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf(-30,-20,-10,0,10,20,30).forEach{n->TextButton(onClick={onPrayer(r.copy(offsetMinutes=n))},modifier=Modifier.weight(1f),contentPadding=PaddingValues(0.dp)){Text(n.toString())}}}
         Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text(local(fa,"Allow estimated high-latitude times","اجازه استفاده از اوقات تخمینی"),Modifier.weight(1f));Switch(r.allowEstimated,{onPrayer(r.copy(allowEstimated=it))})}
-        val date=LocalDate.now(r.settings.place.zoneId)
+        val date=LocalDate.now(r.settings.place.effectiveZone(Instant.now()))
         val time=remember(r,date){r.instant(date)}
-        Text(local(fa,"Today's target: ","هدف امروز: ")+(time?.atZone(ZoneId.systemDefault())?.toLocalDateTime()?.toString()?.replace('T',' ')?:local(fa,"Unavailable","ناموجود")))
+        Text(local(fa,"Today's target: ","هدف امروز: ")+(time?.atZone(AppTime.localZone())?.toLocalDateTime()?.toString()?.replace('T',' ')?:local(fa,"Unavailable","ناموجود")))
         Text(local(fa,"Unavailable times do not ring. Weekdays and exceptions refer to the chosen prayer city's date; offsets can cross midnight. A fixed alarm is safer if a guaranteed daily wake-up is required.","وقت ناموجود اجرا نمی‌شود. روزهای هفته و استثناها تابع تاریخ شهر انتخابی هستند؛ اختلاف دقیقه ممکن است از نیمه‌شب عبور کند. برای بیدارباش تضمین‌شده، زنگ ثابت جداگانه تنظیم شود."),style=MaterialTheme.typography.bodySmall)
     }
 }
@@ -62,9 +69,11 @@ import kotlin.math.roundToInt
     var details by rememberSaveable{mutableStateOf(false)}
     OutlinedButton(onClick={expanded=!expanded},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Upcoming schedule & conflicts","برنامه آینده و تداخل زنگ‌ها")+(if(expanded)" −"else" +"))}
     if(!expanded)return
-    val zone=ZoneId.systemDefault()
+    val zone=AppTime.localZone()
     val rows=remember(profiles,days,revision){WakeSchedule.rows(profiles,Instant.now(),zone,days){p,d->WakeStore.closed(c,p.session(d))}}
     val conflicts=remember(rows){WakeSchedule.conflicts(rows)}
+    if(profiles.any{p->p.alarm.enabled&&p.holidayRule.behavior!=HolidayBehavior.NORMAL&&(0L..days.toLong()).any{n->IranHolidays.coverage(PersianCalendar.fromGregorian(LocalDate.now(p.scheduleZone(zone)).plusDays(n)).year)!=IranHolidays.Coverage.SCHEDULING}})
+        Text(local(fa,"Holiday data does not cover this entire forecast. Unknown dates ring normally.","اطلاعات تعطیلات تمام بازه پیش‌بینی را پوشش نمی‌دهد؛ تاریخ نامعلوم طبق برنامه عادی زنگ می‌زند."),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
         FilterChip(days==7,{days=7},label={Text(local(fa,"7 days","۷ روز"))})
         FilterChip(days==14,{days=14},label={Text(local(fa,"14 days","۱۴ روز"))})
@@ -98,7 +107,7 @@ import kotlin.math.roundToInt
     var selected by rememberSaveable{mutableStateOf("")}
     var action by rememberSaveable{mutableIntStateOf(0)}
     var amount by rememberSaveable{mutableIntStateOf(15)}
-    var pause by rememberSaveable{mutableStateOf(LocalDate.now().plusDays(7).toString())}
+    var pause by rememberSaveable{mutableStateOf(AppTime.localDate().plusDays(7).toString())}
     val ids=selected.split(",").filter{it.isNotBlank()}.toSet()
     OutlinedButton(onClick={open=true;selected=""},enabled=profiles.isNotEmpty(),modifier=Modifier.fillMaxWidth()){Text(local(fa,"Manage several alarms","مدیریت گروهی زنگ‌ها"))}
     if(open)AlertDialog(onDismissRequest={open=false},title={Text(local(fa,"Bulk alarm changes","تغییر گروهی زنگ‌ها"))},text={

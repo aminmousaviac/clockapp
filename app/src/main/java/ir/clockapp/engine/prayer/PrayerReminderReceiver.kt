@@ -46,7 +46,7 @@ object PrayerReminderScheduler{
         if(previous>0&&previous<=now.toEpochMilli()&&now.toEpochMilli()-previous<=600000)deliver(c,previous,now,s,n)
         manager.cancel(pending(c,0))
         val at=PrayerNoticePolicy.next(now,s,n).firstOrNull{!PrayerStore.delivered(c,it)}?.deliverAt
-            ?:now.atZone(s.place.zoneId).toLocalDate().plusDays(1).atStartOfDay(s.place.zoneId).toInstant()
+            ?:now.atZone(s.place.effectiveZone(now)).toLocalDate().plusDays(1).atStartOfDay(s.place.effectiveZone(now)).toInstant()
         val millis=at.toEpochMilli()
         PrayerStore.setPlanned(c,millis)
         val pi=pending(c,millis)
@@ -66,7 +66,7 @@ object PrayerReminderScheduler{
             val manager=c.getSystemService(NotificationManager::class.java)
             ensureChannels(c,fa)
             PrayerNoticePolicy.due(now,planned,PrayerNoticePolicy.upcoming(now,s,n)).filter{!PrayerStore.delivered(c,it)}.forEach{notice->
-                val time=notice.prayerAt.atZone(s.place.zoneId).format(DateTimeFormatter.ofPattern("HH:mm",Locale.ROOT))
+                val time=notice.prayerAt.atZone(s.place.effectiveZone(notice.prayerAt)).format(DateTimeFormatter.ofPattern("HH:mm",Locale.ROOT))
                 val title=PrayerLabels.name(notice.event,fa)+" · "+s.place.title(fa)
                 val detail=time+(if(notice.leadMinutes>0)if(fa)" · "+notice.leadMinutes+" دقیقه مانده" else " · "+notice.leadMinutes+" min before" else "")+(if(notice.estimated)if(fa)" · تخمینی" else " · estimated" else "")
                 val open=PendingIntent.getActivity(c,711,Intent(c,MainActivity::class.java).putExtra("open_prayer",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),

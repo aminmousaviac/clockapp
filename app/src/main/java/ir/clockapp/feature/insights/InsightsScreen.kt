@@ -1,5 +1,7 @@
 package ir.clockapp.feature.insights
 
+import ir.clockapp.core.time.AppTime
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -60,7 +62,7 @@ import java.util.Locale
             val result=withContext(Dispatchers.IO){
                 val a=AlarmEngine.events(c);val w=WakeStore.events(c)
                 val n=w.associate{it.profileId to it.title}+a.mapNotNull{it.profileId}.distinct().associateWith{id->w.lastOrNull{it.profileId==id}?.title?:id}+AlarmEngine.profiles(c).associate{it.id to (if(it.groupId!=null)it.groupName+" · "+it.title else it.title)}
-                val since=if(period==0)0L else LocalDate.now().minusDays((period-1).toLong()).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                val since=if(period==0)0L else AppTime.localDate().minusDays((period-1).toLong()).atStartOfDay(AppTime.localZone()).toInstant().toEpochMilli()
                 val r=InsightMath.report(a,w,MusicStore.playbackHistory(c),ChallengeStore.events(c),since,profile)
                 Pair(Triple(r,n,InsightExport.csv(a,w,since,profile)),InsightTimeline.rows(a,w,since,profile,n))
             }

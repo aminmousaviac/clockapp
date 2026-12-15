@@ -1,5 +1,7 @@
 package ir.clockapp.feature.ring
 
+import ir.clockapp.core.time.AppTime
+
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -166,12 +168,12 @@ fun ringButtonShape(o:RingAppearance)=RoundedCornerShape(if(o.rounded)28.dp else
     }
 }
 fun ringDate(fa:Boolean,now:Long):String {
-    val date=Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
+    val date=Instant.ofEpochMilli(now).atZone(AppTime.localZone()).toLocalDate()
     return if(fa)runCatching{ir.clockapp.engine.calendar.ClockFormat.date(date,ir.clockapp.engine.calendar.CalendarMode.PERSIAN,
         ir.clockapp.engine.calendar.DateStyle.FULL,ir.clockapp.engine.calendar.ClockDigits.PERSIAN,true)}.getOrElse{date.toString()}
     else date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM",Locale.ENGLISH))
 }
-fun ringTime(at:Long):String=Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm",Locale.ROOT))
+fun ringTime(at:Long):String=Instant.ofEpochMilli(at).atZone(AppTime.localZone(Instant.ofEpochMilli(at))).format(DateTimeFormatter.ofPattern("HH:mm",Locale.ROOT))
 
 @Composable fun RingPrompt(fa:Boolean,ms:Long,totalSeconds:Int){
     val seconds=(ms+999)/1000

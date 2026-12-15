@@ -1,5 +1,7 @@
 package ir.clockapp.feature.widget
 
+import ir.clockapp.core.time.AppTime
+
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.*
@@ -32,7 +34,7 @@ class PrayerWidgetProvider:AppWidgetProvider(){
         private fun refreshIntent(c:Context)=PendingIntent.getBroadcast(c,712,Intent(c,PrayerWidgetProvider::class.java).setAction(REFRESH),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         internal data class Frame(val settings:PrayerSettings,val date:LocalDate,val day:PrayerDay,val next:PrayerTime?)
         internal fun frame(now:Instant,s:PrayerSettings,events:Set<PrayerEvent>):Frame{
-            val date=now.atZone(s.place.zoneId).toLocalDate()
+            val date=now.atZone(s.place.effectiveZone(now)).toLocalDate()
             return Frame(s,date,PrayerEngine.calculate(date,s),PrayerEngine.next(now,s,events))
         }
         @Synchronized fun refreshAll(c:Context,excluded:Set<Int> = emptySet()){
@@ -70,7 +72,7 @@ class PrayerWidgetProvider:AppWidgetProvider(){
             val g=PrayerWidgetSizing.calculate(width,height,o,c.resources.configuration.fontScale)
             val fmt=DateTimeFormatter.ofPattern(if(o.twelve)"hh:mm a" else "HH:mm",Locale.ROOT)
             fun time(t:PrayerTime):String{
-                val z=t.at?.atZone(s.place.zoneId)?:return "—"
+                val z=t.at?.let{it.atZone(s.place.effectiveZone(it))}?:return "—"
                 val delta=z.toLocalDate().toEpochDay()-f.date.toEpochDay()
                 return ClockFormat.digits(z.format(fmt),digits)+(if(delta!=0L)if(delta>0)" +1" else " −1" else "")+(if(t.quality==PrayerQuality.ESTIMATED)"*" else "")
             }
@@ -83,7 +85,7 @@ class PrayerWidgetProvider:AppWidgetProvider(){
             v.setViewPadding(R.id.prayer_content,pad,pad,pad,pad)
             text(R.id.prayer_city,s.place.title(fa),g.headerSp,ink);show(R.id.prayer_city,g.city)
             text(R.id.prayer_date,ClockFormat.date(f.date,o.calendar,DateStyle.SHORT,digits,fa),g.headerSp,ink);show(R.id.prayer_date,g.date)
-            v.setString(R.id.prayer_clock,"setTimeZone",s.place.zone)
+            v.setString(R.id.prayer_clock,"setTimeZone",AppTime.widgetZoneId(f.day.zone))
             val format=if(o.twelve)"hh:mm a" else "HH:mm"
             v.setCharSequence(R.id.prayer_clock,"setFormat12Hour",format);v.setCharSequence(R.id.prayer_clock,"setFormat24Hour",format)
             v.setTextColor(R.id.prayer_clock,ink);v.setTextViewTextSize(R.id.prayer_clock,TypedValue.COMPLEX_UNIT_SP,g.countdownSp);show(R.id.prayer_clock,g.clock)

@@ -1,6 +1,8 @@
 package ir.clockapp.core.permissions
 
 import android.content.Context
+import ir.clockapp.core.time.AppTime
+import ir.clockapp.core.time.TimeModeStore
 import android.media.AudioManager
 import android.os.Build
 import ir.clockapp.engine.alarm.*
@@ -47,9 +49,16 @@ object IntegrationHealth{
         val state=read("JOURNAL_READ"){AlarmEngine.state(c)}
         val profiles=read("PROFILE_READ"){AlarmEngine.profiles(c)}
         val enabled=profiles.orEmpty().filter{it.alarm.enabled}
+        read("TIME_POLICY_READ"){TimeModeStore.pending(c)}?.let{issue("TIME_POLICY_PENDING",1)}
+        read("HOLIDAY_COVERAGE_READ"){enabled.count{p->
+            p.holidayRule.behavior!=HolidayBehavior.NORMAL&&(0L..30L).any{n->
+                val date=LocalDate.now(p.scheduleZone(AppTime.localZone())).plusDays(n)
+                IranHolidays.coverage(PersianCalendar.fromGregorian(date).year)!=IranHolidays.Coverage.SCHEDULING
+            }
+        }}?.let{issue("HOLIDAY_COVERAGE",it)}
         if(state!=null&&profiles!=null){
             findings+=journalFindings(state,profiles.map{it.id}.toSet())
-            val now=System.currentTimeMillis();val zone=ZoneId.systemDefault()
+            val now=System.currentTimeMillis();val zone=AppTime.localZone()
             // Check only targets predicted in a short horizon; paused/closed/unknown prayer dates are not missing slots.
             val expected=read("FORECAST_READ"){WakeSchedule.rows(enabled,Instant.ofEpochMilli(now),zone,7){p,d->WakeStore.closed(c,p.session(d))}}
             if(expected!=null){

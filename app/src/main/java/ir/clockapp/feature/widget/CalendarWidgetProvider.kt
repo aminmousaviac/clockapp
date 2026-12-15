@@ -1,5 +1,7 @@
 package ir.clockapp.feature.widget
 
+import ir.clockapp.core.time.AppTime
+
 import android.app.*
 import android.appwidget.*
 import android.content.*
@@ -42,7 +44,7 @@ class CalendarWidgetProvider:AppWidgetProvider(){
             val m=AppWidgetManager.getInstance(c);val ids=ids(c).filterNot{it in excluded}
             val am=c.getSystemService(AlarmManager::class.java);val pi=pending(c)
             if(ids.isEmpty()){am.cancel(pi);return}
-            val today=LocalDate.now();val fa=PrayerStore.fa(c)
+            val today=AppTime.localDate();val fa=PrayerStore.fa(c)
             val events=runCatching{PlannerStore.events(c)}.getOrDefault(emptyList())
             ids.forEach{id->runCatching{
                 val o=WidgetProfiles.calendar(c,id);val sizes=WidgetBounds.reported(c,id)
@@ -55,7 +57,7 @@ class CalendarWidgetProvider:AppWidgetProvider(){
                 m.updateAppWidget(id,v)
             }.onFailure{android.util.Log.w("SepidehWidget","Calendar widget update failed",it)}}
             am.cancel(pi)
-            val at=today.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()+1000
+            val at=today.plusDays(1).atStartOfDay(AppTime.localZone()).toInstant().toEpochMilli()+1000
             if(PrayerReminderScheduler.exact(c)){try{am.setExact(AlarmManager.RTC,at,pi);return}catch(_:SecurityException){}}
             am.set(AlarmManager.RTC,at,pi)
         }
@@ -69,7 +71,7 @@ class CalendarWidgetProvider:AppWidgetProvider(){
                 v.setTextViewText(id,value);v.setTextColor(id,color);v.setTextViewTextSize(id,TypedValue.COMPLEX_UNIT_SP,size)
                 v.setViewVisibility(id,if(value.isBlank())View.GONE else View.VISIBLE)
             }
-            val today=LocalDate.now()
+            val today=AppTime.localDate()
             val fs=c.resources.configuration.fontScale.coerceAtLeast(1f)
             val layout=CalendarWidgetPolicy.layout(o.layout,w,h,fs)
             val gridMode=layout==CalendarWidgetLayout.MONTH||layout==CalendarWidgetLayout.WEEK
