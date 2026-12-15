@@ -26,3 +26,6 @@ Preserve feature reachability and existing alarm scheduling/storage; no engine/s
 
 ## D05 final source pass
 Independent guide topics, no overlay or forced navigation. Explicit links only. Shared disclosure state announcements, selected-date border and semantics, labeled color and reorder controls, RTL/LTR full-window editor layout. Native accessibility, contrast, large fonts and compact calendar targets remain Q01 acceptance checks.
+
+## Sepideh 2.0 / B01
+For v2, the governing product UX contract is [B01_DESIGN_SYSTEM.md](../../docs/sepideh-2/B01_DESIGN_SYSTEM.md). Existing D01–D05 guidance applies where not superseded; five-root navigation is proposed for B02, not active in B01. Existing palette IDs remain stable. New shared components and layout policy live in core/designsystem. Do not treat debug previews as actual device screenshots.

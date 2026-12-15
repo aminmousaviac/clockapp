@@ -237,13 +237,15 @@ class MainActivity : ComponentActivity() {
                                         ClockRoute.CALENDAR->CalendarScreen(fa,calendarDate?.let{runCatching{java.time.LocalDate.parse(it)}.getOrNull()}){date->calendarDate=date.toString();prayerDate=date.toString();go(ClockRoute.PRAYER)}
                                         ClockRoute.MUSIC->MusicScreen(fa,musicDraft)
                                         ClockRoute.MORE->{
-                                            Column(Modifier.fillMaxWidth()){
+                                            SettingsGroup(local(fa,"Tools & history","ابزارها و تاریخچه")){
                                                 DestinationCard(local(fa,"Music","موسیقی"),local(fa,"Alarm sounds and playlists","صدای زنگ و پلی‌لیست‌ها"),Icons.Default.PlayArrow){go(ClockRoute.MUSIC)}
                                                 DestinationCard(local(fa,"Challenges","چالش‌ها"),local(fa,"Practice and QR codes","تمرین و کدهای QR"),Icons.Default.Build){go(ClockRoute.CHALLENGES)}
                                                 DestinationCard(local(fa,"Wake-up history","تاریخچه بیدارباش"),local(fa,"Statistics and recorded events","آمار و رویدادهای ثبت‌شده"),Icons.Default.Info){go(ClockRoute.INSIGHTS)}
                                             }
                                             HorizontalDivider()
-                                            DestinationCard(local(fa,"Settings","تنظیمات"),local(fa,"Appearance, alarms, backup and help","ظاهر، زنگ، پشتیبان‌گیری و راهنما"),Icons.Default.Settings){go(ClockRoute.SETTINGS)}
+                                            SettingsGroup(local(fa,"App preferences","تنظیمات برنامه")){
+                                                DestinationCard(local(fa,"Settings","تنظیمات"),local(fa,"Appearance, alarms, backup and help","ظاهر، زنگ، پشتیبان‌گیری و راهنما"),Icons.Default.Settings){go(ClockRoute.SETTINGS)}
+                                            }
                                         }
                                         ClockRoute.CHALLENGES->ChallengeTools(fa)
                                         ClockRoute.INSIGHTS->InsightsScreen(fa)

@@ -12,7 +12,7 @@
 
 ## ادامه دقیق از این نقطه
 
-A01 تکمیل شد. A02/A04: [CI موفق](https://github.com/aminmousaviac/clockapp/actions/runs/49604216208)، [A02](A02_ALARM_RELIABILITY.md)، [A04](A04_RING_RESILIENCE.md). A03: [CI موفق](https://github.com/aminmousaviac/clockapp/actions/runs/49605535332)، [PR #1 ادغام‌شده](https://github.com/aminmousaviac/clockapp/pull/1)، [مستند](A03_TIME_POLICY.md). A05: [PR #2](https://github.com/aminmousaviac/clockapp/pull/2)، [مستند شاخه کاری](https://github.com/aminmousaviac/clockapp/blob/sepideh/v2.0.0-a05-data/docs/sepideh-2/A05_DATA_FOUNDATION.md)، [CI](https://github.com/aminmousaviac/clockapp/actions/runs/49606831711). بررسی نتیجه CI و schema واقعی Room، سپس ادغام با حفظ تغییرات A03 در ci.yml/STATUS.md و CI ترکیبی. آزمون واقعی مهاجرت و ظرفیت در Q01. C01 مالک مهاجرت کامل تقویم و مدل برنامه‌ریز است. پس از تثبیت A05، B01 سیستم طراحی و سادگی UX. R02–R05 و R07/R09 از نظر پذیرش دستگاه/خطا و کارهای تکمیلی هنوز باز هستند.
+A01 تکمیل شد. A02/A04: [CI موفق](https://github.com/aminmousaviac/clockapp/actions/runs/49604216208)، [A02](A02_ALARM_RELIABILITY.md)، [A04](A04_RING_RESILIENCE.md). A03: [CI موفق](https://github.com/aminmousaviac/clockapp/actions/runs/49605535332)، [PR #1 ادغام‌شده](https://github.com/aminmousaviac/clockapp/pull/1)، [مستند](A03_TIME_POLICY.md). A05: [PR #2](https://github.com/aminmousaviac/clockapp/pull/2)، [مستند شاخه کاری](https://github.com/aminmousaviac/clockapp/blob/sepideh/v2.0.0-a05-data/docs/sepideh-2/A05_DATA_FOUNDATION.md)، [CI](https://github.com/aminmousaviac/clockapp/actions/runs/49606831711). بررسی نتیجه CI و schema واقعی Room، سپس ادغام با حفظ تغییرات A03 در ci.yml/STATUS.md و CI ترکیبی. آزمون واقعی مهاجرت و ظرفیت در Q01. C01 مالک مهاجرت کامل تقویم و مدل برنامه‌ریز است. B01 در شاخه sepideh/v2.0.0-b01-design: [سند سیستم طراحی](B01_DESIGN_SYSTEM.md)، اجزای مشترک Compose، نمونه‌های Debug و مسیرهای همه ماژول‌ها. CI و ادغام باقی؛ B02 اجرای صفحه امروز، مسیرها و جست‌وجو است. پس از ادغام A05 و B01، هر دو تغییر CI و STATUS حفظ شوند. R02–R05 و R07/R09 از نظر پذیرش دستگاه/خطا و کارهای تکمیلی هنوز باز هستند.
 
 ## 28-part checklist
 
@@ -23,7 +23,7 @@ A01 تکمیل شد. A02/A04: [CI موفق](https://github.com/aminmousaviac/clo
 | A03 | MERGED / CI VERIFIED; runtime acceptance pending | Time provider, Iran timezone, holidays |
 | A04 | CI VERIFIED / runtime acceptance pending | Conflicts, challenge lifecycle, audio resilience |
 | A05 | IMPLEMENTED ON TASK BRANCH / CI pending | Storage architecture, migration, capacity |
-| B01 | TODO | Design system and all user journeys |
+| B01 | IMPLEMENTED ON TASK BRANCH / CI pending | Design system and all user journeys |
 | B02 | TODO | Today, navigation, search, quick actions |
 | B03 | TODO | Alarm creation, smart presets, ring UX |
 | B04 | TODO | Other existing modules and settings UX |
