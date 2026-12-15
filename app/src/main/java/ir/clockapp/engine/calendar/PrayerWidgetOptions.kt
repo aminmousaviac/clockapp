@@ -55,12 +55,13 @@ data class PrayerWidgetSizing(val padding:Int,val headerSp:Float,val detailSp:Fl
     companion object{
         fun calculate(w:Float,h:Float,o:PrayerWidgetOptions,fontScale:Float=1f):PrayerWidgetSizing{
             val width=w.coerceAtLeast(90f);val height=h.coerceAtLeast(70f)
+            if(o.design==WidgetDesign.STUDIO)return studio(width,height,o,fontScale)
             val pad=o.padding.coerceAtMost(if(height<125||width<150)4 else 16)
             val font=fontScale.coerceAtLeast(1f)
             val scale=(o.textScale/100f)*(if(width<150||height<125)0.85f else 1f)
             val header=(12f*scale).coerceAtLeast(9f);val detail=(12f*scale).coerceAtLeast(9f)
             val nextSp=(16f*scale).coerceAtLeast(11f);val countSp=(20f*scale).coerceAtLeast(14f)
-            var room=(height-2*pad-25).coerceAtLeast(0f) // reserve settings and small launcher padding
+            var room=(height-2*pad-(if(o.showSettings)25 else 0)).coerceAtLeast(0f) // reserve settings and small launcher padding
             fun take(sp:Float):Boolean{val need=sp*1.35f*font;if(room<need)return false;room-=need;return true}
             val next=o.layout!=PrayerWidgetLayout.TABLE
             if(next)room=(room-nextSp*1.6f*font).coerceAtLeast(0f)
@@ -78,6 +79,37 @@ data class PrayerWidgetSizing(val padding:Int,val headerSp:Float,val detailSp:Fl
                 else->(room/(detail*1.45f*font)).toInt().coerceIn(0,o.events.size)
             }
             return PrayerWidgetSizing(pad,header,detail,nextSp,countSp,city,date,clock,next,countdown,rows)
+        }
+        private fun studio(w:Float,h:Float,o:PrayerWidgetOptions,fontScale:Float):PrayerWidgetSizing{
+            val font=fontScale.coerceAtLeast(1f)
+            val pad=o.padding.coerceAtMost(if(h<125||w<150)5 else 16)
+            val scale=o.textScale/100f
+            val header=minOf(12f*scale,(w-2*pad)/13f/font).coerceAtLeast(8f)
+            val detail=minOf(14f*scale,(w-2*pad)/15f/font).coerceAtLeast(8f)
+            val next=o.layout!=PrayerWidgetLayout.TABLE
+            val footer=WidgetDesignPolicy.footer(WidgetDesignPolicy.settings(o.design,o.showSettings,w,h,font))
+            var room=(h-2*pad-footer-4).coerceAtLeast(0f)
+            val nextSize=minOf(30f*scale,(w-2*pad)/6.7f/font,(room/font-header*1.35f)/1.35f).coerceAtLeast(10f)
+            val count=minOf(15f*scale,nextSize).coerceAtLeast(9f)
+            fun take(sp:Float):Boolean{
+                val need=sp*1.45f*font
+                if(room<need)return false
+                room-=need;return true
+            }
+            if(next)room=(room-(header+nextSize)*1.45f*font).coerceAtLeast(0f)
+            val row=detail*1.45f*font
+            // Preserve a prayer time in table mode before ancillary information.
+            if(o.layout==PrayerWidgetLayout.TABLE)room=(room-row).coerceAtLeast(0f)
+            val clock=o.layout==PrayerWidgetLayout.CLOCK&&take(nextSize)
+            val countdown=next&&o.countdown&&take(count)
+            val city=o.showCity&&take(header)
+            val date=o.showDate&&take(header)
+            val rows=when(o.layout){
+                PrayerWidgetLayout.NEXT->0
+                PrayerWidgetLayout.TABLE->(1+(room/row).toInt()).coerceIn(1,o.events.size)
+                else->(room/row).toInt().coerceIn(0,o.events.size)
+            }
+            return PrayerWidgetSizing(pad,header,detail,nextSize,count,city,date,clock,next,countdown,rows)
         }
     }
 }

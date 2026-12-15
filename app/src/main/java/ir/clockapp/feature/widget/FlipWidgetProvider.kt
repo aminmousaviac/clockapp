@@ -86,7 +86,8 @@ class FlipWidgetProvider:AppWidgetProvider(){
             m.updateAppWidget(id,v)
         }
         internal fun render(c:Context,id:Int,o:ClockOptions,width:Float,height:Float,next:Long?,preview:Boolean=false):RemoteViews{
-            val v=RemoteViews(c.packageName,R.layout.flip_widget)
+            val studio=o.widgetDesign==WidgetDesign.STUDIO
+            val v=RemoteViews(c.packageName,if(studio)R.layout.flip_widget_studio else R.layout.flip_widget)
             val metrics=c.resources.displayMetrics
             fun px(dp:Int)=(dp*metrics.density).roundToInt()
             val g=WidgetSizing.calculate(width,height,o.copy(nextAlarm=o.nextAlarm&&next!=null),c.resources.configuration.fontScale)
@@ -167,14 +168,21 @@ class FlipWidgetProvider:AppWidgetProvider(){
             v.setViewVisibility(R.id.widget_date,if(o.date)View.VISIBLE else View.GONE)
             v.setViewVisibility(R.id.widget_next,if(next!=null&&g.showNext)View.VISIBLE else View.GONE)
             if(next!=null&&g.showNext)v.setTextViewText(R.id.widget_next,(if(o.fa)"زنگ بعدی: "else "Next: ")+ClockFormat.digits(Instant.ofEpochMilli(next).atZone(AppTime.localZone()).let{z->WeekdayOrder.full(z.dayOfWeek.value-1,o.fa)+" "+z.format(DateTimeFormatter.ofPattern(if(o.twelve)"hh:mm a"else "HH:mm"))},o.digits))
+            val settings=WidgetDesignPolicy.settings(o.widgetDesign,o.widgetShowSettings,width,height,c.resources.configuration.fontScale)
+            v.setViewVisibility(R.id.widget_settings,if(settings)View.VISIBLE else View.GONE)
+            if(studio)v.setViewVisibility(R.id.widget_studio_footer,if(settings||next!=null&&g.showNext)View.VISIBLE else View.GONE)
+            v.setContentDescription(R.id.widget_settings,if(o.fa)"تنظیمات این ویجت" else "Settings for this widget")
             if(preview)return v
             val config=PendingIntent.getActivity(c,id,Intent(c,WidgetConfigActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            v.setOnClickPendingIntent(R.id.widget_analog,config)
-            v.setOnClickPendingIntent(R.id.widget_zone,config);v.setOnClickPendingIntent(R.id.widget_secondary_row,config)
-            v.setOnClickPendingIntent(R.id.widget_settings,config);v.setOnClickPendingIntent(R.id.widget_date,config)
+            v.setOnClickPendingIntent(R.id.widget_settings,if(settings)config else null)
             val openClock=PendingIntent.getActivity(c,0,Intent(c,MainActivity::class.java).putExtra("open_clock",true),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             v.setOnClickPendingIntent(R.id.widget_time,openClock);v.setOnClickPendingIntent(R.id.widget_unified_time,openClock)
+            val content=if(studio)openClock else config
+            v.setOnClickPendingIntent(R.id.widget_analog,content)
+            v.setOnClickPendingIntent(R.id.widget_zone,content);v.setOnClickPendingIntent(R.id.widget_secondary_row,content)
+            v.setOnClickPendingIntent(R.id.widget_date,content)
+            if(studio)v.setOnClickPendingIntent(R.id.widget_root,openClock)
             return v
         }
     }
