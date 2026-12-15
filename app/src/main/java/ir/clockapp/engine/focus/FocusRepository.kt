@@ -41,15 +41,22 @@ object FocusRepository{
         val clock=now(c)
         val alarmActive=AlarmEngine.state(c).active.isNotEmpty()
         val db=db(c)
-        val result=tx(db){block(db.focus(),clock,alarmActive)}
+        var flowReminder=false
+        val result=tx(db){
+            val dao=db.focus()
+            val old=dao.active()?.model()
+            val value=block(dao,clock,alarmActive)
+            flowReminder=old!=null&&value!=null&&old.id==value.id&&value.flowNotified>old.flowNotified
+            value
+        }
         changes.update{it+1}
-        FocusScheduler.reconcile(c,result)
+        FocusScheduler.reconcile(c,result,flowReminder)
         return result
     }
     private fun observeLive(s:FocusSession,clock:FocusClock,alarm:Boolean):FocusSession=
         if(alarm&&s.preset.alarmPolicy==AlarmPolicy.PAUSE)FocusPolicy.pause(s,clock,PauseReason.ALARM)
         else FocusPolicy.advance(s,clock)
-    /** Reconciliation commits recovery or boundaries, not one write per UI frame. */
+    /** Explicit checkpoint commits elapsed progress; F02 must project time in memory per frame. */
     internal fun refresh(c:Context):FocusSession?=change(c){dao,clock,alarm->
         val s=dao.active()?.model()?:return@change null
         val live=observeLive(s,clock,alarm)
@@ -58,12 +65,16 @@ object FocusRepository{
         next
     }
     internal fun alarmStarted(c:Context,stamp:FocusClock){
-        change(c){dao,clock,_->
+        change(c){dao,clock,alarm->
             val s=dao.active()?.model()?:return@change null
             if(s.preset.alarmPolicy!=AlarmPolicy.PAUSE)return@change s
             // A delayed callback must never pause a session that started/resumed after the alarm.
-            if(!s.clock.sameBoot(stamp)||stamp.elapsed<s.clock.elapsed)return@change s
-            val next=FocusPolicy.pause(s,if(stamp.elapsed<=clock.elapsed)stamp else clock,PauseReason.ALARM)
+            if(!s.clock.sameBoot(stamp))return@change s
+            // A later checkpoint may already have counted some time. Do not rewind a committed phase.
+            // If an alarm is still active, pause at the latest safe checkpoint rather than ignoring it.
+            val next=if(stamp.elapsed<s.clock.elapsed){
+                if(alarm)FocusPolicy.pause(s,clock,PauseReason.ALARM)else s
+            }else FocusPolicy.pause(s,if(stamp.elapsed<=clock.elapsed)stamp else clock,PauseReason.ALARM)
             if(next!=s)persist(dao,next)
             next
         }
@@ -82,9 +93,10 @@ object FocusRepository{
     private fun command(c:Context,id:String,expectedRevision:Long?,action:(FocusSession,FocusClock,Boolean)->FocusSession):FocusSession?=
         change(c){dao,clock,alarm->
             val s=dao.active()?.model()?:return@change null
-            // Stale notifications must not act on a different session or phase.
-            if(s.id!=id||expectedRevision!=null&&s.revision!=expectedRevision)return@change s
-            val next=action(s,clock,alarm)
+            // Reconcile before checking a notification token so a late action cannot affect the next phase.
+            val live=observeLive(s,clock,alarm)
+            val next=if(!live.active||live.id!=id||expectedRevision!=null&&live.revision!=expectedRevision)live
+                else action(live,clock,alarm)
             if(next!=s)persist(dao,next)
             next
         }

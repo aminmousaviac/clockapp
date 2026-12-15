@@ -56,7 +56,7 @@ object FocusScheduler{
         }
     },done)
     /** Call only after a committed transaction. Any scheduling failure leaves the stored session recoverable. */
-    internal fun reconcile(c:Context,s:FocusSession?){
+    internal fun reconcile(c:Context,s:FocusSession?,flowReminder:Boolean=false){
         runCatching{
             val am=c.getSystemService(AlarmManager::class.java)
             val pi=boundary(c)
@@ -69,16 +69,16 @@ object FocusScheduler{
                 }else am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,at,pi)
             }
         }.onFailure{Log.w("SepidehFocus","Focus boundary not scheduled; recover on next entry",it)}
-        runCatching{publish(c,s)}.onFailure{Log.w("SepidehFocus","Focus status notification unavailable",it)}
+        runCatching{publish(c,s,flowReminder)}.onFailure{Log.w("SepidehFocus","Focus status notification unavailable",it)}
     }
-    private fun publish(c:Context,s:FocusSession?){
+    private fun publish(c:Context,s:FocusSession?,flowReminder:Boolean){
         val nm=c.getSystemService(NotificationManager::class.java)
         if(s==null||!PrayerReminderScheduler.canNotify(c)){nm.cancel(NOTIFICATION);return}
         val fa=PrayerStore.fa(c)
         val channel=NotificationChannel(CHANNEL,if(fa)"تمرکز سپیده" else "Sepideh focus",NotificationManager.IMPORTANCE_LOW)
         channel.setSound(null,null);channel.enableVibration(false);nm.createNotificationChannel(channel)
         val phase=when(s.current.kind){PhaseKind.WORK->if(fa)"تمرکز" else "Focus";PhaseKind.SHORT_BREAK->if(fa)"استراحت کوتاه" else "Short break";PhaseKind.LONG_BREAK->if(fa)"استراحت بلند" else "Long break"}
-        val status=when(s.status){
+        val status=if(flowReminder&&s.status==FocusStatus.RUNNING){if(fa)"زمان استراحت اختیاری" else "Optional break reminder"}else when(s.status){
             FocusStatus.RUNNING->phase
             FocusStatus.PAUSED->when(s.pauseReason){
                 PauseReason.NEXT_PHASE->if(fa)"مرحله بعد آماده است" else "Next phase ready"
@@ -97,8 +97,10 @@ object FocusScheduler{
             .setContentIntent(open).setOngoing(s.active).setAutoCancel(!s.active).setOnlyAlertOnce(true)
             .setSilent(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
         if(s.status==FocusStatus.RUNNING){
-            val remaining=s.current.durationMs?.minus(s.phaseMs)
-            val base=System.currentTimeMillis()+(remaining?:-s.phaseMs)
+            val elapsedSince=(SystemClock.elapsedRealtime()-s.clock.elapsed).coerceAtLeast(0L)
+            val projected=s.phaseMs+elapsedSince
+            val remaining=s.current.durationMs?.minus(projected)?.coerceAtLeast(0L)
+            val base=System.currentTimeMillis()+(remaining?:-projected)
             b.setWhen(base).setUsesChronometer(true).setChronometerCountDown(remaining!=null)
             b.addAction(0,if(fa)"مکث" else "Pause",control(c,s,PAUSE))
         }else if(s.status==FocusStatus.PAUSED)b.addAction(0,if(fa)"ادامه" else "Resume",control(c,s,RESUME))

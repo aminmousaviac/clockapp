@@ -6,8 +6,8 @@
 - شاخه یکپارچه توسعه: sepideh/v2.0.0
 - مبنای قطعی سورس: v1.4.1 / 33e590ffeff9ba782af819cc7fd2b75ba297a665
 - main با fast-forward بدون force از b9a5666 به کامیت دقیق v1.4.1 منتقل شد. شاخه sepideh/v1.4.0 همان مبناست؛ شاخه publish/sepideh-1.4.1-signed فقط توزیع APK است.
-- وضعیت: A01 تا C01 و هسته C02/C03 ادغام و CI موفق؛ C03 run 49630391731. FULL_ALARM و مقیاس رویداد باز. C04 CI 49631910379 در شروع C05 جاری؛ C05 جست‌وجو/عملیات گروهی/ICS محدود و گزارش‌دار روی شاخه کاری؛ CI و دستگاه باقی. بدون انتشار رسمی.
-- پیشرفت: 11/28 پارت CI موفق در دامنه قبلی؛ هسته C02/C03 نیز CI موفق و ادغام؛ C04/C05 پیاده‌سازی بخش اصلی، CI و پذیرش باقی.
+- وضعیت: A01 تا C01 و هسته C02/C03 و C04/C05 ادغام و CI موفق؛ C04 run 49631910379، C05 run 49633842066. FULL_ALARM و مقیاس رویداد/ICS گسترده باز. F01 موتور تمرکز و Room v6 در شاخه کاری؛ CI و دستگاه باقی؛ رابط و صوت و اتصال واقعی هدف در F02. بدون انتشار رسمی.
+- پیشرفت: 15/28 پارت یا هسته دارای CI موفق (53.57%)؛ F01 کد موتور، CI و پذیرش باقی (16/28 دارای پیاده‌سازی).
 - تصمیم قطعی مالک: UX ساده در همه بخش‌ها (حتی تغییر منطق کاربری)، امکانات جدید کامل، Focus حرفه‌ای، برنامه‌ریز جامع، ویجت‌های تقویم و شرعی بازطراحی بنیادی و جایگاه تنظیمات اصلاح شود، دستاورد اختیاری، راهنمای شناور غیرعملیاتی، اصلاح زمان ایران با تأیید، آفلاین بودن.
 
 ## ادامه دقیق از این نقطه
@@ -31,9 +31,9 @@ A01 تا B03 ادغام شدند. CIهای [A05 ترکیبی](https://github.com
 | C01 | MERGED / CI VERIFIED; migration/device acceptance pending | Planner data, tasks, events, lists |
 | C02 | CORE MERGED / CI VERIFIED; full-alarm integration open | Recurrence, reminders and scheduling |
 | C03 | CORE MERGED / CI VERIFIED; event scale and device acceptance open | Planner UI and views |
-| C04 | IMPLEMENTED ON TASK BRANCH / CI pending; Focus linkage F02 | Habits, goals and tracking |
-| C05 | CORE IMPLEMENTED / CI pending; bounded ICS subset and scale acceptance open | Search, archive, filters, ICS |
-| F01 | TODO | Full focus session engine |
+| C04 | MERGED / CI VERIFIED; Focus linkage F02 | Habits, goals and tracking |
+| C05 | CORE MERGED / CI VERIFIED; bounded ICS subset and scale acceptance open | Search, archive, filters, ICS |
+| F01 | CORE IMPLEMENTED / CI pending; runtime acceptance open | Full focus session engine |
 | F02 | TODO | Focus UX, history, audio, tasks and goals |
 | W01 | TODO | Visual redesign: clock/calendar/prayer widget gallery |
 | W02 | TODO | New planner/focus widgets, per-instance settings and migration |
@@ -84,3 +84,6 @@ C04 branch sepideh/v2.0.0-c04-habits based on C03 corrected 80b7453b5d06ef11bb7c
 
 ## C05 checkpoint
 C03 corrected CI 49630391731 succeeded; integration fast-forwarded to 80b7453b5d06ef11bb7c2b8be96a05710bf92711. C05 based on C04 bfa64f86e99e007ff6520124b2a495cd068d9d6b. Branch sepideh/v2.0.0-c05-search-ics; see C05_SEARCH_ICS.md. Verify C04/C05 CI before integration. Search title/notes/tag/checklist/list, global ordering and filters, bounded selection and atomic bulk changes, event search, ICS preview and disabled import. Unsupported conversion explicitly reported; no full backup, full-screen alarms, multi-day calendar or full-scale event support claim. Next F01 focus engine, then F02 UI/goal linkage; E02 full backup, E03/Q01 performance and device acceptance.
+
+## F01 checkpoint
+C04 and C05 CI successful, integration fast-forwarded to db9a1ec0df42fa76432133c13096440cc298b735. F01 branch sepideh/v2.0.0-f01-focus-engine; see [F01_FOCUS_ENGINE.md](F01_FOCUS_ENGINE.md). Pure monotonic state machine, presets, Room v6 single active slot and history, elapsed alarm boundary, silent notification, wake priority hook. CI and runtime tests pending. F02 must connect actual UI, user-selected audio, direct notification entry, history edit/delete, task/project/habit records and health warning. No placeholder Focus entry. E02 backup and D01 ledger pending.
