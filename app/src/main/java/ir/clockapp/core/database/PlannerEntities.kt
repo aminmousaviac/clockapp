@@ -11,20 +11,22 @@ import java.time.LocalDate
 data class PlannerEventEntity(@PrimaryKey val id:String,val title:String,val day:Long,
     val startMinute:Int?,val endMinute:Int?,val notes:String,val category:String,val color:Int,
     val repeat:String,val basis:String,val shortMonth:String,val untilDay:Long?,
-    val remindersJson:String,val remindersEnabled:Boolean,val exceptionsJson:String){
+    val remindersJson:String,val remindersEnabled:Boolean,val exceptionsJson:String,
+    @ColumnInfo(defaultValue="1") val interval:Int=1,@ColumnInfo(defaultValue="0") val weekdaysMask:Int=0,
+    val nthWeekday:Int?=null,@ColumnInfo(defaultValue="540") val allDayMinute:Int=540){
     fun model():PlannerEvent{
         val reminders=JSONArray(remindersJson);val exceptions=JSONArray(exceptionsJson)
-        require(reminders.length()<=5&&exceptions.length()<=730)
+        require(reminders.length()<=20&&exceptions.length()<=730)
         return PlannerEvent(id,title,LocalDate.ofEpochDay(day),startMinute,endMinute,notes,
             EventCategory.valueOf(category),color,EventRepeat.valueOf(repeat),RepeatCalendar.valueOf(basis),
             ShortMonthRule.valueOf(shortMonth),untilDay?.let(LocalDate::ofEpochDay),
             List(reminders.length()){reminders.getInt(it)}.toSet(),remindersEnabled,
-            List(exceptions.length()){LocalDate.ofEpochDay(exceptions.getLong(it))}.toSet())
+            List(exceptions.length()){LocalDate.ofEpochDay(exceptions.getLong(it))}.toSet(),interval,weekdaysMask,nthWeekday,allDayMinute)
     }
     companion object{
         fun from(e:PlannerEvent)=PlannerEventEntity(e.id,e.title,e.date.toEpochDay(),e.startMinute,e.endMinute,e.notes,
             e.category.name,e.color,e.repeat.name,e.basis.name,e.shortMonth.name,e.until?.toEpochDay(),
-            JSONArray(e.reminders.sorted()).toString(),e.remindersEnabled,JSONArray(e.exceptions.sorted().map{it.toEpochDay()}).toString())
+            JSONArray(e.reminders.sorted()).toString(),e.remindersEnabled,JSONArray(e.exceptions.sorted().map{it.toEpochDay()}).toString(),e.interval,e.weekdaysMask,e.nthWeekday,e.allDayMinute)
     }
 }
 @Entity(tableName="planner_lists",indices=[Index(value=["archivedAt","title"])])

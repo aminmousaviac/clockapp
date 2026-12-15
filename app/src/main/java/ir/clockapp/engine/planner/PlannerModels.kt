@@ -1,6 +1,7 @@
 package ir.clockapp.engine.planner
 
 import java.time.LocalDate
+import ir.clockapp.engine.calendar.*
 
 object PlannerLimits {
     const val ITEMS=100_000
@@ -51,8 +52,13 @@ data class TaskReminder(val id:String,val anchor:ReminderAnchor,val leadMinutes:
     init{PlannerLimits.id(id);require(leadMinutes in 0..10080)}
 }
 data class TaskDetails(val task:PlannerTask,val subtasks:List<PlannerSubtask> = emptyList(),
-    val tags:Set<String> = emptySet(),val reminders:List<TaskReminder> = emptyList()){
+    val tags:Set<String> = emptySet(),val reminders:List<TaskReminder> = emptyList(),
+    val recurrence:RecurrenceRule=RecurrenceRule(),val allDayMinute:Int=540){
     init{
+        require(allDayMinute in 0..1439)
+        val anchor=task.startDate?:task.dueDate
+        require(recurrence.repeat==EventRepeat.NONE||anchor!=null)
+        require(recurrence.until==null||anchor!=null&&recurrence.until>=anchor)
         require(subtasks.size<=PlannerLimits.SUBTASKS&&subtasks.map{it.id}.distinct().size==subtasks.size)
         require(tags.size<=PlannerLimits.TAGS&&tags.all{it.isNotBlank()&&it==it.trim()&&it.length<=50})
         require(reminders.size<=PlannerLimits.REMINDERS&&reminders.map{it.id}.distinct().size==reminders.size)

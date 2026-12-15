@@ -18,15 +18,17 @@ object PlannerCodec{
         .put("shortMonth",e.shortMonth.name).put("until",e.until?.toString()?:JSONObject.NULL)
         .put("reminders",JSONArray(e.reminders.sorted())).put("enabled",e.remindersEnabled)
         .put("exceptions",JSONArray(e.exceptions.sorted().map{it.toString()}))
+        .put("interval",e.interval).put("weekdaysMask",e.weekdaysMask).put("nthWeekday",e.nthWeekday?:JSONObject.NULL).put("allDayMinute",e.allDayMinute)
     fun decode(j:JSONObject):PlannerEvent{
         fun int(k:String)=if(j.isNull(k))null else j.getInt(k)
-        val a=j.optJSONArray("reminders")?:JSONArray();require(a.length()<=5)
+        val a=j.optJSONArray("reminders")?:JSONArray();require(a.length()<=20)
         val x=j.optJSONArray("exceptions")?:JSONArray();require(x.length()<=730)
         return PlannerEvent(j.getString("id"),j.getString("title"),LocalDate.parse(j.getString("date")),int("start"),int("end"),
             j.optString("notes"),EventCategory.valueOf(j.optString("category","EVENT")),j.optInt("color",0xff7861c7.toInt()),
             EventRepeat.valueOf(j.optString("repeat","NONE")),RepeatCalendar.valueOf(j.optString("basis","SOLAR")),
             ShortMonthRule.valueOf(j.optString("shortMonth","LAST_DAY")),if(j.isNull("until"))null else LocalDate.parse(j.getString("until")),
-            (0 until a.length()).map{a.getInt(it)}.toSet(),j.optBoolean("enabled",true),(0 until x.length()).map{LocalDate.parse(x.getString(it))}.toSet())
+            (0 until a.length()).map{a.getInt(it)}.toSet(),j.optBoolean("enabled",true),(0 until x.length()).map{LocalDate.parse(x.getString(it))}.toSet(),
+            j.optInt("interval",1),j.optInt("weekdaysMask",0),int("nthWeekday"),j.optInt("allDayMinute",540))
     }
     fun encodeAll(items:List<PlannerEvent>):JSONArray{
         require(items.size<=LIMIT&&items.map{it.id}.distinct().size==items.size)

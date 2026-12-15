@@ -14,31 +14,21 @@ data class PlannerEvent(
     val repeat:EventRepeat=EventRepeat.NONE,val basis:RepeatCalendar=RepeatCalendar.SOLAR,
     val shortMonth:ShortMonthRule=ShortMonthRule.LAST_DAY,val until:LocalDate?=null,
     val reminders:Set<Int> = emptySet(),val remindersEnabled:Boolean=true,
-    val exceptions:Set<LocalDate> = emptySet()
+    val exceptions:Set<LocalDate> = emptySet(),val interval:Int=1,val weekdaysMask:Int=0,
+    val nthWeekday:Int?=null,val allDayMinute:Int=540
 ){
     init{
         require(id.isNotBlank()&&id.length<=200&&title.isNotBlank()&&title.length<=150&&notes.length<=2000)
         require(date.year in 1900..2200&& (until==null||until>=date&&until.year<=2200))
         require(startMinute==null||startMinute in 0..1439)
         require(endMinute==null||startMinute!=null&&endMinute in (startMinute+1)..1440)
-        require(reminders.size<=5&&reminders.all{it in 0..10080})
+        require(reminders.size<=20&&reminders.all{it in 0..10080})
+        require(allDayMinute in 0..1439);rule()
         require(exceptions.size<=730&&exceptions.all{it>=date&&it.year<=2200})
     }
-    fun occurs(on:LocalDate):Boolean{
-        if(on<date||until!=null&&on>until||on in exceptions)return false
-        if(repeat==EventRepeat.NONE)return on==date
-        if(repeat==EventRepeat.DAILY)return true
-        if(repeat==EventRepeat.WEEKLY)return on.dayOfWeek==date.dayOfWeek
-        if(basis==RepeatCalendar.SOLAR){
-            val a=PersianCalendar.fromGregorian(date);val b=PersianCalendar.fromGregorian(on)
-            if(repeat==EventRepeat.YEARLY&&a.month!=b.month)return false
-            val len=PersianCalendar.monthLength(b.year,b.month)
-            return b.day==if(shortMonth==ShortMonthRule.LAST_DAY)min(a.day,len)else a.day
-        }
-        if(repeat==EventRepeat.YEARLY&&date.month!=on.month)return false
-        return on.dayOfMonth==if(shortMonth==ShortMonthRule.LAST_DAY)min(date.dayOfMonth,on.lengthOfMonth())else date.dayOfMonth
-    }
-    fun start(on:LocalDate,zone:ZoneId)=on.atStartOfDay().plusMinutes((startMinute?:540).toLong()).atZone(zone).toInstant()
+    fun rule()=RecurrenceRule(repeat,interval,weekdaysMask,nthWeekday,basis,shortMonth,until)
+    fun occurs(on:LocalDate)=RecurrencePolicy.occurs(date,rule(),on,exceptions)
+    fun start(on:LocalDate,zone:ZoneId)=on.atStartOfDay().plusMinutes((startMinute?:allDayMinute).toLong()).atZone(zone).toInstant()
 }
 data class PlannerOccurrence(val event:PlannerEvent,val date:LocalDate)
 data class PlannerNotice(val occurrence:PlannerOccurrence,val lead:Int,val at:Instant){
@@ -50,47 +40,7 @@ object PlannerPolicy{
         require(days in 1..366)
         return (0 until days).flatMap{n->val d=from.plusDays(n.toLong());day(events,d).map{PlannerOccurrence(it,d)}}
     }
-    // Compute next occurrence without scanning years for a distant yearly or one-time event.
-    fun nextDate(e:PlannerEvent,from:LocalDate):LocalDate?{
-        var d=maxOf(e.date,from)
-        val max=minOf(e.until?:LocalDate.of(2200,12,31),LocalDate.of(2200,12,31))
-        if(e.repeat==EventRepeat.NONE)return e.date.takeIf{it>=d&&it<=max&&e.occurs(it)}
-        // A leap-day event can skip up to eight years (Gregorian century); exceptions are bounded.
-        while(d<=max){
-            val candidate=when(e.repeat){
-                EventRepeat.DAILY->d
-                EventRepeat.WEEKLY->d.plusDays(((e.date.dayOfWeek.value-d.dayOfWeek.value+7)%7).toLong())
-                EventRepeat.MONTHLY,EventRepeat.YEARLY->{
-                    if(e.basis==RepeatCalendar.SOLAR){
-                        val a=PersianCalendar.fromGregorian(e.date);val p=PersianCalendar.fromGregorian(d)
-                        val month=if(e.repeat==EventRepeat.YEARLY)a.month else p.month
-                        val year=if(e.repeat==EventRepeat.YEARLY&&month<p.month)p.year+1 else p.year
-                        val length=PersianCalendar.monthLength(year,month)
-                        if(a.day>length&&e.shortMonth==ShortMonthRule.SKIP)null else PersianCalendar.toGregorian(PersianDate(year,month,min(a.day,length)))
-                    }else{
-                        val month=if(e.repeat==EventRepeat.YEARLY)e.date.monthValue else d.monthValue
-                        val year=if(e.repeat==EventRepeat.YEARLY&&month<d.monthValue)d.year+1 else d.year
-                        val ym=YearMonth.of(year,month)
-                        if(e.date.dayOfMonth>ym.lengthOfMonth()&&e.shortMonth==ShortMonthRule.SKIP)null else ym.atDay(min(e.date.dayOfMonth,ym.lengthOfMonth()))
-                    }
-                }
-                else->null
-            }
-            if(candidate!=null&&candidate>=d&&candidate<=max&&e.occurs(candidate))return candidate
-            d=when(e.repeat){
-                EventRepeat.DAILY->d.plusDays(1)
-                EventRepeat.WEEKLY->(candidate?:d).plusDays(1)
-                else->{
-                    if(e.basis==RepeatCalendar.SOLAR){
-                        val p=PersianCalendar.fromGregorian(d)
-                        val shifted=IranHolidays.shiftMonth(p.year,p.month,1)
-                        PersianCalendar.toGregorian(shifted)
-                    }else d.withDayOfMonth(1).plusMonths(1)
-                }
-            }
-        }
-        return null
-    }
+    fun nextDate(e:PlannerEvent,from:LocalDate)=RecurrencePolicy.next(e.date,e.rule(),from,e.exceptions)
     fun nextNotice(e:PlannerEvent,lead:Int,after:Instant,zone:ZoneId):PlannerNotice?{
         if(!e.remindersEnabled||lead !in e.reminders)return null
         // Search in occurrence time, not delivery date, because lead can cross midnight/week.

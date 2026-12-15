@@ -28,13 +28,14 @@ interface AlarmDao {
 /** Credential-protected library only. AlarmEngine's device-protected journal remains authoritative. */
 @Database(entities = [AlarmEntity::class, TimerPresetEntity::class, StopwatchRecordEntity::class, DataMigrationEntity::class,
     PlannerEventEntity::class, PlannerListEntity::class, PlannerTaskEntity::class, PlannerSubtaskEntity::class,
-    PlannerTagEntity::class, PlannerTaskReminderEntity::class],
-    version = 3, exportSchema = true)
+    PlannerTagEntity::class, PlannerTaskReminderEntity::class, TaskRuleEntity::class, TaskOccurrenceEntity::class, TaskDeliveryEntity::class],
+    version = 4, exportSchema = true)
 abstract class ClockDatabase : RoomDatabase() {
     abstract fun alarms(): AlarmDao
     abstract fun timeTools(): TimeToolDao
     abstract fun migrations(): DataMigrationDao
     abstract fun planner(): PlannerDao
+    abstract fun plannerSchedule(): PlannerScheduleDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -65,9 +66,23 @@ abstract class ClockDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_planner_task_reminders_enabled ON planner_task_reminders (enabled)")
             }
         }
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE planner_events ADD COLUMN interval INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE planner_events ADD COLUMN weekdaysMask INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE planner_events ADD COLUMN nthWeekday INTEGER")
+                db.execSQL("ALTER TABLE planner_events ADD COLUMN allDayMinute INTEGER NOT NULL DEFAULT 540")
+                db.execSQL("CREATE TABLE IF NOT EXISTS planner_task_rules (taskId TEXT NOT NULL PRIMARY KEY, repeat TEXT NOT NULL, interval INTEGER NOT NULL, weekdaysMask INTEGER NOT NULL, nthWeekday INTEGER, basis TEXT NOT NULL, shortMonth TEXT NOT NULL, untilDay INTEGER, allDayMinute INTEGER NOT NULL, FOREIGN KEY(taskId) REFERENCES planner_tasks(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS planner_occurrences (taskId TEXT NOT NULL, day INTEGER NOT NULL, status TEXT NOT NULL, movedDay INTEGER, changedAt INTEGER NOT NULL, PRIMARY KEY(taskId,day), FOREIGN KEY(taskId) REFERENCES planner_tasks(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_planner_occurrences_taskId_movedDay ON planner_occurrences(taskId,movedDay)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS planner_deliveries (`key` TEXT NOT NULL PRIMARY KEY, taskId TEXT NOT NULL, reminderId TEXT NOT NULL, occurrenceDay INTEGER NOT NULL, originalAt INTEGER NOT NULL, dueAt INTEGER NOT NULL, firedAt INTEGER, actioned INTEGER NOT NULL, FOREIGN KEY(taskId) REFERENCES planner_tasks(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_planner_deliveries_taskId ON planner_deliveries(taskId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_planner_deliveries_firedAt_actioned_dueAt ON planner_deliveries(firedAt,actioned,dueAt)")
+            }
+        }
         fun create(context: Context): ClockDatabase =
             Room.databaseBuilder(context.applicationContext, ClockDatabase::class.java, "clock.db")
-                .addMigrations(MIGRATION_1_2,MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2,MIGRATION_2_3,MIGRATION_3_4)
                 .build()
     }
 }
