@@ -76,3 +76,5 @@ C01 corrected run 49624023795 passed; integration advanced to 480e4ce774f6c6db3c
 C02 corrected backup version test at ed0ba1a2fbf80d9ab03e42dbffc5d9f77f2f29e2. C03 branch sepideh/v2.0.0-c03-planner-ui. See [C03_PLANNER_UI.md](C03_PLANNER_UI.md). Verify C02 and C03 CI before integration. Actual task/list editor, bounded views, occurrence actions/history, calendar day/week, Today and notification deep links. C04 habits/goals, C05 advanced search/filter/ICS/bulk; E02 task backup. Do not mark C02 full alarm or C03 legacy event scale complete; no device/novice acceptance yet.
 
 C02 corrected CI 49628584648 succeeded; integration moved without force to ed0ba1a2fbf80d9ab03e42dbffc5d9f77f2f29e2. C03 first run 49630026211 started; follow branch HEAD for latest run. C03 PR #10.
+
+C03 first run 49630026211 failed KSP parsing TaskBrowser.kt occurrence pagination arguments. Explicit named boolean expressions applied; rerun required.

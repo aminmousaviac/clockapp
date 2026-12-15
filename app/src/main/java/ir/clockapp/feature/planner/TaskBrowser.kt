@@ -271,7 +271,7 @@ internal fun viewTitle(v:TaskView,fa:Boolean)=when(v){
                     }}){Text(local(fa,"Restore occurrence","بازگردانی رخداد"))}
                     HorizontalDivider()
                 }
-                ActionPair(local(fa,"Next page","صفحه بعد"),{offset=at+30},local(fa,"Previous page","صفحه قبل"),{offset=(at-30).coerceAtLeast(0)},at+30<all.size,at>0)
+                ActionPair(local(fa,"Next page","صفحه بعد"),{offset=at+30},local(fa,"Previous page","صفحه قبل"),{offset=(at-30).coerceAtLeast(0)},firstEnabled = (at + 30 < all.size), secondEnabled = (at > 0))
             }
         }
     },confirmButton={TextButton(enabled=!busy,onClick=onClose){Text(local(fa,"Close","بستن"))}})
