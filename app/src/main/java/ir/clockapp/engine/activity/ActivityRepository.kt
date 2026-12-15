@@ -51,6 +51,7 @@ object ActivityRepository{
         if(dao.count()>=MAX_EVENTS)return
         dao.putEvent(ActivityEventEntity.from(e))
         dao.putLedger(XpLedgerEntity(e.id,ActivityCatalog.VERSION,ActivityCatalog.points(e)))
+        MissionRepository.observe(db,e)
     }
     internal fun revoke(db:ClockDatabase,kind:ActivityKind,source:String,occurrence:String)=
         db.activity().revoke(ActivityEvent.key(kind,source,occurrence))

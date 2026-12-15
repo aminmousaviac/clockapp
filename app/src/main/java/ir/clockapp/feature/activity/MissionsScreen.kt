@@ -20,6 +20,10 @@ import ir.clockapp.feature.clock.clockNow
 import ir.clockapp.feature.music.ChoiceMenu
 import ir.clockapp.feature.planner.plannerDate
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import ir.clockapp.engine.smartwake.WakeStore
+import ir.clockapp.engine.smartwake.WakeProfile
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -168,7 +172,7 @@ private fun description(d:MissionDefinition,fa:Boolean)=when(d.metric){
     var source by rememberSaveable(d.metric){mutableStateOf(d.sourceId)}
     var picker by rememberSaveable{mutableStateOf(false)}
     var sourceName by remember{mutableStateOf<String?>(null)}
-    LaunchedEffect(source){sourceName=source?.let{runCatching{HabitRepository.get(c,it,AppTime.localDate())?.habit?.title}.getOrNull()}}
+    LaunchedEffect(source){sourceName=source?.let{id->runCatching{if(d.metric==MissionMetric.WAKE_DAYS)withContext(Dispatchers.IO){WakeStore.profiles(c).firstOrNull{it.id==id}?.title}else HabitRepository.get(c,id,AppTime.localDate())?.habit?.title}.getOrNull()}}
     val selected=MissionCycle.valueOf(cycle)
     val amount=target.toIntOrNull()
     val valid=amount!=null&&amount in 1..MissionCatalog.max(d.metric,selected)&&weekdays!=0
@@ -190,6 +194,11 @@ private fun description(d:MissionDefinition,fa:Boolean)=when(d.metric){
                     CheckOption(WeekdayOrder.full(day.value-1,fa),weekdays and mask!=0,{on->weekdays=if(on)weekdays or mask else weekdays and mask.inv()})
                 }
             }
+            if(d.metric==MissionMetric.WAKE_DAYS){
+                OutlinedButton(onClick={picker=true},modifier=Modifier.fillMaxWidth()){
+                    Text(local(fa,"Alarm: ","زنگ: ")+(sourceName?:if(source==null)local(fa,"Any eligible alarm","هر زنگ واجد شرایط")else local(fa,"Unavailable","در دسترس نیست")))
+                }
+            }
             if(d.metric==MissionMetric.HABIT_PERCENT){
                 OutlinedButton(onClick={picker=true},modifier=Modifier.fillMaxWidth()){
                     Text(local(fa,"Habit: ","عادت: ")+(sourceName?:if(source==null)local(fa,"Any habit","هر عادت")else local(fa,"Unavailable","در دسترس نیست")))
@@ -199,7 +208,10 @@ private fun description(d:MissionDefinition,fa:Boolean)=when(d.metric){
         }
     },confirmButton={TextButton(enabled=valid&&!busy,onClick={onSave(MissionDefinition(d.metric,selected,requireNotNull(amount),weekdays,solar,true,source))}){Text(local(fa,"Save & enable","ذخیره و فعال‌سازی"))}},
         dismissButton={TextButton(enabled=!busy,onClick=onClose){Text(local(fa,"Cancel","انصراف"))}})
-    if(picker)MissionHabitPicker(fa,{picker=false}){source=it;picker=false}
+    if(picker){
+        if(d.metric==MissionMetric.WAKE_DAYS)MissionWakePicker(fa,{picker=false}){source=it;picker=false}
+        else MissionHabitPicker(fa,{picker=false}){source=it;picker=false}
+    }
 }
 @Composable private fun MissionHabitPicker(fa:Boolean,onClose:()->Unit,onPick:(String?)->Unit){
     val c=LocalContext.current
@@ -253,4 +265,23 @@ private fun description(d:MissionDefinition,fa:Boolean)=when(d.metric){
             OutlinedButton(onClick=onOpen,modifier=Modifier.fillMaxWidth()){Text(local(fa,"My missions","مأموریت‌های من"))}
         }
     }
+}
+
+@Composable private fun MissionWakePicker(fa:Boolean,onClose:()->Unit,onPick:(String?)->Unit){
+    val c=LocalContext.current
+    var items by remember{mutableStateOf<List<WakeProfile>?>(null)}
+    var failed by remember{mutableStateOf(false)}
+    var retry by remember{mutableIntStateOf(0)}
+    LaunchedEffect(retry){
+        try{items=withContext(Dispatchers.IO){WakeStore.profiles(c)};failed=false}
+        catch(e:CancellationException){throw e}catch(_:Exception){failed=true}
+    }
+    AlertDialog(onDismissRequest=onClose,title={Text(local(fa,"Choose alarm","انتخاب زنگ"))},text={
+        Column(Modifier.heightIn(max=400.dp).verticalScroll(rememberScrollState())){
+            TextButton(onClick={onPick(null)}){Text(local(fa,"Any eligible alarm","هر زنگ واجد شرایط"))}
+            if(failed)TextButton(onClick={retry++}){Text(local(fa,"Retry","تلاش مجدد"))}
+            else if(items==null)LinearProgressIndicator(Modifier.fillMaxWidth())
+            items.orEmpty().forEach{p->OutlinedButton(onClick={onPick(p.id)},modifier=Modifier.fillMaxWidth()){Text(p.title)}}
+        }
+    },confirmButton={TextButton(onClick=onClose){Text(local(fa,"Close","بستن"))}})
 }

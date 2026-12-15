@@ -14,7 +14,7 @@ data class MissionDefinition(val metric:MissionMetric,val cycle:MissionCycle,val
     init{
         require(weekdays in 1..127)
         require(target in 1..MissionCatalog.max(metric,cycle))
-        require(sourceId==null||metric==MissionMetric.HABIT_PERCENT&&sourceId.isNotBlank()&&sourceId.length<=200)
+        require(sourceId==null||metric in setOf(MissionMetric.HABIT_PERCENT,MissionMetric.WAKE_DAYS)&&sourceId.isNotBlank()&&sourceId.length<=200)
     }
 }
 object MissionCatalog{
@@ -36,10 +36,12 @@ object MissionCatalog{
 enum class MissionDecision { ACTIVE, DECLINED }
 data class MissionPeriod(val id:String,val definition:MissionDefinition,val catalogVersion:Int,
     val zoneId:String,val first:LocalDate,val last:LocalDate,val startAt:Long,val endAt:Long,
-    val acceptedAt:Long,val decision:MissionDecision=MissionDecision.ACTIVE){
+    val acceptedAt:Long,val decision:MissionDecision=MissionDecision.ACTIVE,val declinedAt:Long?=null){
     init{
         require(id.isNotBlank()&&catalogVersion>0&&last>=first&&last.toEpochDay()-first.toEpochDay()<=30)
         require(startAt<endAt&&acceptedAt in startAt until endAt)
+        require((decision==MissionDecision.DECLINED)==(declinedAt!=null))
+        require(declinedAt==null||declinedAt in acceptedAt until endAt)
         ZoneId.of(zoneId)
     }
     val zone get()=ZoneId.of(zoneId)
@@ -82,7 +84,7 @@ object MissionPolicy{
     fun progress(p:MissionPeriod,now:Long,rest:Set<LocalDate>,values:Map<LocalDate,Long>):MissionProgress{
         val days=days(p,rest)
         val eligible=days.size
-        val sum=days.filter{it<=p.date(now)}.sumOf{values[it]?.coerceAtLeast(0)?:0}
+        val sum=days.filter{it<=p.date(minOf(now,p.declinedAt?:now))}.sumOf{values[it]?.coerceAtLeast(0)?:0}
         val value=if(p.definition.metric==MissionMetric.FOCUS_MINUTES)sum/60_000L else sum
         val target=when(p.definition.metric){
             MissionMetric.HABIT_PERCENT->(eligible*p.definition.target+99)/100

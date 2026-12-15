@@ -37,13 +37,22 @@ object MissionRepository{
             }
         }
     }
+    /** Materialize the current selected category on a new activity even without opening its UI.
+     * No backfill of inactive/missed periods. Caller already owns the source transaction. */
+    internal fun observe(db:ClockDatabase,event:ActivityEvent){
+        if(!enabled(db))return
+        val defs=definitions(db.missions()).filter{it.enabled&&it.metric.activity==event.kind}
+        if(defs.isEmpty())return
+        val now=System.currentTimeMillis()
+        current(db,now,AppTime.localZone(Instant.ofEpochMilli(now)),defs)
+    }
     internal fun progress(db:ClockDatabase,p:MissionPeriod,now:Long):MissionProgress{
         val rest=db.missions().rests(p.id).map(LocalDate::ofEpochDay).toSet()
         val days=MissionPolicy.days(p,rest)
         val activity=db.activity();val metric=p.definition.metric
         val values=days.filter{it<=p.date(now)}.associateWith{date->
             val from=maxOf(date.atStartOfDay(p.zone).toInstant().toEpochMilli(),p.acceptedAt)
-            val until=minOf(date.plusDays(1).atStartOfDay(p.zone).toInstant().toEpochMilli(),p.endAt,now+1)
+            val until=minOf(date.plusDays(1).atStartOfDay(p.zone).toInstant().toEpochMilli(),p.endAt,now+1,p.declinedAt?:Long.MAX_VALUE)
             if(until<=from)0L else if(metric==MissionMetric.FOCUS_MINUTES)activity.missionFocus(from,until)
             else{
                 val count=activity.missionCount(metric.activity.name,from,until,p.definition.sourceId,metric==MissionMetric.WAKE_DAYS)
@@ -65,10 +74,10 @@ object MissionRepository{
         d.runInTransaction(Callable{
             require(enabled(d))
             val dao=d.missions()
-            if(definition.sourceId!=null)require(d.habits().habit(definition.sourceId)?.archived==false)
+            if(definition.sourceId!=null&&definition.metric==MissionMetric.HABIT_PERCENT&&definition.enabled)require(d.habits().habit(definition.sourceId)?.archived==false)
             dao.saveDefinition(MissionDefinitionEntity.from(definition))
             // Disabling also declines an existing active period; re-enabling waits for next cycle.
-            if(!definition.enabled)dao.latest(definition.metric.name)?.takeIf{now<it.endAt}?.let{dao.decide(it.id,MissionDecision.DECLINED.name)}
+            if(!definition.enabled)dao.latest(definition.metric.name)?.takeIf{now in it.acceptedAt until it.endAt}?.let{dao.decline(it.id,now)}
             // First opt-in creates a period immediately, so later activity counts even before opening the screen.
             if(definition.enabled)current(d,now,AppTime.localZone(Instant.ofEpochMilli(now)),listOf(definition),renewFromBoundary=false)
         });changes.update{it+1}
@@ -76,8 +85,8 @@ object MissionRepository{
     suspend fun decline(c:Context,id:String)=withContext(Dispatchers.IO){
         val d=db(c);d.runInTransaction(Callable{
             require(enabled(d))
-            val row=requireNotNull(d.missions().period(id));require(System.currentTimeMillis()<row.endAt)
-            d.missions().decide(id,MissionDecision.DECLINED.name)
+            val row=requireNotNull(d.missions().period(id));val now=System.currentTimeMillis();require(now in row.acceptedAt until row.endAt)
+            d.missions().decline(id,now)
         });changes.update{it+1}
     }
     suspend fun rest(c:Context,id:String,date:LocalDate,on:Boolean)=withContext(Dispatchers.IO){
