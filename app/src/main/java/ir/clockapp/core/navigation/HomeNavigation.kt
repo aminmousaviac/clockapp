@@ -3,13 +3,14 @@ package ir.clockapp.core.navigation
 /** Stable direct-entry targets. Do not list features that are not implemented. */
 enum class EntryAction(val route:ClockRoute){
     NEW_ALARM(ClockRoute.ALARMS), NEW_EVENT(ClockRoute.CALENDAR), NEW_TASK(ClockRoute.CALENDAR), HABITS(ClockRoute.CALENDAR),
-    TIMER(ClockRoute.TIME_TOOLS), STOPWATCH(ClockRoute.TIME_TOOLS),
+    FOCUS(ClockRoute.FOCUS), TIMER(ClockRoute.TIME_TOOLS), STOPWATCH(ClockRoute.TIME_TOOLS),
     WORLD_CLOCK(ClockRoute.CLOCK), WIDGETS(ClockRoute.CLOCK)
 }
 data class HomePreferences(val startToday:Boolean=false,val showEvents:Boolean=true,val showTimers:Boolean=true)
 
 object HomeNavigation {
-    fun initial(openCalendar:Boolean,openPrayer:Boolean,openClock:Boolean):ClockRoute=when{
+    fun initial(openCalendar:Boolean,openPrayer:Boolean,openClock:Boolean,openFocus:Boolean=false):ClockRoute=when{
+        openFocus->ClockRoute.FOCUS
         openCalendar->ClockRoute.CALENDAR
         openPrayer->ClockRoute.PRAYER
         openClock->ClockRoute.CLOCK

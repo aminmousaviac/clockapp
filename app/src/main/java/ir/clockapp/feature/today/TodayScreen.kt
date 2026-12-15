@@ -18,6 +18,8 @@ import ir.clockapp.engine.calendar.*
 import ir.clockapp.engine.planner.*
 import ir.clockapp.engine.habits.HabitRepository
 import ir.clockapp.engine.habits.HabitSummary
+import ir.clockapp.engine.focus.*
+import ir.clockapp.feature.focus.focusDuration
 import ir.clockapp.feature.clock.clockNow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -143,6 +145,7 @@ private data class TodayData(val alarms:AlarmSummary?,val events:List<PlannerEve
             TextButton(onClick={onAction(EntryAction.TIMER)}){Text(local(fa,"Manage timers","مدیریت تایمرها"))}
         }
     }
+    FocusTodayCard(fa){onAction(EntryAction.FOCUS)}
     HorizontalDivider()
     SettingsGroup(local(fa,"Quick actions","دسترسی سریع")){
         Button(onClick={onAction(EntryAction.NEW_TASK)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"New task","کار جدید"))}
@@ -185,5 +188,28 @@ private data class TodayData(val alarms:AlarmSummary?,val events:List<PlannerEve
 @Composable private fun HomeToggle(title:String,value:Boolean,onChange:(Boolean)->Unit,enabled:Boolean){
     Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
         Text(title,Modifier.weight(1f));Switch(value,onChange,enabled=enabled)
+    }
+}
+
+@Composable private fun FocusTodayCard(fa:Boolean,onOpen:()->Unit){
+    val c=LocalContext.current
+    val revision by FocusRepository.revision.collectAsState()
+    var session by remember{mutableStateOf<FocusSession?>(null)}
+    var failed by remember{mutableStateOf(false)}
+    val now=clockNow(false)
+    LaunchedEffect(revision){
+        try{session=FocusRepository.snapshot(c);failed=false}
+        catch(e:CancellationException){throw e}catch(_:Exception){failed=true}
+    }
+    SettingsGroup(local(fa,"Focus","تمرکز")){
+        if(failed)Text(local(fa,"Focus status unavailable.","وضعیت تمرکز در دسترس نیست."))
+        session?.let{s->
+            val elapsed=remember(now,revision){android.os.SystemClock.elapsedRealtime()}
+            val live=FocusPolicy.advance(s,s.clock.copy(elapsed=maxOf(elapsed,s.clock.elapsed)))
+            Text(s.title,style=MaterialTheme.typography.titleMedium)
+            Text((if(live.status==FocusStatus.PAUSED)local(fa,"Paused","مکث")else local(fa,"Active session","جلسه فعال"))+" · "+
+                focusDuration(live.current.durationMs?.minus(live.phaseMs)?:live.phaseMs,fa),style=MaterialTheme.typography.bodySmall)
+        }
+        Button(onClick=onOpen,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(if(session==null)local(fa,"Start focus","شروع تمرکز")else local(fa,"Open active session","بازکردن جلسه فعال"))}
     }
 }

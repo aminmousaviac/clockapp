@@ -34,7 +34,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 
-@Composable fun TimeTools(fa:Boolean,requestedTab:Int?=null,onEntryConsumed:()->Unit={}){
+@Composable fun TimeTools(fa:Boolean,requestedTab:Int?=null,onEntryConsumed:()->Unit={},onFocus:()->Unit={}){
+    OutlinedButton(onClick=onFocus,modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Open Focus studio","مرکز تمرکز"))}
     var tab by rememberSaveable{mutableIntStateOf(0)}
     LaunchedEffect(requestedTab){if(requestedTab!=null){tab=requestedTab.coerceIn(0,1);onEntryConsumed()}}
     TabRow(selectedTabIndex=tab){

@@ -51,6 +51,7 @@ import ir.clockapp.engine.prayer.PrayerReminderScheduler
 import ir.clockapp.engine.prayer.PrayerStore
 import ir.clockapp.feature.widget.PrayerWidgetProvider
 import ir.clockapp.feature.tools.TimeTools
+import ir.clockapp.feature.focus.FocusScreen
 import ir.clockapp.feature.insights.InsightsScreen
 import ir.clockapp.feature.backup.BackupScreen
 import ir.clockapp.feature.music.MusicScreen
@@ -68,6 +69,7 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private var health by mutableStateOf(AlarmHealth(false,false,false,false))
+    private var focusRequest by mutableIntStateOf(0)
     private var clockRequest by mutableIntStateOf(0)
     private var prayerRequest by mutableIntStateOf(0)
     private var calendarRequest by mutableIntStateOf(0)
@@ -88,9 +90,10 @@ class MainActivity : ComponentActivity() {
         runCatching { ir.clockapp.engine.calendar.PlannerReminderScheduler.refresh(this) }.onFailure{android.util.Log.w("SepidehHealth","Calendar scheduling failed",it)}
         runCatching { ir.clockapp.feature.widget.CalendarWidgetProvider.refreshAll(this) }.onFailure{android.util.Log.w("SepidehHealth","Calendar widget refresh failed",it)}
     }
-    override fun onStop(){spotlightStopRequest++;MusicPreviewGate.stop();super.onStop()}
+    override fun onStop(){spotlightStopRequest++;MusicPreviewGate.stop();ir.clockapp.engine.focus.FocusAudio.stop();ir.clockapp.engine.focus.FocusScheduler.request(this);super.onStop()}
     override fun onNewIntent(intent:Intent){
         super.onNewIntent(intent);setIntent(intent)
+        if(intent.getBooleanExtra("open_focus",false))focusRequest++
         if(intent.getBooleanExtra("open_clock",false))clockRequest++
         if(intent.getBooleanExtra("open_prayer",false))prayerRequest++
         if(intent.getBooleanExtra("open_calendar",false))calendarRequest++
@@ -114,9 +117,9 @@ class MainActivity : ComponentActivity() {
             val homePrefs by store.homePreferences.collectAsState(initial=null as HomePreferences?)
             val scope=rememberCoroutineScope()
             val fa=settings.language==AppLanguage.FA
-            val externalLaunch=intent.getBooleanExtra("open_calendar",false)||intent.getBooleanExtra("open_prayer",false)||intent.getBooleanExtra("open_clock",false)
+            val externalLaunch=intent.getBooleanExtra("open_calendar",false)||intent.getBooleanExtra("open_prayer",false)||intent.getBooleanExtra("open_clock",false)||intent.getBooleanExtra("open_focus",false)
             var routeName by rememberSaveable{mutableStateOf(HomeNavigation.initial(intent.getBooleanExtra("open_calendar",false),
-                intent.getBooleanExtra("open_prayer",false),intent.getBooleanExtra("open_clock",false)).name)}
+                intent.getBooleanExtra("open_prayer",false),intent.getBooleanExtra("open_clock",false),intent.getBooleanExtra("open_focus",false)).name)}
             var startupHandled by rememberSaveable{mutableStateOf(false)}
             var trail by rememberSaveable{mutableStateOf("")}
             var pendingAction by rememberSaveable{mutableStateOf<String?>(null)}
@@ -253,6 +256,7 @@ class MainActivity : ComponentActivity() {
                 else {if(entry.route==ClockRoute.PRAYER)prayerDate=null;go(entry.route,contextual=true)}
             }
             fun closeGuideForExternalEntry(){pauseSpotlight();guideOpen=false;firstOffer=false;releaseOpen=false;searchOpen=false;offerHandled=true}
+            LaunchedEffect(focusRequest){if(focusRequest>0){closeGuideForExternalEntry();go(ClockRoute.FOCUS,reset=true)}}
             LaunchedEffect(clockRequest){if(clockRequest>0){closeGuideForExternalEntry();go(ClockRoute.CLOCK,reset=true)}}
             LaunchedEffect(prayerRequest){if(prayerRequest>0){closeGuideForExternalEntry();prayerDate=null;go(ClockRoute.PRAYER,reset=true)}}
             LaunchedEffect(calendarRequest){if(calendarRequest>0){closeGuideForExternalEntry();calendarDate=intent.getStringExtra("calendar_date");go(ClockRoute.CALENDAR,reset=true);plannerTaskId=intent.getStringExtra("planner_task_id")}}
@@ -342,9 +346,10 @@ class MainActivity : ComponentActivity() {
                                             onProfiles={go(ClockRoute.PROFILES)},onPermissions={permissions(ClockRoute.ALARMS)},
                                             openNew=screenAction==EntryAction.NEW_ALARM.name,onEntryConsumed=::consumeEntry)
                                         ClockRoute.PROFILES->ProfileScreen(fa){go(ClockRoute.ALARMS)}
-                                        ClockRoute.CLOCK->ClockScreen(fa,onTimeTools={go(ClockRoute.TIME_TOOLS)},
+                                        ClockRoute.CLOCK->ClockScreen(fa,onTimeTools={go(ClockRoute.TIME_TOOLS)},onFocus={go(ClockRoute.FOCUS)},
                                             openWorld=screenAction==EntryAction.WORLD_CLOCK.name,onEntryConsumed=::consumeEntry)
-                                        ClockRoute.TIME_TOOLS->TimeTools(fa,requestedTab=when(screenAction){
+                                        ClockRoute.FOCUS->FocusScreen(fa)
+                                        ClockRoute.TIME_TOOLS->TimeTools(fa,onFocus={go(ClockRoute.FOCUS)},requestedTab=when(screenAction){
                                             EntryAction.TIMER.name->0;EntryAction.STOPWATCH.name->1;else->null
                                         },onEntryConsumed=::consumeEntry)
                                         ClockRoute.PRAYER->PrayerScreen(fa,prayerDate?.let{runCatching{java.time.LocalDate.parse(it)}.getOrNull()})
@@ -454,6 +459,7 @@ private fun routeTitle(r:ClockRoute,fa:Boolean)=when(r){
     ClockRoute.MORE->local(fa,"More","بیشتر")
     ClockRoute.PROFILES->local(fa,"Profiles","پروفایل‌ها")
     ClockRoute.TIME_TOOLS->local(fa,"Time tools","ابزارهای زمان")
+    ClockRoute.FOCUS->local(fa,"Focus studio","مرکز تمرکز")
     ClockRoute.PRAYER->local(fa,"Prayer times","اوقات شرعی")
     ClockRoute.CALENDAR->local(fa,"Plans","برنامه‌ها")
     ClockRoute.CHALLENGES->local(fa,"Challenges","چالش‌ها")

@@ -15,6 +15,7 @@ object FeatureSearch {
         FeatureEntry("profiles","Alarm profiles","پروفایل‌های زنگ","Groups and routines","گروه‌بندی و الگوهای بیدارباش",ClockRoute.PROFILES),
         FeatureEntry("clock","Clock","ساعت","Display and clock appearance","نمایش و ظاهر ساعت",ClockRoute.CLOCK,keywords="flip analog desk رومیزی عقربه"),
         FeatureEntry("world","World clock","ساعت جهانی","Cities and time conversion","شهرها و تبدیل زمان",ClockRoute.CLOCK,EntryAction.WORLD_CLOCK,"timezone time zone DST اختلاف ساعت"),
+        FeatureEntry("focus","Focus studio","مرکز تمرکز","Pomodoro, deep focus, flow and session reports","پومودورو، تمرکز عمیق، تمرکز آزاد و گزارش جلسات",ClockRoute.FOCUS,EntryAction.FOCUS,"study concentration productivity focus پومودورو مطالعه تمرکز"),
         FeatureEntry("timer","Timer","تایمر","Countdown and presets","شمارش معکوس و تایمرهای پرکاربرد",ClockRoute.TIME_TOOLS,EntryAction.TIMER),
         FeatureEntry("stopwatch","Stopwatch","کرنومتر","Laps and saved sessions","دورها و آرشیو جلسات",ClockRoute.TIME_TOOLS,EntryAction.STOPWATCH,"stop watch زمان سنج"),
         FeatureEntry("calendar","Calendar & plans","تقویم و برنامه‌ها","Day, month, year and events","روز، ماه، سال و رویدادها",ClockRoute.CALENDAR,keywords="planner agenda شمسی میلادی مناسبت تعطیلات"),
@@ -41,7 +42,7 @@ object FeatureSearch {
         .replace(Regex("[\\p{P}\\p{Z}\\s\\u200c\\u200d]+")," ").trim()
     fun find(query:String,persian:Boolean):List<FeatureEntry>{
         val q=normalize(query)
-        if(q.isEmpty())return entries.filter{it.id in setOf("new_alarm","event","timer","widgets","health")}
+        if(q.isEmpty())return entries.filter{it.id in setOf("new_alarm","event","timer","focus","widgets","health")}
         val tokens=q.split(' ')
         return entries.mapNotNull{e->
             val title=normalize(e.title(persian));val all=normalize("${e.en} ${e.fa} ${e.enDetail} ${e.faDetail} ${e.keywords}")

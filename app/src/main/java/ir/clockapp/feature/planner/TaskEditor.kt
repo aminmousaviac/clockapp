@@ -57,6 +57,9 @@ private fun decodeReminders(raw:String)=JSONArray(raw).let{a->List(a.length()){a
 
 @Composable internal fun TaskEditor(fa:Boolean,initial:TaskDetails,isNew:Boolean,onClose:()->Unit,onSaved:()->Unit){
     val c=LocalContext.current;val scope=rememberCoroutineScope();val original=initial.task
+    var actualFocus by remember{mutableStateOf<Long?>(null)}
+    val focusRev by ir.clockapp.engine.focus.FocusRepository.revision.collectAsState()
+    LaunchedEffect(original.id,focusRev){if(!isNew)actualFocus=runCatching{ir.clockapp.engine.focus.FocusRepository.taskTime(c,original.id)}.getOrNull()}
     var title by rememberSaveable(original.id){mutableStateOf(if(isNew)"" else original.title)}
     var notes by rememberSaveable(original.id){mutableStateOf(original.notes)}
     var listId by rememberSaveable(original.id){mutableStateOf(original.listId)}
@@ -154,6 +157,7 @@ private fun decodeReminders(raw:String)=JSONArray(raw).let{a->List(a.length()){a
                     TextButton(onClick={startRaw=null;startMinute=null}){Text(local(fa,"Remove start date","حذف تاریخ شروع"))}
                     if(startMinute!=null)TextButton(onClick={startMinute=null}){Text(local(fa,"Remove start time","حذف ساعت شروع"))}
                 }
+                actualFocus?.let{Text(local(fa,"Recorded focus: ","تمرکز ثبت‌شده: ")+ir.clockapp.feature.focus.focusDuration(it,fa),style=MaterialTheme.typography.bodySmall)}
                 OutlinedTextField(estimate,{estimate=numeric(it).take(6)},label={Text(local(fa,"Estimated minutes (optional)","مدت تخمینی به دقیقه (اختیاری)"))},singleLine=true,modifier=Modifier.fillMaxWidth())
                 OutlinedTextField(tags,{tags=it.take(1020)},label={Text(local(fa,"Tags separated by commas","برچسب‌ها با ویرگول"))},modifier=Modifier.fillMaxWidth())
                 Text(local(fa,"Up to 20 tags, 50 characters each.","حداکثر ۲۰ برچسب، هرکدام ۵۰ نویسه."),style=MaterialTheme.typography.bodySmall)

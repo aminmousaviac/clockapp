@@ -38,7 +38,7 @@ import kotlinx.coroutines.delay
         OutlinedButton(onClick={picker="HABIT"},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Goal: ","هدف: ")+name(link.habitId,habitName))}
         Text(local(fa,"A linked time goal receives recorded focus seconds; a count goal receives one completed session. Credit goes to the finish day if eligible.","هدف زمانی، ثانیه‌های تمرکز ثبت‌شده و هدف تعدادی، یک جلسه کامل دریافت می‌کند؛ ثبت در روز پایان و در صورت واجد شرایط بودن انجام می‌شود."),style=MaterialTheme.typography.bodySmall)
     }
-    var tags by rememberSaveable(link.tags){mutableStateOf(link.tags.sorted().joinToString(", "))}
+    var tags by rememberSaveable{mutableStateOf(link.tags.sorted().joinToString(", "))}
     OutlinedTextField(tags,{raw->
         tags=raw.take(1020)
         val items=tags.split(',','،').map{it.trim()}.filter{it.isNotBlank()}.toSet()

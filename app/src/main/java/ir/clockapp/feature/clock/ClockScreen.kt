@@ -231,7 +231,7 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
 @Composable private fun ToggleClock(label:String,on:Boolean,change:(Boolean)->Unit){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(label,Modifier.weight(1f));Switch(on,change,modifier=Modifier.semantics{contentDescription=label})}
 }
-@Composable fun ClockScreen(fa:Boolean,onTimeTools:()->Unit,openWorld:Boolean=false,onEntryConsumed:()->Unit={}){
+@Composable fun ClockScreen(fa:Boolean,onTimeTools:()->Unit,openWorld:Boolean=false,onEntryConsumed:()->Unit={},onFocus:()->Unit={}){
     val c=LocalContext.current
     var o by rememberSaveable(stateSaver=ClockOptionsSaver){mutableStateOf(ClockOptionsStore.read(c))}
     var draft by rememberSaveable(stateSaver=ClockOptionsSaver){mutableStateOf(o)}
@@ -247,6 +247,7 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     },error=saveError)
     HorizontalDivider()
     SettingsGroup(cl(fa,"Time tools","ابزارهای زمان")){
+        DestinationCard(cl(fa,"Focus studio","مرکز تمرکز"),cl(fa,"Pomodoro, deep focus and history","پومودورو، تمرکز عمیق و تاریخچه"),Icons.Default.List,onFocus)
         DestinationCard(cl(fa,"Timer & stopwatch","تایمر و کرنومتر"),cl(fa,"Countdown and elapsed time","شمارش معکوس و اندازه‌گیری زمان"),Icons.Default.Notifications,onTimeTools)
         DestinationCard(cl(fa,"World clock","ساعت جهانی"),cl(fa,"Cities and time conversion","شهرها و تبدیل زمان"),Icons.Default.Place){worlds=true}
     }
