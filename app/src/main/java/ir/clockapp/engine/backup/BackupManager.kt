@@ -30,7 +30,7 @@ import ir.clockapp.feature.widget.PrayerWidgetProvider
 import ir.clockapp.engine.prayer.*
 import ir.clockapp.core.preferences.AlarmBehaviorStore
 
-data class RestoreResult(val alarms:Int,val profiles:Int,val playlists:Int,val qr:Int,val missingTracks:Int,val failures:Int,val appearanceRestored:Int=0,val missingImages:Int=0,val challengePlaylists:Int=0,val failedSections:List<String> = emptyList())
+data class RestoreResult(val alarms:Int,val profiles:Int,val playlists:Int,val qr:Int,val missingTracks:Int,val failures:Int,val appearanceRestored:Int=0,val missingImages:Int=0,val challengePlaylists:Int=0,val failedSections:List<String> = emptyList(),val corePreviouslyImported:Boolean=false,val coreNeedsReview:Boolean=false)
 object BackupManager{
     private val operation=Mutex()
     private fun zones(c:Context)=c.getSharedPreferences("world_clock_v1",Context.MODE_PRIVATE)
@@ -55,7 +55,8 @@ object BackupManager{
         val activeClocks=FlipWidgetProvider.ids(c).map{id->WidgetTemplate(UUID.randomUUID().toString(),WidgetProfiles.name(c,id).ifBlank{"Clock #$id"},clock=ClockOptionsStore.read(c,FlipWidgetProvider.key(id)))}
         val activePrayers=PrayerWidgetProvider.ids(c).map{id->WidgetTemplate(UUID.randomUUID().toString(),WidgetProfiles.name(c,id).ifBlank{"Prayer #$id"},prayer=WidgetProfiles.prayer(c,id))}
         val activeCalendars=CalendarWidgetProvider.ids(c).map{id->WidgetTemplate(UUID.randomUUID().toString(),WidgetProfiles.name(c,id).ifBlank{"Calendar #$id"},calendar=WidgetProfiles.calendar(c,id))}
-        val portable=(named+activeClocks+activePrayers+activeCalendars).distinctBy{it.copy(id="compare")}
+        val activeDashboards=ir.clockapp.feature.widget.DashboardWidgetProvider.ids(c).map{id->WidgetTemplate(UUID.randomUUID().toString(),WidgetProfiles.name(c,id).ifBlank{"Dashboard #$id"},dashboard=WidgetProfiles.dashboard(c,id))}
+        val portable=(named+activeClocks+activePrayers+activeCalendars+activeDashboards).distinctBy{it.copy(id="compare")}
         require(portable.size<=WidgetTemplateCodec.LIMIT){"Widget template backup limit"}
         val custom=(c.applicationContext as ClockApplication).settings.customPalette.first()
         val timeTools=if(legacyLibraries)TimeToolLibrary.snapshot(c)else null
@@ -73,7 +74,7 @@ object BackupManager{
         require(MusicStore.unlocked(c));require(options.core||options.library||options.history)
         val app=c.applicationContext as ClockApplication
         val core=if(options.core)collect(c,options.photos,false)else null
-        val library=if(options.library)RoomTransfer.snapshot(app.database)else null
+        val library=if(options.library){TimeToolLibrary.prepare(c);RoomTransfer.snapshot(ir.clockapp.engine.planner.PlannerRepository.database(c))}else null
         val history=if(options.history)HistoryArchive.snapshot(c)else null
         val extras=if(options.core)PortableExtras(ir.clockapp.engine.tools.ExtraTimeStore.countdowns(c),ir.clockapp.engine.tools.ExtraTimeStore.bedtime(c),app.settings.homePreferences.first())else null
         val plain=TransferPackageCodec.encode(TransferPackage(core,library,history,extras))
@@ -98,7 +99,8 @@ object BackupManager{
     }
     suspend fun restoreLibrary(c:Context,data:org.json.JSONObject,sections:Set<LibrarySection>):LibraryResult=operation.withLock{withContext(Dispatchers.IO+NonCancellable){
         require(MusicStore.unlocked(c))
-        val db=(c.applicationContext as ClockApplication).database
+        TimeToolLibrary.prepare(c)
+        val db=ir.clockapp.engine.planner.PlannerRepository.database(c)
         val result=RoomTransfer.restore(db,data,sections)
         ir.clockapp.engine.planner.PlannerRepository.notifyChange()
         ir.clockapp.engine.insights.InsightUpdates.changed()
@@ -141,7 +143,12 @@ object BackupManager{
         fun id()=UUID.randomUUID().toString()
         val groupMap=mutableMapOf<String,String>()
         var challengePlaylists=0
-        if(core){
+        val receiptKey=CoreRestoreReceipt.key(d)
+        val prior=CoreRestoreReceipt.get(c,receiptKey)
+        prior?.let{alarmMap.putAll(it.alarms);groupMap.putAll(it.groups)}
+        val doCore=core&&prior==null
+        if(doCore){
+        CoreRestoreReceipt.begin(c,receiptKey)
         d.qr.forEach{q->
             val target=q.copy(id=id(),active=false)
             runCatching{ChallengeStore.importTarget(c,target)}.onSuccess{qrMap[q.id]=target.id;qr++}.onFailure{failure("qr")}
@@ -170,6 +177,7 @@ object BackupManager{
                 .onSuccess{profiles++;alarmMap[s.profile.id]=p.id;if(!it)failure("profiles")}.onFailure{failure("profiles")}
         }
         }
+        if(doCore)CoreRestoreReceipt.finish(c,receiptKey,failures==0,alarmMap,groupMap)
         if(appearance){
             val settings=(c.applicationContext as ClockApplication).settings
             suspend fun step(section:String,action:suspend ()->Unit){
@@ -229,6 +237,6 @@ object BackupManager{
         ir.clockapp.feature.widget.WidgetRefresh.request(c)
         runCatching{CalendarWidgetProvider.refreshAll(c)}.onFailure{failure("calendarWidget")}
         runCatching{PrayerWidgetProvider.refreshAll(c)}.onFailure{failure("prayerWidget")}
-        RestoreResult(alarms,profiles,playlists,qr,missing,failures,appearanceCount,missingImages,challengePlaylists,failedSections.toList())
+        RestoreResult(alarms,profiles,playlists,qr,missing,failures,appearanceCount,missingImages,challengePlaylists,failedSections.toList(),core&&prior!=null,core&&prior?.complete==false)
     }}
 }

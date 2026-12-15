@@ -8,7 +8,6 @@ import ir.clockapp.core.database.*
 import ir.clockapp.engine.activity.*
 import ir.clockapp.engine.planner.*
 import ir.clockapp.engine.focus.*
-import ir.clockapp.engine.calendar.PlannerCodec
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
@@ -109,7 +108,7 @@ object RoomTransfer{
             MissionPeriodEntity(v.s("id"),v.s("metric"),v.s("cycle"),v.i("target"),v.i("weekdays"),v.b("solarMonth"),v.sn("sourceId"),v.i("catalogVersion"),v.s("zoneId"),v.l("firstDay"),v.l("lastDay"),v.l("startAt"),v.l("endAt"),v.l("acceptedAt"),v.s("decision"),v.ln("declinedAt")).model()
         },
         Table("mission_rest",progress,"periodId:s day:l","periodId day",MAX_ROWS){v->require(v.s("periodId").isNotBlank());day(v.l("day"))},
-        Table("timer_presets",tools,"id:s name:s duration:l volume:i vibrate:b","id",10000){v->TimerPresetEntity(v.s("id"),v.s("name"),v.l("duration"),v.i("volume"),v.b("vibrate")).model()},
+        Table("timer_presets",tools,"id:s name:s duration:l volume:i vibrate:b","id",1000){v->TimerPresetEntity(v.s("id"),v.s("name"),v.l("duration"),v.i("volume"),v.b("vibrate")).model()},
         Table("stopwatch_records",tools,"id:s title:s recordedAt:l duration:l lapsJson:s","id",10000){v->StopwatchRecordEntity(v.s("id"),v.s("title"),v.l("recordedAt"),v.l("duration"),v.s("lapsJson")).model()}
     )
     private fun readRow(c:Cursor,t:Table):JSONArray=JSONArray().apply{

@@ -50,6 +50,7 @@ object TimeToolLibrary{
         require(offset>=0&&limit in 1..PAGE_SIZE)
         return if(total==0)0 else offset.coerceAtMost(((total-1)/limit)*limit)
     }
+    suspend fun prepare(c:Context){access(c){_,_->Unit}}
     suspend fun presetPage(c:Context,offset:Int=0):LibraryPage<TimerPreset> = access(c){db,dao->tx(db){
         val total=dao.presetCount();val at=pageOffset(offset,total,PAGE_SIZE)
         LibraryPage(dao.presets(PAGE_SIZE,at).map{it.model()},total,at)

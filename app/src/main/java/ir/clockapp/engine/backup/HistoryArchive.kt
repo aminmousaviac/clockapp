@@ -67,8 +67,8 @@ object HistoryArchive{
     }
     @Synchronized private fun stored(c:Context):JSONObject{
         val f=file(c)
-        if(!f.baseFile.exists())return JSONObject()
-        val raw=f.openRead().use{input->
+        val inputStream=try{f.openRead()}catch(e:java.io.FileNotFoundException){if(!f.baseFile.exists())return JSONObject() else throw e}
+        val raw=inputStream.use{input->
             val out=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192)
             while(true){val n=input.read(buffer);if(n<0)break;require(out.size()+n<=MAX_BYTES);out.write(buffer,0,n)}
             out.toString("UTF-8")
