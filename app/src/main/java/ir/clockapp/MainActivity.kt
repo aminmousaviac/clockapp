@@ -347,7 +347,11 @@ class MainActivity : ComponentActivity() {
         }
     }
     @Composable private fun Permissions(fa:Boolean,health:AlarmHealth,requestNotification:()->Unit,initialSetup:Boolean=false){
-        Text(local(fa,"Required permissions","مجوزهای ضروری"),style=MaterialTheme.typography.titleMedium)
+        val missing=listOf(health.exact,health.notifications,health.fullscreen).count{!it}
+        StatusNotice(if(missing==0)NoticeKind.SUCCESS else NoticeKind.ATTENTION,
+            if(missing==0)local(fa,"Required permissions granted","مجوزهای ضروری فعال‌اند")else local(fa,"$missing permission(s) need attention","$missing مجوز نیاز به بررسی دارد"),
+            local(fa,"Permissions alone do not guarantee ringing. Use a test alarm and review device restrictions.","مجوزها به‌تنهایی تضمین اجرای زنگ نیستند؛ زنگ آزمایشی و محدودیت‌های گوشی را بررسی کن."))
+        SectionHeading(local(fa,"Required permissions","مجوزهای ضروری"))
         PermissionRow(fa,local(fa,"Exact alarms","زنگ دقیق"),health.exact){openSetting(AlarmHealthCheck.exactIntent(this))}
         PermissionRow(fa,local(fa,"Notifications","اعلان‌ها"),health.notifications,requestNotification)
         PermissionRow(fa,local(fa,"Full-screen alarm","نمایش تمام‌صفحه"),health.fullscreen){openSetting(AlarmHealthCheck.fullScreenIntent(this))}

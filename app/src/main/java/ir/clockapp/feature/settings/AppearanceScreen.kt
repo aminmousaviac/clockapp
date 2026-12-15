@@ -31,16 +31,16 @@ import java.util.UUID
     val saved by store.savedThemes.collectAsState(initial=emptyList())
     val scope=rememberCoroutineScope()
     var message by rememberSaveable{mutableStateOf("")}
-    Text(local(fa,"Theme changes apply immediately.","تغییر پوسته بلافاصله اعمال می‌شود."),style=MaterialTheme.typography.bodySmall)
+    Text(local(fa,"Choose a ready theme or build your own. Tapping a theme applies it immediately.","یک پوسته آماده انتخاب کن یا پوسته دلخواه بساز؛ لمس پوسته آن را بلافاصله اعمال می‌کند."),style=MaterialTheme.typography.bodySmall)
     Text(local(fa,"Interface language","زبان رابط"),style=MaterialTheme.typography.titleMedium)
     LanguageOptions(fa,onLanguage)
-    Text(local(fa,"Themes","پوسته‌ها"),style=MaterialTheme.typography.titleLarge)
+    SectionHeading(local(fa,"Themes","پوسته‌ها"))
     val system=ClockPalettes.resolve(AppTheme.SYSTEM,isSystemInDarkTheme())
     val active=ClockPalettes.resolve(current,isSystemInDarkTheme()).theme
     ThemeCard(system,local(fa,"Follow system","هماهنگ با سیستم"),custom==null&&current==AppTheme.SYSTEM,Modifier.fillMaxWidth()){onTheme(AppTheme.SYSTEM)}
-    DisclosureSection(local(fa,"All themes","همه پوسته‌ها"),if(custom!=null)local(fa,"Custom theme","پوسته اختصاصی")else if(current==AppTheme.SYSTEM)local(fa,"Follow system","تابع سیستم")else ClockPalettes.choices.firstOrNull{it.theme==active}?.let{if(fa)it.faTitle else it.title}.orEmpty()){
+    DisclosureSection(local(fa,"Choose a ready theme","انتخاب پوسته آماده"),if(custom!=null)local(fa,"Custom theme","پوسته اختصاصی")else if(current==AppTheme.SYSTEM)local(fa,"Follow system","تابع سیستم")else ClockPalettes.choices.firstOrNull{it.theme==active}?.let{if(fa)it.faTitle else it.title}.orEmpty()){
     BoxWithConstraints(Modifier.fillMaxWidth()){
-        val columns=if(maxWidth>=540.dp)3 else if(maxWidth>=300.dp)2 else 1
+        val columns=SepidehLayoutPolicy.columns(maxWidth.value,androidx.compose.ui.platform.LocalDensity.current.fontScale,if(maxWidth>=540.dp)3 else 2)
         Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
             ClockPalettes.choices.chunked(columns).forEach{group->
                 Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){

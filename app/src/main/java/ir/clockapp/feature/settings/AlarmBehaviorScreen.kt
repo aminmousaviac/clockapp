@@ -1,6 +1,7 @@
 package ir.clockapp.feature.settings
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -43,24 +44,18 @@ import ir.clockapp.core.preferences.AlarmBehaviorStore
     HorizontalDivider()
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text(local(fa,"Volume buttons during ringing","دکمه‌های صدا هنگام زنگ"),style=MaterialTheme.typography.titleMedium)
-            VolumeKeyAction.entries.forEach{action->
-                Surface(onClick={save(value.copy(volumeKeyAction=action))},modifier=Modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.background){
-                    Row(Modifier.padding(8.dp),verticalAlignment=Alignment.CenterVertically){
-                        RadioButton(value.volumeKeyAction==action,null)
-                        Column(Modifier.weight(1f).padding(start=8.dp)){
-                            Text(when(action){
-                                VolumeKeyAction.SYSTEM->local(fa,"Normal device behavior (default)","رفتار معمول دستگاه (پیش‌فرض)")
-                                VolumeKeyAction.MUTE_TEMPORARY->local(fa,"Mute for 15 seconds","بی‌صدا کردن موقت برای ۱۵ ثانیه")
-                                VolumeKeyAction.NEXT->local(fa,"Skip to next allowed alarm","رفتن به زنگ بعدی در صورت مجاز بودن")
-                                VolumeKeyAction.SNOOZE->local(fa,"Snooze according to alarm settings","تعویق طبق تنظیمات زنگ")
-                            },style=MaterialTheme.typography.titleSmall)
-                            Text(when(action){
-                                VolumeKeyAction.SYSTEM->local(fa,"Android handles the keys.","اندروید دکمه‌ها را مدیریت می‌کند.")
-                                VolumeKeyAction.MUTE_TEMPORARY->local(fa,"Once per occurrence; no global volume change.","یک بار در هر نوبت زنگ؛ بدون تغییر صدای عمومی گوشی.")
-                                VolumeKeyAction.NEXT,VolumeKeyAction.SNOOZE->local(fa,"Uses the existing skip budget; cannot confirm or bypass a required final challenge.","از سهمیه توقف موجود استفاده می‌کند؛ تأیید بیداری یا دور زدن چالش الزامی ممکن نیست.")
-                            },style=MaterialTheme.typography.bodySmall)
-                        }
-                    }
+            Column(Modifier.selectableGroup(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                VolumeKeyAction.entries.forEach{action->
+                    GoalChoice(when(action){
+                        VolumeKeyAction.SYSTEM->local(fa,"Normal device behavior (default)","رفتار معمول دستگاه (پیش‌فرض)")
+                        VolumeKeyAction.MUTE_TEMPORARY->local(fa,"Mute for 15 seconds","بی‌صدا کردن موقت برای ۱۵ ثانیه")
+                        VolumeKeyAction.NEXT->local(fa,"Skip to next allowed alarm","رفتن به زنگ بعدی در صورت مجاز بودن")
+                        VolumeKeyAction.SNOOZE->local(fa,"Snooze according to alarm settings","تعویق طبق تنظیمات زنگ")
+                    },when(action){
+                        VolumeKeyAction.SYSTEM->local(fa,"Android handles the keys.","اندروید دکمه‌ها را مدیریت می‌کند.")
+                        VolumeKeyAction.MUTE_TEMPORARY->local(fa,"Once per occurrence; no global volume change.","یک بار در هر نوبت؛ بدون تغییر صدای عمومی گوشی.")
+                        VolumeKeyAction.NEXT,VolumeKeyAction.SNOOZE->local(fa,"Uses the skip budget; cannot bypass a required final challenge.","از سهمیه توقف استفاده می‌کند؛ چالش الزامی دور زده نمی‌شود.")
+                    },value.volumeKeyAction==action,{save(value.copy(volumeKeyAction=action))})
                 }
             }
             Text(local(fa,"Custom keys work only while the alarm screen is receiving key events. Android controls buttons on other screens.","عملکرد سفارشی فقط وقتی صفحه زنگ رویداد دکمه‌ها را دریافت می‌کند کار می‌کند؛ در دیگر صفحات اندروید آن‌ها را کنترل می‌کند."),style=MaterialTheme.typography.bodySmall)

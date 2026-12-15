@@ -8,7 +8,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import ir.clockapp.core.designsystem.ScrollActionPage
-import ir.clockapp.core.designsystem.DisclosureSection
+import ir.clockapp.core.designsystem.*
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
@@ -33,6 +34,7 @@ import kotlinx.coroutines.launch
     val scope=rememberCoroutineScope()
     var targets by remember{mutableStateOf(ChallengeStore.targets(c))}
     var name by rememberSaveable{mutableStateOf("")}
+    var creating by rememberSaveable{mutableStateOf(false)}
     var message by rememberSaveable{mutableStateOf("")}
     var detailId by rememberSaveable{mutableStateOf<String?>(null)}
     var scanId by rememberSaveable{mutableStateOf<String?>(null)}
@@ -60,17 +62,11 @@ import kotlinx.coroutines.launch
     if(selection!=null){
         Text(ct(fa,"Scan behavior","روش اسکن"),style=MaterialTheme.typography.titleMedium)
         DisclosureSection(ct(fa,"Scan mode","روش اسکن"),qrModeTitle(mode,fa)){
-        listOf(QrMode.ONE,QrMode.ANY,QrMode.RANDOM,QrMode.ALL_UNORDERED,QrMode.ALL,QrMode.COUNT).forEach{option->
-            OutlinedCard(onClick={onMode(option)},modifier=Modifier.fillMaxWidth()){
-                Row(Modifier.padding(8.dp),verticalAlignment=Alignment.CenterVertically){
-                    RadioButton(mode==option,null)
-                    Column(Modifier.weight(1f).padding(start=8.dp)){
-                        Text(qrModeTitle(option,fa),style=MaterialTheme.typography.titleSmall)
-                        Text(qrModeHint(option,fa),style=MaterialTheme.typography.bodySmall)
-                    }
+            Column(Modifier.selectableGroup(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                listOf(QrMode.ONE,QrMode.ANY,QrMode.RANDOM,QrMode.ALL_UNORDERED,QrMode.ALL,QrMode.COUNT).forEach{option->
+                    GoalChoice(qrModeTitle(option,fa),qrModeHint(option,fa),mode==option,{onMode(option)})
                 }
             }
-        }
         }
         Text(qrModeHint(mode,fa),style=MaterialTheme.typography.bodySmall)
         if(mode==QrMode.COUNT){
@@ -90,16 +86,16 @@ import kotlinx.coroutines.launch
             TextButton(onClick={onSelect(selection-missing.toSet())}){Text(ct(fa,"Remove unavailable selections","حذف انتخاب‌های ناموجود"))}
         }
     }
-    OutlinedCard(Modifier.fillMaxWidth()){
-        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            Text(ct(fa,"+ New code","+ ساخت کد جدید"),style=MaterialTheme.typography.titleMedium)
+    Button(onClick={creating=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(ct(fa,"+ New location code","+ ساخت کد محل جدید"))}
+    if(creating)AlertDialog(onDismissRequest={creating=false},title={Text(ct(fa,"Create location code","ساخت کد محل"))},text={
+        Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Text(ct(fa,"Name it, print or display the code, then scan it once to activate it. The code is saved to your library.","نام محل را وارد کن؛ کد را چاپ یا نمایش بده و یک بار اسکن کن تا فعال شود. کد در کتابخانه ذخیره می‌شود."))
             OutlinedTextField(name,{name=it.take(100)},label={Text(ct(fa,"Location, e.g. Kitchen","محل نصب، مثلاً آشپزخانه"))},singleLine=true,modifier=Modifier.fillMaxWidth())
-            Button(enabled=name.isNotBlank(),onClick={
-                runCatching{ChallengeStore.create(c,name)}.onSuccess{refresh();detailId=it.id;name="";message=""}
-                    .onFailure{message=ct(fa,"Could not create code","ساخت کد ناموفق بود")}
-            },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(ct(fa,"Create printable QR","ساخت QR قابل چاپ"))}
         }
-    }
+    },confirmButton={TextButton(enabled=name.isNotBlank(),onClick={
+        runCatching{ChallengeStore.create(c,name)}.onSuccess{refresh();detailId=it.id;name="";message="";creating=false}
+            .onFailure{message=ct(fa,"Could not create code","ساخت کد ناموفق بود")}
+    }){Text(ct(fa,"Create QR","ساخت QR"))}},dismissButton={TextButton(onClick={creating=false}){Text(ct(fa,"Cancel","انصراف"))}})
     if(message.isNotBlank())Text(message,style=MaterialTheme.typography.bodyMedium)
     val sorted=if(selection==null)targets else targets.sortedBy{selection.indexOf(it.id).let{i->if(i<0)Int.MAX_VALUE else i}}
     sorted.forEach{q->key(q.id){
@@ -132,10 +128,8 @@ import kotlinx.coroutines.launch
                         }
                     }
                 }
-                Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                    OutlinedButton(onClick={detailId=q.id}){Text(ct(fa,"QR / PDF","کد / PDF"))}
-                    Button(onClick={scanId=q.id}){Text(if(q.active)ct(fa,"Verify","آزمایش")else ct(fa,"Activate","فعال‌سازی"))}
-                }
+                ActionPair(if(q.active)ct(fa,"Verify scan","آزمایش اسکن")else ct(fa,"Activate code","فعال‌سازی کد"),{scanId=q.id},
+                    ct(fa,"Show code / PDF","نمایش کد / PDF"),{detailId=q.id})
             }
         }
     }}

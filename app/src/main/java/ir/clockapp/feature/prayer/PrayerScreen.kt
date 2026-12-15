@@ -77,7 +77,7 @@ private fun timeText(p:PrayerTime,date:LocalDate,zone:ZoneId,fa:Boolean):String{
                     Text(s.place.title(fa),style=MaterialTheme.typography.titleLarge)
                     Text(methodName(s.method,fa),style=MaterialTheme.typography.bodySmall)
                 }
-                TextButton(onClick={error=false;editing=true}){Text(local(fa,"Change","تغییر"))}
+                TextButton(onClick={error=false;editing=true}){Text(local(fa,"City & method","شهر و روش"))}
             }
             if(next!=null){
                 Text(local(fa,"Next prayer (now): ","نزدیک‌ترین وقت شرعی از اکنون: ")+prayerName(next.event,fa),color=MaterialTheme.colorScheme.primary)
@@ -111,10 +111,7 @@ private fun timeText(p:PrayerTime,date:LocalDate,zone:ZoneId,fa:Boolean):String{
                 if(i<day.times.lastIndex)HorizontalDivider()
             }
     }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-        OutlinedButton(onClick={table=true},modifier=Modifier.weight(1f)){Text(local(fa,"Timetable","جدول اوقات"))}
-        OutlinedButton(onClick={reminders=true},modifier=Modifier.weight(1f)){Text(local(fa,"Reminders","یادآوری‌ها"))}
-    }
+    ActionPair(local(fa,"Reminders","یادآوری‌ها"),{reminders=true},local(fa,"Timetable","جدول اوقات"),{table=true})
     if(table)PrayerTable(fa,s,date){table=false}
     if(jump)ir.clockapp.feature.calendar.PlannerDatePicker(fa,date,true,{jump=false}){selectedDate=it.toString();jump=false}
     DisclosureSection(local(fa,"Prayer options","گزینه‌های اوقات شرعی")){PrayerWidgetButton(fa)}
@@ -205,6 +202,6 @@ private fun timeText(p:PrayerTime,date:LocalDate,zone:ZoneId,fa:Boolean):String{
             }
         }
         if(error)Text(local(fa,"Settings could not be saved.","ذخیره تنظیمات ناموفق بود."),color=MaterialTheme.colorScheme.error)
-        Button(enabled=!manual,onClick={onSave(s)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Save settings","ذخیره تنظیمات"))}
+        FormActions(local(fa,"Save settings","ذخیره تنظیمات"),{onSave(s)},local(fa,"Cancel","انصراف"),onClose,enabled=!manual)
     }
 }

@@ -2,6 +2,7 @@ package ir.clockapp.core.designsystem
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -88,6 +89,35 @@ enum class NoticeKind { INFO, SUCCESS, ATTENTION, ERROR }
                 Button(onPrimary,Modifier.weight(1f).heightIn(min=ClockSpacing.touch),enabled=enabled&&!busy){Text(primary)}
                 OutlinedButton(onSecondary,Modifier.weight(1f).heightIn(min=ClockSpacing.touch),enabled=!busy){Text(secondary)}
             }
+        }
+    }
+}
+
+/** A single accessible action for the whole checkbox row. */
+@Composable fun CheckOption(title:String,checked:Boolean,onChange:(Boolean)->Unit,enabled:Boolean=true,detail:String?=null){
+    Row(Modifier.fillMaxWidth().toggleable(value=checked,enabled=enabled,role=Role.Checkbox,onValueChange=onChange)
+        .heightIn(min=ClockSpacing.touch).padding(vertical=6.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        Checkbox(checked,onCheckedChange=null,enabled=enabled)
+        Column(Modifier.weight(1f)){
+            Text(title,style=MaterialTheme.typography.bodyLarge)
+            if(!detail.isNullOrBlank())Text(detail,style=MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** Two actions, independently enabled, with adaptive layout. */
+@Composable fun ActionPair(first:String,onFirst:()->Unit,second:String,onSecond:()->Unit,
+    firstEnabled:Boolean=true,secondEnabled:Boolean=true){
+    BoxWithConstraints(Modifier.fillMaxWidth()){
+        if(SepidehLayoutPolicy.stackActions(maxWidth.value,LocalDensity.current.fontScale)){
+            Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+                Button(onFirst,Modifier.fillMaxWidth().heightIn(min=ClockSpacing.touch),enabled=firstEnabled){Text(first)}
+                OutlinedButton(onSecond,Modifier.fillMaxWidth().heightIn(min=ClockSpacing.touch),enabled=secondEnabled){Text(second)}
+            }
+        }else Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Button(onFirst,Modifier.weight(1f).heightIn(min=ClockSpacing.touch),enabled=firstEnabled){Text(first)}
+            OutlinedButton(onSecond,Modifier.weight(1f).heightIn(min=ClockSpacing.touch),enabled=secondEnabled){Text(second)}
         }
     }
 }

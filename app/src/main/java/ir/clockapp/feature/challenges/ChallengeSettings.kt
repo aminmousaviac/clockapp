@@ -13,7 +13,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import ir.clockapp.engine.challenge.*
-import ir.clockapp.core.designsystem.ScrollActionPage
+import ir.clockapp.core.designsystem.*
+import androidx.compose.foundation.selection.selectableGroup
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
@@ -64,36 +65,31 @@ import kotlin.random.Random
                 Button(enabled=valid,onClick={onSave(ChallengeEditing.normalized(cfg))},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(if(cfg.enabled)ct(fa,"Save challenge settings","ذخیره تنظیمات چالش")else ct(fa,"Save without challenge","ذخیره بدون چالش"))}
             }){
                 Text(ct(fa,"Choose your wake-up tasks and adjust each one here.","چالش‌ها را انتخاب کن و سختی و تعداد آن‌ها را همین‌جا تنظیم کن."),style=MaterialTheme.typography.bodyMedium)
-                OutlinedCard(onClick={cfg=cfg.copy(kinds=emptyList())},modifier=Modifier.fillMaxWidth()){
-                    Row(Modifier.padding(8.dp),verticalAlignment=Alignment.CenterVertically){RadioButton(!cfg.enabled,{cfg=cfg.copy(kinds=emptyList())});Text(ct(fa,"No challenge","بدون چالش"))}
-                }
-                Text(ct(fa,"Challenge mode","روش انجام چالش"),style=MaterialTheme.typography.titleMedium)
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                    ChallengeMode.entries.forEach{mode->
-                        FilterChip(selected=cfg.mode==mode,onClick={cfg=ChallengeEditing.normalized(cfg.copy(mode=mode))},label={Text(when(mode){ChallengeMode.SINGLE->ct(fa,"Single","تکی");ChallengeMode.RANDOM->ct(fa,"Random","تصادفی");ChallengeMode.COMBINED->ct(fa,"Combined","ترکیبی")})},modifier=Modifier.weight(1f))
+                if(!requireEnabled)GoalChoice(ct(fa,"No challenge","بدون چالش"),ct(fa,"No task required","بدون شرط انجام چالش"),!cfg.enabled,{cfg=cfg.copy(kinds=emptyList())})
+                DisclosureSection(ct(fa,"Combine or randomize tasks","ترکیب یا انتخاب تصادفی چالش‌ها"),modeTitle(cfg.mode,fa),initiallyOpen=cfg.mode!=ChallengeMode.SINGLE){
+                    Column(Modifier.selectableGroup(),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                        ChallengeMode.entries.forEach{mode->
+                            val detail=when(mode){
+                                ChallengeMode.SINGLE->ct(fa,"Repeat one selected task.","یک نوع چالش با تعداد دور دلخواه.")
+                                ChallengeMode.RANDOM->ct(fa,"Each stage is randomly selected; total stages are shared.","در هر مرحله یک چالش تصادفی؛ تعداد کل مراحل مشترک است.")
+                                ChallengeMode.COMBINED->ct(fa,"Complete all selected tasks in the configured order.","همه چالش‌ها به ترتیب انجام می‌شوند.")
+                            }
+                            GoalChoice(modeTitle(mode,fa),detail,cfg.mode==mode,{cfg=ChallengeEditing.normalized(cfg.copy(mode=mode))})
+                        }
                     }
+                    if(cfg.enabled&&cfg.mode==ChallengeMode.RANDOM)
+                        Stepper(ct(fa,"Total random stages","تعداد کل مراحل تصادفی"),cfg.rounds,1,5){cfg=cfg.copy(rounds=it)}
                 }
-                Text(when(cfg.mode){
-                    ChallengeMode.SINGLE->ct(fa,"Repeat one selected task.","یک نوع چالش با تعداد دور دلخواه.")
-                    ChallengeMode.RANDOM->ct(fa,"Each stage is randomly selected; total stages are shared.","در هر مرحله یک چالش تصادفی انتخاب می‌شود؛ تعداد کل مراحل مشترک است.")
-                    ChallengeMode.COMBINED->ct(fa,"Complete all selected tasks in the configured order.","همه چالش‌های انتخابی به ترتیب انجام می‌شوند.")
-                },style=MaterialTheme.typography.bodySmall)
-                if(cfg.enabled&&cfg.mode==ChallengeMode.RANDOM){
-                    Stepper(ct(fa,"Total random stages","تعداد کل مراحل تصادفی"),cfg.rounds,1,5){cfg=cfg.copy(rounds=it)}
-                }
-                ChallengeKind.entries.forEach{k->
+                if(cfg.enabled&&cfg.mode==ChallengeMode.RANDOM)
+                    Text(ct(fa,"${cfg.rounds} random stages","${cfg.rounds} مرحله تصادفی"),style=MaterialTheme.typography.bodySmall)
+                ChallengeKind.entries.forEach{k->key(k.name){
                     val selected=k in cfg.kinds
                     OutlinedCard(Modifier.fillMaxWidth(),colors=CardDefaults.outlinedCardColors(containerColor=if(selected)MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)){
                         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                Checkbox(checked=selected,onCheckedChange={cfg=cfg.copy(kinds=ChallengeEditing.toggle(cfg.kinds,k,cfg.mode))})
-                                Column(Modifier.weight(1f)){
-                                    Text(kindName(k,fa),style=MaterialTheme.typography.titleMedium)
-                                    Text(kindHint(k,fa),style=MaterialTheme.typography.bodySmall)
-                                }
-                                Text(kindSymbol(k),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.titleLarge)
-                            }
+                            CheckOption(kindName(k,fa),selected,{cfg=cfg.copy(kinds=ChallengeEditing.toggle(cfg.kinds,k,cfg.mode))},detail=kindHint(k,fa))
                             if(selected){
+                                if(k!=ChallengeKind.QR)DisclosureSection(ct(fa,"Task details","جزئیات انجام چالش"),
+                                    if(k==ChallengeKind.STEPS)ct(fa,"${cfg.steps} steps","${cfg.steps} قدم")else difficultyTitle(cfg.difficultyFor(k),fa)){
                                 if(k in listOf(ChallengeKind.MATH,ChallengeKind.MEMORY,ChallengeKind.PUZZLE,ChallengeKind.TYPING)){
                                     Text(ct(fa,"Difficulty","سطح دشواری"),style=MaterialTheme.typography.labelLarge)
                                     (1..4).chunked(2).forEach{levels->
@@ -133,7 +129,10 @@ import kotlin.random.Random
                                         Text(ct(fa,"Requires a supported sensor and motion permission.","به حسگر سازگار و مجوز فعالیت حرکتی نیاز دارد."),style=MaterialTheme.typography.bodySmall)
                                         ChallengeReadinessControls(fa,cfg.copy(kinds=listOf(k),mode=ChallengeMode.SINGLE))
                                     }
-                                    ChallengeKind.QR->{
+                                    else->Unit
+                                }
+                                }
+                                if(k==ChallengeKind.QR){
                                         Text(cfg.qrIds.map{id->targets.firstOrNull{it.id==id}?.name?:ct(fa,"Missing code","کد ناموجود")}.joinToString(" · ").ifBlank{ct(fa,"No code selected","هنوز کدی انتخاب نشده")})
                                         Text(qrModeTitle(cfg.qrMode,fa),style=MaterialTheme.typography.bodySmall)
                                         Text(qrModeHint(cfg.qrMode,fa),style=MaterialTheme.typography.bodySmall)
@@ -142,11 +141,10 @@ import kotlin.random.Random
                                         if(!valid)Text(ct(fa,"Choose enough activated QR codes before saving.","پیش از ذخیره، به تعداد کافی کد فعال انتخاب کن."),color=MaterialTheme.colorScheme.error)
                                         ChallengeReadinessControls(fa,cfg.copy(kinds=listOf(k),mode=ChallengeMode.SINGLE))
                                     }
-                                    else->Unit
-                                }
                             }
                         }
                     }
+                }
                 }
                 if(cfg.enabled&&cfg.mode==ChallengeMode.COMBINED){
                     Text(ct(fa,"Challenge order","ترتیب انجام چالش‌ها"),style=MaterialTheme.typography.titleMedium)

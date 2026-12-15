@@ -21,6 +21,8 @@ import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.List
 import ir.clockapp.core.designsystem.DestinationCard
 import ir.clockapp.core.designsystem.DisclosureSection
+import ir.clockapp.core.designsystem.ActionPair
+import ir.clockapp.core.designsystem.SettingsGroup
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.Saver
@@ -235,20 +237,18 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     var worlds by rememberSaveable{mutableStateOf(false)}
     LaunchedEffect(openWorld){if(openWorld){worlds=true;onEntryConsumed()}}
     FlipFace(o)
-    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-        OutlinedButton(onClick={c.startActivity(Intent(c,DeskClockActivity::class.java))}){Text(cl(fa,"Desk clock","ساعت رومیزی"))}
-        OutlinedButton(onClick={draft=o;settings=true}){Text(cl(fa,"Customize","شخصی‌سازی"))}
-    }
+    ActionPair(cl(fa,"Desk clock","ساعت رومیزی"),{c.startActivity(Intent(c,DeskClockActivity::class.java))},
+        cl(fa,"Customize","شخصی‌سازی"),{draft=o;saveError=false;settings=true})
     if(settings)ClockCustomization(fa,draft,{draft=it},onClose={settings=false},onSave={
         runCatching{ClockOptionsStore.save(c,draft)}.onSuccess{o=draft;settings=false;saveError=false}.onFailure{saveError=true}
     },error=saveError)
     HorizontalDivider()
-    Column(Modifier.fillMaxWidth()){
-        DestinationCard(cl(fa,"Timer & stopwatch","تایمر و کرنومتر"),"",Icons.Default.Notifications,onTimeTools)
-        DestinationCard(cl(fa,"World clock","ساعت جهانی"),"",Icons.Default.Place){worlds=true}
-        Column(Modifier.fillMaxWidth()){
-            DestinationCard(cl(fa,"My widgets","ویجت‌های من"),cl(fa,"Add or edit widgets","افزودن و ویرایش ویجت‌ها"),Icons.Default.List){ir.clockapp.feature.widget.openWidgetManager(c,fa)}
-        }
+    SettingsGroup(cl(fa,"Time tools","ابزارهای زمان")){
+        DestinationCard(cl(fa,"Timer & stopwatch","تایمر و کرنومتر"),cl(fa,"Countdown and elapsed time","شمارش معکوس و اندازه‌گیری زمان"),Icons.Default.Notifications,onTimeTools)
+        DestinationCard(cl(fa,"World clock","ساعت جهانی"),cl(fa,"Cities and time conversion","شهرها و تبدیل زمان"),Icons.Default.Place){worlds=true}
+    }
+    SettingsGroup(cl(fa,"Home screen","صفحه اصلی گوشی")){
+        DestinationCard(cl(fa,"My widgets","ویجت‌های من"),cl(fa,"Add or edit widgets","افزودن و ویرایش ویجت‌ها"),Icons.Default.List){ir.clockapp.feature.widget.openWidgetManager(c,fa)}
     }
     if(worlds)ir.clockapp.feature.challenges.ChallengeFullPage(cl(fa,"World clock","ساعت جهانی"),fa,{worlds=false}){
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){WorldClock(fa,o)}
@@ -265,10 +265,8 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     val localTime=Instant.ofEpochMilli(now).atZone(AppTime.localZone())
     Text(cl(fa,"Local time","زمان محلی")+" · "+localTime.format(DateTimeFormatter.ofPattern("HH:mm")),style=MaterialTheme.typography.titleLarge)
     fun save(v:List<String>){zones=v;prefs.edit().putString("zones",v.joinToString(",")).apply()}
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-        Button(enabled=zones.size<60,onClick={add=true},modifier=Modifier.weight(1f)){Text(cl(fa,"Add city","افزودن شهر"))}
-        OutlinedButton(onClick={converter=true},modifier=Modifier.weight(1f)){Text(cl(fa,"Convert time","تبدیل زمان"))}
-    }
+    ActionPair(cl(fa,"Add city","افزودن شهر"),{add=true},cl(fa,"Convert time","تبدیل زمان"),{converter=true},zones.size<60)
+    if(zones.isEmpty())Text(cl(fa,"Add a city to compare its time with your local time.","برای مقایسه زمان، یک شهر اضافه کن."))
     if(converter)WorldTimeConverter(fa,o,zones){converter=false}
     TextButton(onClick={reorder=!reorder}){Text(if(reorder)cl(fa,"Done","پایان ویرایش")else cl(fa,"Manage cities","مدیریت شهرها"))}
     zones.forEachIndexed{index,id->

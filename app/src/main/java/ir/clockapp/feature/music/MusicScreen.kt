@@ -32,7 +32,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import ir.clockapp.core.designsystem.SectionHeading
+import ir.clockapp.core.designsystem.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 import ir.clockapp.engine.music.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -136,7 +140,13 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             Text(mt(fa,"My playlists","پلی‌لیست‌های من"),style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f))
             TextButton(onClick={listSearch=!listSearch;if(!listSearch)listQuery=""}){Text(mt(fa,"Search","جست‌وجو"))}
-            if(playlists.size>=2)TextButton(onClick={merge=true}){Text(mt(fa,"Merge","ادغام"))}
+            if(playlists.size>=2)Box{
+                var libraryMenu by remember{mutableStateOf(false)}
+                IconButton(onClick={libraryMenu=true}){Icon(Icons.Default.MoreVert,contentDescription=mt(fa,"Library actions","گزینه‌های کتابخانه"))}
+                DropdownMenu(libraryMenu,{libraryMenu=false}){
+                    DropdownMenuItem(text={Text(mt(fa,"Merge playlists","ادغام پلی‌لیست‌ها"))},onClick={libraryMenu=false;merge=true})
+                }
+            }
         }
         Button(onClick={vm.open(Playlist(UUID.randomUUID().toString(),mt(fa,"New playlist","پلی‌لیست جدید"),emptyList()),true);feedback=""},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"+ New playlist","+ پلی‌لیست جدید"))}
         if(listSearch)OutlinedTextField(listQuery,{listQuery=it},label={Text(mt(fa,"Search playlists","جست‌وجوی پلی‌لیست‌ها"))},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -165,7 +175,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
                     }
                 }
             }
-            if(!loadingLists&&playlists.isEmpty())item{Text(mt(fa,"No playlists yet.","هنوز پلی‌لیستی ذخیره نشده است."))}
+            if(!loadingLists&&playlists.isEmpty())item{Text(mt(fa,"Create a playlist, choose songs from your phone, then save. You can use it in any alarm.","یک پلی‌لیست بساز، آهنگ‌های گوشی را انتخاب و ذخیره کن. سپس می‌توانی آن را در هر زنگ استفاده کنی."))}
             if(!loadingLists&&playlists.isNotEmpty()&&playlists.none{it.name.contains(listQuery,true)})item{Text(mt(fa,"No matching playlists.","پلی‌لیستی با این نام پیدا نشد."))}
         }
     }else{
@@ -248,16 +258,18 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
         Row{TextButton(onClick=onPermission){Text(mt(fa,"Allow","مجوز"))};TextButton(onClick=onSettings){Text(mt(fa,"Settings","تنظیمات"))};TextButton(onClick=onRefresh){Text(mt(fa,"Recheck","بررسی"))}}
     }else if(loading)LinearProgressIndicator(Modifier.fillMaxWidth())
     else if(error)Text(mt(fa,"Library could not be read. Use Refresh in filters.","خواندن کتابخانه ناموفق بود؛ از فیلترها تازه‌سازی کن."),color=MaterialTheme.colorScheme.error)
-    if(!singleTrack)Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-        TextButton(onClick={vm.entries=PlaylistEditing.select(vm.entries,filtered)},enabled=filtered.isNotEmpty()){Text(mt(fa,"Select results","انتخاب همه نتایج"))}
-        TextButton(onClick={confirmClear=true},enabled=filtered.any{it.uri in selected}){Text(mt(fa,"Clear results","لغو نتایج"))}
+    if(!singleTrack)DisclosureSection(mt(fa,"Select multiple songs","انتخاب گروهی آهنگ‌ها")){
+        TextButton(onClick={vm.entries=PlaylistEditing.select(vm.entries,filtered)},enabled=filtered.isNotEmpty()){Text(mt(fa,"Select all results","انتخاب همه نتایج"))}
+        TextButton(onClick={confirmClear=true},enabled=filtered.any{it.uri in selected}){Text(mt(fa,"Clear selected results","لغو انتخاب نتایج"))}
     }
     }){
         items(filtered,key={it.uri}){t->
             val entry=selected[t.uri]
-            Row(Modifier.fillMaxWidth().heightIn(min=66.dp).clickable{toggleTrack(t)}.padding(vertical=8.dp),
+            val selection=if(singleTrack)Modifier.selectable(entry!=null,role=Role.RadioButton,onClick={toggleTrack(t)})
+                else Modifier.toggleable(entry!=null,role=Role.Checkbox,onValueChange={toggleTrack(t)})
+            Row(Modifier.fillMaxWidth().heightIn(min=66.dp).then(selection).padding(vertical=8.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                if(singleTrack)RadioButton(entry!=null,{toggleTrack(t)})else Checkbox(entry!=null,onCheckedChange={toggleTrack(t)})
+                if(singleTrack)RadioButton(entry!=null,null)else Checkbox(entry!=null,onCheckedChange=null)
                 Column(Modifier.weight(1f)){
                     Text(t.title.ifBlank{mt(fa,"Untitled","بدون نام")},maxLines=2,overflow=TextOverflow.Ellipsis)
                     Text(t.artist.ifBlank{mt(fa,"Unknown artist","خواننده نامشخص")}+" · "+duration(t.durationMs),style=MaterialTheme.typography.bodySmall,maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -299,16 +311,15 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
     Button(onClick={vm.page=MusicPage.TRACKS},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Done","پایان تنظیم پخش"))}
     }){
         Text(mt(fa,"Choose how songs are picked","روش انتخاب آهنگ"),style=MaterialTheme.typography.titleMedium)
-        PlayOrder.entries.forEach{order->Surface(onClick={vm.order=order},modifier=Modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.background){
-            Row(Modifier.padding(10.dp),verticalAlignment=Alignment.CenterVertically){
-                RadioButton(vm.order==order,{vm.order=order})
-                Column(Modifier.weight(1f)){Text(orderName(order,fa));Text(when(order){
+        Column(Modifier.selectableGroup(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            PlayOrder.entries.forEach{order->
+                GoalChoice(orderName(order,fa),when(order){
                     PlayOrder.SEQUENTIAL->mt(fa,"Follow your playlist order","طبق ترتیب پلی‌لیست")
                     PlayOrder.SHUFFLE->mt(fa,"May repeat the same song","ممکن است آهنگ تکراری انتخاب شود")
                     PlayOrder.SHUFFLE_NO_REPEAT->mt(fa,"Use every available song before repeating","پیش از تکرار، همه آهنگ‌های موجود انتخاب می‌شوند")
-                },style=MaterialTheme.typography.bodySmall)}
+                },vm.order==order,{vm.order=order})
             }
-        }}
+        }
         HorizontalDivider()
         Text(mt(fa,"Default section","بازه پیش‌فرض"),style=MaterialTheme.typography.titleMedium)
         Text(ruleLabel(vm.defaultRule,fa))
@@ -326,6 +337,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
 @Composable private fun ColumnScope.TrackReview(fa:Boolean,vm:MusicDraftModel,available:Set<String>,known:Boolean,saving:Boolean,onSave:()->Unit){
     var multi by rememberSaveable{mutableStateOf(false)}
     var reorder by rememberSaveable{mutableStateOf(false)}
+    var manageTracks by rememberSaveable{mutableStateOf(false)}
     var askReset by remember{mutableStateOf(false)}
     var askRemove by remember{mutableStateOf(false)}
     val tracks=remember(vm.entries,vm.trackQuery){PlaylistEditing.filter(vm.entries.map{it.track},vm.trackQuery,sort=MusicSort.PLAYLIST)}
@@ -335,15 +347,18 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
     },header={
     OutlinedTextField(vm.name,{vm.name=it.take(100)},label={Text(mt(fa,"Playlist name","نام پلی‌لیست"))},singleLine=true,enabled=!saving,modifier=Modifier.fillMaxWidth())
     Text(ruleLabel(vm.defaultRule,fa)+" · "+orderName(vm.order,fa),style=MaterialTheme.typography.bodySmall)
-    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-        OutlinedButton(onClick={vm.page=MusicPage.SELECT},enabled=!saving){Text(mt(fa,"+ Tracks","+ آهنگ"))}
-        OutlinedButton(onClick={vm.page=MusicPage.SETTINGS},enabled=!saving){Text(mt(fa,"Playback","تنظیم پخش"))}
+    ActionPair(mt(fa,"Add songs","افزودن آهنگ"),{vm.page=MusicPage.SELECT},mt(fa,"Playback settings","تنظیم پخش"),{vm.page=MusicPage.SETTINGS},!saving,!saving)
+    DisclosureHeader(mt(fa,"Find and manage tracks","جست‌وجو و مدیریت آهنگ‌ها"),
+        if(vm.trackQuery.isNotBlank())mt(fa,"Filtered: ${tracks.size}","نتایج فیلتر: ${tracks.size}")else mt(fa,"${vm.entries.size} tracks","${vm.entries.size} آهنگ"),manageTracks){
+        if(!saving){
+            manageTracks=!manageTracks
+            if(!manageTracks){vm.trackQuery="";multi=false;reorder=false;vm.bulkIds=emptySet()}
+        }
     }
-    OutlinedTextField(vm.trackQuery,{vm.trackQuery=it},label={Text(mt(fa,"Find in playlist","جست‌وجو در پلی‌لیست"))},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!saving)
-    Row{
-        FilterChip(multi,{multi=!multi;reorder=false;if(!multi)vm.bulkIds=emptySet()},label={Text(mt(fa,"Bulk edit","ویرایش گروهی"))},enabled=!saving)
-        Spacer(Modifier.width(6.dp))
-        FilterChip(reorder,{reorder=!reorder;multi=false;vm.bulkIds=emptySet()},label={Text(mt(fa,"Order","ترتیب"))},enabled=!saving)
+    if(manageTracks){
+        OutlinedTextField(vm.trackQuery,{vm.trackQuery=it},label={Text(mt(fa,"Find in playlist","جست‌وجو در پلی‌لیست"))},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!saving)
+        CheckOption(mt(fa,"Bulk edit","ویرایش گروهی"),multi,{multi=it;reorder=false;if(!multi)vm.bulkIds=emptySet()},!saving)
+        CheckOption(mt(fa,"Reorder tracks","تغییر ترتیب آهنگ‌ها"),reorder,{reorder=it;multi=false;vm.bulkIds=emptySet()},!saving)
     }
     if(multi){
         Row{TextButton(onClick={vm.bulkIds=vm.bulkIds+tracks.map{it.uri}},enabled=!saving){Text(mt(fa,"Select results","انتخاب نتایج"))};TextButton(onClick={vm.bulkIds=emptySet()},enabled=!saving){Text(mt(fa,"Clear","لغو"))}}
@@ -362,7 +377,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
                     if(multi)vm.bulkIds=if(t.uri in vm.bulkIds)vm.bulkIds-t.uri else vm.bulkIds+t.uri
                     else vm.edit(t.uri)
                 }.padding(8.dp),verticalAlignment=Alignment.CenterVertically){
-                    if(multi)Checkbox(t.uri in vm.bulkIds,{v->vm.bulkIds=if(v)vm.bulkIds+t.uri else vm.bulkIds-t.uri},enabled=!saving)
+                    if(multi)Checkbox(t.uri in vm.bulkIds,onCheckedChange=null,enabled=!saving)
                     Column(Modifier.weight(1f).padding(horizontal=6.dp)){
                         Text(t.title,maxLines=2,overflow=TextOverflow.Ellipsis)
                         Text(t.artist+" · "+duration(t.durationMs),style=MaterialTheme.typography.bodySmall,maxLines=1)

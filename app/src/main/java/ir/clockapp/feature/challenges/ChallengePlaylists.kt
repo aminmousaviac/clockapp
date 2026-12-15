@@ -13,17 +13,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import ir.clockapp.engine.challenge.*
+import ir.clockapp.core.designsystem.*
 import java.util.UUID
 
 /** Three explicit choices; selection only changes the enclosing alarm draft. */
 @Composable internal fun ChallengeChoice(fa:Boolean,value:ChallengeConfig,onClose:()->Unit,onChoose:(ChallengeConfig)->Unit){
     val c=LocalContext.current
     var page by rememberSaveable{mutableStateOf("choice")}
+    var quickKind by rememberSaveable{mutableStateOf<String?>(null)}
     var library by remember{mutableStateOf(ChallengeStore.playlists(c))}
     var pendingId by rememberSaveable{mutableStateOf<String?>(null)}
     fun refresh(){library=ChallengeStore.playlists(c)}
     if(page=="custom"){
-        ChallengeEditor(fa,value.copy(sourcePlaylistId=null),onClose={page="choice"},onSave=onChoose)
+        val initial=quickKind?.let{QuickChallenge.select(value,ChallengeKind.valueOf(it))}?:value.copy(sourcePlaylistId=null)
+        ChallengeEditor(fa,initial,onClose={page="choice";quickKind=null},onSave=onChoose)
         return
     }
     if(page=="library"){
@@ -37,19 +40,19 @@ import java.util.UUID
     val active=ChallengeStore.targets(c).filter{it.active}.map{it.id}.toSet()
     ChallengeFullPage(ct(fa,"Choose challenge","انتخاب چالش"),fa,onClose){
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-            OutlinedCard(onClick={onChoose(ChallengeConfig())},modifier=Modifier.fillMaxWidth()){
-                Column(Modifier.padding(14.dp)){
-                    Text(ct(fa,"No challenge","بدون چالش"),style=MaterialTheme.typography.titleMedium)
-                    Text(ct(fa,"No dismissal tasks for this setting.","برای این تنظیم چالشی تعیین نمی‌شود."),style=MaterialTheme.typography.bodySmall)
+            GoalChoice(ct(fa,"No challenge","بدون چالش"),ct(fa,"Stop the alarm without a task","قطع زنگ بدون انجام چالش"),!value.enabled,{onChoose(ChallengeConfig())})
+            SettingsGroup(ct(fa,"Choose a task","یک چالش انتخاب کن"),ct(fa,"Review the requirement before saving; existing details are kept.","پیش از ذخیره، شرط انجام را بررسی کن؛ جزئیات قبلی حفظ می‌شوند.")){
+                Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    ChallengeKind.entries.forEach{k->
+                        GoalChoice(kindName(k,fa),kindHint(k,fa),value.mode==ChallengeMode.SINGLE&&value.kinds==listOf(k),
+                            {quickKind=k.name;page="custom"})
+                    }
                 }
             }
-            OutlinedCard(onClick={page="custom"},modifier=Modifier.fillMaxWidth()){
-                Column(Modifier.padding(14.dp)){
-                    Text(ct(fa,"Custom challenge","تنظیم اختصاصی چالش"),style=MaterialTheme.typography.titleMedium)
-                    Text(ct(fa,"Edit a private copy for this alarm.","یک نسخه مستقل برای همین زنگ تنظیم کن."),style=MaterialTheme.typography.bodySmall)
-                }
+            OutlinedButton(onClick={quickKind=null;page="custom"},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+                Text(ct(fa,"Combine or customize challenges","ترکیب و تنظیم اختصاصی چالش‌ها"))
             }
-            Text(ct(fa,"Choose a saved playlist","انتخاب پلی‌لیست آماده"),style=MaterialTheme.typography.titleMedium)
+            SectionHeading(ct(fa,"Choose a saved playlist","انتخاب مجموعه آماده"))
             Text(ct(fa,"Your alarm keeps a snapshot. Later changes are applied only after you choose the new copy and save the alarm.","زنگ یک نسخه مستقل نگه می‌دارد. تغییرات بعدی فقط با انتخاب نسخه جدید و ذخیره زنگ اعمال می‌شوند."),style=MaterialTheme.typography.bodySmall)
             if(library.isEmpty())Text(ct(fa,"No playlists yet.","هنوز پلی‌لیستی نساخته‌ای."))
             library.forEach{p->

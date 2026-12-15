@@ -22,6 +22,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import ir.clockapp.engine.alarm.AlarmEngine
+import ir.clockapp.core.time.AppTime
+import ir.clockapp.core.designsystem.ActionPair
+import ir.clockapp.core.designsystem.StatusNotice
+import ir.clockapp.core.designsystem.NoticeKind
 import ir.clockapp.engine.tools.*
 import ir.clockapp.feature.clock.cl
 import ir.clockapp.core.designsystem.DisclosureSection
@@ -44,8 +48,16 @@ import kotlinx.coroutines.CancellationException
 @Composable private fun TimerScreen(fa:Boolean){
     val c=LocalContext.current
     val rev by AlarmEngine.revision.collectAsState()
-    val timers=remember(rev){AlarmEngine.timers(c)}
-    val active=remember(rev){AlarmEngine.state(c).active.map{it.id}.toSet()}
+    var journalRetry by remember{mutableIntStateOf(0)}
+    val loaded=remember(rev,journalRetry){runCatching{AlarmEngine.timers(c) to AlarmEngine.state(c).active.map{it.id}.toSet()}}
+    val pair=loaded.getOrNull()
+    if(pair==null){
+        StatusNotice(NoticeKind.ERROR,cl(fa,"Timer information unavailable","اطلاعات تایمر در دسترس نیست"),
+            cl(fa,"Stored data was not reset. Check alarm health if recovery fails.","اطلاعات بازنشانی نشده است. در صورت شکست بازیابی، سلامت زنگ را بررسی کن."),
+            cl(fa,"Retry","تلاش مجدد"),{journalRetry++})
+        return
+    }
+    val (timers,active)=pair
     var h by rememberSaveable{mutableStateOf("0")};var m by rememberSaveable{mutableStateOf("5")};var s by rememberSaveable{mutableStateOf("0")}
     var name by rememberSaveable{mutableStateOf("")}
     var volume by rememberSaveable{mutableIntStateOf(100)}
@@ -96,7 +108,12 @@ import kotlinx.coroutines.CancellationException
             Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
                 TimeField(h,{h=it},cl(fa,"Hours","ساعت"),Modifier.weight(1f));TimeField(m,{m=it},cl(fa,"Minutes","دقیقه"),Modifier.weight(1f));TimeField(s,{s=it},cl(fa,"Seconds","ثانیه"),Modifier.weight(1f))
             }
-            Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf(1,5,10,25).forEach{n->FilterChip(duration==n*60000L,{h="0";m=n.toString();s="0"},label={Text(n.toString()+cl(fa,"m","د"))})}}
+            Text(cl(fa,"Quick durations","زمان‌های آماده"),style=MaterialTheme.typography.labelLarge)
+            listOf(1,5,10,25).chunked(2).forEach{group->
+                Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){group.forEach{n->
+                    FilterChip(duration==n*60000L,{h="0";m=n.toString();s="0"},label={Text(n.toString()+cl(fa," min"," دقیقه"))},modifier=Modifier.weight(1f))
+                }}
+            }
             DisclosureSection(cl(fa,"Timer options","تنظیمات تایمر"),name.ifBlank{cl(fa,"$volume% volume","صدا $volume٪")}){
             OutlinedTextField(name,{name=it.take(100)},label={Text(cl(fa,"Name (optional)","نام اختیاری"))},modifier=Modifier.fillMaxWidth(),singleLine=true)
             Text(cl(fa,"Volume: ","شدت صدا: ")+volume+"%");Slider(volume.toFloat(),{volume=it.toInt().coerceIn(1,100)},valueRange=1f..100f)
@@ -116,7 +133,7 @@ import kotlinx.coroutines.CancellationException
             Text(TimerMath.format(left),style=MaterialTheme.typography.headlineMedium)
             LinearProgressIndicator(progress={left.toFloat().div(a.timerDurationMs).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth())
             Text(when{ringing->cl(fa,"Time is up","زمان تمام شد");isRunning->cl(fa,"Running","در حال شمارش");left>0->cl(fa,"Paused","متوقف موقت");else->cl(fa,"Completed","پایان یافته")})
-            if(isRunning)Text(java.time.Instant.ofEpochMilli(a.nextAt).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime().toString().replace('T',' '),style=MaterialTheme.typography.bodySmall)
+            if(isRunning)Text(java.time.Instant.ofEpochMilli(a.nextAt).atZone(AppTime.localZone(java.time.Instant.ofEpochMilli(a.nextAt))).toLocalDateTime().toString().replace('T',' '),style=MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
                 if(isRunning&&!ringing)Button(onClick={act{AlarmEngine.pauseTimer(c,a.id)}}){Text(cl(fa,"Pause","توقف"))}
                 if(!isRunning&&!ringing)Button(onClick={act{AlarmEngine.startTimer(c,a.timerDurationMs,if(left>0)left else a.timerDurationMs,id=a.id)}}){Text(if(left>0)cl(fa,"Resume","ادامه")else cl(fa,"Repeat","تکرار"))}
@@ -181,17 +198,14 @@ import kotlinx.coroutines.CancellationException
         Column(Modifier.padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr){Text(TimerMath.format(total,true),style=MaterialTheme.typography.displaySmall,textAlign=TextAlign.Center,maxLines=1)}
             Text(if(state.running)cl(fa,"Running","در حال شمارش")else cl(fa,"Paused","متوقف"),style=MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                Button(onClick={
-                    val t=SystemClock.elapsedRealtime()
-                    if(state.running)save(state.copy(accumulated=state.elapsed(t),started=0,running=false))
-                    else save(state.copy(started=t,running=true,boot=TimerMath.boot(c)))
-                },modifier=Modifier.weight(1f).heightIn(min=52.dp)){Text(if(state.running)cl(fa,"Pause","توقف")else cl(fa,"Start / resume","شروع / ادامه"))}
-                OutlinedButton(enabled=state.running&&state.laps.size<500,onClick={
-                    val lap=state.elapsed(SystemClock.elapsedRealtime())
-                    save(state.copy(laps=state.laps+lap))
-                },modifier=Modifier.weight(1f).heightIn(min=52.dp)){Text(cl(fa,"Lap","دور"))}
-            }
+            ActionPair(if(state.running)cl(fa,"Pause","توقف")else if(total>0)cl(fa,"Resume","ادامه")else cl(fa,"Start","شروع"),{
+                val t=SystemClock.elapsedRealtime()
+                if(state.running)save(state.copy(accumulated=state.elapsed(t),started=0,running=false))
+                else save(state.copy(started=t,running=true,boot=TimerMath.boot(c)))
+            },cl(fa,"Lap","ثبت دور"),{
+                val lap=state.elapsed(SystemClock.elapsedRealtime())
+                save(state.copy(laps=state.laps+lap))
+            },secondEnabled=state.running&&state.laps.size<500)
             TextButton(enabled=total>0,onClick={reset=true}){Text(cl(fa,"Reset","بازنشانی"))}
             if(error)Text(cl(fa,"Could not save stopwatch","ذخیره کرنومتر ناموفق"),color=MaterialTheme.colorScheme.error)
         }
