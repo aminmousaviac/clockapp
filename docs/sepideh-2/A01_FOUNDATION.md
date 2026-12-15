@@ -32,3 +32,6 @@ Repository foundation, docs, baseline inventory, branch policy and version/signi
 
 ## CI guard follow-up
 A local isolated shell check of the version-resolution step exposed Bash errexit's AND-list exception for a wrong major/minor version (1.5.0 / 24). Split the two predicates into independent fail-closed checks. Fresh CI must target this follow-up HEAD, not the superseded run 49594010506.
+
+## Final A01 verification — 2026-12-15
+GitHub Actions [49594183428](https://github.com/aminmousaviac/clockapp/actions/runs/49594183428), head 1e9b347f742a30365509c48001959ccbe94ffbf5, completed successfully at 16:57:55 UTC. All verify job steps succeeded, including version resolution, signing-verifier rejection tests, JVM unit tests, debug/release lint, debug/unsigned release assembly, APK signature and metadata checks, offline permission check, zipalign and artifact uploads. main and integration refs verified. A01 VERIFIED; R01 closed. No app implementation changed, no owner-signed publication or physical-device acceptance performed. Next: A02. This follow-up is documentation only; the verified CI evidence applies to the implementation/workflow commit above.
