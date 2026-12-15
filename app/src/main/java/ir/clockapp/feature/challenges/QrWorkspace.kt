@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import ir.clockapp.engine.challenge.*
+import ir.clockapp.feature.onboarding.ContextHint
 import ir.clockapp.feature.music.ChoiceMenu
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -56,6 +57,8 @@ import kotlinx.coroutines.launch
         }else exportId=null
     }
     Text(ct(fa,"Wake-up QR codes","کدهای QR بیدارباش"),style=MaterialTheme.typography.headlineSmall)
+    if(targets.isEmpty())ContextHint("qr-activation-v1",fa,ct(fa,"First activate a code","ابتدا یک کد را فعال کن"),
+        ct(fa,"Create and display or print a code, then scan it once. Only activated codes can be used in a challenge.","کد بساز و آن را نمایش بده یا چاپ کن؛ سپس یک بار اسکن کن. فقط کد فعال در چالش قابل استفاده است."))
     DisclosureSection(ct(fa,"How QR wake-up works","چالش QR چگونه کار می‌کند؟"),initiallyOpen=targets.isEmpty()){
         Text(ct(fa,"A printed code is placed in a safe location. The first matching scan activates it; active codes can be assigned to an alarm or practiced here. Print the PDF at 100% scale.","کد چاپ‌شده در محلی امن قرار می‌گیرد. نخستین اسکن همان کد، آن را فعال می‌کند. کد فعال در زنگ یا تمرین قابل استفاده است. فایل PDF برای چاپ در اندازه واقعی (۱۰۰٪) آماده می‌شود."),style=MaterialTheme.typography.bodyMedium)
     }

@@ -13,6 +13,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import ir.clockapp.core.designsystem.*
 import ir.clockapp.engine.prayer.*
 import ir.clockapp.feature.challenges.ChallengeFullPage
@@ -193,9 +195,9 @@ private fun timeText(p:PrayerTime,date:LocalDate,zone:ZoneId,fa:Boolean):String{
                 val n=s.offsets[e]?:0
                 Row(verticalAlignment=Alignment.CenterVertically){
                     Text(prayerName(e,fa),Modifier.weight(1f))
-                    TextButton(enabled=n> -60,onClick={s=s.copy(offsets=s.offsets+(e to n-1))}){Text("−")}
+                    TextButton(enabled=n> -60,onClick={s=s.copy(offsets=s.offsets+(e to n-1))},modifier=Modifier.heightIn(min=48.dp).semantics{contentDescription=local(fa,"Decrease ${prayerName(e,fa)} offset","کاهش اصلاح ${prayerName(e,fa)}")}){Text("−")}
                     Text(if(n>0)"+$n" else n.toString())
-                    TextButton(enabled=n<60,onClick={s=s.copy(offsets=s.offsets+(e to n+1))}){Text("+")}
+                    TextButton(enabled=n<60,onClick={s=s.copy(offsets=s.offsets+(e to n+1))},modifier=Modifier.heightIn(min=48.dp).semantics{contentDescription=local(fa,"Increase ${prayerName(e,fa)} offset","افزایش اصلاح ${prayerName(e,fa)}")}){Text("+")}
                 }
             }
             OutlinedButton(onClick={s=s.copy(offsets=emptyMap())},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Reset offsets","صفر کردن اصلاحات"))}

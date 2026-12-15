@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import ir.clockapp.engine.backup.*
+import ir.clockapp.feature.onboarding.ContextHint
 import ir.clockapp.feature.clock.cl
 import ir.clockapp.core.designsystem.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,6 +42,8 @@ import kotlinx.coroutines.launch
             catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){message=cl(fa,"Invalid, unsupported or oversized backup","فایل پشتیبان نامعتبر، ناسازگار یا بیش از اندازه است")}finally{busy=false}}
     }
     androidx.activity.compose.BackHandler(enabled=busy){}
+    if(!busy)ContextHint("backup-restore-v1",fa,cl(fa,"Restore is selective","بازیابی انتخابی است"),
+        cl(fa,"Review the file before restoring. Imported alarms remain disabled until you enable them.","پیش از بازیابی فایل را بررسی کن. زنگ‌های بازیابی‌شده تا زمانی که فعالشان کنی غیرفعال می‌مانند."))
     TaskPanel(cl(fa,"Create a backup","ساخت فایل پشتیبان"),cl(fa,"Save a copy of your settings and supported data.","یک نسخه از تنظیمات و اطلاعات قابل پشتیبان‌گیری ذخیره کن.")){
         StatusNotice(NoticeKind.ATTENTION,cl(fa,"Private unencrypted file","فایل خصوصی بدون رمزنگاری"),
             cl(fa,"The file contains private settings and QR codes. Keep it private.","فایل شامل تنظیمات شخصی و QR است؛ آن را خصوصی نگه دار."))

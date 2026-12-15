@@ -6,13 +6,13 @@
 - شاخه یکپارچه توسعه: sepideh/v2.0.0
 - مبنای قطعی سورس: v1.4.1 / 33e590ffeff9ba782af819cc7fd2b75ba297a665
 - main با fast-forward بدون force از b9a5666 به کامیت دقیق v1.4.1 منتقل شد. شاخه sepideh/v1.4.0 همان مبناست؛ شاخه publish/sepideh-1.4.1-signed فقط توزیع APK است.
-- وضعیت: A01 تا B03 دارای پیاده‌سازی و CI موفق؛ همه در شاخه یکپارچه تا HEAD 105f4a6 ادغام شدند. B04 در شاخه کاری sepideh/v2.0.0-b04-modules پیاده‌سازی شده؛ CI و بازبینی باقی است. تست جامع و دستگاه واقعی Q01/Q02 باقی است. هیچ انتشار رسمی انجام نشده است.
-- پیشرفت: 8/28 پارت دارای پیاده‌سازی و CI موفق (28.57%)؛ B04 در شاخه کاری. پذیرش واقعی و مهاجرت دستگاه همچنان باقی است.
+- وضعیت: A01 تا B03 ادغام و CI موفق. B04 روی PR #6 و CI 49619305649 در زمان آغاز B05 جاری بود. B05 روی شاخه جداگانه مبتنی بر B04 پیاده‌سازی شد؛ CI هر دو و ادغام پس از موفقیت. پذیرش واقعی روی دستگاه Q01/Q02 باقی است.
+- پیشرفت: 10/28 پارت دارای پیاده‌سازی (35.71%)؛ 8/28 دارای CI موفق در شروع B05؛ وضعیت تازه CI را بررسی کنید.
 - تصمیم قطعی مالک: UX ساده در همه بخش‌ها (حتی تغییر منطق کاربری)، امکانات جدید کامل، Focus حرفه‌ای، برنامه‌ریز جامع، ویجت‌های تقویم و شرعی بازطراحی بنیادی و جایگاه تنظیمات اصلاح شود، دستاورد اختیاری، راهنمای شناور غیرعملیاتی، اصلاح زمان ایران با تأیید، آفلاین بودن.
 
 ## ادامه دقیق از این نقطه
 
-A01 تا B03 ادغام شدند. CIهای [A05 ترکیبی](https://github.com/aminmousaviac/clockapp/actions/runs/49608387752)، [B01](https://github.com/aminmousaviac/clockapp/actions/runs/49608250651)، [B02](https://github.com/aminmousaviac/clockapp/actions/runs/49609887287) و [B03](https://github.com/aminmousaviac/clockapp/actions/runs/49610991505) موفق بودند. شاخه یکپارچه با fast-forward بدون force به 105f4a62fbd5eac92c1fde7e3ce7759ceca0224c منتقل شد. B04: [شاخه کاری](https://github.com/aminmousaviac/clockapp/tree/sepideh/v2.0.0-b04-modules)، مستند B04_MODULE_UX.md در همان شاخه؛ نتیجه CI و diff بررسی و پس از موفقیت ادغام شود. B05 راهنمای شناور واقعی و دسترسی‌پذیری. schema واقعی Room از artifact استخراج و ثبت شود؛ آزمون مهاجرت واقعی در Q01. C01/C02 مدل کامل برنامه‌ریز؛ W01/W02 بازطراحی ویجت؛ D04 آمار کامل و ساده؛ E02 پشتیبان کامل و رمزنگاری. R02–R05 و R07/R09 از نظر پذیرش دستگاه/خطا و کارهای تکمیلی هنوز باز هستند.
+A01 تا B03 ادغام شدند. CIهای [A05 ترکیبی](https://github.com/aminmousaviac/clockapp/actions/runs/49608387752)، [B01](https://github.com/aminmousaviac/clockapp/actions/runs/49608250651)، [B02](https://github.com/aminmousaviac/clockapp/actions/runs/49609887287) و [B03](https://github.com/aminmousaviac/clockapp/actions/runs/49610991505) موفق بودند. شاخه یکپارچه با fast-forward بدون force به 105f4a62fbd5eac92c1fde7e3ce7759ceca0224c منتقل شد. B04: [شاخه کاری](https://github.com/aminmousaviac/clockapp/tree/sepideh/v2.0.0-b04-modules)، مستند B04_MODULE_UX.md در همان شاخه؛ نتیجه CI و diff بررسی و پس از موفقیت ادغام شود. B05: [مستند](B05_SPOTLIGHT_TOUR.md)، [شاخه کاری](https://github.com/aminmousaviac/clockapp/tree/sepideh/v2.0.0-b05-tour). راهنمای شناور هفت صفحه واقعی، ذخیره مرحله، ادامه/بازپخش، توقف هنگام زنگ یا ورود خارجی، راهنمای متنی و نکات زمینه‌ای حفظ شدند. پس از تأیید CI B04/B05، ادغام و سپس C01. Focus هنوز موجود نیست و نباید در تور به صورت نمایشی اضافه شود؛ F02 و D04 و C03 متن و مرحله‌های مرتبط را تکمیل کنند. schema واقعی Room از artifact استخراج و ثبت شود؛ آزمون مهاجرت واقعی در Q01. C01/C02 مدل کامل برنامه‌ریز؛ W01/W02 بازطراحی ویجت؛ D04 آمار کامل و ساده؛ E02 پشتیبان کامل و رمزنگاری. R02–R05 و R07/R09 از نظر پذیرش دستگاه/خطا و کارهای تکمیلی هنوز باز هستند.
 
 ## 28-part checklist
 
@@ -27,7 +27,7 @@ A01 تا B03 ادغام شدند. CIهای [A05 ترکیبی](https://github.com
 | B02 | MERGED / CI VERIFIED; UX acceptance pending | Today, navigation, search, quick actions |
 | B03 | MERGED / CI VERIFIED; UX acceptance pending | Alarm creation, smart presets, ring UX |
 | B04 | IMPLEMENTED ON TASK BRANCH / CI pending | Other existing modules and settings UX |
-| B05 | TODO | Floating feature tour and accessibility |
+| B05 | IMPLEMENTED ON TASK BRANCH / CI pending | Floating feature tour and accessibility |
 | C01 | TODO | Planner data, tasks, events, lists |
 | C02 | TODO | Recurrence, reminders and scheduling |
 | C03 | TODO | Planner UI and views |

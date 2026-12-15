@@ -12,6 +12,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import ir.clockapp.engine.challenge.*
 import ir.clockapp.core.designsystem.*
 import androidx.compose.foundation.selection.selectableGroup
@@ -151,8 +153,8 @@ import kotlin.random.Random
                     Text(ct(fa,"Challenge order","ترتیب انجام چالش‌ها"),style=MaterialTheme.typography.titleMedium)
                     cfg.kinds.forEachIndexed{i,k->Row(verticalAlignment=Alignment.CenterVertically){
                         Text("${i+1}. "+kindName(k,fa),Modifier.weight(1f))
-                        TextButton(onClick={cfg=cfg.copy(kinds=ChallengeEditing.move(cfg.kinds,k,-1))},enabled=i>0){Text("↑")}
-                        TextButton(onClick={cfg=cfg.copy(kinds=ChallengeEditing.move(cfg.kinds,k,1))},enabled=i<cfg.kinds.lastIndex){Text("↓")}
+                        TextButton(onClick={cfg=cfg.copy(kinds=ChallengeEditing.move(cfg.kinds,k,-1))},enabled=i>0,modifier=Modifier.heightIn(min=48.dp).semantics{contentDescription=ct(fa,"Move ${kindName(k,fa)} earlier","انتقال ${kindName(k,fa)} به قبل")}){Text("↑")}
+                        TextButton(onClick={cfg=cfg.copy(kinds=ChallengeEditing.move(cfg.kinds,k,1))},enabled=i<cfg.kinds.lastIndex,modifier=Modifier.heightIn(min=48.dp).semantics{contentDescription=ct(fa,"Move ${kindName(k,fa)} later","انتقال ${kindName(k,fa)} به بعد")}){Text("↓")}
                     }}
                 }
                 ElevatedCard(Modifier.fillMaxWidth()){
@@ -172,10 +174,11 @@ import kotlin.random.Random
         confirmButton={TextButton(onClick={discard=false;onClose()}){Text(ct(fa,"Discard","لغو تغییرات"))}},dismissButton={TextButton(onClick={discard=false}){Text(ct(fa,"Keep editing","ادامه ویرایش"))}})
 }
 @Composable private fun Stepper(label:String,value:Int,min:Int,max:Int,step:Int=1,change:(Int)->Unit){
+    val fa=LocalLayoutDirection.current==LayoutDirection.Rtl
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
         Text(label,Modifier.weight(1f))
-        OutlinedButton(onClick={change((value-step).coerceAtLeast(min))},enabled=value>min,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(48.dp)){Text("−")}
+        OutlinedButton(onClick={change((value-step).coerceAtLeast(min))},enabled=value>min,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(48.dp).semantics{contentDescription=ct(fa,"Decrease $label","کاهش $label")}){Text("−")}
         Text(value.toString(),Modifier.padding(horizontal=8.dp),style=MaterialTheme.typography.titleLarge)
-        OutlinedButton(onClick={change((value+step).coerceAtMost(max))},enabled=value<max,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(48.dp)){Text("+")}
+        OutlinedButton(onClick={change((value+step).coerceAtMost(max))},enabled=value<max,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(48.dp).semantics{contentDescription=ct(fa,"Increase $label","افزایش $label")}){Text("+")}
     }
 }

@@ -1,6 +1,7 @@
 package ir.clockapp.feature.alarms
 
 import ir.clockapp.feature.onboarding.spotlightAnchor
+import ir.clockapp.feature.onboarding.ContextHint
 import ir.clockapp.core.navigation.SpotlightStep
 
 import ir.clockapp.core.time.AppTime
@@ -380,6 +381,8 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
         }
         Text(if(selectedFixedDate!=null)selectedFixedDate.toString()else repeatLabel(days,fa),style=MaterialTheme.typography.bodyMedium)
     }
+    if(smart)ContextHint("smart-window-v1",fa,local(fa,"Target is not always the final ring","ساعت هدف همیشه آخرین زنگ نیست"),
+        local(fa,"Choose by-target if initial rings must end at that time. Snooze and wake checks can still occur later.","اگر می‌خواهی نوبت‌های اولیه تا ساعت هدف تمام شوند، حالت «تا این ساعت» را انتخاب کن. تعویق و بررسی بیداری ممکن است بعدتر باشند."))
     WakeGoalPicker(fa,goal){chosen->
         if(chosen!=goal){
             applyWindow(WakeGoals.window(chosen).copy(hideSecondary=hide))
