@@ -1,7 +1,7 @@
 name: Android CI
 on:
   push:
-    branches: ['redesign/v1.1.0', 'sepideh/v1.1.1', 'sepideh/v1.1.2', 'sepideh/v1.2.0', 'sepideh/v1.2.1', 'sepideh/v1.4.0']
+    branches: ['redesign/v1.1.0', 'sepideh/v1.1.1', 'sepideh/v1.1.2', 'sepideh/v1.2.0', 'sepideh/v1.2.1', 'sepideh/v1.4.0', 'sepideh/v2.0.0']
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,6 +25,22 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+      - name: Resolve declared app version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)"[[:space:]]*$/\1/p' app/build.gradle.kts)
+          CODE=$(sed -n 's/^[[:space:]]*versionCode = \([0-9][0-9]*\)[[:space:]]*$/\1/p' app/build.gradle.kts)
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]
+          [[ "$CODE" =~ ^[1-9][0-9]*$ ]]
+          if [[ "$GITHUB_REF_NAME" == "sepideh/v2.0.0" ]]; then
+            if [[ "$VERSION" == "1.4.1" ]]; then
+              [[ "$CODE" == "23" ]]
+            else
+              [[ "$VERSION" =~ ^2\.0\.0(-[A-Za-z0-9.]+)?$ ]] && (( CODE > 23 ))
+            fi
+          fi
+          printf 'APP_VERSION=%s\nAPP_VERSION_CODE=%s\n' "$VERSION" "$CODE" >> "$GITHUB_ENV"
       - name: Upload public SDK signing utility for local owner signing
         uses: actions/upload-artifact@v4
         with:
@@ -63,10 +79,10 @@ jobs:
       - name: Verify APK signature and name
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/Sepideh-1.4.1-test.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/Sepideh-1.4.1-test.apk | tee dist/TEST-SIGNER.txt
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/Sepideh-$APP_VERSION-test.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "dist/Sepideh-$APP_VERSION-test.apk" | tee dist/TEST-SIGNER.txt
           echo "TEST APK ONLY. Debug certificates may change between branches; not guaranteed upgrade-compatible." >> dist/TEST-SIGNER.txt
-          (cd dist && sha256sum Sepideh-1.4.1-test.apk > SHA256SUMS.txt)
+          (cd dist && sha256sum "Sepideh-$APP_VERSION-test.apk" > SHA256SUMS.txt)
       - name: Check release package and network permissions
         run: |
           RELEASE=app/build/outputs/apk/release/app-release-unsigned.apk
@@ -77,26 +93,26 @@ jobs:
           printf "%s\n" "$BADGING" | sed -n '1p'
           printf "%s\n" "$PERMISSIONS"
           if grep -Fq "android.permission.INTERNET" <<< "$PERMISSIONS"; then echo "Unexpected INTERNET permission"; exit 1; fi
-          grep -Fq "package: name='ir.clockapp' versionCode='23' versionName='1.4.1'" <<< "$BADGING"
+          grep -Fq "package: name='ir.clockapp' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION'" <<< "$BADGING"
           if grep -Fq "application-debuggable" <<< "$BADGING"; then echo "Release is debuggable"; exit 1; fi
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Sepideh-1.4.1-test
+          name: Sepideh-${{ env.APP_VERSION }}-test
           path: dist/
           if-no-files-found: error
       - name: Prepare aligned unsigned release for owner-local signing
         run: |
           mkdir -p unsigned-release
           TOOLS="$ANDROID_HOME/build-tools/35.0.0"
-          "$TOOLS/zipalign" -P 16 -f -v 4 app/build/outputs/apk/release/app-release-unsigned.apk unsigned-release/Sepideh-1.4.1-unsigned.apk
-          "$TOOLS/zipalign" -P 16 -c -v 4 unsigned-release/Sepideh-1.4.1-unsigned.apk
-          if "$TOOLS/apksigner" verify unsigned-release/Sepideh-1.4.1-unsigned.apk; then echo "Unexpected signed artifact"; exit 1; fi
+          "$TOOLS/zipalign" -P 16 -f -v 4 app/build/outputs/apk/release/app-release-unsigned.apk "unsigned-release/Sepideh-$APP_VERSION-unsigned.apk"
+          "$TOOLS/zipalign" -P 16 -c -v 4 "unsigned-release/Sepideh-$APP_VERSION-unsigned.apk"
+          if "$TOOLS/apksigner" verify "unsigned-release/Sepideh-$APP_VERSION-unsigned.apk"; then echo "Unexpected signed artifact"; exit 1; fi
           cp release-signing.sha256 unsigned-release/
-          (cd unsigned-release && sha256sum Sepideh-1.4.1-unsigned.apk > SHA256SUMS.txt)
+          (cd unsigned-release && sha256sum "Sepideh-$APP_VERSION-unsigned.apk" > SHA256SUMS.txt)
       - name: Upload aligned unsigned APK
         uses: actions/upload-artifact@v4
         with:
-          name: Sepideh-1.4.1-unsigned
+          name: Sepideh-${{ env.APP_VERSION }}-unsigned
           path: unsigned-release/
           if-no-files-found: error

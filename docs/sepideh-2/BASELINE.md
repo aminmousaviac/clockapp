@@ -6,7 +6,7 @@ This is an inventory from the prior source/release audit, not a claim that every
 - Tag: [v1.4.1](https://github.com/aminmousaviac/clockapp/tree/v1.4.1), source commit 33e590ffeff9ba782af819cc7fd2b75ba297a665. [Release](https://github.com/aminmousaviac/clockapp/releases/tag/v1.4.1), published 2026-12-08 19:04:57 UTC; APK 12,551,988 bytes; SHA256 9654abb4bdce267c406cc538c7bfe136c75bdd617c4ce5eb1777e5f3f3e2a6dc. Prior [CI](https://github.com/aminmousaviac/clockapp/actions/runs/48016265988) and [verification job](https://github.com/aminmousaviac/clockapp/actions/runs/48016265988/job/147306087046) succeeded for that release, not v2.
 - Package ir.clockapp, versionCode 23, minSdk 26, compile/target 35, Kotlin, Compose Material3, Java 17. Verify current Gradle config. Owner signature must match existing APK for upgrade. Do not commit credentials.
 - Primary code root app/src/main/java/ir/clockapp; engine and feature packages. Read MainActivity.kt, core/navigation/ClockRoute.kt and relevant source. Existing docs include SEPIDEH_1_4_0.md, SEPIDEH_1_3_0.md, Q02_DEVICE_FEEDBACK.md, INTEGRATION_F08.md, DESIGN_D01–D05, WAKE_SCHEDULING_F04, RING_READINESS_F05, MUSIC_INSIGHTS_F07, CALENDAR_F03, PRAYER_ENGINE (verify exact extensions).
-- main was historical 1.0.0; sepideh/v1.4.0 is tag source; publish/sepideh-1.4.1-signed contains distribution workflow/chunks. Do not develop off distribution.
+- main was historical 1.0.0; A01 fast-forwarded main to exact v1.4.1 source without force; sepideh/v1.4.0 is tag source; publish/sepideh-1.4.1-signed contains distribution workflow/chunks. Do not develop off distribution.
 
 ## Existing functionality to preserve
 
@@ -42,7 +42,7 @@ Wake-confirmation rate, median delay, ±5min, skips/snooze/emergency, challenge/
 ## Audit register — resolve all in v2
 | ID | Finding to verify | Part |
 |---|---|---|
-| R01 | main outdated; safe development baseline and branch policy | A01 |
+| R01 | main outdated; resolved by A01 fast-forward and integration branch policy | A01 — resolved |
 | R02 | AlarmStorage.read strict JSON and no sufficient last-known-good recovery; malformed record may block journal | A02 |
 | R03 | AlarmEngine.saveProfile multiple sequential writes/reconciliation risk partial state | A02 |
 | R04 | WakeSchedule.conflicts ignores same profile ID even if distinct overlapping sessions/dates | A04 |
@@ -57,3 +57,5 @@ Wake-confirmation rate, median delay, ±5min, skips/snooze/emergency, challenge/
 
 ## Minimum physical and automated regression gate
 Locked screen, exact alarm, Doze/Samsung battery, revoked permissions and clear remediation, reboot/Direct Boot, DST/timezone and Iran correction including midnight and no double correction, cancel smart remaining slots, overlapping sessions including same alarm, wake-check and emergency, all challenges/QR modes/recreation, missing music fallback, simultaneous timers, stopwatch and focus monotonic time, repeat calendar and reminder cancellation, widget resize/interaction/pin/restore across launchers, backup legacy/invalid/large/missing media, upgrade owner-signed 1.4.1 without data loss, FA/EN/RTL/LTR/large text/TalkBack, corrupted storage recovery. No claims of physical test before evidence.
+
+See [A01 foundation](A01_FOUNDATION.md) for verified source-tree counts, build/version/branch policy and CI status.
