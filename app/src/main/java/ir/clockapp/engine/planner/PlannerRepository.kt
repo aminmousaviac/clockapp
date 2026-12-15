@@ -94,6 +94,49 @@ object PlannerRepository{
         }
         TaskViewPage(rows.take(limit),if(rows.size>limit)rows[limit-1].task.id else null)
     }}
+    /** Page after all filters; order is global, not merely sorting the current UI page. */
+    suspend fun search(c:Context,filter:PlannerSearchFilter,offset:Int=0):PlannerPage<PlannerTask> = access(c){db,dao->tx(db){
+        require(offset>=0)
+        var scanned=0;var total=0
+        val page=mutableListOf<PlannerTask>()
+        val tail=ArrayDeque<PlannerTask>()
+        while(true){
+            val batch=dao.searchBatch(filter.scope.name,filter.priority?.ordinal,filter.listId,filter.from?.toEpochDay(),
+                filter.through?.toEpochDay(),filter.sort.name,200,scanned)
+            for(row in batch){
+                val matches=filter.text.isBlank()||PlannerSearchPolicy.matches(filter.text,row.title,row.notes,
+                    dao.tags(row.id).joinToString(" "){it.label},dao.subtasks(row.id).joinToString(" "){it.title},
+                    row.listId?.let{dao.list(it)?.title}.orEmpty())
+                if(matches){
+                    val task=row.model()
+                    if(total>=offset&&page.size<PlannerLimits.PAGE_SIZE)page+=task
+                    tail.addLast(task);if(tail.size>PlannerLimits.PAGE_SIZE)tail.removeFirst()
+                    total++
+                }
+            }
+            scanned+=batch.size
+            if(batch.size<200)break
+        }
+        val at=pageOffset(total,offset)
+        PlannerPage(if(at==offset)page else tail.toList().takeLast(total-at),total,at)
+    }}
+    suspend fun bulkTasks(c:Context,ids:Set<String>,action:BulkTaskAction,listId:String?=null){
+        require(ids.isNotEmpty()&&ids.size<=100)
+        access(c){db,dao->tx(db){
+            require(action!=BulkTaskAction.MOVE_LIST||listId==null||dao.list(listId)?.archivedAt==null&&dao.list(listId)!=null)
+            val rows=ids.map{requireNotNull(dao.task(it)).model()}
+            val now=System.currentTimeMillis()
+            rows.forEach{t->
+                if(action==BulkTaskAction.DELETE)dao.deleteTask(t.id)
+                else dao.saveTask(PlannerTaskEntity.from(PlannerSearchPolicy.bulkValue(t,action,listId,now)))
+            }
+        }};taskChanged(c)
+    }
+    suspend fun searchEvents(c:Context,query:String,from:LocalDate?,through:LocalDate?):List<PlannerEvent> = access(c){_,dao->
+        eventRows(dao).filter{e->PlannerSearchPolicy.matches(query,e.title,e.notes)&&
+            (from==null&&through==null||PlannerPolicy.nextDate(e,from?:PlannerDates.min)?.let{through==null||it<=through}==true)}
+            .sortedWith(compareBy<PlannerEvent>{it.date}.thenBy{it.id})
+    }
     suspend fun setSubtaskDone(c:Context,id:String,subtaskId:String,done:Boolean){
         access(c){db,_->tx(db){
             val d=requireNotNull(details(db,id))
