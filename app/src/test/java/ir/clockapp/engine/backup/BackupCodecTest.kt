@@ -22,8 +22,8 @@ class BackupCodecTest{
         assertEquals(data.profiles,restored.profiles);assertEquals("Song",restored.playlists.single().entries.single().track.title)
         assertEquals("unlinked:0",restored.playlists.single().entries.single().track.uri)
     }
-    // Version 2 was introduced by R07; reject an unknown future version instead.
-    @Test(expected=IllegalArgumentException::class)fun unsupported(){BackupCodec.decode("{\"format\":\"clockapp-backup\",\"version\":3}")}
+    // C02 supports version 3; reject an unknown future version instead.
+    @Test(expected=IllegalArgumentException::class)fun unsupported(){BackupCodec.decode("{\"format\":\"clockapp-backup\",\"version\":4}")}
     @Test fun supportedVersions(){
         val d=BackupData(AppSettings(setupSeen=true),ClockOptions(),emptyList(),emptyList(),emptyList(),emptyList(),emptyList())
         val current=org.json.JSONObject(BackupCodec.encode(d))
