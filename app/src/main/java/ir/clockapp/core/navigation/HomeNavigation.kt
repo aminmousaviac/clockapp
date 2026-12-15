@@ -2,7 +2,7 @@ package ir.clockapp.core.navigation
 
 /** Stable direct-entry targets. Do not list features that are not implemented. */
 enum class EntryAction(val route:ClockRoute){
-    NEW_ALARM(ClockRoute.ALARMS), NEW_EVENT(ClockRoute.CALENDAR),
+    NEW_ALARM(ClockRoute.ALARMS), NEW_EVENT(ClockRoute.CALENDAR), NEW_TASK(ClockRoute.CALENDAR),
     TIMER(ClockRoute.TIME_TOOLS), STOPWATCH(ClockRoute.TIME_TOOLS),
     WORLD_CLOCK(ClockRoute.CLOCK), WIDGETS(ClockRoute.CLOCK)
 }

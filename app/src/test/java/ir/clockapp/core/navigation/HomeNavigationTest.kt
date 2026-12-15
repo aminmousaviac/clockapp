@@ -24,6 +24,8 @@ class HomeNavigationTest {
     @Test fun directEntriesHaveValidRoutes(){
         assertEquals(ClockRoute.ALARMS,EntryAction.NEW_ALARM.route)
         assertEquals(ClockRoute.CALENDAR,EntryAction.NEW_EVENT.route)
+        assertEquals(ClockRoute.CALENDAR,EntryAction.NEW_TASK.route)
+        assertEquals(EntryAction.NEW_TASK,FeatureSearch.find("کار جدید",true).first().action)
         assertEquals(ClockRoute.TIME_TOOLS,EntryAction.STOPWATCH.route)
         assertEquals(ClockRoute.CLOCK,EntryAction.WORLD_CLOCK.route)
         FeatureSearch.entries.forEach{e->e.action?.let{assertEquals(e.route,it.route)}}

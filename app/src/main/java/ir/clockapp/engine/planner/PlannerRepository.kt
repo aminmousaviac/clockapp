@@ -73,6 +73,34 @@ object PlannerRepository{
         val rows=dao.tasks(filter.listId,filter.inboxOnly,filter.status?.name,filter.archived,from,through,PlannerLimits.PAGE_SIZE,at)
         PlannerPage(rows.map{it.model()},total,at)
     }}
+    suspend fun browse(c:Context,view:TaskView,date:LocalDate,listId:String?=null,after:String="",limit:Int=30):TaskViewPage=access(c){db,dao->tx(db){
+        require(limit in 1..50)
+        val rows=mutableListOf<TaskViewRow>()
+        var cursor=after
+        while(rows.size<=limit){
+            val batch=dao.browseTasks(cursor,listId,view.name,100)
+            if(batch.isEmpty())break
+            for(entity in batch){
+                val task=entity.model()
+                val rule=db.plannerSchedule().rule(task.id)
+                val d=TaskDetails(task,recurrence=rule?.rule()?:RecurrenceRule(),allDayMinute=rule?.allDayMinute?:540)
+                val overrides=if(d.recurrence.repeat!=EventRepeat.NONE&&view in setOf(TaskView.TODAY,TaskView.WEEK,TaskView.UPCOMING,TaskView.OVERDUE))
+                    db.plannerSchedule().occurrences(task.id).map{it.model()}else emptyList()
+                TaskViewPolicy.row(d,overrides,view,date)?.let{rows+=it}
+                if(rows.size>limit)break
+            }
+            cursor=batch.last().id
+            if(batch.size<100)break
+        }
+        TaskViewPage(rows.take(limit),if(rows.size>limit)rows[limit-1].task.id else null)
+    }}
+    suspend fun setSubtaskDone(c:Context,id:String,subtaskId:String,done:Boolean){
+        access(c){db,_->tx(db){
+            val d=requireNotNull(details(db,id))
+            require(d.subtasks.any{it.id==subtaskId})
+            saveDetails(db,d.copy(subtasks=d.subtasks.map{if(it.id==subtaskId)it.copy(done=done)else it}))
+        }};taskChanged(c)
+    }
     internal fun details(db:ClockDatabase,id:String):TaskDetails?{
         val dao=db.planner()
         val task=dao.task(id)?.model()?:return null

@@ -46,7 +46,7 @@ import ir.clockapp.feature.profiles.ProfileScreen
 import ir.clockapp.feature.challenges.ChallengeTools
 import ir.clockapp.feature.clock.ClockScreen
 import ir.clockapp.feature.prayer.PrayerScreen
-import ir.clockapp.feature.calendar.CalendarScreen
+import ir.clockapp.feature.planner.PlannerScreen
 import ir.clockapp.engine.prayer.PrayerReminderScheduler
 import ir.clockapp.engine.prayer.PrayerStore
 import ir.clockapp.feature.widget.PrayerWidgetProvider
@@ -121,6 +121,7 @@ class MainActivity : ComponentActivity() {
             var pendingAction by rememberSaveable{mutableStateOf<String?>(null)}
             var searchOpen by rememberSaveable{mutableStateOf(false)}
             var calendarDate by rememberSaveable{mutableStateOf(intent.getStringExtra("calendar_date"))}
+            var plannerTaskId by rememberSaveable{mutableStateOf(intent.getStringExtra("planner_task_id"))}
             var prayerDate by rememberSaveable{mutableStateOf<String?>(null)}
             var permissionOrigin by rememberSaveable{mutableStateOf(ClockRoute.SETTINGS.name)}
             var spotlightName by rememberSaveable{mutableStateOf<String?>(null)}
@@ -143,6 +144,7 @@ class MainActivity : ComponentActivity() {
                 val from=ClockRoute.restore(routeName);val target=r.canonical
                 startupHandled=true
                 pendingAction=null
+                plannerTaskId=null
                 if(reset)trail=""
                 else if(target!=from){
                     val old=trail.split('/').filter{it.isNotBlank()}
@@ -161,7 +163,7 @@ class MainActivity : ComponentActivity() {
                     if(!externalLaunch&&routeName==ClockRoute.ALARMS.name&&p.startToday)routeName=ClockRoute.TODAY.name
                 }
             }
-            fun consumeEntry(){pendingAction=null}
+            fun consumeEntry(){pendingAction=null;plannerTaskId=null}
             fun openAction(action:EntryAction){
                 if(action==EntryAction.WIDGETS){
                     runCatching{ir.clockapp.feature.widget.openWidgetManager(this@MainActivity,fa)}
@@ -169,6 +171,7 @@ class MainActivity : ComponentActivity() {
                     return
                 }
                 if(action==EntryAction.NEW_EVENT)calendarDate=AppTime.localDate().toString()
+                if(action==EntryAction.NEW_TASK){calendarDate=null;plannerTaskId=null}
                 go(action.route,contextual=true)
                 pendingAction=action.name
             }
@@ -251,7 +254,7 @@ class MainActivity : ComponentActivity() {
             fun closeGuideForExternalEntry(){pauseSpotlight();guideOpen=false;firstOffer=false;releaseOpen=false;searchOpen=false;offerHandled=true}
             LaunchedEffect(clockRequest){if(clockRequest>0){closeGuideForExternalEntry();go(ClockRoute.CLOCK,reset=true)}}
             LaunchedEffect(prayerRequest){if(prayerRequest>0){closeGuideForExternalEntry();prayerDate=null;go(ClockRoute.PRAYER,reset=true)}}
-            LaunchedEffect(calendarRequest){if(calendarRequest>0){closeGuideForExternalEntry();calendarDate=intent.getStringExtra("calendar_date");go(ClockRoute.CALENDAR,reset=true)}}
+            LaunchedEffect(calendarRequest){if(calendarRequest>0){closeGuideForExternalEntry();calendarDate=intent.getStringExtra("calendar_date");go(ClockRoute.CALENDAR,reset=true);plannerTaskId=intent.getStringExtra("planner_task_id")}}
             LaunchedEffect(fa,settings.setupSeen){if(settings.setupSeen&&PrayerStore.language(this@MainActivity,fa)){PrayerWidgetProvider.refreshAll(this@MainActivity);ir.clockapp.feature.widget.CalendarWidgetProvider.refreshAll(this@MainActivity)}}
             val notifications=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){refreshHealth()}
             val requestNotification={
@@ -344,8 +347,9 @@ class MainActivity : ComponentActivity() {
                                             EntryAction.TIMER.name->0;EntryAction.STOPWATCH.name->1;else->null
                                         },onEntryConsumed=::consumeEntry)
                                         ClockRoute.PRAYER->PrayerScreen(fa,prayerDate?.let{runCatching{java.time.LocalDate.parse(it)}.getOrNull()})
-                                        ClockRoute.CALENDAR->CalendarScreen(fa,(if(spotlightStep==null)calendarDate else null)?.let{runCatching{java.time.LocalDate.parse(it)}.getOrNull()},
-                                            openNewEvent=screenAction==EntryAction.NEW_EVENT.name,onEntryConsumed=::consumeEntry){date->
+                                        ClockRoute.CALENDAR->PlannerScreen(fa,(if(spotlightStep==null)calendarDate else null)?.let{runCatching{java.time.LocalDate.parse(it)}.getOrNull()},
+                                            openNewEvent=screenAction==EntryAction.NEW_EVENT.name,openNewTask=screenAction==EntryAction.NEW_TASK.name,
+                                            entryTaskId=if(spotlightStep==null)plannerTaskId else null,entrySerial=calendarRequest,onEntryConsumed=::consumeEntry){date->
                                             calendarDate=date.toString();prayerDate=date.toString();go(ClockRoute.PRAYER)
                                         }
                                         ClockRoute.MUSIC->MusicScreen(fa,spotlightMusic?:musicDraft)

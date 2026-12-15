@@ -192,7 +192,7 @@ object TaskReminderScheduler{
         manager.createNotificationChannel(NotificationChannel(IMPORTANT,if(fa)"یادآوری‌های مهم" else "Important task reminders",NotificationManager.IMPORTANCE_HIGH))
         val open=PendingIntent.getActivity(c,0,Intent(c,MainActivity::class.java)
             .setData(Uri.Builder().scheme("sepideh").authority("task").appendPath(n.taskId).appendPath(n.occurrence.toString()).build())
-            .putExtra("open_calendar",true).putExtra("calendar_date",n.actualDate.toString())
+            .putExtra("open_calendar",true).putExtra("calendar_date",n.actualDate.toString()).putExtra("planner_task_id",n.taskId)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val note=NotificationCompat.Builder(c,if(n.mode==ReminderMode.IMPORTANT)IMPORTANT else NORMAL)
