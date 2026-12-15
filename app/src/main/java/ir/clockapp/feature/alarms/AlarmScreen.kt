@@ -11,8 +11,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.Canvas
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -140,7 +138,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
         BulkScheduleActions(fa,defs){feedback=it}
     }
     if(feedback.isNotBlank())Text(feedback)
-    if(all.isEmpty())Text(local(fa,"No alarms yet.","هنوز زنگی تنظیم نشده است."),color=MaterialTheme.colorScheme.onSurfaceVariant)
+    if(all.isEmpty())Text(local(fa,"No alarms yet. Add one for a single time or several chances to wake.","هنوز زنگی تنظیم نشده است. یک زنگ معمولی یا چند فرصت بیدارشدن بساز."),color=MaterialTheme.colorScheme.onSurfaceVariant)
     else Text(local(fa,"My alarms","زنگ‌های من"),style=MaterialTheme.typography.titleMedium)
     all.sortedBy{it.alarm.hour*60+it.alarm.minute}.forEach{p->key(p.id){
         val old=legacy.firstOrNull{it.id==p.legacyAlarmId}
@@ -273,9 +271,21 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
     var exceptionDate by remember{mutableStateOf<LocalDate?>(null)}
     val musicRev by MusicStore.revision.collectAsState()
     val lists=remember(musicRev){MusicStore.playlists(c)}
-    val window=if(!smart)plainWindow()else runCatching{WakeWindow(before,after,count,min,max,if(manual)split else null,vary,hide)}.getOrNull()
-    val previewDate=selectedFixedDate?:runCatching{Instant.ofEpochMilli(AlarmTimes.next(initial.alarm.copy(hour=hour,minute=minute,days=days),System.currentTimeMillis(),AppTime.localZone())).atZone(AppTime.localZone()).toLocalDate()}.getOrDefault(AppTime.localDate())
-    val plan=window?.let{WakePlanner.plan(it,Random(seed.toLong() xor if(vary)previewDate.toEpochDay()else 0L))}
+    var simpleChanged by rememberSaveable(initial.id){mutableStateOf(false)}
+    val window=if(!smart){if(!simpleChanged&&initial.window.count==1)initial.window else plainWindow()}
+        else runCatching{WakeWindow(before,after,count,min,max,if(manual)split else null,vary,hide)}.getOrNull()
+    val goal=window?.let(WakeGoals::goal)?:WakeGoal.CUSTOM
+    fun applyWindow(w:WakeWindow){
+        simpleChanged=true;smart=w.count>1;before=w.before;after=w.after
+        count=w.count.coerceAtLeast(2);min=w.minGap;max=w.maxGap
+        manual=w.manualBefore!=null;split=w.manualBefore?:0;vary=w.varyDaily;hide=w.hideSecondary
+    }
+    val plan=window?.let{WakePlanner.plan(it,Random(seed.toLong()))}
+    val tick=ir.clockapp.feature.clock.clockNow(false)
+    var previewRefresh by remember{mutableLongStateOf(0L)}
+    val now=maxOf(tick,previewRefresh)
+    val existing=remember(initial.id){AlarmEngine.profiles(c).firstOrNull{it.id==initial.id}}
+    var reviewError by rememberSaveable(initial.id){mutableStateOf(false)}
     var greetingRaw by rememberSaveable(initial.id){mutableStateOf(initial.greeting?.let(RingAppearanceStore::encodeGreeting)?.toString())}
     val greeting=remember(greetingRaw){greetingRaw?.let{RingAppearanceStore.decodeGreeting(org.json.JSONObject(it))}}
     var visualPreview by rememberSaveable{mutableStateOf(false)}
@@ -284,7 +294,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
     var discard by rememberSaveable{mutableStateOf(false)}
     val scroll=rememberScrollState()
     var scrollToReadiness by remember{mutableStateOf(false)}
-    val valid=plan!=null&&(selectedFixedDate==null||!enabled||selectedFixedDate.atTime(hour,minute).atZone(AppTime.localZone(selectedFixedDate.year)).toInstant().toEpochMilli()>System.currentTimeMillis())
+    val valid=plan!=null&&(selectedFixedDate==null||!enabled||selectedFixedDate.atTime(hour,minute).atZone(AppTime.localZone(selectedFixedDate.year)).toInstant().toEpochMilli()>now)
     fun draftProfile():WakeProfile{
         val owner=groups.firstOrNull{it.groupId==group}
         return initial.copy(title=alarmDraftName(name,fa),groupId=group,groupName=owner?.groupName?:initial.groupName,icon=owner?.icon?:initial.icon,color=owner?.color?:initial.color,alarm=initial.alarm.copy(hour=hour,minute=minute,days=days,enabled=enabled,
@@ -292,8 +302,33 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
             window=window!!,checks=WakeCheckConfig(if(checksOn)checks else 0,delay,response),playlistId=playlist,
             pausedUntil=pause,exceptions=exceptions,seed=seed,skipLimit=skips,onceDate=selectedFixedDate?:initial.onceDate?.takeUnless{initial.dateLocked},dateLocked=selectedFixedDate!=null,holidayRule=if(days==0)HolidayRule()else holiday,prayerRule=prayer.takeIf{days!=0},greeting=greeting)
     }
+    fun previewAt(at:Long):WakeDraftSchedule.Preview?{
+        if(window==null)return null
+        return runCatching{
+            val p=draftProfile()
+            val rearm=p.alarm.enabled&&initial.alarm.days==0&&initial.onceDate!=null&&!AlarmEngine.isDefinitionEnabled(c,initial)
+            val prepared=WakeDraftSchedule.prepare(p,existing,at,AppTime.localZone(),{year->AppTime.localZone(year)},
+                rearm,selectedFixedDate){"draft-preview"}
+            val closed=AlarmEngine.state(c).closedSessions
+            WakeDraftSchedule.next(prepared,at,AppTime.localZone()){session->
+                session in closed||WakeStore.closed(c,session)
+            }
+        }.getOrNull()
+    }
+    val candidate=if(window!=null)draftProfile()else null
+    val revision by AlarmEngine.revision.collectAsState()
+    val preview=remember(candidate,now,existing,revision){previewAt(now)}
     fun save(acknowledged:Boolean=false){
         if(!valid)return
+        if(enabled){
+            val at=System.currentTimeMillis()
+            val fresh=previewAt(at)
+            if(fresh!=preview){previewRefresh=at;reviewError=true;return}
+            if(fresh==null&&!acknowledged){
+                readinessWarning=listOf(local(fa,"No upcoming session found; review schedule or save disabled.","نوبت آینده‌ای پیدا نشد؛ برنامه را بررسی کن یا غیرفعال ذخیره کن."));return
+            }
+        }
+        reviewError=false
         if(enabled&&!acknowledged){
             val health=ir.clockapp.core.permissions.AlarmHealthCheck.read(c)
             val issues=buildList{
@@ -314,6 +349,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
     }
     ChallengeFullPage(local(fa,if(isNew)"New alarm"else"Edit alarm",if(isNew)"زنگ جدید"else"ویرایش زنگ"),fa,::close){
     if(discard)AlertDialog(onDismissRequest={discard=false},title={Text(local(fa,"Discard unsaved alarm changes?","تغییرات ذخیره‌نشده زنگ کنار گذاشته شود؟"))},
+        text={Text(local(fa,"Only unsaved alarm changes are discarded. Any music library or alarm appearance changes saved separately remain.","فقط تغییرات ذخیره‌نشده زنگ کنار گذاشته می‌شوند. تغییرات کتابخانه موسیقی یا ظاهر که جداگانه ذخیره شده‌اند باقی می‌مانند."))},
         confirmButton={TextButton(onClick={discard=false;onCancel()}){Text(local(fa,"Discard","کنار گذاشتن"))}},
         dismissButton={TextButton(onClick={discard=false}){Text(local(fa,"Keep editing","ادامه ویرایش"))}})
     if(readinessWarning.isNotEmpty())AlertDialog(onDismissRequest={readinessWarning=emptyList()},title={Text(local(fa,"Alarm readiness needs attention","آمادگی زنگ نیاز به بررسی دارد"))},text={
@@ -330,14 +366,44 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
     LaunchedEffect(scrollToReadiness){if(scrollToReadiness){withFrameNanos{};scroll.scrollTo(scroll.maxValue);scrollToReadiness=false}}
     ScrollActionPage(Modifier.weight(1f).fillMaxWidth(),scroll=scroll,actions={
         if(saveError.isNotBlank())Text(saveError,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
+        if(reviewError)Text(local(fa,"The upcoming schedule changed. Review the refreshed preview and save again.","زمان‌بندی آینده تغییر کرد؛ پیش‌نمایش تازه را بررسی و دوباره ذخیره کن."),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
         if(!valid)Text(if(plan==null)local(fa,"Adjust the smart wake-up window.","بازه یا تعداد زنگ‌های هوشمند را اصلاح کن.")else local(fa,"Choose a future date and time or save disabled.","تاریخ و ساعت آینده انتخاب کن یا زنگ را غیرفعال ذخیره کن."),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
         Button(enabled=valid,onClick={save()},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Save alarm","ذخیره زنگ"))}
     }){
-    OutlinedButton(onClick={TimePickerDialog(c,{_,h,m->hour=h;minute=m},hour,minute,true).show()},modifier=Modifier.fillMaxWidth().heightIn(min=90.dp)){
-        Text(alarmTime(initial.alarm.copy(hour=hour,minute=minute)),style=MaterialTheme.typography.displayLarge)
+    TaskPanel(if(days!=0&&prayer!=null)local(fa,"Time relative to prayer","زمان وابسته به اوقات شرعی")else local(fa,"When do you want to wake up?","چه ساعتی می‌خواهی بیدار شوی؟")){
+        OutlinedButton(enabled=days==0||prayer==null,onClick={TimePickerDialog(c,{_,h,m->hour=h;minute=m},hour,minute,true).show()},modifier=Modifier.fillMaxWidth().heightIn(min=80.dp)){
+            Text(if(days!=0&&prayer!=null)PrayerLabels.name(prayer.event,fa) else alarmTime(initial.alarm.copy(hour=hour,minute=minute)),
+                style=if(days!=0&&prayer!=null)MaterialTheme.typography.titleLarge else MaterialTheme.typography.displayLarge)
+        }
+        Text(if(selectedFixedDate!=null)selectedFixedDate.toString()else repeatLabel(days,fa),style=MaterialTheme.typography.bodyMedium)
     }
+    WakeGoalPicker(fa,goal){chosen->
+        if(chosen!=goal){
+            applyWindow(WakeGoals.window(chosen).copy(hideSecondary=hide))
+            advanced=false
+        }
+    }
+    if(smart){
+        WakePresetPicker(fa,goal,window){preset->applyWindow(WakeGoals.window(goal,preset).copy(hideSecondary=hide))}
+        EditorSection(local(fa,"Customize timing","زمان‌بندی اختصاصی"),local(fa,"$count rings · $before min before · $after min after","$count زنگ · $before دقیقه قبل · $after دقیقه بعد"),advanced){advanced=!advanced}
+        if(advanced){
+            Scale(local(fa,"Minutes before","دقیقه قبل"),before,0,180){before=it}
+            Scale(local(fa,"Minutes after","دقیقه بعد"),after,0,180){after=it}
+            Scale(local(fa,"Number of alarms (includes target)","تعداد کل زنگ‌ها با هدف"),count,2,30){count=it;split=split.coerceAtMost(it-1)}
+            Scale(local(fa,"Minimum gap","حداقل فاصله"),min,1,60){min=it;max=max.coerceAtLeast(it)}
+            Scale(local(fa,"Maximum gap","حداکثر فاصله"),max,1,60){max=it;min=min.coerceAtMost(it)}
+            Toggle(fa,local(fa,"Manual split","تقسیم دستی"),manual){manual=it}
+            if(manual)Scale(local(fa,"Alarms before target","تعداد قبل از هدف"),split,0,count-1){split=it}
+            Toggle(fa,local(fa,"New pattern each day","الگوی جدید روزانه"),vary){vary=it}
+            Toggle(fa,local(fa,"Hide secondary times","پنهان کردن زمان‌های فرعی"),hide){hide=it}
+            if(plan==null)Text(local(fa,"These alarms do not fit. Increase the window or decrease the count/gap.","این تعداد در بازه جا نمی‌شود؛ بازه را بیشتر یا تعداد و فاصله را کمتر کن."),color=MaterialTheme.colorScheme.error)
+        }
+    }
+    if(goal==WakeGoal.BY_TARGET)Text(local(fa,"This limits the initial wake-up window only; snooze and wake checks can occur later.","این محدودیت برای بازه اولیه زنگ‌هاست؛ تعویق و بررسی مجدد بیداری ممکن است بعدتر باشند."),style=MaterialTheme.typography.bodySmall)
     if(days!=0&&prayer!=null)EditorSection(local(fa,"Prayer-relative alarm","زنگ وابسته به اوقات شرعی"),PrayerLabels.name(prayer.event,fa)+local(fa," (fixed time is not used)","؛ ساعت ثابت ملاک نیست"),more&&detail=="schedule"){more=true;detail="schedule";scrollToReadiness=true}
-    OutlinedTextField(name,{name=it.take(100)},label={Text(local(fa,"Name (optional)","نام زنگ (اختیاری)"))},singleLine=true,modifier=Modifier.fillMaxWidth())
+    DisclosureSection(local(fa,"Alarm name","نام زنگ"),name.ifBlank{local(fa,"Optional","اختیاری")}){
+        OutlinedTextField(name,{name=it.take(100)},label={Text(local(fa,"Name (optional)","نام زنگ (اختیاری)"))},singleLine=true,modifier=Modifier.fillMaxWidth())
+    }
     if(selectedFixedDate!=null){
         OutlinedButton(enabled=fixedDate==null,onClick={datePick(c,selectedFixedDate){dateChoice=it.toString();days=0}}){Text(local(fa,"One-time date: ","تاریخ یک‌بار: ")+selectedFixedDate)}
         if(fixedDate==null)TextButton(onClick={dateChoice=null;days=0}){Text(local(fa,"Use next occurrence instead","استفاده از نزدیک‌ترین نوبت"))}
@@ -369,44 +435,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
     if(days==0&&(prayer!=null||holiday.behavior!=HolidayBehavior.NORMAL))Text(local(fa,"One-time alarms do not use prayer or holiday rules. Saving will remove these repeating rules.","زنگ یک‌بار از قواعد اوقات شرعی یا تعطیلات استفاده نمی‌کند؛ با ذخیره، این قواعد تکرار حذف می‌شوند."),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
     AlarmSoundCard(fa,initial.id,playlist,builtIn,lists){id,internal->playlist=id;builtIn=internal}
     HorizontalDivider()
-    Box(Modifier.fillMaxWidth()){
-        Toggle(fa,local(fa,"Smart wake-up","بیدارباش هوشمند"),smart){smart=it}
-    }
-    Text(local(fa,"Several alarms around your target time.","چند زنگ در بازه‌ای نزدیک ساعت هدف."),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-    if(smart){
-        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            Scale(local(fa,"Minutes before","دقیقه قبل"),before,0,180){before=it}
-            Scale(local(fa,"Minutes after","دقیقه بعد"),after,0,180){after=it}
-            Scale(local(fa,"Number of alarms (includes target)","تعداد کل زنگ‌ها با هدف"),count,2,30){count=it;split=split.coerceAtMost(it-1)}
-            Text(local(fa,"Gap: $min–$max min","فاصله زنگ‌ها: $min تا $max دقیقه"))
-            TextButton(onClick={advanced=!advanced}){Text(local(fa,if(advanced)"Hide timing details"else"Timing details",if(advanced)"بستن جزئیات زمان‌بندی"else"جزئیات زمان‌بندی"))}
-            if(advanced){
-                Scale(local(fa,"Minimum gap","حداقل فاصله"),min,1,60){min=it;max=max.coerceAtLeast(it)}
-                Scale(local(fa,"Maximum gap","حداکثر فاصله"),max,1,60){max=it;min=min.coerceAtMost(it)}
-                Toggle(fa,local(fa,"Manual split","تقسیم دستی"),manual){manual=it}
-                if(manual)Scale(local(fa,"Alarms before target","تعداد قبل از هدف"),split,0,count-1){split=it}
-                Toggle(fa,local(fa,"New pattern each day","الگوی جدید روزانه"),vary){vary=it}
-                Toggle(fa,local(fa,"Hide secondary times","پنهان کردن زمان‌های فرعی"),hide){hide=it}
-            }
-            if(plan==null)Text(local(fa,"These alarms do not fit. Increase the window or decrease the count/gap.","این تعداد در بازه جا نمی‌شود؛ بازه را بیشتر یا تعداد و فاصله را کمتر کن."),color=MaterialTheme.colorScheme.error)
-            else{
-                Text(local(fa,"${plan.beforeCount} before + 1 target + ${plan.afterCount} after","${plan.beforeCount} قبل + ۱ هدف + ${plan.afterCount} بعد"))
-                val accent=MaterialTheme.colorScheme.primary
-                val muted=MaterialTheme.colorScheme.outline
-                Canvas(Modifier.fillMaxWidth().height(38.dp)){
-                    val padding=12.dp.toPx()
-                    val span=(before+after).coerceAtLeast(1)
-                    fun x(offset:Int)=padding+(size.width-2*padding).coerceAtLeast(0f)*(offset+before).toFloat()/span
-                    drawLine(muted,Offset(padding,size.height/2),Offset(size.width-padding,size.height/2),strokeWidth=2.dp.toPx())
-                    plan.offsets.forEach{offset->drawCircle(if(offset==0)accent else muted,if(offset==0)7.dp.toPx()else 4.dp.toPx(),Offset(x(offset),size.height/2))}
-                }
-                val previewCenter=if(days!=0&&prayer!=null)prayer.instant(previewDate)else previewDate.atTime(hour,minute).atZone(AppTime.localZone(previewDate.year)).toInstant()
-                Text(previewCenter?.let{center->plan.offsets.joinToString(" · "){displayAt(center.plusSeconds(it*60L).toEpochMilli(),fa)}}?:local(fa,"No prayer time available","وقت شرعی ناموجود"),style=MaterialTheme.typography.titleMedium)
-                Text(local(fa,"Preview for $previewDate; future daily patterns may differ.","پیش‌نمایش $previewDate؛ الگوی روزهای بعد ممکن است متفاوت باشد."),style=MaterialTheme.typography.bodySmall)
-                TextButton(onClick={seed=Random.nextInt()}){Text(local(fa,"Refresh preview","تولید مجدد پیش‌نمایش"))}
-            }
-        }
-    }
+    WakeDraftPreview(fa,preview,enabled,valid,hide,if(smart&&(vary||window?.minGap!=window?.maxGap)){{seed=Random.nextInt()}}else null)
     val moreSummary=buildList{
         if(challenge.enabled)add(local(fa,"Challenge","چالش"))
         if(checksOn)add(local(fa,"Wake check","بررسی بیداری"))

@@ -137,7 +137,7 @@ fun ringButtonShape(o:RingAppearance)=RoundedCornerShape(if(o.rounded)28.dp else
 @Composable fun RingSkipActions(o:RingAppearance,snooze:String?,skip:String?,onSnooze:()->Unit,onSkip:()->Unit){
     if(o.buttonLayout==RingButtonLayout.COMPACT&&snooze!=null&&skip!=null){
         BoxWithConstraints(Modifier.fillMaxWidth()){
-            if(maxWidth>=320.dp&&LocalDensity.current.fontScale<=1.3f)Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            if(!ir.clockapp.core.designsystem.SepidehLayoutPolicy.stackActions(maxWidth.value,LocalDensity.current.fontScale))Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 RingSecondary(o,snooze,onSnooze,Modifier.weight(1f));RingSecondary(o,skip,onSkip,Modifier.weight(1f))
             }else Column{RingSecondary(o,snooze,onSnooze,Modifier.fillMaxWidth());RingSecondary(o,skip,onSkip,Modifier.fillMaxWidth())}
         }
@@ -183,6 +183,12 @@ fun ringTime(at:Long):String=Instant.ofEpochMilli(at).atZone(AppTime.localZone(I
     Text(local(fa,"No response → alarm sounds again","بدون پاسخ ← زنگ دوباره به صدا درمی‌آید"),style=MaterialTheme.typography.bodySmall)
 }
 @Composable fun RingConfirmAction(fa:Boolean,o:RingAppearance,prompting:Boolean,challenge:Boolean,action:()->Unit){
-    RingPrimary(o,if(prompting)local(fa,"Yes, I am awake","بله، بیدارم")else local(fa,"I am awake","بیدار شدم"),action)
-    if(!prompting&&challenge)Text(local(fa,"Complete the selected challenge","چالش انتخاب‌شده را انجام بده"),style=MaterialTheme.typography.bodySmall)
+    val label=when{
+        prompting->local(fa,"Yes, I am awake","بله، بیدارم")
+        challenge->local(fa,"Complete challenge","انجام چالش بیدارباش")
+        else->local(fa,"I am awake","بیدار شدم")
+    }
+    RingPrimary(o,label,action)
+    if(!prompting&&challenge)Text(local(fa,"Confirm wakefulness by completing the challenge.","با انجام چالش، بیداری را تأیید کن."),style=MaterialTheme.typography.bodySmall,textAlign=TextAlign.Center)
+    else if(prompting)Text(local(fa,"Confirm that you are still awake.","تأیید کن که هنوز بیداری."),style=MaterialTheme.typography.bodySmall,textAlign=TextAlign.Center)
 }
