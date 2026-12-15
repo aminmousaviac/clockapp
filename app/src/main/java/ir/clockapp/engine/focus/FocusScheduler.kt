@@ -89,8 +89,8 @@ object FocusScheduler{
             FocusStatus.COMPLETED->if(fa)"جلسه کامل شد" else "Session completed"
             FocusStatus.ABANDONED->if(fa)"جلسه پایان یافت" else "Session ended early"
         }
-        // F02 adds a dedicated deep link and audio controls. Until then open the app only.
-        val open=PendingIntent.getActivity(c,1831,Intent(c,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        // Open the real Focus destination, including when a session has completed.
+        val open=PendingIntent.getActivity(c,1831,Intent(c,MainActivity::class.java).putExtra("open_focus",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val b=NotificationCompat.Builder(c,CHANNEL).setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle(s.title).setContentText(status+" · "+(s.phase+1)+"/"+s.preset.phases.size)

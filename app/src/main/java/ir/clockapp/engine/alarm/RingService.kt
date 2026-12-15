@@ -161,6 +161,7 @@ class RingService : Service() {
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "clockapp:ring").apply { acquire(wait+timeout+5000) }
             publish(started,spec,wait>0,false)
             ir.clockapp.engine.music.MusicPreviewGate.stop()
+            runCatching { ir.clockapp.engine.focus.FocusAudio.stop() }
             runCatching { ir.clockapp.engine.focus.FocusScheduler.onAlarm(this) }.onFailure { Log.w("SepidehFocus", "Focus interruption unavailable", it) }
             if(wait>0 && spec.vibrate) runCatching {
                 if(vibrator.hasVibrator()) vibrator.vibrate(VibrationEffect.createOneShot(250,VibrationEffect.DEFAULT_AMPLITUDE))

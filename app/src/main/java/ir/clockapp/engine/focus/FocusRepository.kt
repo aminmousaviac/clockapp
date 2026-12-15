@@ -102,6 +102,7 @@ object FocusRepository{
             next
         }
     }
+    suspend fun snapshot(c:Context):FocusSession?=read(c){it.active()?.model()}
     suspend fun active(c:Context):FocusSession?=withContext(Dispatchers.IO){
         refresh(c)?.takeIf{it.active}
     }
@@ -110,6 +111,11 @@ object FocusRepository{
             require(dao.active()==null){"A focus session is already active"}
             require(dao.historyCount()<MAX_HISTORY){"Focus history capacity exceeded"}
             require(!alarm){"An alarm is active"}
+            // Validate references against the same database before creating the active slot.
+            val database=db(c)
+            require(link.taskId==null||database.planner().task(link.taskId)!=null)
+            require(link.projectId==null||database.planner().list(link.projectId)!=null)
+            require(link.habitId==null||database.habits().habit(link.habitId)?.model()?.let{!it.archived&&!it.paused}==true)
             FocusPolicy.start(UUID.randomUUID().toString(),title,preset,link,clock).also{persist(dao,it)}
         })
     }
