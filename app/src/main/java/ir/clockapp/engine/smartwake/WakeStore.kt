@@ -33,30 +33,43 @@ object WakeStore {
                 meta.optString("groupName",meta.optString("title","Wake-up")),date(p.optString("onceDate")),p.optString("generation"),p.optInt("skipLimit",3),p.optLong("legacyId").takeIf{it>0},p.optBoolean("dateLocked",false),WakeScheduleCodec.holiday(p.optJSONObject("holidayRule")),WakeScheduleCodec.prayer(p.optJSONObject("prayerRule")),meta.optJSONObject("greeting")?.let{ir.clockapp.engine.ring.RingAppearanceStore.decodeGreeting(it)})
         }
     }
+    internal fun encodeOperational(p:WakeProfile):JSONObject{
+        val v=p.alarm;val w=p.window;val k=p.checks;val e=JSONArray()
+        p.exceptions.forEach{x->e.put(JSONObject().put("date",x.date.toString()).put("skip",x.skip)
+            .put("hour",x.hour?:JSONObject.NULL).put("minute",x.minute?:JSONObject.NULL))}
+        return JSONObject().put("id",p.id).put("hour",v.hour).put("minute",v.minute).put("days",v.days)
+            .put("enabled",v.enabled).put("volume",v.volume).put("ramp",v.rampSeconds).put("vibrate",v.vibrate)
+            .put("snooze",v.snoozeMinutes).put("timeout",v.timeoutMinutes).put("builtIn",v.builtInTone)
+            .put("groupId",p.groupId?:"").put("onceDate",p.onceDate?.toString()?:"").put("generation",p.generation).put("skipLimit",p.skipLimit).put("legacyId",p.legacyAlarmId?:0L).put("dateLocked",p.dateLocked).put("holidayRule",WakeScheduleCodec.holiday(p.holidayRule)).put("prayerRule",p.prayerRule?.let(WakeScheduleCodec::prayer)?:JSONObject.NULL)
+            .put("seed",p.seed).put("paused",p.pausedUntil?.toString()?:"").put("exceptions",e)
+            .put("window",JSONObject().put("before",w.before).put("after",w.after).put("count",w.count)
+                .put("min",w.minGap).put("max",w.maxGap).put("split",w.manualBefore?:JSONObject.NULL)
+                .put("vary",w.varyDaily).put("hide",w.hideSecondary))
+            .put("checks",JSONObject().put("count",k.count).put("delay",k.delayMinutes).put("response",k.responseSeconds))
+    }
+    internal fun encodePrivate(p:WakeProfile):JSONObject=JSONObject().put("title",p.title).put("icon",p.icon)
+        .put("color",p.color).put("groupName",p.groupName).put("playlist",p.playlistId?:"").put("greeting",p.greeting?.let(ir.clockapp.engine.ring.RingAppearanceStore::encodeGreeting)?:JSONObject.NULL)
+    @Synchronized internal fun installOperational(c:Context, id:String, value:JSONObject){
+        require(value.getString("id")==id)
+        val old=JSONArray(dp(c).getString("profiles","[]"))
+        val next=JSONArray()
+        for(i in 0 until old.length()){val item=old.getJSONObject(i);if(item.getString("id")!=id)next.put(item)}
+        next.put(value)
+        check(dp(c).edit().putString("profiles",next.toString()).commit())
+    }
+    @Synchronized internal fun installPrivate(c:Context,id:String,value:JSONObject){
+        check(MusicStore.unlocked(c))
+        check(cp(c).edit().putString("p_$id",value.toString()).commit())
+    }
     private fun write(c:Context,profiles:List<WakeProfile>){
         val a=JSONArray()
-        profiles.forEach{p->
-            val v=p.alarm;val w=p.window;val k=p.checks;val e=JSONArray()
-            p.exceptions.forEach{x->e.put(JSONObject().put("date",x.date.toString()).put("skip",x.skip)
-                .put("hour",x.hour?:JSONObject.NULL).put("minute",x.minute?:JSONObject.NULL))}
-            a.put(JSONObject().put("id",p.id).put("hour",v.hour).put("minute",v.minute).put("days",v.days)
-                .put("enabled",v.enabled).put("volume",v.volume).put("ramp",v.rampSeconds).put("vibrate",v.vibrate)
-                .put("snooze",v.snoozeMinutes).put("timeout",v.timeoutMinutes).put("builtIn",v.builtInTone)
-                .put("groupId",p.groupId?:"").put("onceDate",p.onceDate?.toString()?:"").put("generation",p.generation).put("skipLimit",p.skipLimit).put("legacyId",p.legacyAlarmId?:0L).put("dateLocked",p.dateLocked).put("holidayRule",WakeScheduleCodec.holiday(p.holidayRule)).put("prayerRule",p.prayerRule?.let(WakeScheduleCodec::prayer)?:JSONObject.NULL)
-                .put("seed",p.seed).put("paused",p.pausedUntil?.toString()?:"").put("exceptions",e)
-                .put("window",JSONObject().put("before",w.before).put("after",w.after).put("count",w.count)
-                    .put("min",w.minGap).put("max",w.maxGap).put("split",w.manualBefore?:JSONObject.NULL)
-                    .put("vary",w.varyDaily).put("hide",w.hideSecondary))
-                .put("checks",JSONObject().put("count",k.count).put("delay",k.delayMinutes).put("response",k.responseSeconds)))
-        }
+        profiles.forEach{a.put(encodeOperational(it))}
         check(dp(c).edit().putString("profiles",a.toString()).commit())
     }
     @Synchronized fun save(c:Context,p:WakeProfile){
         check(MusicStore.unlocked(c));require(WakePlanner.offsets(p,LocalDate.now())!=null)
-        val old=profiles(c)
-        check(cp(c).edit().putString("p_${p.id}",JSONObject().put("title",p.title).put("icon",p.icon)
-            .put("color",p.color).put("groupName",p.groupName).put("playlist",p.playlistId?:"").put("greeting",p.greeting?.let(ir.clockapp.engine.ring.RingAppearanceStore::encodeGreeting)?:JSONObject.NULL).toString()).commit())
-        write(c,old.filterNot{it.id==p.id}+p)
+        installPrivate(c,p.id,encodePrivate(p))
+        installOperational(c,p.id,encodeOperational(p))
     }
     @Synchronized fun delete(c:Context,id:String){
         write(c,profiles(c).filterNot{it.id==id})

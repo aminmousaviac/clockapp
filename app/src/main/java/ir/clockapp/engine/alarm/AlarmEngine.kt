@@ -24,7 +24,25 @@ object AlarmEngine {
     private val revisionMutable = MutableStateFlow(0L)
     val revision = revisionMutable.asStateFlow()
     private fun storage(c: Context) = AlarmStorage(c)
-    @Synchronized fun state(c: Context): AlarmState = storage(c).read()
+    private var recoveringProfile = false
+    private fun recoverProfile(c:Context):Boolean? {
+        if(recoveringProfile || !ProfileTransaction.hasPending(c))return null
+        recoveringProfile=true
+        try {
+            return ProfileTransaction.recover(c,applyJournal={change->
+                val old=storage(c).read()
+                val next=change.discardOldSlots(old)
+                if(next!=old){
+                    commit(c,next)
+                    old.alarms.filter{a->next.alarms.none{it.id==a.id}}.forEach{cancelSlots(c,it)}
+                }
+            },reconcile={reconcile(c)})
+        }finally{recoveringProfile=false}
+    }
+    @Synchronized fun state(c: Context): AlarmState {
+        recoverProfile(c)
+        return storage(c).read()
+    }
     @Synchronized fun label(c: Context, id: Long): String {
         val item=state(c).alarms.firstOrNull { it.id==id }
         if(item?.timerDurationMs?.let{it>0}==true)return storage(c).label(id).ifBlank{"Timer"}
@@ -33,7 +51,10 @@ object AlarmEngine {
     }
     @Synchronized fun playlist(c: Context, a: AlarmSpec): String? =
         if (a.profileId == null) MusicStore.alarmPlaylist(c, a.id) else WakeStore.profiles(c).firstOrNull { it.id == a.profileId }?.playlistId
-    @Synchronized fun profiles(c: Context) = WakeStore.profiles(c)
+    @Synchronized fun profiles(c: Context):List<WakeProfile> {
+        recoverProfile(c)
+        return WakeStore.profiles(c)
+    }
     @Synchronized fun events(c: Context): List<AlarmEvent> = storage(c).events()
     fun canSchedule(c: Context): Boolean = Build.VERSION.SDK_INT < 31 ||
         c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
@@ -294,8 +315,8 @@ object AlarmEngine {
         }
         return s.copy(nextId=id,alarms=keep,active=s.active.filter { o -> keep.any { it.id==o.id } },skips=s.skips.filterKeys{k->runCatching{LocalDate.parse(k.substringAfterLast('/'))>=today.minusDays(14)}.getOrDefault(false)},closedSessions=s.closedSessions.filter{k->runCatching{LocalDate.parse(k.substringAfterLast('/'))>=today.minusDays(14)}.getOrDefault(false)}.toSet())
     }
-    @Synchronized fun saveProfile(c:Context,p:WakeProfile,challenge:ChallengeConfig=ChallengeStore.config(c,"p_${p.id}"),
-        checkChallenge:ChallengeConfig=ChallengeStore.config(c,"check_p_${p.id}"),rearmOnce:Boolean=false,fixedDate:LocalDate?=null):Boolean {
+    @Synchronized fun saveProfile(c:Context,p:WakeProfile,challenge:ChallengeConfig?=null,
+        checkChallenge:ChallengeConfig?=null,rearmOnce:Boolean=false,fixedDate:LocalDate?=null):Boolean {
         val state=state(c)
         require(state.active.none{o->state.alarms.any{it.id==o.id&&(it.profileId==p.id||it.id==p.legacyAlarmId)}}){"Alarm is currently ringing"}
         val old=WakeStore.profiles(c).firstOrNull{it.id==p.id}
@@ -310,12 +331,12 @@ object AlarmEngine {
             val date=Instant.ofEpochMilli(AlarmTimes.next(p.alarm,System.currentTimeMillis(),zone)).atZone(zone).toLocalDate()
             p.copy(onceDate=date,generation=java.util.UUID.randomUUID().toString())
         }else p
-        ChallengeStore.save(c,"p_${p.id}",challenge)
-        ChallengeStore.save(c,"check_p_${p.id}",checkChallenge)
-        WakeStore.save(c,prepared)
+        require(WakePlanner.offsets(prepared,LocalDate.now())!=null){"Invalid smart wake window"}
         val onlyMetadata=old!=null && old.copy(title=prepared.title,icon=prepared.icon,color=prepared.color,groupId=prepared.groupId,groupName=prepared.groupName)==prepared
-        if(!onlyMetadata)clearProfileSlots(c,p.id)
-        return reconcile(c)
+        val replaceIds=if(onlyMetadata)emptySet() else state.alarms.filter{it.profileId==p.id}.map{it.id}.toSet()
+        ProfileTransaction.stage(c,prepared,challenge?:ChallengeStore.config(c,"p_${p.id}"),
+            checkChallenge?:ChallengeStore.config(c,"check_p_${p.id}"),replaceIds)
+        return requireNotNull(recoverProfile(c))
     }
     @Synchronized fun duplicateProfile(c:Context,p:WakeProfile,title:String):Boolean{
         val copy=p.copy(id=java.util.UUID.randomUUID().toString(),title=title,alarm=p.alarm.copy(id=0,enabled=false,nextAt=0,snoozeAt=0),
