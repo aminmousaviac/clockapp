@@ -66,6 +66,10 @@ data class PlannerTaskReminderEntity(val taskId:String,val id:String,val anchor:
 }
 
 @Dao interface PlannerDao{
+    @Query("SELECT COUNT(*) FROM planner_tasks t WHERE t.status='COMPLETED' AND t.completedAt>=:from AND t.completedAt<:until AND NOT EXISTS(SELECT 1 FROM planner_task_rules r WHERE r.taskId=t.id AND r.repeat!='NONE')")
+    fun reportSingleCompletions(from:Long,until:Long):Long
+    @Query("SELECT t.id AS id,t.title AS title,t.completedAt AS at,0 AS recurring FROM planner_tasks t WHERE t.status='COMPLETED' AND t.completedAt>=:from AND t.completedAt<:until AND instr(lower(t.title),lower(:search))>0 AND NOT EXISTS(SELECT 1 FROM planner_task_rules r WHERE r.taskId=t.id AND r.repeat!='NONE') UNION ALL SELECT t.id AS id,t.title AS title,o.changedAt AS at,1 AS recurring FROM planner_occurrences o JOIN planner_tasks t ON t.id=o.taskId WHERE o.status='COMPLETED' AND o.changedAt>=:from AND o.changedAt<:until AND instr(lower(t.title),lower(:search))>0 ORDER BY at DESC,id,recurring LIMIT :limit OFFSET :offset")
+    fun reportDetails(from:Long,until:Long,search:String,limit:Int,offset:Int):List<ir.clockapp.engine.insights.TaskReportRow>
     @Query("SELECT * FROM planner_tasks WHERE (:scope='ALL' OR (:scope='ACTIVE' AND archivedAt IS NULL AND status IN ('OPEN','IN_PROGRESS')) OR (:scope='DONE' AND archivedAt IS NULL AND status IN ('COMPLETED','CANCELLED')) OR (:scope='ARCHIVE' AND archivedAt IS NOT NULL)) AND (:priority IS NULL OR priority=:priority) AND (:listId IS NULL OR listId=:listId) AND (:from IS NULL OR dueDay>=:from) AND (:through IS NULL OR dueDay<=:through) ORDER BY CASE WHEN :sort='TITLE' THEN title END COLLATE NOCASE, CASE WHEN :sort='DUE' THEN dueDay IS NULL END, CASE WHEN :sort='DUE' THEN dueDay END, CASE WHEN :sort='DUE' THEN dueMinute IS NULL END, CASE WHEN :sort='DUE' THEN dueMinute END, CASE WHEN :sort='PRIORITY' THEN priority END DESC, CASE WHEN :sort='UPDATED' THEN updatedAt END DESC,id LIMIT :limit OFFSET :offset")
     fun searchBatch(scope:String,priority:Int?,listId:String?,from:Long?,through:Long?,sort:String,limit:Int,offset:Int):List<PlannerTaskEntity>
 

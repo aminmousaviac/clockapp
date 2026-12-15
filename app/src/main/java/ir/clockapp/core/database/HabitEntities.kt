@@ -22,6 +22,10 @@ data class HabitEntryEntity(val habitId:String,val source:String,val sourceId:St
 data class HabitRestEntity(val habitId:String,val day:Long)
 data class HabitDayTotal(val day:Long,val amount:Long)
 @Dao interface HabitDao{
+    @Query("SELECT COUNT(DISTINCT day) AS practiceDays,COUNT(*) AS habitDays FROM (SELECT e.habitId,e.day FROM habit_entries e WHERE e.day BETWEEN :from AND :through AND e.amount>0 AND NOT EXISTS(SELECT 1 FROM habit_rest r WHERE r.habitId=e.habitId AND r.day=e.day) GROUP BY e.habitId,e.day)")
+    fun reportTotals(from:Long,through:Long):ir.clockapp.engine.insights.HabitTotals
+    @Query("SELECT h.id,h.title,e.day,SUM(e.amount) AS amount,h.unit FROM habit_entries e JOIN habits h ON h.id=e.habitId WHERE e.day BETWEEN :from AND :through AND e.amount>0 AND instr(lower(h.title),lower(:search))>0 AND NOT EXISTS(SELECT 1 FROM habit_rest r WHERE r.habitId=e.habitId AND r.day=e.day) GROUP BY h.id,h.title,e.day,h.unit ORDER BY e.day DESC,h.id LIMIT :limit OFFSET :offset")
+    fun reportDetails(from:Long,through:Long,search:String,limit:Int,offset:Int):List<ir.clockapp.engine.insights.HabitReportRow>
     @Query("SELECT COUNT(*) FROM habits") fun count():Int
     @Query("SELECT COUNT(*) FROM habits WHERE archived=:archived") fun count(archived:Boolean):Int
     @Query("SELECT * FROM habits WHERE archived=:archived ORDER BY paused,title,id LIMIT :limit OFFSET :offset") fun page(archived:Boolean,limit:Int,offset:Int):List<HabitEntity>

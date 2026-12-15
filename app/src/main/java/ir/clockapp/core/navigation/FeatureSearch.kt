@@ -27,7 +27,7 @@ object FeatureSearch {
         FeatureEntry("music","Music","موسیقی","Sounds, playlists and clips","صدا، پلی‌لیست و برش آهنگ",ClockRoute.MUSIC,keywords="sound song volume آهنگ"),
         FeatureEntry("challenge","Challenges","چالش‌ها","Math, memory, steps, typing, QR","ریاضی، حافظه، قدم، تایپ، QR",ClockRoute.CHALLENGES,keywords="puzzle barcode کد کیو آر"),
         FeatureEntry("missions","Missions","مأموریت‌ها","Optional daily, weekly and monthly goals","هدف‌های اختیاری روزانه، هفتگی و ماهانه",ClockRoute.MISSIONS,keywords="progress rewards challenge xp medals achievements level streak records ماموریت مأموریت پیشرفت امتیاز مدال دستاورد سطح استمرار رکورد"),
-        FeatureEntry("history","Wake-up history","تاریخچه بیدارباش","Statistics and recorded events","آمار و رویدادهای ثبت‌شده",ClockRoute.INSIGHTS,keywords="insights report گزارش"),
+        FeatureEntry("history","Reports & history","آمار و گزارش‌ها","Wake-up history and activity trends","تاریخچه بیدارباش و روند فعالیت",ClockRoute.INSIGHTS,keywords="insights report statistics analytics wake history گزارش آمار تاریخچه بیدارباش روند تمرکز عادت"),
         FeatureEntry("settings","Settings","تنظیمات","Preferences, date and Iran time","تنظیمات و اصلاح ساعت ایران",ClockRoute.SETTINGS,keywords="timezone ساعت تابستانی اصلاح زمان ایران"),
         FeatureEntry("appearance","Appearance & language","ظاهر و زبان","Themes, palettes and language","پوسته، رنگ و زبان",ClockRoute.APPEARANCE,keywords="dark light theme فارسی انگلیسی"),
         FeatureEntry("ring","Alarm screen","ظاهر بیدارباش","Ring background and buttons","پس‌زمینه و دکمه‌های زنگ",ClockRoute.RING_APPEARANCE),
