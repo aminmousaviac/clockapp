@@ -65,3 +65,6 @@ Note: 5+5+5+2+2+4+3+2 = 28. Blueprint provides detailed gates and dependencies; 
 
 ## B05 CI correction
 CI 49621085109 failed compiling SpotlightTour.kt: Box scope hides BoxWithConstraints maxHeight. Capture cardMaxHeight before the inner Box. Retry required; no acceptance claimed.
+
+## C01 CI correction
+B05 corrected run 49621630176 succeeded and integration fast-forwarded to 07de9fd. C01 run 49622550807 compiled and ran JVM tests but lint reported ProduceStateDoesNotAssignValue. Replaced both calendar load producers with explicit state and LaunchedEffect. Re-run required; instrumentation still pending.

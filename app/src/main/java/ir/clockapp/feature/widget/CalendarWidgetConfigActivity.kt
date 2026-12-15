@@ -93,8 +93,9 @@ class CalendarWidgetConfigActivity:ComponentActivity(){
 @Composable internal fun CalendarWidgetPreview(o:CalendarWidgetOptions,fa:Boolean,w:Float,h:Float,modifier:Modifier=Modifier){
     val c=LocalContext.current;val revision by PlannerStore.revision.collectAsState()
     val today=LocalDate.now()
-    val loaded by produceState<Result<List<PlannerEvent>>?>(null,revision){
-        value=withContext(Dispatchers.IO){runCatching{PlannerStore.events(c)}}
+    var loaded by remember{mutableStateOf<Result<List<PlannerEvent>>?>(null)}
+    LaunchedEffect(revision){
+        loaded=withContext(Dispatchers.IO){runCatching{PlannerStore.events(c)}}
     }
     if(loaded==null){LinearProgressIndicator(modifier);return}
     val views=remember(o,fa,w,h,loaded,today){loaded?.getOrNull()?.let{events->runCatching{CalendarWidgetProvider.render(c,-1,o,today,fa,events,w,h,preview=true)}.getOrNull()}}

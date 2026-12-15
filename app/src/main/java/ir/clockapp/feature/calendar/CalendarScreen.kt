@@ -48,8 +48,9 @@ import kotlinx.coroutines.withContext
     var status by rememberSaveable{mutableStateOf("")}
     val revision by PlannerStore.revision.collectAsState()
     var retry by remember{mutableIntStateOf(0)}
-    val eventLoad by produceState<Result<List<PlannerEvent>>?>(null,revision,retry){
-        value=withContext(Dispatchers.IO){runCatching{PlannerStore.events(c)}}
+    var eventLoad by remember{mutableStateOf<Result<List<PlannerEvent>>?>(null)}
+    LaunchedEffect(revision,retry){
+        eventLoad=withContext(Dispatchers.IO){runCatching{PlannerStore.events(c)}}
     }
     val events=eventLoad?.getOrNull().orEmpty()
     val scope=rememberCoroutineScope()
