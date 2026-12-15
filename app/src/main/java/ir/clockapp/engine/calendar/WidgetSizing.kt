@@ -9,7 +9,8 @@ data class WidgetSizing(val padding:Int,val gap:Int,val digitSp:Float,val footer
             val pad=min(o.margin,if(h<110||w<150)3 else 12)
             val gap=min(o.gap,if(w<160)3 else 12)
             val scale=fontScale.coerceAtLeast(1f)
-            val footer=24
+            val settings=WidgetDesignPolicy.settings(o.widgetDesign,o.widgetShowSettings,w,h,fontScale)
+            val footer=if(o.widgetDesign==WidgetDesign.CLASSIC&&settings)24 else WidgetDesignPolicy.footer(settings,o.nextAlarm&&w>=150&&h>=115)
             val zone=o.primaryZone!=null
             val secondary=o.secondaryZone!=null&&o.secondaryZone!=o.primaryZone&&w>=135&&h>=110
             val next=o.nextAlarm&&w>=150&&h>=(if(secondary)155 else 115)

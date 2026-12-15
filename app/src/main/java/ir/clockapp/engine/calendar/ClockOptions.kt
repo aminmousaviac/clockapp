@@ -27,7 +27,7 @@ data class ClockOptions(
     val primaryZone:String?=null,val secondaryZone:String?=null,
     val widgetDigitalStyle:WidgetDigitalStyle=WidgetDigitalStyle.TILES,
     val widgetAlignment:WidgetTextAlignment=WidgetTextAlignment.CENTER,
-    val widgetDigitScale:Int=100
+    val widgetDigitScale:Int=100,val widgetDesign:WidgetDesign=WidgetDesign.CLASSIC,val widgetShowSettings:Boolean=true
 ){init{require(opacity in 0..100&&gap in 2..12&&corner in 0..24&&margin in 2..12&&animationMs in listOf(0,250,440,700)&&widgetDigitScale in 70..100)}}
 object ClockOptionsStore{
     private fun prefs(c:Context)=c.applicationContext.getSharedPreferences("clock_display_v1",Context.MODE_PRIVATE)
@@ -44,13 +44,13 @@ object ClockOptionsStore{
             WidgetZones.valid(j.optString("primaryZone").takeIf{it.isNotBlank()}),WidgetZones.valid(j.optString("secondaryZone").takeIf{it.isNotBlank()}),
             runCatching{WidgetDigitalStyle.valueOf(j.optString("widgetDigitalStyle","TILES"))}.getOrDefault(WidgetDigitalStyle.TILES),
             runCatching{WidgetTextAlignment.valueOf(j.optString("widgetAlignment","CENTER"))}.getOrDefault(WidgetTextAlignment.CENTER),
-            j.optInt("widgetDigitScale",100).coerceIn(70,100))
+            j.optInt("widgetDigitScale",100).coerceIn(70,100),WidgetDesign.entries.firstOrNull{it.name==j.optString("widgetDesign")}?:WidgetDesign.CLASSIC,j.optBoolean("widgetShowSettings",true))
     fun encode(value:ClockOptions)=JSONObject().put("calendar",value.calendar.name).put("digits",value.digits.name).put("style",value.dateStyle.name)
             .put("twelve",value.twelve).put("seconds",value.seconds).put("date",value.date).put("nextAlarm",value.nextAlarm)
             .put("fa",value.fa).put("fg",value.foreground).put("panel",value.panel).put("bg",value.background).put("opacity",value.opacity)
             .put("face",value.face.name).put("gap",value.gap).put("corner",value.corner).put("margin",value.margin).put("animationMs",value.animationMs).put("analogStyle",value.analogStyle.name)
             .put("primaryZone",WidgetZones.valid(value.primaryZone)?:JSONObject.NULL).put("secondaryZone",WidgetZones.valid(value.secondaryZone)?:JSONObject.NULL)
-            .put("widgetDigitalStyle",value.widgetDigitalStyle.name).put("widgetAlignment",value.widgetAlignment.name).put("widgetDigitScale",value.widgetDigitScale)
+            .put("widgetDigitalStyle",value.widgetDigitalStyle.name).put("widgetAlignment",value.widgetAlignment.name).put("widgetDigitScale",value.widgetDigitScale).put("widgetDesign",value.widgetDesign.name).put("widgetShowSettings",value.widgetShowSettings)
     fun save(c:Context,value:ClockOptions,key:String="clock"){
         check(prefs(c).edit().putString(key,encode(value).toString()).commit())
     }
