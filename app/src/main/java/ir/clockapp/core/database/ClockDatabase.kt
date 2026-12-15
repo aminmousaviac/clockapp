@@ -28,8 +28,8 @@ interface AlarmDao {
 /** Credential-protected library only. AlarmEngine's device-protected journal remains authoritative. */
 @Database(entities = [AlarmEntity::class, TimerPresetEntity::class, StopwatchRecordEntity::class, DataMigrationEntity::class,
     PlannerEventEntity::class, PlannerListEntity::class, PlannerTaskEntity::class, PlannerSubtaskEntity::class,
-    PlannerTagEntity::class, PlannerTaskReminderEntity::class, TaskRuleEntity::class, TaskOccurrenceEntity::class, TaskDeliveryEntity::class, HabitEntity::class, HabitEntryEntity::class, HabitRestEntity::class, FocusPresetEntity::class, FocusActiveEntity::class, FocusHistoryEntity::class, ActivityEventEntity::class, XpLedgerEntity::class, ActivityPreferencesEntity::class],
-    version = 7, exportSchema = true)
+    PlannerTagEntity::class, PlannerTaskReminderEntity::class, TaskRuleEntity::class, TaskOccurrenceEntity::class, TaskDeliveryEntity::class, HabitEntity::class, HabitEntryEntity::class, HabitRestEntity::class, FocusPresetEntity::class, FocusActiveEntity::class, FocusHistoryEntity::class, ActivityEventEntity::class, XpLedgerEntity::class, ActivityPreferencesEntity::class, MissionDefinitionEntity::class, MissionPeriodEntity::class, MissionRestEntity::class],
+    version = 8, exportSchema = true)
 abstract class ClockDatabase : RoomDatabase() {
     abstract fun alarms(): AlarmDao
     abstract fun timeTools(): TimeToolDao
@@ -39,6 +39,7 @@ abstract class ClockDatabase : RoomDatabase() {
     abstract fun habits(): HabitDao
     abstract fun focus(): FocusDao
     abstract fun activity(): ActivityDao
+    abstract fun missions(): MissionDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -111,9 +112,19 @@ abstract class ClockDatabase : RoomDatabase() {
                 db.execSQL("CREATE TABLE IF NOT EXISTS activity_preferences (slot INTEGER NOT NULL PRIMARY KEY,enabled INTEGER NOT NULL,notifications INTEGER NOT NULL,enabledSince INTEGER NOT NULL)")
             }
         }
+        val MIGRATION_7_8 = object : Migration(7,8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS mission_definitions (metric TEXT NOT NULL PRIMARY KEY,cycle TEXT NOT NULL,target INTEGER NOT NULL,weekdays INTEGER NOT NULL,solarMonth INTEGER NOT NULL,enabled INTEGER NOT NULL,sourceId TEXT)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS mission_periods (id TEXT NOT NULL PRIMARY KEY,metric TEXT NOT NULL,cycle TEXT NOT NULL,target INTEGER NOT NULL,weekdays INTEGER NOT NULL,solarMonth INTEGER NOT NULL,sourceId TEXT,catalogVersion INTEGER NOT NULL,zoneId TEXT NOT NULL,firstDay INTEGER NOT NULL,lastDay INTEGER NOT NULL,startAt INTEGER NOT NULL,endAt INTEGER NOT NULL,acceptedAt INTEGER NOT NULL,decision TEXT NOT NULL)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_mission_periods_metric_startAt ON mission_periods(metric,startAt)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_mission_periods_endAt ON mission_periods(endAt)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS mission_rest (periodId TEXT NOT NULL,day INTEGER NOT NULL,PRIMARY KEY(periodId,day),FOREIGN KEY(periodId) REFERENCES mission_periods(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_activity_events_kind_at ON activity_events(kind,at)")
+            }
+        }
         fun create(context: Context): ClockDatabase =
             Room.databaseBuilder(context.applicationContext, ClockDatabase::class.java, "clock.db")
-                .addMigrations(MIGRATION_1_2,MIGRATION_2_3,MIGRATION_3_4,MIGRATION_4_5,MIGRATION_5_6,MIGRATION_6_7)
+                .addMigrations(MIGRATION_1_2,MIGRATION_2_3,MIGRATION_3_4,MIGRATION_4_5,MIGRATION_5_6,MIGRATION_6_7,MIGRATION_7_8)
                 .build()
     }
 }

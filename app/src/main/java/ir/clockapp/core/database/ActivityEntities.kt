@@ -4,7 +4,7 @@ import androidx.room.*
 import ir.clockapp.engine.activity.*
 import java.time.LocalDate
 
-@Entity(tableName="activity_events",indices=[Index(value=["kind","sourceId"]),Index(value=["day","kind"])])
+@Entity(tableName="activity_events",indices=[Index(value=["kind","sourceId"]),Index(value=["day","kind"]),Index(value=["kind","at"])])
 data class ActivityEventEntity(@PrimaryKey val id:String,val kind:String,val sourceId:String,val occurrenceId:String,
     val at:Long,val day:Long,val value:Long,val onTime:Boolean,val active:Boolean){
     fun model()=ActivityEvent(ActivityKind.valueOf(kind),sourceId,occurrenceId,at,LocalDate.ofEpochDay(day),value,onTime)
@@ -30,6 +30,10 @@ data class ActivityBucket(val day:Long,val kind:String,val points:Long)
     @Query("SELECT COUNT(*) FROM activity_events") fun count():Long
     @Query("SELECT e.day AS day,e.kind AS kind,SUM(l.points) AS points FROM activity_events e JOIN xp_ledger l ON l.eventId=e.id WHERE e.active=1 GROUP BY e.day,e.kind")
     fun buckets():List<ActivityBucket>
+    @Query("SELECT COUNT(*) FROM activity_events WHERE active=1 AND kind=:kind AND at>=:from AND at<:until AND (:source IS NULL OR sourceId=:source) AND (:onTime=0 OR onTime=1)")
+    fun missionCount(kind:String,from:Long,until:Long,source:String?,onTime:Boolean):Long
+    @Query("SELECT COALESCE(SUM(value),0) FROM activity_events WHERE active=1 AND kind='FOCUS' AND at>=:from AND at<:until")
+    fun missionFocus(from:Long,until:Long):Long
     @Query("SELECT * FROM activity_events WHERE active=1 AND day BETWEEN :from AND :through ORDER BY at,id LIMIT :limit OFFSET :offset")
     fun range(from:Long,through:Long,limit:Int,offset:Int):List<ActivityEventEntity>
 }

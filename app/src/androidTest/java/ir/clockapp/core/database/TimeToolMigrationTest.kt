@@ -25,7 +25,7 @@ class TimeToolMigrationTest {
             old.version=1
         }
         try {
-            val db=Room.databaseBuilder(context,ClockDatabase::class.java,name).addMigrations(ClockDatabase.MIGRATION_1_2,ClockDatabase.MIGRATION_2_3,ClockDatabase.MIGRATION_3_4,ClockDatabase.MIGRATION_4_5,ClockDatabase.MIGRATION_5_6,ClockDatabase.MIGRATION_6_7).build()
+            val db=Room.databaseBuilder(context,ClockDatabase::class.java,name).addMigrations(ClockDatabase.MIGRATION_1_2,ClockDatabase.MIGRATION_2_3,ClockDatabase.MIGRATION_3_4,ClockDatabase.MIGRATION_4_5,ClockDatabase.MIGRATION_5_6,ClockDatabase.MIGRATION_6_7,ClockDatabase.MIGRATION_7_8).build()
             try{
                 assertEquals(AlarmEntity(9,"Old",6,30,true,31),runBlocking{db.alarms().observeAll().first().single()})
                 assertEquals(0,db.timeTools().presetCount())
