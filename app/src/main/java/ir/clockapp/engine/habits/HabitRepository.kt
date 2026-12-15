@@ -64,6 +64,13 @@ object HabitRepository{
         val h=requireNotNull(dao.habit(id)).model()
         record(dao,h,HabitEntry(id,HabitSource.MANUAL,HabitPolicy.manualId(date),date,amount),AppTime.localDate())
     };PlannerRepository.notifyChange()}
+    suspend fun addManual(c:Context,id:String,date:LocalDate,delta:Int){access(c){_,dao->
+        require(delta>0)
+        val h=requireNotNull(dao.habit(id)).model()
+        val key=HabitPolicy.manualId(date)
+        val previous=dao.entry(id,HabitSource.MANUAL.name,key)?.amount?:0
+        record(dao,h,HabitEntry(id,HabitSource.MANUAL,key,date,Math.addExact(previous,delta)),AppTime.localDate())
+    };PlannerRepository.notifyChange()}
     suspend fun rest(c:Context,id:String,date:LocalDate,on:Boolean){access(c){_,dao->
         val h=requireNotNull(dao.habit(id)).model()
         require(date<=AppTime.localDate()&&h.scheduled(date))
@@ -91,7 +98,8 @@ object HabitRepository{
     suspend fun recordFocus(c:Context,habitId:String,sessionId:String,date:LocalDate,seconds:Int){access(c){_,dao->
         val h=requireNotNull(dao.habit(habitId)).model()
         val old=dao.entry(habitId,HabitSource.FOCUS.name,sessionId)
-        if(old?.amount!=0)record(dao,h,HabitEntry(habitId,HabitSource.FOCUS,sessionId,date,seconds),AppTime.localDate())
+        require(seconds>0)
+        if(old?.amount!=0)record(dao,h,HabitEntry(habitId,HabitSource.FOCUS,sessionId,old?.let{LocalDate.ofEpochDay(it.day)}?:date,seconds),AppTime.localDate())
     };PlannerRepository.notifyChange()}
     suspend fun removeEntry(c:Context,e:HabitEntry){access(c){_,dao->
         val old=requireNotNull(dao.entry(e.habitId,e.source.name,e.sourceId))

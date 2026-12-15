@@ -44,7 +44,7 @@ import java.time.LocalDate
     if(tab==0)holder.SaveableStateProvider("planner-tasks-$viewSerial"){
         TaskBrowser(fa,date,TaskView.valueOf(taskView),openNewTask,entryTaskId,onEntryConsumed){rawDate=it.toString()}
     }else if(tab==2)holder.SaveableStateProvider("planner-habits"){
-        HabitsScreen(fa,date)
+        HabitsScreen(fa)
     }else holder.SaveableStateProvider("planner-calendar"){
         CalendarScreen(fa,initialDate=date,openNewEvent=openNewEvent,onEntryConsumed=onEntryConsumed,onPrayer=onPrayer,
             onTasksForDate={d->

@@ -12,7 +12,7 @@ data class Habit(val id:String,val title:String,val unit:HabitUnit,val target:In
     val solarMonth:Boolean=true,val paused:Boolean=false,val archived:Boolean=false){
     init{
         PlannerLimits.id(id);require(title.isNotBlank()&&title.length<=150)
-        require(target in 1..if(unit==HabitUnit.TIME)31*86400 else 100000)
+        require(target in 1..(if(unit==HabitUnit.TIME)31*86400 else 100000))
         require(weekdays in 1..127);PlannerLimits.date(start)
     }
     fun scheduled(day:LocalDate)=day>=start&&weekdays and (1 shl(day.dayOfWeek.value-1))!=0

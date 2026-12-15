@@ -6,8 +6,8 @@
 - شاخه یکپارچه توسعه: sepideh/v2.0.0
 - مبنای قطعی سورس: v1.4.1 / 33e590ffeff9ba782af819cc7fd2b75ba297a665
 - main با fast-forward بدون force از b9a5666 به کامیت دقیق v1.4.1 منتقل شد. شاخه sepideh/v1.4.0 همان مبناست؛ شاخه publish/sepideh-1.4.1-signed فقط توزیع APK است.
-- وضعیت: A01 تا C01 ادغام و CI موفق. هسته C02 پس از اصلاح آزمون نسخه پشتیبان CI موفق 49628584648 و با fast-forward به ed0ba1a ادغام شد؛ FULL_ALARM همچنان باز. C03 رابط کارها/تقویم و پروژه‌ها در شاخه کاری؛ CI و پذیرش دستگاه و مقیاس رویداد باقی. بدون انتشار رسمی.
-- پیشرفت: 11/28 پارت CI موفق از نظر کل دامنه کد قبلی (39.29%)؛ هسته C02 نیز CI موفق و ادغام شده ولی FULL_ALARM باز؛ C03 پیاده‌سازی بخش اصلی، CI و تکمیل پذیرش باقی.
+- وضعیت: A01 تا C01 و هسته C02 ادغام و CI موفق؛ FULL_ALARM باز. C03 اصلاح نحوی 80b7453 و CI 49630391731 در زمان شروع C04 جاری. C04 عادت/هدف و ثبت پیشرفت مستقل روی شاخه کاری؛ CI و دستگاه باقی؛ اتصال واقعی جلسه تمرکز در F02. بدون انتشار رسمی.
+- پیشرفت: 11/28 پارت CI موفق در دامنه قبلی؛ هسته C02 نیز CI موفق و ادغام؛ C03/C04 پیاده‌سازی بخش اصلی، CI و پذیرش باقی.
 - تصمیم قطعی مالک: UX ساده در همه بخش‌ها (حتی تغییر منطق کاربری)، امکانات جدید کامل، Focus حرفه‌ای، برنامه‌ریز جامع، ویجت‌های تقویم و شرعی بازطراحی بنیادی و جایگاه تنظیمات اصلاح شود، دستاورد اختیاری، راهنمای شناور غیرعملیاتی، اصلاح زمان ایران با تأیید، آفلاین بودن.
 
 ## ادامه دقیق از این نقطه
@@ -31,7 +31,7 @@ A01 تا B03 ادغام شدند. CIهای [A05 ترکیبی](https://github.com
 | C01 | MERGED / CI VERIFIED; migration/device acceptance pending | Planner data, tasks, events, lists |
 | C02 | CORE MERGED / CI VERIFIED; full-alarm integration open | Recurrence, reminders and scheduling |
 | C03 | CORE IMPLEMENTED / CI pending; event scale and device acceptance open | Planner UI and views |
-| C04 | TODO | Habits, goals and tracking |
+| C04 | IMPLEMENTED ON TASK BRANCH / CI pending; Focus linkage F02 | Habits, goals and tracking |
 | C05 | TODO | Search, archive, filters, ICS |
 | F01 | TODO | Full focus session engine |
 | F02 | TODO | Focus UX, history, audio, tasks and goals |
@@ -78,3 +78,6 @@ C02 corrected backup version test at ed0ba1a2fbf80d9ab03e42dbffc5d9f77f2f29e2. C
 C02 corrected CI 49628584648 succeeded; integration moved without force to ed0ba1a2fbf80d9ab03e42dbffc5d9f77f2f29e2. C03 first run 49630026211 started; follow branch HEAD for latest run. C03 PR #10.
 
 C03 first run 49630026211 failed KSP parsing TaskBrowser.kt occurrence pagination arguments. Explicit named boolean expressions applied; rerun required.
+
+## C04 checkpoint
+C04 branch sepideh/v2.0.0-c04-habits based on C03 corrected 80b7453b5d06ef11bb7c2b8be96a05710bf92711. See [C04_HABITS.md](C04_HABITS.md). Room v5, count/time daily/weekly/monthly goals, selected days, manual and explicit completed-task contributions, rest, archive and recent history. Focus contribution API only until F02; D01 later activity ledger; E02 full backup. Check C03/C04 CI and fix before integration. C02 full alarm and C03 legacy event scale remain open; no device acceptance.

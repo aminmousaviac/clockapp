@@ -28,12 +28,12 @@ private fun periodTitle(p:GoalPeriod,fa:Boolean)=when(p){
     GoalPeriod.WEEK->local(fa,"Weekly","هفتگی")
     GoalPeriod.MONTH->local(fa,"Monthly","ماهانه")
 }
-private fun amount(v:Long,u:HabitUnit,fa:Boolean):String {
+internal fun amount(v:Long,u:HabitUnit,fa:Boolean):String {
     val value=if(u==HabitUnit.COUNT)v.toString()else if(v%60==0L)(v/60).toString()else "${v/60}:${(v%60).toString().padStart(2,'0')}"
     return ClockFormat.digits(value,if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN)+" "+
         if(u==HabitUnit.COUNT)local(fa,"times","بار")else local(fa,"min","دقیقه")
 }
-@Composable private fun ProgressBlock(fa:Boolean,item:HabitSummary){
+@Composable internal fun ProgressBlock(fa:Boolean,item:HabitSummary){
     val p=item.progress;val h=item.habit
     Text(periodTitle(h.period,fa)+" · "+amount(p.recorded,h.unit,fa)+" / "+amount(p.target,h.unit,fa))
     LinearProgressIndicator(progress={p.ratio},modifier=Modifier.fillMaxWidth())
@@ -48,9 +48,10 @@ private fun amount(v:Long,u:HabitUnit,fa:Boolean):String {
         else->local(fa,"In progress","در مسیر هدف")
     },style=MaterialTheme.typography.bodySmall)
 }
-@Composable internal fun HabitsScreen(fa:Boolean,selectedDate:LocalDate){
+@Composable internal fun HabitsScreen(fa:Boolean){
     val c=LocalContext.current;val scope=rememberCoroutineScope()
-    val today=AppTime.localDate()
+    val now=ir.clockapp.feature.clock.clockNow(false)
+    val today=java.time.Instant.ofEpochMilli(now).atZone(AppTime.localZone(java.time.Instant.ofEpochMilli(now))).toLocalDate()
     val revision by HabitRepository.revision.collectAsState()
     var archive by rememberSaveable{mutableStateOf(false)}
     var offset by rememberSaveable{mutableIntStateOf(0)}
@@ -101,8 +102,7 @@ private fun amount(v:Long,u:HabitUnit,fa:Boolean):String {
                         val can=HabitPolicy.canRecord(h,today,today,item.today.rest)
                         ActionPair(if(h.unit==HabitUnit.COUNT)local(fa,"+1","۱+ بار")else local(fa,"+5 min","۵+ دقیقه"),{
                             mutate{
-                                val old=HabitRepository.manual(c,h.id,today)
-                                HabitRepository.setManual(c,h.id,today,old+if(h.unit==HabitUnit.COUNT)1 else 300)
+                                HabitRepository.addManual(c,h.id,today,if(h.unit==HabitUnit.COUNT)1 else 300)
                             }
                         },local(fa,"Details & history","جزئیات و تاریخچه"),{detailId=h.id},can&&!busy,!busy)
                     }
@@ -114,7 +114,7 @@ private fun amount(v:Long,u:HabitUnit,fa:Boolean):String {
         if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
     }
     detailId?.let{id->key(id){
-        HabitDetail(fa,id,selectedDate.coerceAtMost(today),{detailId=null}){isNew=false;editId=id}
+        HabitDetail(fa,id,today,{detailId=null}){isNew=false;editId=id}
     }}
     editId?.let{id->key(id){
         val h=editValue
@@ -127,7 +127,7 @@ private fun amount(v:Long,u:HabitUnit,fa:Boolean):String {
 }
 @Composable private fun HabitEditor(fa:Boolean,initial:Habit,isNew:Boolean,onClose:()->Unit,onSaved:()->Unit){
     val c=LocalContext.current;val scope=rememberCoroutineScope()
-    var title by rememberSaveable(initial.id){mutableStateOf(if(isNew)""else initial.title)}
+    var title by rememberSaveable(initial.id){mutableStateOf(if(isNew)"" else initial.title)}
     var unit by rememberSaveable(initial.id){mutableStateOf(initial.unit.name)}
     var target by rememberSaveable(initial.id){mutableStateOf((if(initial.unit==HabitUnit.TIME)initial.target/60 else initial.target).toString())}
     var period by rememberSaveable(initial.id){mutableStateOf(initial.period.name)}

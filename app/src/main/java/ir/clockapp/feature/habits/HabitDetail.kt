@@ -23,7 +23,8 @@ import java.time.LocalDate
 
 @Composable internal fun HabitDetail(fa:Boolean,id:String,initialDate:LocalDate,onClose:()->Unit,onEdit:()->Unit){
     val c=LocalContext.current;val scope=rememberCoroutineScope()
-    val today=AppTime.localDate()
+    val now=ir.clockapp.feature.clock.clockNow(false)
+    val today=java.time.Instant.ofEpochMilli(now).atZone(AppTime.localZone(java.time.Instant.ofEpochMilli(now))).toLocalDate()
     val revision by HabitRepository.revision.collectAsState()
     var rawDate by rememberSaveable(id){mutableStateOf(initialDate.toString())}
     val date=LocalDate.parse(rawDate)
@@ -115,7 +116,7 @@ import java.time.LocalDate
             }
         }
     }
-    if(pick)PlannerDatePicker(fa,date,fa,{pick=false}){if(it<=today){rawDate=it.toString();entryOffset=0};pick=false}
+    if(pick)PlannerDatePicker(fa,date,fa,{pick=false}){if(it<=today){rawDate=it.toString();entryOffset=0;error=""}else error=local(fa,"Choose today or an earlier date.","امروز یا تاریخ گذشته را انتخاب کن.");pick=false}
     if(editAmount&&summary!=null){
         val h=requireNotNull(summary).habit
         var value by rememberSaveable(date){mutableStateOf(if(h.unit==HabitUnit.TIME)(manual/60).toString()else manual.toString())}
