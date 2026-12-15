@@ -19,7 +19,7 @@ class FeatureSearchTest {
         assertEquals(ClockRoute.FOCUS,FeatureSearch.find("مرکز تمرکز",true).first().route)
     }
     @Test fun noFuturePlaceholderResults(){
-        assertTrue(FeatureSearch.entries.none{it.id in setOf("missions")})
+        assertEquals(ClockRoute.MISSIONS,FeatureSearch.find("مأموریت‌ها",true).first().route)
         assertEquals(FeatureSearch.entries.size,FeatureSearch.entries.map{it.id}.distinct().size)
         assertTrue(FeatureSearch.find("",true).isNotEmpty())
     }

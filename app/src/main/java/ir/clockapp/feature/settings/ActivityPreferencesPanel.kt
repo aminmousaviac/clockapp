@@ -44,7 +44,7 @@ import kotlinx.coroutines.launch
                     Text(local(fa,"Today's XP: ","امتیاز امروز: ")+s.todayXp)
                     Text(local(fa,"Recorded activities: ","فعالیت‌های ثبت‌شده: ")+s.activeEvents)
                 }
-                Text(local(fa,"Missions, achievement alerts and levels will be added in the next stages.","مأموریت‌ها، اعلان دستاورد و سطح‌ها در مراحل بعد اضافه می‌شوند."),style=MaterialTheme.typography.bodySmall)
+                Text(local(fa,"Find optional missions in More. Achievement alerts and levels come later.","مأموریت‌های اختیاری در بخش بیشتر در دسترس‌اند؛ اعلان دستاورد و سطح‌ها در مراحل بعد اضافه می‌شوند."),style=MaterialTheme.typography.bodySmall)
             }
         }
         if(failed)TextButton(onClick={retry++}){Text(local(fa,"Retry reading progress","تلاش مجدد برای خواندن پیشرفت"))}

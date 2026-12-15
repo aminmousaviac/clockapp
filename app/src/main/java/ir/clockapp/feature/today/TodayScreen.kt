@@ -146,6 +146,7 @@ private data class TodayData(val alarms:AlarmSummary?,val events:List<PlannerEve
         }
     }
     FocusTodayCard(fa){onAction(EntryAction.FOCUS)}
+    ir.clockapp.feature.activity.MissionTodaySummary(fa){onRoute(ClockRoute.MISSIONS)}
     HorizontalDivider()
     SettingsGroup(local(fa,"Quick actions","دسترسی سریع")){
         Button(onClick={onAction(EntryAction.NEW_TASK)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"New task","کار جدید"))}

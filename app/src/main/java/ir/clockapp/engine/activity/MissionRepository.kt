@@ -23,12 +23,18 @@ object MissionRepository{
         val saved=dao.definitions().associateBy{it.metric}
         return MissionMetric.entries.map{saved[it.name]?.model()?:MissionCatalog.defaults(it)}
     }
-    private fun current(db:ClockDatabase,now:Long,zone:ZoneId,defs:List<MissionDefinition>):List<MissionPeriod>{
+    private fun current(db:ClockDatabase,now:Long,zone:ZoneId,defs:List<MissionDefinition>,renewFromBoundary:Boolean=true):List<MissionPeriod>{
         val dao=db.missions()
         return defs.filter{it.enabled}.mapNotNull{d->
             val last=dao.latest(d.metric.name)?.model()
             if(last!=null&&now<last.endAt)last
-            else MissionPolicy.open(d,now,zone,last)?.takeIf{dao.count()<MAX_PERIODS}?.also{dao.insert(MissionPeriodEntity.from(it))}
+            else MissionPolicy.open(d,now,zone,last)?.takeIf{dao.count()<MAX_PERIODS}?.let{p->
+                // A previously selected category renews at its next civil boundary, even
+                // if the app opens later. Explicit first activation/config change starts now.
+                val since=db.activity().preferences()?.enabledSince?:now
+                val accepted=if(last!=null&&renewFromBoundary)maxOf(p.startAt,since).coerceAtMost(now)else now
+                p.copy(acceptedAt=accepted).also{dao.insert(MissionPeriodEntity.from(it))}
+            }
         }
     }
     internal fun progress(db:ClockDatabase,p:MissionPeriod,now:Long):MissionProgress{
@@ -64,7 +70,7 @@ object MissionRepository{
             // Disabling also declines an existing active period; re-enabling waits for next cycle.
             if(!definition.enabled)dao.latest(definition.metric.name)?.takeIf{now<it.endAt}?.let{dao.decide(it.id,MissionDecision.DECLINED.name)}
             // First opt-in creates a period immediately, so later activity counts even before opening the screen.
-            if(definition.enabled)current(d,now,AppTime.localZone(Instant.ofEpochMilli(now)),listOf(definition))
+            if(definition.enabled)current(d,now,AppTime.localZone(Instant.ofEpochMilli(now)),listOf(definition),renewFromBoundary=false)
         });changes.update{it+1}
     }
     suspend fun decline(c:Context,id:String)=withContext(Dispatchers.IO){

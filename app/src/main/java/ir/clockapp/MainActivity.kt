@@ -60,6 +60,7 @@ import androidx.lifecycle.ViewModelProvider
 import ir.clockapp.engine.music.MusicPreviewGate
 import ir.clockapp.feature.settings.AppearanceScreen
 import ir.clockapp.feature.settings.SettingsDirectory
+import ir.clockapp.feature.activity.MissionsScreen
 import ir.clockapp.feature.settings.AlarmBehaviorScreen
 import ir.clockapp.feature.ring.RingAppearanceScreen
 import ir.clockapp.feature.today.TodayScreen
@@ -368,6 +369,7 @@ class MainActivity : ComponentActivity() {
                                             SettingsGroup(local(fa,"Tools & history","ابزارها و تاریخچه")){
                                                 DestinationCard(local(fa,"Music","موسیقی"),local(fa,"Alarm sounds and playlists","صدای زنگ و پلی‌لیست‌ها"),Icons.Default.PlayArrow){go(ClockRoute.MUSIC)}
                                                 DestinationCard(local(fa,"Challenges","چالش‌ها"),local(fa,"Practice and QR codes","تمرین و کدهای QR"),Icons.Default.Build){go(ClockRoute.CHALLENGES)}
+                                                DestinationCard(local(fa,"Missions","مأموریت‌ها"),local(fa,"Optional personal goals and progress","هدف‌ها و پیشرفت اختیاری"),Icons.Default.Info){go(ClockRoute.MISSIONS)}
                                                 DestinationCard(local(fa,"Wake-up history","تاریخچه بیدارباش"),local(fa,"Statistics and recorded events","آمار و رویدادهای ثبت‌شده"),Icons.Default.Info){go(ClockRoute.INSIGHTS)}
                                             }
                                             HorizontalDivider()
@@ -377,6 +379,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                         ClockRoute.CHALLENGES->ChallengeTools(fa)
                                         ClockRoute.INSIGHTS->InsightsScreen(fa)
+                                        ClockRoute.MISSIONS->MissionsScreen(fa)
                                         ClockRoute.SETTINGS,ClockRoute.GENERAL->SettingsDirectory(fa,
                                             onRoute={r->if(r==ClockRoute.PERMISSIONS)permissions(ClockRoute.SETTINGS)else {if(r==ClockRoute.PRAYER)prayerDate=null;go(r,contextual=true)}},
                                             onTour={startGuide()},onWhatsNew={releaseOpen=true})
@@ -469,6 +472,7 @@ private fun routeTitle(r:ClockRoute,fa:Boolean)=when(r){
     ClockRoute.CALENDAR->local(fa,"Plans","برنامه‌ها")
     ClockRoute.CHALLENGES->local(fa,"Challenges","چالش‌ها")
     ClockRoute.INSIGHTS->local(fa,"Wake-up history","تاریخچه بیدارباش")
+    ClockRoute.MISSIONS->local(fa,"Missions","مأموریت‌ها")
     ClockRoute.SETTINGS->local(fa,"Settings","تنظیمات")
     ClockRoute.GENERAL->local(fa,"General settings","تنظیمات عمومی")
     ClockRoute.ALARM_BEHAVIOR->local(fa,"Alarm behavior","رفتار بیدارباش")
