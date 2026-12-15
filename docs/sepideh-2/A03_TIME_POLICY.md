@@ -24,3 +24,7 @@ Initial A03 CI [49602606167](https://github.com/aminmousaviac/clockapp/actions/r
 - Three more JVM tests for legacy intent and RemoteViews offset format. Combined CI not yet verified. No official release.
 ## Remaining acceptance and review
 Actual process death and Direct Boot rescheduling, permission failure, one-shot/smart/legacy behavior on real old Iran tzdb device, travel/year rollover, widget host API 26/31+, reminder delivery, mode restoration, all views and backup compatibility require Q01/Q02. Mode preference is local; cross-device backup integration to E02 with explicit consent. Historical analytics grouping near year boundaries and any missed call sites require review; no claim that all old device behavior is proven. Time policy cannot fix incorrect absolute device epoch. Review A02's error paths and run fresh combined CI before integration. Tests for actual UI and physical delivery deferred as owner requested; automatic compile/unit/lint remain enabled.
+
+
+## CI checkpoint — 2026-12-15
+Automated CI for A02/A04 combined head f6964e5 succeeded: https://github.com/aminmousaviac/clockapp/actions/runs/49604216208 . The subsequent A03 integrated head 2d33f47 also passed: https://github.com/aminmousaviac/clockapp/actions/runs/49605535332 . PR #1 was merged by fast-forward to the verified head without force. Physical acceptance, fault injection and remaining review documented above are still outstanding; no claim of real device verification.
