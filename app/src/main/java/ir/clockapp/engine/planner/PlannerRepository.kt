@@ -137,6 +137,41 @@ object PlannerRepository{
             (from==null&&through==null||PlannerPolicy.nextDate(e,from?:PlannerDates.min)?.let{through==null||it<=through}==true)}
             .sortedWith(compareBy<PlannerEvent>{it.date}.thenBy{it.id})
     }
+    data class IcsImportResult(val events:Int,val tasks:Int,val duplicates:Int)
+    suspend fun importIcs(c:Context,preview:PlannerIcs.Preview):IcsImportResult {
+        val result=access(c){db,dao->tx(db){
+            var ec=0;var tc=0;var duplicates=0
+            val known=eventRows(dao).map{it.copy(id="compare",remindersEnabled=false)}.toMutableSet()
+            preview.events.forEach{e->
+                val safe=e.copy(remindersEnabled=false)
+                if(dao.event(e.id)!=null||!known.add(safe.copy(id="compare")))duplicates++
+                else{putEvent(dao,safe);ec++}
+            }
+            preview.tasks.forEach{d->
+                if(dao.task(d.task.id)!=null)duplicates++
+                else{saveDetails(db,d.copy(reminders=d.reminders.map{it.copy(enabled=false)}));tc++}
+            }
+            IcsImportResult(ec,tc,duplicates)
+        }}
+        taskChanged(c)
+        // No imported event reminder is enabled; existing event schedule is unchanged.
+        return result
+    }
+    suspend fun exportIcs(c:Context,includeTasks:Boolean):PlannerIcs.Export=access(c){db,dao->tx(db){
+        val events=eventRows(dao)
+        val tasks=if(includeTasks){
+            require(dao.taskCount()+events.size<=PlannerIcs.MAX_ITEMS){"ICS item limit exceeded"}
+            val out=mutableListOf<TaskDetails>()
+            var offset=0
+            while(true){
+                val batch=dao.searchBatch("ALL",null,null,null,null,"TITLE",200,offset)
+                batch.forEach{out+=requireNotNull(details(db,it.id))}
+                offset+=batch.size;if(batch.size<200)break
+            }
+            out
+        }else emptyList()
+        PlannerIcs.export(events,tasks,System.currentTimeMillis())
+    }}
     suspend fun setSubtaskDone(c:Context,id:String,subtaskId:String,done:Boolean){
         access(c){db,_->tx(db){
             val d=requireNotNull(details(db,id))
