@@ -62,3 +62,6 @@ Note: 5+5+5+2+2+4+3+2 = 28. Blueprint provides detailed gates and dependencies; 
 ## prompt for a new ChatGPT/Codex conversation
 
 روی مخزن https://github.com/aminmousaviac/clockapp و شاخه sepideh/v2.0.0 ادامه توسعه سپیده ۲ را انجام بده. ابتدا AGENTS.md، docs/sepideh-2/STATUS.md، MASTER_BLUEPRINT.fa.md و BASELINE.md را در همان شاخه کامل بخوان و با HEAD و CI واقعی تطبیق بده. از اولین پارت ناتمام و آخرین checkpoint ادامه بده، نه از ابتدا؛ تغییرات انجام‌شده را تکرار نکن. سادگی UX در همه بخش‌ها، تکمیل واقعی امکانات، پایداری زنگ، آفلاین بودن، حفظ امضا و داده الزامی است. نتیجه و تست و مانده‌کار را در STATUS.md ثبت کن و بدون تأیید مالک انتشار رسمی انجام نده.
+
+## B05 CI correction
+CI 49621085109 failed compiling SpotlightTour.kt: Box scope hides BoxWithConstraints maxHeight. Capture cardMaxHeight before the inner Box. Retry required; no acceptance claimed.

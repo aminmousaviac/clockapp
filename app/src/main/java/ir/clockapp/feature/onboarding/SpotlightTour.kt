@@ -111,12 +111,13 @@ private fun copy(step:SpotlightStep,fa:Boolean):SpotlightCopy{
                 if(hole!=null)drawRoundRect(Color.White,topLeft=hole.topLeft,size=hole.size,cornerRadius=CornerRadius(12.dp.toPx()),style=Stroke(3.dp.toPx()))
             }
             BoxWithConstraints(Modifier.fillMaxSize().sepidehSafeContent(dialog=true).padding(12.dp)){
+                val cardMaxHeight=maxHeight*0.68f
                 var safeBounds by remember{mutableStateOf<Rect?>(null)}
                 // Prefer the side with more room; short/landscape windows keep every action scrollable.
                 val top=localRect?.let{r->safeBounds?.let{b->SpotlightPlacement.cardAtTop(r.top,r.bottom,b.top,b.bottom)}}?:false
                 Box(Modifier.fillMaxSize().onGloballyPositioned{safeBounds=it.boundsInRoot()},
                     contentAlignment=if(top)Alignment.TopCenter else Alignment.BottomCenter){
-                    Surface(Modifier.widthIn(max=480.dp).fillMaxWidth().heightIn(max=maxHeight*0.68f),
+                    Surface(Modifier.widthIn(max=480.dp).fillMaxWidth().heightIn(max=cardMaxHeight),
                         shape=MaterialTheme.shapes.extraLarge,color=MaterialTheme.colorScheme.surface,tonalElevation=8.dp){
                         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
                             Text(local(fa,"Step ${step.number} of ${SpotlightStep.entries.size}","مرحله ${step.number} از ${SpotlightStep.entries.size}"),style=MaterialTheme.typography.labelLarge)
