@@ -121,6 +121,9 @@ import java.util.Locale
                 Text(local(fa,"Bars show relative focus time within this period; final bucket can be shorter.","نوارها زمان نسبی تمرکز در همین دوره را نشان می‌دهند؛ آخرین بخش ممکن است کوتاه‌تر باشد."),style=MaterialTheme.typography.bodySmall)
             }
         }
+        DisclosureSection(local(fa,"Search recorded activity","جست‌وجوی فعالیت‌های ثبت‌شده")){
+            ReportDetailsPanel(fa,a.window)
+        }
         if(r.truncatedWake)Text(local(fa,"Wake history has reached the retained-source limit; comparisons may omit older events.","تاریخچه بیدارباش به سقف نگهداری رسیده است؛ مقایسه ممکن است رویدادهای قدیمی را پوشش ندهد."),style=MaterialTheme.typography.bodySmall)
         Text(local(fa,"Counts describe retained records, not all past activity. Edits and deletions in the source screens update reports. No data are sent anywhere.","مقادیر بر اساس سوابق موجودند، نه همه فعالیت‌های گذشته. اصلاح و حذف در بخش مربوط، گزارش را به‌روز می‌کند. اطلاعات ارسال نمی‌شوند."),style=MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -133,4 +136,51 @@ import java.util.Locale
 private fun duration(ms:Long,fa:Boolean):String{
     val minutes=ms/60_000
     return if(minutes<60) "$minutes "+local(fa,"min","دقیقه") else "${minutes/60} "+local(fa,"h","ساعت")+" ${minutes%60} "+local(fa,"min","دقیقه")
+}
+
+@Composable private fun ReportDetailsPanel(fa:Boolean,window:ReportWindow){
+    val c=LocalContext.current
+    var sourceName by rememberSaveable{mutableStateOf(ReportSource.TASKS.name)}
+    var search by rememberSaveable{mutableStateOf("")}
+    var offset by rememberSaveable{mutableIntStateOf(0)}
+    var retry by remember{mutableIntStateOf(0)}
+    val source=ReportSource.valueOf(sourceName)
+    val planner by PlannerRepository.revision.collectAsState()
+    val focus by FocusRepository.revision.collectAsState()
+    var page by remember{mutableStateOf<DetailPage?>(null)}
+    var failed by remember{mutableStateOf(false)}
+    LaunchedEffect(window){offset=0}
+    LaunchedEffect(window,source,search,offset,planner,focus,retry){
+        page=null;failed=false
+        kotlinx.coroutines.delay(200)
+        try{page=OverviewRepository.details(c,window,source,search,offset)}
+        catch(e:CancellationException){throw e}catch(_:Exception){failed=true}
+    }
+    ir.clockapp.feature.music.ChoiceMenu(source,ReportSource.entries,{s->when(s){
+        ReportSource.TASKS->local(fa,"Tasks","کارها")
+        ReportSource.FOCUS->local(fa,"Focus","تمرکز")
+        ReportSource.HABITS->local(fa,"Habits","عادت‌ها")
+    }}){sourceName=it.name;offset=0}
+    OutlinedTextField(search,{search=it.take(150);offset=0},label={Text(local(fa,"Search title or focus project","جست‌وجوی عنوان یا پروژه تمرکز"))},singleLine=true,modifier=Modifier.fillMaxWidth())
+    if(failed)TextButton(onClick={retry++}){Text(local(fa,"Retry reading history","تلاش مجدد برای خواندن تاریخچه"))}
+    else if(page==null)LinearProgressIndicator(Modifier.fillMaxWidth())
+    page?.let{p->
+        if(p.rows.isEmpty())Text(local(fa,"No matching records on this page.","سابقه مطابق فیلتر در این صفحه نیست."))
+        p.rows.forEach{item->
+            OutlinedCard(Modifier.fillMaxWidth()){
+                Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    Text(item.title,style=MaterialTheme.typography.titleSmall)
+                    Text(plannerDate(item.date,fa),style=MaterialTheme.typography.bodySmall)
+                    Text(when(item.source){
+                        ReportSource.TASKS->if(item.unit=="RECURRING")local(fa,"Recurring completion","تکمیل رخداد تکرارشونده")else local(fa,"Task completed","کار تکمیل‌شده")
+                        ReportSource.FOCUS->duration(item.value,fa)+" · "+(if(item.status=="COMPLETED")local(fa,"Complete","کامل")else local(fa,"Ended early","پایان زودهنگام"))+" · "+local(fa,"Rest: ","استراحت: ")+duration(item.restMs,fa)
+                        ReportSource.HABITS->if(item.unit=="TIME")duration(item.value*1000L,fa)else item.value.toString()+" "+local(fa,"count","مرتبه")
+                    })
+                    item.project?.let{Text(local(fa,"Project: ","پروژه: ")+it,style=MaterialTheme.typography.bodySmall)}
+                }
+            }
+        }
+        ActionPair(local(fa,"Older","قدیمی‌تر"),{offset+=30},local(fa,"Newer","جدیدتر"),{offset=(offset-30).coerceAtLeast(0)},p.hasMore,offset>0)
+    }
+    Text(local(fa,"To correct or delete a record, use its original module. Wake timeline is in Wake details.","برای اصلاح یا حذف سابقه، از بخش اصلی آن استفاده کن. ریز رویدادهای زنگ در جزئیات بیدارباش است."),style=MaterialTheme.typography.bodySmall)
 }

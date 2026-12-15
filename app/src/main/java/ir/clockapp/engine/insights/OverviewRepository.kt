@@ -52,4 +52,26 @@ object OverviewRepository{
         result?:OverviewReport(OverviewSlice(current,wa,null,null,null),OverviewSlice(previous,wb,null,null,null),null,
             a.orEmpty().size>=2000||w.orEmpty().size>=2000)
     }
+
+    suspend fun details(c:Context,window:ReportWindow,source:ReportSource,query:String,offset:Int=0):DetailPage=withContext(Dispatchers.IO){
+        require(offset>=0&&query.length<=150)
+        val zone=AppTime.localZone()
+        val db=(c.applicationContext as ClockApplication).database
+        val from=window.start(zone);val until=window.end(zone)
+        fun date(at:Long)=Instant.ofEpochMilli(at).atZone(zone).toLocalDate()
+        val rows=db.runInTransaction(Callable{
+            when(source){
+                ReportSource.TASKS->db.planner().reportDetails(from,until,query.trim(),31,offset).map{
+                    ReportDetail(it.title,date(it.at),source,1,if(it.recurring)"RECURRING" else "SINGLE")
+                }
+                ReportSource.FOCUS->db.focus().reportDetails(from,until,query.trim(),31,offset).map{
+                    ReportDetail(it.title,date(it.at),source,it.focusMs,"MS",it.project,it.status,it.restMs)
+                }
+                ReportSource.HABITS->db.habits().reportDetails(window.first.toEpochDay(),window.last.toEpochDay(),query.trim(),31,offset).map{
+                    ReportDetail(it.title,java.time.LocalDate.ofEpochDay(it.day),source,it.amount,it.unit)
+                }
+            }
+        })
+        DetailPage(rows.take(30),rows.size>30)
+    }
 }

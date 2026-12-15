@@ -28,6 +28,8 @@ data class FocusHistoryEntity(@PrimaryKey val id:String,val title:String,val sta
 @Dao interface FocusDao{
     @Query("SELECT COUNT(*) AS sessions,COALESCE(SUM(CASE WHEN status='COMPLETED' THEN 1 ELSE 0 END),0) AS completed,COALESCE(SUM(focusMs),0) AS focusMs,COALESCE(SUM(restMs),0) AS restMs FROM focus_history WHERE finishedAt>=:from AND finishedAt<:until")
     fun reportTotals(from:Long,until:Long):ir.clockapp.engine.insights.FocusTotals
+    @Query("SELECT f.id,f.title,f.finishedAt AS at,f.focusMs,f.restMs,f.status,l.title AS project FROM focus_history f LEFT JOIN planner_lists l ON l.id=f.projectId WHERE f.finishedAt>=:from AND f.finishedAt<:until AND (instr(lower(f.title),lower(:search))>0 OR instr(lower(COALESCE(l.title,'')),lower(:search))>0) ORDER BY f.finishedAt DESC,f.id LIMIT :limit OFFSET :offset")
+    fun reportDetails(from:Long,until:Long,search:String,limit:Int,offset:Int):List<ir.clockapp.engine.insights.FocusReportRow>
     @Query("SELECT * FROM focus_active WHERE slot=1") fun active():FocusActiveEntity?
     @Upsert fun saveActive(row:FocusActiveEntity)
     @Query("DELETE FROM focus_active WHERE slot=1") fun clearActive()

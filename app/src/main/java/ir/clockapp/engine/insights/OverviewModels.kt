@@ -50,3 +50,11 @@ object OverviewMath{
         report.trend.orEmpty().forEach{b->append("${b.window.first},${b.window.last},${b.tasks},${b.focusMs},${b.habitDays}\r\n")}
     }
 }
+
+enum class ReportSource { TASKS, FOCUS, HABITS }
+data class TaskReportRow(val id:String,val title:String,val at:Long,val recurring:Boolean)
+data class FocusReportRow(val id:String,val title:String,val at:Long,val focusMs:Long,val restMs:Long,val status:String,val project:String?)
+data class HabitReportRow(val id:String,val title:String,val day:Long,val amount:Long,val unit:String)
+data class ReportDetail(val title:String,val date:LocalDate,val source:ReportSource,val value:Long,val unit:String,
+    val project:String?=null,val status:String?=null,val restMs:Long=0)
+data class DetailPage(val rows:List<ReportDetail>,val hasMore:Boolean)
