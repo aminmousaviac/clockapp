@@ -59,6 +59,7 @@ class PrayerWidgetConfigActivity:ComponentActivity(){
                             },modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Save widget","ذخیره ویجت"))}
                             }){
                             OutlinedTextField(name,{name=it.take(100)},label={Text(local(fa,"Widget name (optional)","نام ویجت (اختیاری)"))},singleLine=true,modifier=Modifier.fillMaxWidth())
+                            WidgetGalleryButton(fa,prayer=o){t->t.prayer?.let{o=it}}
                             WidgetPreviewSizes(fa,id){w,h,m->PrayerWidgetPreview(o,fa,w,h,m)}
                             WidgetProfileControls(fa,id,prayer=o){t->t.prayer?.let{o=it}}
                             PrayerWidgetControls(fa,o){o=it}
@@ -121,6 +122,7 @@ class PrayerWidgetConfigActivity:ComponentActivity(){
     }
     }
     DisclosureSection(local(fa,"Layout & information","چیدمان و اطلاعات"),initiallyOpen=true){
+    WidgetDesignControls(fa,o.design,o.showSettings,{change(o.copy(design=it))},{change(o.copy(showSettings=it))})
     ChoiceMenu(o.layout,PrayerWidgetLayout.entries,{when(it){
         PrayerWidgetLayout.COMBINED->local(fa,"Next time and daily list","وقت بعدی و فهرست روز")
         PrayerWidgetLayout.NEXT->local(fa,"Minimal next time","مینیمال وقت بعدی")
@@ -143,7 +145,7 @@ class PrayerWidgetConfigActivity:ComponentActivity(){
         Checkbox(e in o.events,{on->val events=if(on)o.events+e else o.events-e;if(events.isNotEmpty())change(o.copy(events=events))},enabled=e !in o.events||o.events.size>1)
         Text(PrayerLabels.name(e,fa))
     }}
-    Text(local(fa,"Small widgets may hide optional lines; +N indicates more selected events. * means estimated time. Live clock/countdown digits follow Android's locale.","ویجت کوچک ممکن است خطوط اختیاری را پنهان کند؛ +N تعداد اوقات بیشتر است. * یعنی تخمینی. اعداد ساعت زنده و شمارش معکوس تابع زبان اندروید است."),style=MaterialTheme.typography.bodySmall)
+    Text(local(fa,"Small widgets may hide optional lines; +N indicates more selected events. * means estimated time. Studio countdown requires exact alarm access and can still be delayed. Live clock/countdown digits follow Android's locale.","ویجت کوچک ممکن است خطوط اختیاری را پنهان کند؛ +N تعداد اوقات بیشتر است. * یعنی تخمینی. شمارش معکوس استودیو نیازمند دسترسی زنگ دقیق است و ممکن است تأخیر داشته باشد. اعداد زنده تابع زبان اندروید است."),style=MaterialTheme.typography.bodySmall)
     }
     DisclosureSection(local(fa,"Colors & appearance","رنگ و ظاهر")){
     fun palette(p:PaletteColors){change(o.copy(background=p.background.toInt(),foreground=p.text().toInt(),accent=p.accent.toInt()))}

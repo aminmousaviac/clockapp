@@ -21,13 +21,13 @@ internal fun openWidgetManager(c:Context,fa:Boolean,kind:Int=0){c.startActivity(
 @Composable internal fun WidgetPreviewSizes(fa:Boolean,id:Int,content:@Composable (Float,Float,Modifier)->Unit){
     val c=LocalContext.current
     val actual=remember(id){WidgetBounds.reported(c,id)}
-    val choices=actual+listOf(SizeF(150f,110f),SizeF(240f,150f),SizeF(320f,180f))
+    val choices=actual+listOf(SizeF(150f,110f),SizeF(240f,150f),SizeF(320f,180f),SizeF(300f,230f))
     var index by rememberSaveable(id){mutableIntStateOf(0)}
     val selected=choices[index.coerceIn(0,choices.lastIndex)]
     Text(local(fa,"Preview","پیش‌نمایش"),style=MaterialTheme.typography.titleMedium)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
         choices.forEachIndexed{i,size->
-            val label=if(i<actual.size)local(fa,"Actual","واقعی")+" ${size.width.toInt()}×${size.height.toInt()}" else listOf("2×2","3×2","4×2")[i-actual.size]
+            val label=if(i<actual.size)local(fa,"Actual","واقعی")+" ${size.width.toInt()}×${size.height.toInt()}" else local(fa,"Sample","نمونه")+" ${size.width.toInt()}×${size.height.toInt()}"
             FilterChip(index==i,{index=i},label={Text(label)})
         }
     }

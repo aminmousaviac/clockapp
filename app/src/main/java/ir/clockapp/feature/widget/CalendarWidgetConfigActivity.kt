@@ -56,9 +56,11 @@ class CalendarWidgetConfigActivity:ComponentActivity(){
                             },modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Save widget","ذخیره ویجت"))}
                             }){
                             OutlinedTextField(name,{name=it.take(100)},singleLine=true,label={Text(local(fa,"Widget name","نام ویجت"))},modifier=Modifier.fillMaxWidth())
+                            WidgetGalleryButton(fa,calendar=o){t->t.calendar?.let{o=it}}
                             WidgetPreviewSizes(fa,id){w,h,m->CalendarWidgetPreview(o,fa,w,h,m)}
                             WidgetProfileControls(fa,id,calendar=o){t->t.calendar?.let{o=it}}
                             DisclosureSection(local(fa,"Layout & information","چیدمان و اطلاعات"),initiallyOpen=true){
+                            WidgetDesignControls(fa,o.design,o.showSettings,{o=o.copy(design=it)},{o=o.copy(showSettings=it)})
                             ChoiceMenu(o.layout,CalendarWidgetLayout.entries,{when(it){CalendarWidgetLayout.AUTO->local(fa,"Automatic (fits widget size)","خودکار (متناسب با اندازه)");CalendarWidgetLayout.WEEK->local(fa,"Week grid","تقویم هفته");CalendarWidgetLayout.DATE->local(fa,"Date & occasions","تاریخ و مناسبت");CalendarWidgetLayout.MONTH->local(fa,"Month grid","تقویم ماه");CalendarWidgetLayout.AGENDA->local(fa,"Upcoming events","برنامه‌های پیش رو")}}){o=o.copy(layout=it)}
                             ChoiceMenu(o.language,WidgetLanguage.entries,{when(it){WidgetLanguage.FOLLOW_APP->local(fa,"Follow app","تابع برنامه");WidgetLanguage.PERSIAN->"فارسی";WidgetLanguage.ENGLISH->"English"}}){o=o.copy(language=it)}
                             ChoiceMenu(o.digits,listOf<ClockDigits?>(null)+ClockDigits.entries,{when(it){null->local(fa,"Follow language","تابع زبان");ClockDigits.PERSIAN->"۱۲۳";ClockDigits.LATIN->"123"}}){o=o.copy(digits=it)}
@@ -92,7 +94,8 @@ class CalendarWidgetConfigActivity:ComponentActivity(){
 @Composable private fun CalendarToggle(label:String,checked:Boolean,change:(Boolean)->Unit){Row(verticalAlignment=Alignment.CenterVertically){Text(label,Modifier.weight(1f));Switch(checked,change)}}
 @Composable internal fun CalendarWidgetPreview(o:CalendarWidgetOptions,fa:Boolean,w:Float,h:Float,modifier:Modifier=Modifier){
     val c=LocalContext.current;val revision by PlannerStore.revision.collectAsState()
-    val today=LocalDate.now()
+    val now=ir.clockapp.feature.clock.clockNow(false)
+    val today=remember(now){ir.clockapp.core.time.AppTime.localDate()}
     var loaded by remember{mutableStateOf<Result<List<PlannerEvent>>?>(null)}
     LaunchedEffect(revision){
         loaded=withContext(Dispatchers.IO){runCatching{PlannerStore.events(c)}}

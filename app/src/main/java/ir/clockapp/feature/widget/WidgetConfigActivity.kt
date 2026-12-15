@@ -58,11 +58,12 @@ class WidgetConfigActivity:ComponentActivity(){
                             },modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(cl(fa,"Save widget","ذخیره ویجت"))}
                             }){
                             OutlinedTextField(name,{name=it.take(100)},singleLine=true,label={Text(cl(fa,"Widget name (optional)","نام ویجت (اختیاری)"))},modifier=Modifier.fillMaxWidth())
+                            WidgetGalleryButton(fa,clock=o){t->t.clock?.let{o=it}}
                             WidgetPreviewSizes(fa,id){w,h,m->WidgetLivePreview(o,w,h,m)}
                             WidgetProfileControls(fa,id,clock=o){t->t.clock?.let{o=it}}
                             DisclosureSection(cl(fa,"City & time zone","شهر و منطقه زمانی"),WidgetZones.title(WidgetZones.primary(o).id,fa)){WidgetZoneControls(o,fa){o=it}}
                             ClockControls(fa,o,{o=it},widget=true)
-                            DisclosureSection(cl(fa,"Widget layout","چیدمان ویجت")){WidgetAppearanceControls(o,fa){o=it}}
+                            DisclosureSection(cl(fa,"Widget layout","چیدمان ویجت")){WidgetDesignControls(fa,o.widgetDesign,o.widgetShowSettings,{o=o.copy(widgetDesign=it)},{o=o.copy(widgetShowSettings=it)});WidgetAppearanceControls(o,fa){o=it}}
                             if(!WidgetZones.analogAvailable(o,android.os.Build.VERSION.SDK_INT)&&o.face==ClockFaceStyle.ANALOG)
                                 Text(cl(fa,"World analog clocks require Android 12+. This widget will use digital time on this device.","ساعت عقربه‌ای شهرهای جهانی به اندروید ۱۲ یا بالاتر نیاز دارد؛ در این گوشی ساعت دیجیتال نمایش داده می‌شود."),style=MaterialTheme.typography.bodySmall)
                             OutlinedButton(onClick={o=ClockOptions(fa=o.fa)},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Restore defaults","بازنشانی پیش‌فرض"))}

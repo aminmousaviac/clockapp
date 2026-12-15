@@ -36,6 +36,7 @@ class WidgetManagerActivity:ComponentActivity(){
             val prayers=remember(revision){PrayerWidgetProvider.ids(c).sorted()}
             val calendars=remember(revision){CalendarWidgetProvider.ids(c).sorted()}
             var status by rememberSaveable{mutableStateOf("")}
+            var gallery by rememberSaveable{mutableStateOf(false)}
             var kind by rememberSaveable{mutableIntStateOf(intent.getIntExtra("kind",0).coerceIn(0,2))}
             WidgetAppTheme{
                 CompositionLocalProvider(LocalLayoutDirection provides if(fa)LayoutDirection.Rtl else LayoutDirection.Ltr){
@@ -45,6 +46,20 @@ class WidgetManagerActivity:ComponentActivity(){
                             TabRow(selectedTabIndex=kind){
                                 listOf(local(fa,"Clock","ساعت")+" (${clocks.size})",local(fa,"Prayer","اوقات شرعی")+" (${prayers.size})",local(fa,"Calendar","تقویم")+" (${calendars.size})").forEachIndexed{i,title->
                                     Tab(kind==i,{kind=i;status=""},text={Text(title)})
+                                }
+                            }
+                            OutlinedButton(onClick={gallery=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Browse designs","گالری طرح‌ها"))}
+                            Text(local(fa,"Select an installed widget below to edit it, including hidden settings buttons.","برای ویرایش، یکی از ویجت‌های نصب‌شده را از فهرست زیر انتخاب کن؛ حتی اگر دکمه تنظیمات آن پنهان باشد."),style=MaterialTheme.typography.bodySmall)
+                            if(gallery){
+                                val base=when(kind){
+                                    0->WidgetTemplate("gallery","Gallery",clock=ClockOptions(fa=fa))
+                                    1->WidgetTemplate("gallery","Gallery",prayer=PrayerWidgetOptions())
+                                    else->WidgetTemplate("gallery","Gallery",calendar=CalendarWidgetOptions())
+                                }
+                                WidgetGallery(fa,base,{gallery=false},local(fa,"Save as template","ذخیره به‌عنوان الگو")){t->
+                                    runCatching{WidgetProfiles.saveTemplate(c,t.copy(id=java.util.UUID.randomUUID().toString()))}
+                                        .onSuccess{gallery=false;status=local(fa,"Template saved. Open an installed widget or add one, then apply it from Templates.","الگو ذخیره شد؛ یک ویجت نصب‌شده را باز کن یا ویجت جدید اضافه کن و از بخش الگوها آن را اعمال کن.")}
+                                        .onFailure{gallery=false;status=local(fa,"Could not save template; library may be full.","ذخیره الگو ناموفق بود؛ ممکن است کتابخانه پر باشد.")}
                                 }
                             }
                             val m=AppWidgetManager.getInstance(c)
