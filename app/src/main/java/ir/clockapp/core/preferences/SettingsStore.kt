@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import ir.clockapp.core.model.*
 import ir.clockapp.core.navigation.TourStatus
+import ir.clockapp.core.navigation.HomePreferences
 import ir.clockapp.core.designsystem.CustomPalette
 import ir.clockapp.core.designsystem.SavedTheme
 import ir.clockapp.core.designsystem.SavedThemesCodec
@@ -49,6 +50,14 @@ class SettingsStore(context: Context) {
     }}
     val customPalette=store.data.catch{if(it is IOException)emit(emptyPreferences())else throw it}.map{it[custom]?.let{raw->CustomPalette.decode(raw)}}
     suspend fun custom(value:CustomPalette?){store.edit{if(value==null)it.remove(custom)else it[custom]=value.encode()}}
+    private val startToday=booleanPreferencesKey("home_start_today_v2")
+    private val homeEvents=booleanPreferencesKey("home_show_events_v2")
+    private val homeTimers=booleanPreferencesKey("home_show_timers_v2")
+    val homePreferences=store.data.catch{if(it is IOException)emit(emptyPreferences())else throw it}
+        .map{HomePreferences(it[startToday]?:false,it[homeEvents]?:true,it[homeTimers]?:true)}
+    suspend fun saveHome(value:HomePreferences){store.edit{
+        it[startToday]=value.startToday;it[homeEvents]=value.showEvents;it[homeTimers]=value.showTimers
+    }}
     private val setup = booleanPreferencesKey("setup_seen")
     private val firstTour = booleanPreferencesKey("first_tour_pending")
     private val releaseSeen = intPreferencesKey("tour_release_seen")

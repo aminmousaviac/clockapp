@@ -10,6 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import ir.clockapp.core.designsystem.local
+import ir.clockapp.core.designsystem.GoalChoice
+import androidx.compose.foundation.selection.selectableGroup
 import ir.clockapp.core.permissions.IntegrationHealth
 import ir.clockapp.core.time.AppTime
 import ir.clockapp.core.time.IranTimeMode
@@ -58,10 +60,9 @@ import java.util.Locale
         val fmt=DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm",Locale.ROOT)
         AlertDialog(onDismissRequest={choosing=false},title={Text(local(fa,"Time policy","تنظیم ساعت"))},text={
             Column(Modifier.heightIn(max=450.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                IranTimeMode.entries.forEach{mode->
-                    Row(verticalAlignment=Alignment.CenterVertically){
-                        RadioButton(choice==mode,{choice=mode})
-                        Column(Modifier.weight(1f)){Text(title(mode));Text(detail(mode),style=MaterialTheme.typography.bodySmall)}
+                Column(Modifier.selectableGroup(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    IranTimeMode.entries.forEach{mode->
+                        GoalChoice(title(mode),detail(mode),choice==mode,{choice=mode})
                     }
                 }
                 HorizontalDivider()

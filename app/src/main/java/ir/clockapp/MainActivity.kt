@@ -59,6 +59,9 @@ import ir.clockapp.feature.settings.AppearanceScreen
 import ir.clockapp.feature.settings.SettingsDirectory
 import ir.clockapp.feature.settings.AlarmBehaviorScreen
 import ir.clockapp.feature.ring.RingAppearanceScreen
+import ir.clockapp.feature.today.TodayScreen
+import ir.clockapp.feature.today.FeatureSearchDialog
+import ir.clockapp.core.time.AppTime
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -103,14 +106,53 @@ class MainActivity : ComponentActivity() {
             val settings by store.values.collectAsState(initial=AppSettings())
             val tourStatus by store.tourStatus.collectAsState(initial=null as TourStatus?)
             val custom by store.customPalette.collectAsState(initial=null)
+            val homePrefs by store.homePreferences.collectAsState(initial=null as HomePreferences?)
             val scope=rememberCoroutineScope()
             val fa=settings.language==AppLanguage.FA
-            var routeName by rememberSaveable{mutableStateOf(if(intent.getBooleanExtra("open_calendar",false))ClockRoute.CALENDAR.name else if(intent.getBooleanExtra("open_prayer",false))ClockRoute.PRAYER.name else if(intent.getBooleanExtra("open_clock",false))ClockRoute.CLOCK.name else ClockRoute.ALARMS.name)}
+            val externalLaunch=intent.getBooleanExtra("open_calendar",false)||intent.getBooleanExtra("open_prayer",false)||intent.getBooleanExtra("open_clock",false)
+            var routeName by rememberSaveable{mutableStateOf(HomeNavigation.initial(intent.getBooleanExtra("open_calendar",false),
+                intent.getBooleanExtra("open_prayer",false),intent.getBooleanExtra("open_clock",false)).name)}
+            var startupHandled by rememberSaveable{mutableStateOf(false)}
+            var trail by rememberSaveable{mutableStateOf("")}
+            var pendingAction by rememberSaveable{mutableStateOf<String?>(null)}
+            var searchOpen by rememberSaveable{mutableStateOf(false)}
             var calendarDate by rememberSaveable{mutableStateOf(intent.getStringExtra("calendar_date"))}
             var prayerDate by rememberSaveable{mutableStateOf<String?>(null)}
             var permissionOrigin by rememberSaveable{mutableStateOf(ClockRoute.SETTINGS.name)}
             val route=ClockRoute.restore(routeName)
-            fun go(r:ClockRoute){routeName=r.canonical.name}
+            fun go(r:ClockRoute,contextual:Boolean=false,reset:Boolean=false){
+                val from=ClockRoute.restore(routeName);val target=r.canonical
+                startupHandled=true
+                pendingAction=null
+                if(reset)trail=""
+                else if(target!=from){
+                    val old=trail.split('/').filter{it.isNotBlank()}
+                    trail=when{
+                        old.lastOrNull()==target.name->old.dropLast(1).joinToString("/")
+                        contextual||target.parent==from->(old+from.name).takeLast(8).joinToString("/")
+                        else->""
+                    }
+                }
+                routeName=target.name
+            }
+            LaunchedEffect(homePrefs){
+                val p=homePrefs?:return@LaunchedEffect
+                if(!startupHandled){
+                    startupHandled=true
+                    if(!externalLaunch&&routeName==ClockRoute.ALARMS.name&&p.startToday)routeName=ClockRoute.TODAY.name
+                }
+            }
+            fun consumeEntry(){pendingAction=null}
+            fun openAction(action:EntryAction){
+                if(action==EntryAction.WIDGETS){
+                    runCatching{ir.clockapp.feature.widget.openWidgetManager(this@MainActivity,fa)}
+                        .onFailure{Toast.makeText(this@MainActivity,local(fa,"Could not open widgets","بازکردن ویجت‌ها ناموفق بود"),Toast.LENGTH_SHORT).show()}
+                    return
+                }
+                if(action==EntryAction.NEW_EVENT)calendarDate=AppTime.localDate().toString()
+                go(action.route,contextual=true)
+                pendingAction=action.name
+            }
             var guideOpen by rememberSaveable{mutableStateOf(false)}
             var firstOffer by rememberSaveable{mutableStateOf(false)}
             var releaseOpen by rememberSaveable{mutableStateOf(false)}
@@ -146,15 +188,27 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            val origin=trail.substringAfterLast('/').takeIf{it.isNotBlank()}?.let{ClockRoute.restore(it)}
+            val backTarget=HomeNavigation.back(route,origin,ClockRoute.restore(permissionOrigin),homePrefs?:HomePreferences())
             fun back(){
-                go(if(route==ClockRoute.PERMISSIONS)ClockRoute.entries.firstOrNull{it.name==permissionOrigin}?.canonical?:ClockRoute.SETTINGS
-                    else route.parent?:ClockRoute.ALARMS)
+                val target=backTarget?:return
+                val parts=trail.split('/').filter{it.isNotBlank()}
+                trail=if(parts.lastOrNull()==target.name)parts.dropLast(1).joinToString("/")else ""
+                pendingAction=null
+                routeName=target.name
             }
-            fun permissions(from:ClockRoute){permissionOrigin=from.name;go(ClockRoute.PERMISSIONS)}
-            fun closeGuideForExternalEntry(){guideOpen=false;firstOffer=false;releaseOpen=false}
-            LaunchedEffect(clockRequest){if(clockRequest>0){closeGuideForExternalEntry();go(ClockRoute.CLOCK)}}
-            LaunchedEffect(prayerRequest){if(prayerRequest>0){closeGuideForExternalEntry();prayerDate=null;go(ClockRoute.PRAYER)}}
-            LaunchedEffect(calendarRequest){if(calendarRequest>0){closeGuideForExternalEntry();calendarDate=intent.getStringExtra("calendar_date");go(ClockRoute.CALENDAR)}}
+            fun permissions(from:ClockRoute){permissionOrigin=from.name;go(ClockRoute.PERMISSIONS,contextual=true)}
+            fun openSearchResult(entry:FeatureEntry){
+                searchOpen=false
+                val action=entry.action
+                if(action!=null)openAction(action)
+                else if(entry.route==ClockRoute.PERMISSIONS)permissions(route)
+                else {if(entry.route==ClockRoute.PRAYER)prayerDate=null;go(entry.route,contextual=true)}
+            }
+            fun closeGuideForExternalEntry(){guideOpen=false;firstOffer=false;releaseOpen=false;searchOpen=false}
+            LaunchedEffect(clockRequest){if(clockRequest>0){closeGuideForExternalEntry();go(ClockRoute.CLOCK,reset=true)}}
+            LaunchedEffect(prayerRequest){if(prayerRequest>0){closeGuideForExternalEntry();prayerDate=null;go(ClockRoute.PRAYER,reset=true)}}
+            LaunchedEffect(calendarRequest){if(calendarRequest>0){closeGuideForExternalEntry();calendarDate=intent.getStringExtra("calendar_date");go(ClockRoute.CALENDAR,reset=true)}}
             LaunchedEffect(fa,settings.setupSeen){if(settings.setupSeen&&PrayerStore.language(this@MainActivity,fa)){PrayerWidgetProvider.refreshAll(this@MainActivity);ir.clockapp.feature.widget.CalendarWidgetProvider.refreshAll(this@MainActivity)}}
             val notifications=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){refreshHealth()}
             val requestNotification={
@@ -167,7 +221,8 @@ class MainActivity : ComponentActivity() {
                     val setup=!settings.setupSeen
                     val musicEditing=!setup&&route==ClockRoute.MUSIC&&musicDraft.editing
                     val holder=rememberSaveableStateHolder()
-                    BackHandler(enabled=!setup&&!musicEditing&&route!=ClockRoute.ALARMS){back()}
+                    BackHandler(enabled=!setup&&!musicEditing&&backTarget!=null){back()}
+                    if(!setup&&!musicEditing&&searchOpen)FeatureSearchDialog(fa,{searchOpen=false},::openSearchResult)
                     if(!setup&&firstOffer&&!guideOpen)GuideOffer(fa,onOpen={startGuide()},onDismiss={dismissFirst()})
                     if(!setup&&releaseOpen&&!guideOpen)ReleaseGuide(fa,BuildConfig.VERSION_NAME,onTour={startGuide()},onDismiss={dismissRelease()})
                     if(!setup&&guideOpen)AppGuide(fa,onClose={guideOpen=false},onOpen={target->guideOpen=false;if(target==ClockRoute.PERMISSIONS)permissions(ClockRoute.SETTINGS)else{if(target==ClockRoute.PRAYER)prayerDate=null;go(target)}})
@@ -178,12 +233,15 @@ class MainActivity : ComponentActivity() {
                             if(musicEditing)Spacer(Modifier.windowInsetsPadding(sepidehSystemInsets().only(WindowInsetsSides.Top)))else Surface(color=MaterialTheme.colorScheme.background){
                                 Row(Modifier.fillMaxWidth().windowInsetsPadding(sepidehSystemInsets().only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal)).padding(horizontal=16.dp,vertical=8.dp),
                                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                    if(!setup&&route.parent!=null)IconButton(onClick={back()}){
+                                    if(!setup&&(route.parent!=null||origin!=null))IconButton(onClick={back()}){
                                         Icon(Icons.Default.ArrowBack,contentDescription=local(fa,"Back","بازگشت"),
                                             modifier=if(fa)Modifier.rtlMirror()else Modifier)
                                     }
-                                    if(setup||route==ClockRoute.ALARMS)Image(painterResource(R.drawable.sepideh_logo),contentDescription=null,modifier=Modifier.size(32.dp).clip(MaterialTheme.shapes.small))
+                                    if(setup||route==ClockRoute.ALARMS||route==ClockRoute.TODAY)Image(painterResource(R.drawable.sepideh_logo),contentDescription=null,modifier=Modifier.size(32.dp).clip(MaterialTheme.shapes.small))
                                     Text(if(setup)"سپیده | Sepideh" else routeTitle(route,fa),style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
+                                    if(!setup&&route.isRoot)IconButton(onClick={searchOpen=true}){
+                                        Icon(Icons.Default.Search,contentDescription=local(fa,"Find a feature","جست‌وجوی امکانات"))
+                                    }
                                 }
                             }
                         },
@@ -191,10 +249,10 @@ class MainActivity : ComponentActivity() {
 
                             if(!setup&&!musicEditing&&route.isRoot)NavigationBar(containerColor=MaterialTheme.colorScheme.surface,windowInsets=sepidehSystemInsets().only(WindowInsetsSides.Bottom+WindowInsetsSides.Horizontal)){
                                 ClockRoute.tabs.forEach{tab->
-                                    NavigationBarItem(selected=route.tab==tab,onClick={go(tab)},
+                                    NavigationBarItem(selected=route.tab==tab,onClick={go(tab,reset=true)},
                                         icon={
                                             if(tab==ClockRoute.CLOCK)Icon(painterResource(R.drawable.ic_nav_clock),contentDescription=null)
-                                            else Icon(when(tab){ClockRoute.ALARMS->Icons.Default.Notifications;ClockRoute.CALENDAR->Icons.Default.DateRange;else->Icons.Default.MoreVert},contentDescription=null)
+                                            else Icon(when(tab){ClockRoute.TODAY->Icons.Default.Home;ClockRoute.ALARMS->Icons.Default.Notifications;ClockRoute.CALENDAR->Icons.Default.DateRange;else->Icons.Default.MoreVert},contentDescription=null)
                                         },
                                         label={Text(routeTitle(tab,fa),maxLines=1)},
                                         colors=NavigationBarItemDefaults.colors(selectedIconColor=MaterialTheme.colorScheme.onPrimary,indicatorColor=MaterialTheme.colorScheme.primary,
@@ -228,22 +286,35 @@ class MainActivity : ComponentActivity() {
                                         }
                                         CreatorCredit()
                                     }else when(route){
+                                        ClockRoute.TODAY->TodayScreen(fa,health,healthRefresh,homePrefs,store::saveHome,
+                                            onRoute={go(it,contextual=true)},onAction=::openAction,
+                                            onCalendarToday={calendarDate=AppTime.localDate().toString();go(ClockRoute.CALENDAR,contextual=true)},
+                                            onHealth={permissions(ClockRoute.TODAY)})
                                         ClockRoute.ALARMS->AlarmScreen(fa,health.exact,health.notifications,health.fullscreen,
-                                            onProfiles={go(ClockRoute.PROFILES)},onPermissions={permissions(ClockRoute.ALARMS)})
+                                            onProfiles={go(ClockRoute.PROFILES)},onPermissions={permissions(ClockRoute.ALARMS)},
+                                            openNew=pendingAction==EntryAction.NEW_ALARM.name,onEntryConsumed=::consumeEntry)
                                         ClockRoute.PROFILES->ProfileScreen(fa){go(ClockRoute.ALARMS)}
-                                        ClockRoute.CLOCK->ClockScreen(fa,onTimeTools={go(ClockRoute.TIME_TOOLS)})
-                                        ClockRoute.TIME_TOOLS->TimeTools(fa)
+                                        ClockRoute.CLOCK->ClockScreen(fa,onTimeTools={go(ClockRoute.TIME_TOOLS)},
+                                            openWorld=pendingAction==EntryAction.WORLD_CLOCK.name,onEntryConsumed=::consumeEntry)
+                                        ClockRoute.TIME_TOOLS->TimeTools(fa,requestedTab=when(pendingAction){
+                                            EntryAction.TIMER.name->0;EntryAction.STOPWATCH.name->1;else->null
+                                        },onEntryConsumed=::consumeEntry)
                                         ClockRoute.PRAYER->PrayerScreen(fa,prayerDate?.let{runCatching{java.time.LocalDate.parse(it)}.getOrNull()})
-                                        ClockRoute.CALENDAR->CalendarScreen(fa,calendarDate?.let{runCatching{java.time.LocalDate.parse(it)}.getOrNull()}){date->calendarDate=date.toString();prayerDate=date.toString();go(ClockRoute.PRAYER)}
+                                        ClockRoute.CALENDAR->CalendarScreen(fa,calendarDate?.let{runCatching{java.time.LocalDate.parse(it)}.getOrNull()},
+                                            openNewEvent=pendingAction==EntryAction.NEW_EVENT.name,onEntryConsumed=::consumeEntry){date->
+                                            calendarDate=date.toString();prayerDate=date.toString();go(ClockRoute.PRAYER)
+                                        }
                                         ClockRoute.MUSIC->MusicScreen(fa,musicDraft)
                                         ClockRoute.MORE->{
-                                            Column(Modifier.fillMaxWidth()){
+                                            SettingsGroup(local(fa,"Tools & history","ابزارها و تاریخچه")){
                                                 DestinationCard(local(fa,"Music","موسیقی"),local(fa,"Alarm sounds and playlists","صدای زنگ و پلی‌لیست‌ها"),Icons.Default.PlayArrow){go(ClockRoute.MUSIC)}
                                                 DestinationCard(local(fa,"Challenges","چالش‌ها"),local(fa,"Practice and QR codes","تمرین و کدهای QR"),Icons.Default.Build){go(ClockRoute.CHALLENGES)}
                                                 DestinationCard(local(fa,"Wake-up history","تاریخچه بیدارباش"),local(fa,"Statistics and recorded events","آمار و رویدادهای ثبت‌شده"),Icons.Default.Info){go(ClockRoute.INSIGHTS)}
                                             }
                                             HorizontalDivider()
-                                            DestinationCard(local(fa,"Settings","تنظیمات"),local(fa,"Appearance, alarms, backup and help","ظاهر، زنگ، پشتیبان‌گیری و راهنما"),Icons.Default.Settings){go(ClockRoute.SETTINGS)}
+                                            SettingsGroup(local(fa,"App preferences","تنظیمات برنامه")){
+                                                DestinationCard(local(fa,"Settings","تنظیمات"),local(fa,"Appearance, alarms, backup and help","ظاهر، زنگ، پشتیبان‌گیری و راهنما"),Icons.Default.Settings){go(ClockRoute.SETTINGS)}
+                                            }
                                         }
                                         ClockRoute.CHALLENGES->ChallengeTools(fa)
                                         ClockRoute.INSIGHTS->InsightsScreen(fa)
@@ -318,6 +389,7 @@ class MainActivity : ComponentActivity() {
 }
 private fun Modifier.rtlMirror():Modifier=this.then(Modifier.graphicsLayer{scaleX=-1f})
 private fun routeTitle(r:ClockRoute,fa:Boolean)=when(r){
+    ClockRoute.TODAY->local(fa,"Today","امروز")
     ClockRoute.ALARMS->local(fa,"Alarms","زنگ‌ها")
     ClockRoute.CLOCK->local(fa,"Clock","ساعت")
     ClockRoute.MUSIC->local(fa,"Music","موسیقی")
@@ -325,7 +397,7 @@ private fun routeTitle(r:ClockRoute,fa:Boolean)=when(r){
     ClockRoute.PROFILES->local(fa,"Profiles","پروفایل‌ها")
     ClockRoute.TIME_TOOLS->local(fa,"Time tools","ابزارهای زمان")
     ClockRoute.PRAYER->local(fa,"Prayer times","اوقات شرعی")
-    ClockRoute.CALENDAR->local(fa,"Calendar","تقویم")
+    ClockRoute.CALENDAR->local(fa,"Plans","برنامه‌ها")
     ClockRoute.CHALLENGES->local(fa,"Challenges","چالش‌ها")
     ClockRoute.INSIGHTS->local(fa,"Wake-up history","تاریخچه بیدارباش")
     ClockRoute.SETTINGS->local(fa,"Settings","تنظیمات")

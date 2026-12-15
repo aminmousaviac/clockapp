@@ -30,8 +30,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 
-@Composable fun TimeTools(fa:Boolean){
+@Composable fun TimeTools(fa:Boolean,requestedTab:Int?=null,onEntryConsumed:()->Unit={}){
     var tab by rememberSaveable{mutableIntStateOf(0)}
+    LaunchedEffect(requestedTab){if(requestedTab!=null){tab=requestedTab.coerceIn(0,1);onEntryConsumed()}}
     TabRow(selectedTabIndex=tab){
         Tab(tab==0,{tab=0},text={Text(cl(fa,"Timer","تایمر"))})
         Tab(tab==1,{tab=1},text={Text(cl(fa,"Stopwatch","کرنومتر"))})

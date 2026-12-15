@@ -226,13 +226,14 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
 @Composable private fun ToggleClock(label:String,on:Boolean,change:(Boolean)->Unit){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(label,Modifier.weight(1f));Switch(on,change,modifier=Modifier.semantics{contentDescription=label})}
 }
-@Composable fun ClockScreen(fa:Boolean,onTimeTools:()->Unit){
+@Composable fun ClockScreen(fa:Boolean,onTimeTools:()->Unit,openWorld:Boolean=false,onEntryConsumed:()->Unit={}){
     val c=LocalContext.current
     var o by rememberSaveable(stateSaver=ClockOptionsSaver){mutableStateOf(ClockOptionsStore.read(c))}
     var draft by rememberSaveable(stateSaver=ClockOptionsSaver){mutableStateOf(o)}
     var saveError by remember{mutableStateOf(false)}
     var settings by rememberSaveable{mutableStateOf(false)}
     var worlds by rememberSaveable{mutableStateOf(false)}
+    LaunchedEffect(openWorld){if(openWorld){worlds=true;onEntryConsumed()}}
     FlipFace(o)
     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
         OutlinedButton(onClick={c.startActivity(Intent(c,DeskClockActivity::class.java))}){Text(cl(fa,"Desk clock","ساعت رومیزی"))}

@@ -3,7 +3,7 @@ import org.junit.Assert.*
 import org.junit.Test
 class ClockRouteTest{
     @Test fun revisedDestinationsAndLegacyRoute(){
-        assertEquals(listOf(ClockRoute.ALARMS,ClockRoute.CLOCK,ClockRoute.CALENDAR,ClockRoute.MORE),ClockRoute.tabs)
+        assertEquals(listOf(ClockRoute.TODAY,ClockRoute.ALARMS,ClockRoute.CLOCK,ClockRoute.CALENDAR,ClockRoute.MORE),ClockRoute.tabs)
         assertEquals(ClockRoute.MORE,ClockRoute.MUSIC.parent)
         assertEquals(ClockRoute.CALENDAR,ClockRoute.PRAYER.parent)
         assertEquals(ClockRoute.SETTINGS,ClockRoute.ALARM_BEHAVIOR.parent)
@@ -13,7 +13,7 @@ class ClockRouteTest{
         assertTrue(ClockRoute.CALENDAR.isRoot)
     }
     @Test fun tabsAndParents(){
-        assertEquals(4,ClockRoute.tabs.size)
+        assertEquals(5,ClockRoute.tabs.size)
         ClockRoute.entries.forEach{r->
             var p=r;var hops=0
             while(p.parent!=null){p=p.parent!!;hops++;assertTrue(hops<=3)}

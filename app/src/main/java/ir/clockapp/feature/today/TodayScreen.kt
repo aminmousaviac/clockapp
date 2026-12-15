@@ -1,0 +1,162 @@
+package ir.clockapp.feature.today
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import ir.clockapp.core.designsystem.*
+import ir.clockapp.core.navigation.*
+import ir.clockapp.core.permissions.AlarmHealth
+import ir.clockapp.core.time.AppTime
+import ir.clockapp.core.time.TimeModeStore
+import ir.clockapp.engine.alarm.AlarmEngine
+import ir.clockapp.engine.calendar.*
+import ir.clockapp.feature.clock.clockNow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private data class AlarmSummary(val overview:TodayAlarmOverview,val title:String?,val policyPending:Boolean)
+private data class TodayData(val alarms:AlarmSummary?,val events:List<PlannerEvent>?)
+
+@Composable internal fun TodayScreen(fa:Boolean,health:AlarmHealth,refresh:Int,prefs:HomePreferences?,
+    onPreferences:suspend (HomePreferences)->Unit,onRoute:(ClockRoute)->Unit,onAction:(EntryAction)->Unit,
+    onCalendarToday:()->Unit,onHealth:()->Unit){
+    val c=LocalContext.current
+    val now=clockNow(false)
+    val today=Instant.ofEpochMilli(now).atZone(AppTime.localZone(Instant.ofEpochMilli(now))).toLocalDate()
+    val alarmRevision by AlarmEngine.revision.collectAsState()
+    val plannerRevision by PlannerStore.revision.collectAsState()
+    var retry by remember{mutableIntStateOf(0)}
+    var data by remember{mutableStateOf<TodayData?>(null)}
+    // Refresh on minute rollover, mutations, resume and explicit retry. No polling service.
+    LaunchedEffect(now,alarmRevision,plannerRevision,refresh,retry,prefs?.showEvents){
+        data=null
+        data=withContext(Dispatchers.IO){
+            val alarm=runCatching{
+                val s=AlarmEngine.state(c)
+                val profiles=AlarmEngine.profiles(c)
+                val hidden=profiles.filter{it.window.hideSecondary}.map{it.id}.toSet()
+                val overview=TodayPolicy.alarms(s,hidden,System.currentTimeMillis())
+                val a=overview.next?.alarm
+                val name=a?.let{slot->profiles.firstOrNull{it.id==slot.profileId||it.legacyAlarmId==slot.id}?.title
+                    ?:AlarmEngine.label(c,slot.id).takeIf{it.isNotBlank()}}
+                AlarmSummary(overview,name,TimeModeStore.pending(c)!=null)
+            }.getOrNull()
+            val events=if(prefs?.showEvents==false)emptyList()else runCatching{PlannerPolicy.day(PlannerStore.events(c),today)}.getOrNull()
+            TodayData(alarm,events)
+        }
+    }
+    val digits=if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN
+    Text(ClockFormat.date(today,if(fa)CalendarMode.PERSIAN else CalendarMode.GREGORIAN,DateStyle.FULL,digits,fa),
+        style=MaterialTheme.typography.titleLarge)
+    val alarm=data?.alarms
+    val overview=alarm?.overview
+    TaskPanel(local(fa,"Next alarm","زنگ بعدی")){
+        when{
+            data==null->LinearProgressIndicator(Modifier.fillMaxWidth())
+            alarm==null->StatusNotice(NoticeKind.ERROR,local(fa,"Alarm information unavailable","اطلاعات زنگ در دسترس نیست"),
+                local(fa,"Stored data was not reset. Check alarm health before relying on alarms.","اطلاعات بازنشانی نشده است. پیش از اتکا به زنگ، سلامت آن را بررسی کن."),
+                local(fa,"Check alarm health","بررسی سلامت زنگ"),onHealth)
+            else->{
+                val next=alarm.overview.next
+                if(next!=null){
+                    val z=Instant.ofEpochMilli(next.at).atZone(AppTime.localZone(Instant.ofEpochMilli(next.at)))
+                    Text(ClockFormat.digits(z.format(DateTimeFormatter.ofPattern("HH:mm",Locale.ROOT)),digits),style=MaterialTheme.typography.displayMedium)
+                    Text(ClockFormat.date(z.toLocalDate(),if(fa)CalendarMode.PERSIAN else CalendarMode.GREGORIAN,DateStyle.SHORT,digits,fa))
+                    alarm.title?.let{Text(it,style=MaterialTheme.typography.bodyMedium)}
+                    Text(local(fa,"Planned time, not delivery confirmation","زمان برنامه‌ریزی‌شده، نه تأیید اجرای زنگ"),style=MaterialTheme.typography.bodySmall)
+                }else if(!alarm.overview.earlierHidden)Text(local(fa,"No upcoming alarm slot found.","زمان آینده‌ای برای زنگ پیدا نشد."))
+                if(alarm.overview.earlierHidden)Text(local(fa,"Hidden smart-alarm slots may ring earlier.","زنگ‌های فرعی مخفی ممکن است زودتر اجرا شوند."),style=MaterialTheme.typography.bodyMedium)
+                if(alarm.overview.activeCount>0)Text(local(fa,"An alarm session is active.","یک جلسه بیدارباش فعال است."),style=MaterialTheme.typography.bodyMedium)
+            }
+        }
+        Button(onClick={onAction(EntryAction.NEW_ALARM)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"New alarm","زنگ جدید"))}
+        TextButton(onClick={onRoute(ClockRoute.ALARMS)}){Text(local(fa,"All alarms","همه زنگ‌ها"))}
+    }
+    if(!health.exact||!health.notifications||!health.fullscreen||alarm?.policyPending==true)
+        StatusNotice(NoticeKind.ATTENTION,local(fa,"Alarm health needs attention","سلامت زنگ نیاز به بررسی دارد"),
+            local(fa,"Review permissions and pending schedule changes. The displayed time is not a guarantee of delivery.","مجوزها و تغییرات ناتمام زمان‌بندی را بررسی کن. ساعت نمایشی تضمین اجرای زنگ نیست."),
+            local(fa,"Review","بررسی"),onHealth)
+    if(data!=null&&(alarm==null||data?.events==null))
+        TextButton(onClick={retry++}){Text(local(fa,"Refresh information","به‌روزرسانی اطلاعات"))}
+    if(prefs?.showEvents!=false){
+        SettingsGroup(local(fa,"Today's events","برنامه امروز")){
+            val events=data?.events
+            when{
+                data==null->LinearProgressIndicator(Modifier.fillMaxWidth())
+                events==null->StatusNotice(NoticeKind.ERROR,local(fa,"Calendar unavailable","تقویم در دسترس نیست"),
+                    local(fa,"Could not read saved events.","خواندن رویدادهای ذخیره‌شده ناموفق بود."))
+                events.isEmpty()->Text(local(fa,"No personal events today.","برای امروز رویداد شخصی ثبت نشده است."),style=MaterialTheme.typography.bodyMedium)
+                else->{
+                    events.take(3).forEach{e->
+                        Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                            val at=e.startMinute?.let{ClockFormat.digits(String.format(Locale.ROOT,"%02d:%02d",it/60,it%60),digits)}
+                                ?:local(fa,"All day","تمام روز")
+                            Text(at,style=MaterialTheme.typography.labelLarge)
+                            Text(e.title,Modifier.weight(1f),style=MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                    if(events.size>3)Text(local(fa,"${events.size-3} more events","${events.size-3} رویداد دیگر"),style=MaterialTheme.typography.bodySmall)
+                }
+            }
+            TextButton(onClick=onCalendarToday){Text(local(fa,"Open today's calendar","تقویم امروز"))}
+        }
+    }
+    if(prefs?.showTimers!=false&&overview!=null&&(overview.runningTimers+overview.pausedTimers)>0){
+        SettingsGroup(local(fa,"Timers","تایمرها")){
+            Text(local(fa,"${overview.runningTimers} counting · ${overview.pausedTimers} paused","${overview.runningTimers} در حال شمارش · ${overview.pausedTimers} متوقف موقت"))
+            TextButton(onClick={onAction(EntryAction.TIMER)}){Text(local(fa,"Manage timers","مدیریت تایمرها"))}
+        }
+    }
+    HorizontalDivider()
+    SettingsGroup(local(fa,"Quick actions","دسترسی سریع")){
+        OutlinedButton(onClick={onAction(EntryAction.NEW_EVENT)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"New event","رویداد جدید"))}
+        FormActions(local(fa,"Timer","تایمر"),{onAction(EntryAction.TIMER)},local(fa,"Stopwatch","کرنومتر"),{onAction(EntryAction.STOPWATCH)})
+        TextButton(onClick={onAction(EntryAction.WIDGETS)}){Text(local(fa,"My widgets","ویجت‌های من"))}
+    }
+    if(prefs!=null)HomeCustomization(fa,prefs,onPreferences)
+}
+
+@Composable private fun HomeCustomization(fa:Boolean,prefs:HomePreferences,onSave:suspend (HomePreferences)->Unit){
+    val scope=rememberCoroutineScope()
+    var open by rememberSaveable{mutableStateOf(false)}
+    var start by rememberSaveable{mutableStateOf(prefs.startToday)}
+    var events by rememberSaveable{mutableStateOf(prefs.showEvents)}
+    var timers by rememberSaveable{mutableStateOf(prefs.showTimers)}
+    var busy by remember{mutableStateOf(false)}
+    var error by rememberSaveable{mutableStateOf(false)}
+    TextButton(onClick={start=prefs.startToday;events=prefs.showEvents;timers=prefs.showTimers;error=false;open=true}){
+        Text(local(fa,"Customize Today","شخصی‌سازی امروز"))
+    }
+    if(open)AlertDialog(onDismissRequest={if(!busy)open=false},title={Text(local(fa,"Customize Today","شخصی‌سازی امروز"))},text={
+        Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+            HomeToggle(local(fa,"Open Today when launching Sepideh","شروع سپیده از صفحه امروز"),start,{start=it},!busy)
+            HomeToggle(local(fa,"Show today's events","نمایش رویدادهای امروز"),events,{events=it},!busy)
+            HomeToggle(local(fa,"Show active timers","نمایش تایمرهای فعال"),timers,{timers=it},!busy)
+            Text(local(fa,"The next-alarm summary and safety warnings stay visible.","خلاصه زنگ بعدی و هشدارهای ایمنی همیشه نمایش داده می‌شوند."),style=MaterialTheme.typography.bodySmall)
+            if(error)Text(local(fa,"Could not save. Try again.","ذخیره ناموفق بود؛ دوباره تلاش کن."),color=MaterialTheme.colorScheme.error)
+        }
+    },confirmButton={TextButton(enabled=!busy,onClick={
+        busy=true;error=false
+        scope.launch{
+            try{onSave(HomePreferences(start,events,timers));open=false}
+            catch(e:CancellationException){throw e}
+            catch(_:Exception){error=true}
+            finally{busy=false}
+        }
+    }){Text(local(fa,"Save","ذخیره"))}},dismissButton={TextButton(enabled=!busy,onClick={open=false}){Text(local(fa,"Cancel","انصراف"))}})
+}
+@Composable private fun HomeToggle(title:String,value:Boolean,onChange:(Boolean)->Unit,enabled:Boolean){
+    Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
+        Text(title,Modifier.weight(1f));Switch(value,onChange,enabled=enabled)
+    }
+}

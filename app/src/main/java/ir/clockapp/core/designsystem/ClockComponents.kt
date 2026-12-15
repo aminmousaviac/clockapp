@@ -19,22 +19,23 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.unit.dp
 
 object ClockSpacing {
     val small=8.dp
     val medium=16.dp
     val large=24.dp
-    val touch=48.dp
+    val touch=SepidehLayoutPolicy.MIN_TOUCH_DP.dp
     val row=64.dp
     val section=12.dp
-    val contentMax=720.dp
+    val contentMax=SepidehLayoutPolicy.PAGE_MAX_DP.dp
 }
 fun local(fa:Boolean,en:String,ps:String)=if(fa)ps else en
 
 @Composable fun SectionHeading(title:String,subtitle:String?=null){
     Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
-        Text(title,style=MaterialTheme.typography.titleLarge)
+        Text(title,modifier=Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
         if(subtitle!=null)Text(subtitle,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

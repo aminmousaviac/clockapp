@@ -63,7 +63,8 @@ internal fun challengeFor(c:android.content.Context,p:WakeProfile)=if(p.legacyAl
 internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTime.localZone(Instant.ofEpochMilli(at)))
     .format(DateTimeFormatter.ofPattern("EEE, HH:mm",if(fa)Locale.forLanguageTag("fa")else Locale.ENGLISH))
 
-@Composable fun AlarmScreen(fa:Boolean,exact:Boolean,notificationReady:Boolean,fullScreenReady:Boolean,onProfiles:()->Unit,onPermissions:()->Unit){
+@Composable fun AlarmScreen(fa:Boolean,exact:Boolean,notificationReady:Boolean,fullScreenReady:Boolean,onProfiles:()->Unit,onPermissions:()->Unit,
+    openNew:Boolean=false,onEntryConsumed:()->Unit={}){
     val c=LocalContext.current
     val revision by AlarmEngine.revision.collectAsState()
     var retry by remember{mutableIntStateOf(0)}
@@ -90,6 +91,12 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
     var countdownId by rememberSaveable{mutableStateOf<String?>(null)}
     var delete by remember{mutableStateOf<WakeProfile?>(null)}
     var nextEdit by remember{mutableStateOf<Pair<WakeProfile,LocalDate>?>(null)}
+    LaunchedEffect(openNew){
+        if(openNew){
+            if(editId==null&&newId==null)newId=freshId()
+            onEntryConsumed()
+        }
+    }
     val newDraft=remember(newId,fa){newId?.let{WakeProfile(it,local(fa,"Alarm","زنگ"),alarm=AlarmSpec(),window=plainWindow(),groupId=null)}}
     val draft=editId?.let{id->all.firstOrNull{it.id==id}}?:newDraft
     if(draft!=null){

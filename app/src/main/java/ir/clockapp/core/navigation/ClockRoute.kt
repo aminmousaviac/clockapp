@@ -2,7 +2,7 @@ package ir.clockapp.core.navigation
 
 /** Stable route names rather than positional integers; explicit parent for predictable Back. */
 enum class ClockRoute {
-    ALARMS,CLOCK,MUSIC,MORE,PROFILES,TIME_TOOLS,CHALLENGES,INSIGHTS,SETTINGS,GENERAL,APPEARANCE,RING_APPEARANCE,PERMISSIONS,BACKUP,ABOUT,ALARM_BEHAVIOR,PRAYER,CALENDAR;
+    ALARMS,CLOCK,MUSIC,MORE,PROFILES,TIME_TOOLS,CHALLENGES,INSIGHTS,SETTINGS,GENERAL,APPEARANCE,RING_APPEARANCE,PERMISSIONS,BACKUP,ABOUT,ALARM_BEHAVIOR,PRAYER,CALENDAR,TODAY;
     val tab:ClockRoute get()=when(this){
         PROFILES->ALARMS
         TIME_TOOLS->CLOCK
@@ -23,7 +23,7 @@ enum class ClockRoute {
     val canonical:ClockRoute get()=if(this==GENERAL)SETTINGS else this
     val isRoot:Boolean get()=this in tabs
     companion object {
-        val tabs=listOf(ALARMS,CLOCK,CALENDAR,MORE)
+        val tabs=listOf(TODAY,ALARMS,CLOCK,CALENDAR,MORE)
         fun restore(name:String?):ClockRoute=entries.firstOrNull{it.name==name}?.canonical?:ALARMS
     }
 }

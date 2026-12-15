@@ -29,7 +29,7 @@ import ir.clockapp.feature.widget.openWidgetManager
 import java.time.*
 import java.util.UUID
 
-@Composable fun CalendarScreen(fa:Boolean,initialDate:LocalDate?=null,onPrayer:(LocalDate)->Unit){
+@Composable fun CalendarScreen(fa:Boolean,initialDate:LocalDate?=null,openNewEvent:Boolean=false,onEntryConsumed:()->Unit={},onPrayer:(LocalDate)->Unit){
     val c=LocalContext.current
     val today=AppTime.localDate()
     var dateRaw by rememberSaveable(initialDate){mutableStateOf((initialDate?.coerceIn(PlannerDates.min,PlannerDates.max)?:today).toString())}
@@ -40,13 +40,28 @@ import java.util.UUID
     var query by rememberSaveable{mutableStateOf("")}
     var status by rememberSaveable{mutableStateOf("")}
     val revision by PlannerStore.revision.collectAsState()
-    val events=remember(revision){runCatching{PlannerStore.events(c)}.getOrDefault(emptyList())}
+    val eventLoad=remember(revision){runCatching{PlannerStore.events(c)}}
+    val events=eventLoad.getOrElse{emptyList()}
     val alarmRevision by AlarmEngine.revision.collectAsState()
-    val profiles=remember(alarmRevision){AlarmEngine.profiles(c)}
-    val alarms=remember(alarmRevision){AlarmEngine.state(c).alarms.filter{!it.test&&it.timerDurationMs==0L&&it.profileId==null}}
+    val alarmLoad=remember(alarmRevision){runCatching{AlarmEngine.profiles(c) to AlarmEngine.state(c)}}
+    val profiles=alarmLoad.getOrNull()?.first.orEmpty()
+    val alarms=alarmLoad.getOrNull()?.second?.alarms.orEmpty().filter{!it.test&&it.timerDurationMs==0L&&it.profileId==null}
     val digits=if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN
     fun select(d:LocalDate){dateRaw=d.coerceIn(PlannerDates.min,PlannerDates.max).toString()}
     var editing by remember{mutableStateOf<PlannerEvent?>(null)}
+    var quickEventId by rememberSaveable{mutableStateOf<String?>(null)}
+    var quickEventDate by rememberSaveable{mutableStateOf<String?>(null)}
+    LaunchedEffect(openNewEvent,eventLoad.isSuccess){
+        if(openNewEvent&&eventLoad.isSuccess){
+            if(editing==null&&quickEventId==null){
+                quickEventId=UUID.randomUUID().toString();quickEventDate=today.toString();select(today)
+            }
+            onEntryConsumed()
+        }
+    }
+    val quickDraft=remember(quickEventId,quickEventDate,fa){
+        quickEventId?.let{id->quickEventDate?.let{raw->PlannerEvent(id,local(fa,"New event","رویداد جدید"),LocalDate.parse(raw))}}
+    }
     var exception by remember{mutableStateOf<Pair<String,LocalDate>?>(null)}
     var editChoice by remember{mutableStateOf<PlannerOccurrence?>(null)}
     var delete by remember{mutableStateOf<PlannerOccurrence?>(null)}
@@ -57,6 +72,13 @@ import java.util.UUID
             status=if(ok)local(fa,"Saved","ذخیره شد")else local(fa,"Saved; refresh needs attention","ذخیره شد؛ بررسی زمان‌بندی لازم است")
         }.onFailure{status=local(fa,"Could not save calendar changes","ذخیره تغییرات تقویم ناموفق")}.isSuccess
     }
+    if(eventLoad.isFailure){
+        StatusNotice(NoticeKind.ERROR,local(fa,"Calendar data unavailable","اطلاعات تقویم در دسترس نیست"),
+            local(fa,"Saved events were not reset. Reopen this page to retry.","رویدادها بازنشانی نشده‌اند؛ برای تلاش مجدد صفحه را دوباره باز کن."))
+        return
+    }
+    if(alarmLoad.isFailure)StatusNotice(NoticeKind.ATTENTION,local(fa,"Alarm information unavailable","اطلاعات زنگ در دسترس نیست"),
+        local(fa,"Calendar events are available, but planned alarms cannot be shown reliably.","رویدادهای تقویم در دسترس‌اند، اما نمایش قابل اعتماد زنگ‌ها ممکن نیست."))
     alarmId?.let{id->
         val now=AppTime.localTime().plusMinutes(5)
         val initial=remember(id){WakeProfile(id,local(fa,"Calendar alarm","زنگ تقویم"),alarm=AlarmSpec(hour=if(date==today)now.hour else 7,minute=if(date==today)now.minute else 0,days=0),window=plainWindow(),groupId=null,onceDate=date,dateLocked=true)}
@@ -148,7 +170,7 @@ import java.util.UUID
         if(t!=null&&t.atZone(zone).toLocalDate()==date&&!WakeStore.closed(c,p.session(d)))p to t.atZone(zone).toLocalTime() else null}}
     targets.forEach{(p,t)->Text(p.title+" · "+t.toString()+(if(p.window.count>1)local(fa," · smart"," · هوشمند")else ""))}
     alarms.filter{a->a.enabled&&(a.days!=0&&(a.days and (1 shl (date.dayOfWeek.value-1)))!=0||a.days==0&&a.nextAt>0&&Instant.ofEpochMilli(a.nextAt).atZone(AppTime.localZone()).toLocalDate()==date)}.forEach{a->Text(AlarmEngine.label(c,a.id)+" · "+eventTime(a.hour*60+a.minute))}
-    OutlinedButton(enabled=date>=today,onClick={alarmId=UUID.randomUUID().toString()},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Create alarm for this date","ساخت زنگ برای این تاریخ"))}
+    OutlinedButton(enabled=date>=today&&alarmLoad.isSuccess,onClick={alarmId=UUID.randomUUID().toString()},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Create alarm for this date","ساخت زنگ برای این تاریخ"))}
     DisclosureSection(local(fa,"Calendar options","گزینه‌های تقویم")){
     OutlinedButton(onClick={openWidgetManager(c,fa,kind=2)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"My widgets","ویجت‌های من"))}
     Text(local(fa,"Annual holiday data 1400–1406; selected fixed occasions. Historical calendars may differ from later announcements. Hijri conversion is estimated.","داده تعطیلات سالانه ۱۴۰۰ تا ۱۴۰۶ و مناسبت‌های ثابت منتخب؛ تقویم تاریخی ممکن است با اعلام‌های بعدی متفاوت باشد. تاریخ قمری تقریبی است."),style=MaterialTheme.typography.bodySmall)
@@ -158,8 +180,8 @@ import java.util.UUID
     editChoice?.let{o->AlertDialog(onDismissRequest={editChoice=null},title={Text(local(fa,"Edit repeating event","ویرایش رویداد تکرارشونده"))},text={Text(o.event.title)},confirmButton={TextButton(onClick={
         exception=o.event.id to o.date;editing=o.event.copy(id=UUID.randomUUID().toString(),date=o.date,repeat=EventRepeat.NONE,until=null,exceptions=emptySet());editChoice=null
     }){Text(local(fa,"Only this occurrence","فقط این رخداد"))}},dismissButton={TextButton(onClick={exception=null;editing=o.event;editChoice=null}){Text(local(fa,"Entire series","کل سری"))}})}
-    editing?.let{e->key(e.id){PlannerEditor(fa,e,solar,{editing=null;exception=null}){value->
-        val x=exception;if(changed{if(x==null)PlannerStore.save(c,value)else PlannerStore.exception(c,x.first,x.second,value.copy(repeat=EventRepeat.NONE,until=null,exceptions=emptySet()))}){editing=null;exception=null}
+    (editing?:quickDraft)?.let{e->key(e.id){PlannerEditor(fa,e,solar,{editing=null;exception=null;quickEventId=null;quickEventDate=null}){value->
+        val x=exception;if(changed{if(x==null)PlannerStore.save(c,value)else PlannerStore.exception(c,x.first,x.second,value.copy(repeat=EventRepeat.NONE,until=null,exceptions=emptySet()))}){editing=null;exception=null;quickEventId=null;quickEventDate=null}
     }}}
     delete?.let{o->AlertDialog(onDismissRequest={delete=null},title={Text(local(fa,"Delete event?","حذف رویداد؟"))},text={Text(o.event.title)},confirmButton={TextButton(onClick={changed{PlannerStore.delete(c,o.event.id)};delete=null}){Text(if(o.event.repeat==EventRepeat.NONE)local(fa,"Delete","حذف")else local(fa,"Delete series","حذف کل سری"))}},dismissButton={
         if(o.event.repeat!=EventRepeat.NONE)TextButton(onClick={changed{PlannerStore.exception(c,o.event.id,o.date,null)};delete=null}){Text(local(fa,"Only this occurrence","فقط این رخداد"))}

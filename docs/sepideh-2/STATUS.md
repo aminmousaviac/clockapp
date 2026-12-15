@@ -12,7 +12,7 @@
 
 ## ادامه دقیق از این نقطه
 
-A01 تکمیل شد. A02/A04: [CI موفق](https://github.com/aminmousaviac/clockapp/actions/runs/49604216208)، [A02](A02_ALARM_RELIABILITY.md)، [A04](A04_RING_RESILIENCE.md). A03: [CI موفق](https://github.com/aminmousaviac/clockapp/actions/runs/49605535332)، [PR #1 ادغام‌شده](https://github.com/aminmousaviac/clockapp/pull/1)، [مستند](A03_TIME_POLICY.md). A05: [PR #2](https://github.com/aminmousaviac/clockapp/pull/2)، [مستند شاخه کاری](https://github.com/aminmousaviac/clockapp/blob/sepideh/v2.0.0-a05-data/docs/sepideh-2/A05_DATA_FOUNDATION.md)، [CI](https://github.com/aminmousaviac/clockapp/actions/runs/49606831711). CI A05 موفق؛ ادغام با حفظ تغییرات A03 در همین کامیت انجام می‌شود. schema واقعی Room از artifact استخراج و ثبت شود؛ آزمون واقعی مهاجرت و ظرفیت در Q01. C01 مالک مهاجرت کامل تقویم و مدل برنامه‌ریز است. B01: [PR #3](https://github.com/aminmousaviac/clockapp/pull/3)، [سند طراحی](https://github.com/aminmousaviac/clockapp/blob/sepideh/v2.0.0-b01-design/docs/sepideh-2/B01_DESIGN_SYSTEM.md)، [CI](https://github.com/aminmousaviac/clockapp/actions/runs/49608250651). قبل از ادغام B01، CI را بررسی و تغییرات مشترک workflow/status را با A05 سازگار کنید. B02 اجرای امروز و ناوبری؛ قواعد طراحی B01 الزامی‌اند. R02–R05 و R07/R09 از نظر پذیرش دستگاه/خطا و کارهای تکمیلی هنوز باز هستند.
+A01 تکمیل شد. A02/A04: [CI موفق](https://github.com/aminmousaviac/clockapp/actions/runs/49604216208)، [A02](A02_ALARM_RELIABILITY.md)، [A04](A04_RING_RESILIENCE.md). A03: [CI موفق](https://github.com/aminmousaviac/clockapp/actions/runs/49605535332)، [PR #1 ادغام‌شده](https://github.com/aminmousaviac/clockapp/pull/1)، [مستند](A03_TIME_POLICY.md). A05: [PR #2](https://github.com/aminmousaviac/clockapp/pull/2)، [مستند شاخه کاری](https://github.com/aminmousaviac/clockapp/blob/sepideh/v2.0.0-a05-data/docs/sepideh-2/A05_DATA_FOUNDATION.md)، [CI](https://github.com/aminmousaviac/clockapp/actions/runs/49606831711). CI A05 موفق؛ ادغام با حفظ تغییرات A03 در همین کامیت انجام می‌شود. schema واقعی Room از artifact استخراج و ثبت شود؛ آزمون واقعی مهاجرت و ظرفیت در Q01. C01 مالک مهاجرت کامل تقویم و مدل برنامه‌ریز است. B01: [PR #3](https://github.com/aminmousaviac/clockapp/pull/3)، [سند طراحی](https://github.com/aminmousaviac/clockapp/blob/sepideh/v2.0.0-b01-design/docs/sepideh-2/B01_DESIGN_SYSTEM.md)، [CI](https://github.com/aminmousaviac/clockapp/actions/runs/49608250651). قبل از ادغام B01، CI را بررسی و تغییرات مشترک workflow/status را با A05 سازگار کنید. B02 در شاخه sepideh/v2.0.0-b02-today: [مستند](B02_TODAY_NAVIGATION.md)، صفحه امروز، پنج مقصد، جست‌وجو و دسترسی سریع واقعی؛ شامل هر دو مبنای A05/B01. CI و ادغام پس از بررسی. B03 بازطراحی زنگ و صفحه بیدارباش؛ قواعد B01 الزامی‌اند. R02–R05 و R07/R09 از نظر پذیرش دستگاه/خطا و کارهای تکمیلی هنوز باز هستند.
 
 ## 28-part checklist
 
@@ -24,7 +24,7 @@ A01 تکمیل شد. A02/A04: [CI موفق](https://github.com/aminmousaviac/clo
 | A04 | CI VERIFIED / runtime acceptance pending | Conflicts, challenge lifecycle, audio resilience |
 | A05 | CI VERIFIED / merged; migration/schema acceptance pending | Storage architecture, migration, capacity |
 | B01 | IMPLEMENTED ON TASK BRANCH / CI pending | Design system and all user journeys |
-| B02 | TODO | Today, navigation, search, quick actions |
+| B02 | IMPLEMENTED ON TASK BRANCH / CI pending | Today, navigation, search, quick actions |
 | B03 | TODO | Alarm creation, smart presets, ring UX |
 | B04 | TODO | Other existing modules and settings UX |
 | B05 | TODO | Floating feature tour and accessibility |
