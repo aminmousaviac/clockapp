@@ -14,6 +14,7 @@ import androidx.media3.exoplayer.ExoPlayer
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class MusicPlayer(context: Context, alarm: Boolean) {
     private val player = ExoPlayer.Builder(context.applicationContext).setLooper(Looper.getMainLooper()).build()
+    private val requirePlaying = alarm
     private var listener: Player.Listener? = null
     init {
         player.setAudioAttributes(AudioAttributes.Builder()
@@ -30,10 +31,16 @@ internal class MusicPlayer(context: Context, alarm: Boolean) {
         var ready = false
         var terminal = false
         val l = object : Player.Listener {
+            private fun reportReady() {
+                if(!ready && !terminal && player.playbackState==Player.STATE_READY && (!requirePlaying || player.isPlaying)){
+                    ready=true;onReady()
+                }
+            }
             override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_READY && !ready) { ready = true; onReady() }
+                reportReady()
                 if (state == Player.STATE_ENDED && !terminal) { terminal = true; onEnd() }
             }
+            override fun onIsPlayingChanged(isPlaying:Boolean) { if(isPlaying)reportReady() }
             override fun onPlayerError(error: PlaybackException) {
                 if (!terminal) { terminal = true; onError() }
             }

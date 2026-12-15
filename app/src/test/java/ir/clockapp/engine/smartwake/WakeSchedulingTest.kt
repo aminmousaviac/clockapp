@@ -30,6 +30,22 @@ class WakeSchedulingTest{
         assertEquals(rule,WakeScheduleCodec.prayer(WakeScheduleCodec.prayer(rule)))
         assertEquals(HolidayRule(),WakeScheduleCodec.holiday(null))
     }
+    @Test fun differentSessionsOfSameDefinitionCanOverlap(){
+        val d=LocalDate.of(2026,12,7)
+        val at=d.atTime(23,59).atZone(zone).toInstant().toEpochMilli()
+        val a=WakeScheduleRow("id","Alarm",d,at,listOf(PlannedWake(at,0),PlannedWake(at+120000,2)))
+        val b=WakeScheduleRow("id","Alarm",d.plusDays(1),at+60000,listOf(PlannedWake(at+60000,0)))
+        val conflict=WakeSchedule.conflicts(listOf(a,b)).single()
+        assertTrue(conflict.windowsOverlap);assertEquals(1L,conflict.closestMinutes)
+        assertTrue(WakeSchedule.conflicts(listOf(a,a.copy())).isEmpty())
+    }
+    @Test fun adjacentOverrideDatesInOneDefinitionAreReported(){
+        val d=LocalDate.of(2026,12,7)
+        val p=base.copy(window=WakeWindow(10,10,3,2,5,1,false),
+            exceptions=listOf(WakeOverride(d,false,23,59),WakeOverride(d.plusDays(1),false,0,1)))
+        val rows=WakeSchedule.rows(listOf(p),d.atStartOfDay(zone).toInstant(),zone,2)
+        assertTrue(WakeSchedule.conflicts(rows).any{it.first.profileId==it.second.profileId&&it.first.date!=it.second.date})
+    }
     @Test fun overlapsAndShift(){
         val d=LocalDate.of(2026,12,7)
         val now=d.atStartOfDay(zone).toInstant()
