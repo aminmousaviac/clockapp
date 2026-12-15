@@ -23,10 +23,14 @@ import java.time.LocalDate
     var taskView by rememberSaveable{mutableStateOf(TaskView.ALL.name)}
     var viewSerial by rememberSaveable{mutableIntStateOf(0)}
     val holder=androidx.compose.runtime.saveable.rememberSaveableStateHolder()
-    LaunchedEffect(initialDate,openNewEvent,openNewTask,entryTaskId,entrySerial){
+    LaunchedEffect(initialDate,entrySerial){
         if(initialDate!=null)rawDate=initialDate.toString()
         if(openNewTask||entryTaskId!=null)tab=0
-        else if(openNewEvent||initialDate!=null)tab=1
+        else if(initialDate!=null)tab=1
+    }
+    LaunchedEffect(openNewEvent,openNewTask,entryTaskId){
+        if(openNewTask||entryTaskId!=null)tab=0
+        else if(openNewEvent)tab=1
     }
     val date=LocalDate.parse(rawDate)
     TabRow(tab,modifier=Modifier.spotlightAnchor(SpotlightStep.CALENDAR)){

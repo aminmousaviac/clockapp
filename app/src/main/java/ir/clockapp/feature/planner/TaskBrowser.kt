@@ -64,7 +64,7 @@ internal fun viewTitle(v:TaskView,fa:Boolean)=when(v){
     var move by remember{mutableStateOf<TaskViewRow?>(null)}
     var exceptionsId by rememberSaveable{mutableStateOf<String?>(null)}
     fun reset(){cursor="";trail=arrayListOf();page=null}
-    fun choose(v:TaskView){viewName=v.name;reset()}
+    fun choose(v:TaskView){viewName=v.name;if(v==TaskView.INBOX)listId=null;reset()}
     fun create(){
         newTask=true;created=System.currentTimeMillis();draftDue=if(view in setOf(TaskView.TODAY,TaskView.WEEK))selectedDate.toString()else null
         draftList=listId;editValue=null;editId=UUID.randomUUID().toString()
@@ -207,7 +207,7 @@ internal fun viewTitle(v:TaskView,fa:Boolean)=when(v){
             }
         },confirmButton={TextButton(enabled=!busy,onClick={actions=null}){Text(local(fa,"Close","بستن"))}})
     }
-    move?.let{row->PlannerDatePicker(fa,row.actualDate?:row.task.startDate?:row.task.dueDate?:selectedDate,fa,{move=null}){date->postpone(row,date)}}
+    move?.let{row->PlannerDatePicker(fa,row.actualDate?:row.task.startDate?:row.task.dueDate?:selectedDate,fa,{if(!busy)move=null}){date->postpone(row,date)}}
     delete?.let{row->AlertDialog(onDismissRequest={if(!busy)delete=null},title={Text(local(fa,"Delete task?","کار حذف شود؟"))},
         text={Column{Text(row.task.title);Text(local(fa,"Deletes the definition, checklist and occurrence history.","تعریف کار، چک‌لیست و سابقه رخدادها حذف می‌شود."));if(message.isNotBlank())Text(message)}},
         confirmButton={TextButton(enabled=!busy,onClick={mutate({PlannerRepository.deleteTask(c,row.task.id)}){delete=null}}){Text(local(fa,"Delete","حذف"))}},

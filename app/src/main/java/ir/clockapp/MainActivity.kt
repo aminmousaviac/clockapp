@@ -144,6 +144,7 @@ class MainActivity : ComponentActivity() {
                 val from=ClockRoute.restore(routeName);val target=r.canonical
                 startupHandled=true
                 pendingAction=null
+                plannerTaskId=null
                 if(reset)trail=""
                 else if(target!=from){
                     val old=trail.split('/').filter{it.isNotBlank()}
@@ -253,7 +254,7 @@ class MainActivity : ComponentActivity() {
             fun closeGuideForExternalEntry(){pauseSpotlight();guideOpen=false;firstOffer=false;releaseOpen=false;searchOpen=false;offerHandled=true}
             LaunchedEffect(clockRequest){if(clockRequest>0){closeGuideForExternalEntry();go(ClockRoute.CLOCK,reset=true)}}
             LaunchedEffect(prayerRequest){if(prayerRequest>0){closeGuideForExternalEntry();prayerDate=null;go(ClockRoute.PRAYER,reset=true)}}
-            LaunchedEffect(calendarRequest){if(calendarRequest>0){closeGuideForExternalEntry();calendarDate=intent.getStringExtra("calendar_date");plannerTaskId=intent.getStringExtra("planner_task_id");go(ClockRoute.CALENDAR,reset=true)}}
+            LaunchedEffect(calendarRequest){if(calendarRequest>0){closeGuideForExternalEntry();calendarDate=intent.getStringExtra("calendar_date");go(ClockRoute.CALENDAR,reset=true);plannerTaskId=intent.getStringExtra("planner_task_id")}}
             LaunchedEffect(fa,settings.setupSeen){if(settings.setupSeen&&PrayerStore.language(this@MainActivity,fa)){PrayerWidgetProvider.refreshAll(this@MainActivity);ir.clockapp.feature.widget.CalendarWidgetProvider.refreshAll(this@MainActivity)}}
             val notifications=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){refreshHealth()}
             val requestNotification={

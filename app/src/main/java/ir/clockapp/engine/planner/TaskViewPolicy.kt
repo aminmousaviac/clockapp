@@ -26,7 +26,7 @@ object TaskViewPolicy {
         if(view==TaskView.ALL)return plain
         val delta=ChronoUnit.DAYS.between(anchor,t.dueDate?:anchor)
         val from=when(view){
-            TaskView.OVERDUE->anchor
+            TaskView.OVERDUE->minOf(anchor,overrides.mapNotNull{it.movedTo}.minOrNull()?:anchor)
             else->date.minusDays(delta)
         }
         val through=when(view){
