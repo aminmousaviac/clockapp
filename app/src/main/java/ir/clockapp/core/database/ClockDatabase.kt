@@ -26,12 +26,15 @@ interface AlarmDao {
 }
 
 /** Credential-protected library only. AlarmEngine's device-protected journal remains authoritative. */
-@Database(entities = [AlarmEntity::class, TimerPresetEntity::class, StopwatchRecordEntity::class, DataMigrationEntity::class],
-    version = 2, exportSchema = true)
+@Database(entities = [AlarmEntity::class, TimerPresetEntity::class, StopwatchRecordEntity::class, DataMigrationEntity::class,
+    PlannerEventEntity::class, PlannerListEntity::class, PlannerTaskEntity::class, PlannerSubtaskEntity::class,
+    PlannerTagEntity::class, PlannerTaskReminderEntity::class],
+    version = 3, exportSchema = true)
 abstract class ClockDatabase : RoomDatabase() {
     abstract fun alarms(): AlarmDao
     abstract fun timeTools(): TimeToolDao
     abstract fun migrations(): DataMigrationDao
+    abstract fun planner(): PlannerDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -43,9 +46,28 @@ abstract class ClockDatabase : RoomDatabase() {
                 db.execSQL("CREATE TABLE IF NOT EXISTS data_migrations (name TEXT NOT NULL PRIMARY KEY, sourceCount INTEGER NOT NULL)")
             }
         }
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS planner_events (id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, day INTEGER NOT NULL, startMinute INTEGER, endMinute INTEGER, notes TEXT NOT NULL, category TEXT NOT NULL, color INTEGER NOT NULL, repeat TEXT NOT NULL, basis TEXT NOT NULL, shortMonth TEXT NOT NULL, untilDay INTEGER, remindersJson TEXT NOT NULL, remindersEnabled INTEGER NOT NULL, exceptionsJson TEXT NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_planner_events_day ON planner_events (day)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_planner_events_repeat_untilDay ON planner_events (repeat,untilDay)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS planner_lists (id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, kind TEXT NOT NULL, color INTEGER NOT NULL, archivedAt INTEGER)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_planner_lists_archivedAt_title ON planner_lists (archivedAt,title)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS planner_tasks (id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, notes TEXT NOT NULL, listId TEXT, startDay INTEGER, startMinute INTEGER, dueDay INTEGER, dueMinute INTEGER, priority INTEGER NOT NULL, status TEXT NOT NULL, estimateMinutes INTEGER, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, completedAt INTEGER, archivedAt INTEGER, FOREIGN KEY(listId) REFERENCES planner_lists(id) ON UPDATE NO ACTION ON DELETE SET NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_planner_tasks_listId ON planner_tasks (listId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_planner_tasks_archivedAt_status_dueDay ON planner_tasks (archivedAt,status,dueDay)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_planner_tasks_startDay ON planner_tasks (startDay)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS planner_subtasks (taskId TEXT NOT NULL, id TEXT NOT NULL, title TEXT NOT NULL, done INTEGER NOT NULL, position INTEGER NOT NULL, PRIMARY KEY(taskId,id), FOREIGN KEY(taskId) REFERENCES planner_tasks(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_planner_subtasks_taskId_position ON planner_subtasks (taskId,position)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS planner_tags (taskId TEXT NOT NULL, label TEXT NOT NULL, PRIMARY KEY(taskId,label), FOREIGN KEY(taskId) REFERENCES planner_tasks(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_planner_tags_label ON planner_tags (label)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS planner_task_reminders (taskId TEXT NOT NULL, id TEXT NOT NULL, anchor TEXT NOT NULL, leadMinutes INTEGER NOT NULL, mode TEXT NOT NULL, enabled INTEGER NOT NULL, PRIMARY KEY(taskId,id), FOREIGN KEY(taskId) REFERENCES planner_tasks(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_planner_task_reminders_enabled ON planner_task_reminders (enabled)")
+            }
+        }
         fun create(context: Context): ClockDatabase =
             Room.databaseBuilder(context.applicationContext, ClockDatabase::class.java, "clock.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2,MIGRATION_2_3)
                 .build()
     }
 }

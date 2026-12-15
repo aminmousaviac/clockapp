@@ -28,6 +28,8 @@ import ir.clockapp.feature.music.ChoiceMenu
 import org.json.JSONObject
 import java.time.LocalDate
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val calendarSaver=Saver<CalendarWidgetOptions,String>(save={CalendarWidgetCodec.encode(it).toString()},restore={CalendarWidgetCodec.decode(JSONObject(it))})
 class CalendarWidgetConfigActivity:ComponentActivity(){
@@ -91,7 +93,12 @@ class CalendarWidgetConfigActivity:ComponentActivity(){
 @Composable internal fun CalendarWidgetPreview(o:CalendarWidgetOptions,fa:Boolean,w:Float,h:Float,modifier:Modifier=Modifier){
     val c=LocalContext.current;val revision by PlannerStore.revision.collectAsState()
     val today=LocalDate.now()
-    val views=remember(o,fa,w,h,revision,today){runCatching{CalendarWidgetProvider.render(c,-1,o,today,fa,PlannerStore.events(c),w,h,preview=true)}.getOrNull()}
+    var loaded by remember{mutableStateOf<Result<List<PlannerEvent>>?>(null)}
+    LaunchedEffect(revision){
+        loaded=withContext(Dispatchers.IO){runCatching{PlannerStore.events(c)}}
+    }
+    if(loaded==null){LinearProgressIndicator(modifier);return}
+    val views=remember(o,fa,w,h,loaded,today){loaded?.getOrNull()?.let{events->runCatching{CalendarWidgetProvider.render(c,-1,o,today,fa,events,w,h,preview=true)}.getOrNull()}}
     var failed by remember(views){mutableStateOf(views==null)}
     if(failed)Text(local(fa,"Native preview unavailable","پیش‌نمایش بومی در دسترس نیست"))else AndroidView(modifier=modifier,factory={FrameLayout(it)},update={frame->
         if(frame.tag!==views)runCatching{val child=requireNotNull(views).apply(frame.context,frame);frame.removeAllViews();frame.addView(child,FrameLayout.LayoutParams(-1,-1));frame.tag=views}.onFailure{failed=true}

@@ -55,7 +55,7 @@ internal fun monthTitle(date:LocalDate,solar:Boolean,fa:Boolean):String{
         }
     },confirmButton={TextButton(enabled=parsed!=null,onClick={parsed?.let(onChoose)}){Text(local(fa,"Choose","انتخاب"))}},dismissButton={TextButton(onClick=onClose){Text(local(fa,"Cancel","انصراف"))}})
 }
-@Composable internal fun PlannerEditor(fa:Boolean,initial:PlannerEvent,solar:Boolean,onClose:()->Unit,onSave:(PlannerEvent)->Unit){
+@Composable internal fun PlannerEditor(fa:Boolean,initial:PlannerEvent,solar:Boolean,onClose:()->Unit,busy:Boolean=false,saveStatus:String="",onSave:(PlannerEvent)->Unit){
     val c=LocalContext.current
     var title by rememberSaveable(initial.id){mutableStateOf(initial.title)}
     var notes by rememberSaveable(initial.id){mutableStateOf(initial.notes)}
@@ -83,7 +83,7 @@ internal fun monthTitle(date:LocalDate,solar:Boolean,fa:Boolean):String{
     val valid=title.isNotBlank()&&(allDay||!endOn||end>start)&&(until==null||until>=date)
     fun format(d:LocalDate)=ClockFormat.date(d,if(solar)CalendarMode.PERSIAN else CalendarMode.GREGORIAN,DateStyle.SHORT,if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN,fa)
     fun chooseTime(minute:Int,save:(Int)->Unit){TimePickerDialog(c,{_,h,m->save(h*60+m)},(minute/60).coerceAtMost(23),minute%60,true).show()}
-    ChallengeFullPage(local(fa,"Personal event","رویداد شخصی"),fa,onClose){
+    ChallengeFullPage(local(fa,"Personal event","رویداد شخصی"),fa,{if(!busy)onClose()}){
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             OutlinedTextField(title,{title=it.take(150)},label={Text(local(fa,"Title","عنوان"))},singleLine=true,modifier=Modifier.fillMaxWidth())
             ChoiceMenu(EventCategory.valueOf(category),EventCategory.entries,{eventCategory(it,fa)}){category=it.name;if(it==EventCategory.BIRTHDAY||it==EventCategory.ANNIVERSARY){repeat=EventRepeat.YEARLY.name;allDay=true}}
@@ -126,7 +126,9 @@ internal fun monthTitle(date:LocalDate,solar:Boolean,fa:Boolean):String{
             }
             if(enabled&&reminders.isNotEmpty()&&!PrayerReminderScheduler.exact(c))Text(local(fa,"Android may delay reminders without exact-alarm access.","بدون مجوز زنگ دقیق، اعلان ممکن است با تأخیر برسد."),style=MaterialTheme.typography.bodySmall)
         }}
-        Button(enabled=valid,onClick={
+        if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
+        if(saveStatus.isNotBlank())Text(saveStatus,style=MaterialTheme.typography.bodySmall)
+        Button(enabled=valid&&!busy,onClick={
             onSave(initial.copy(title=title.trim(),date=date,startMinute=if(allDay)null else start,endMinute=if(allDay||!endOn)null else end,notes=notes,category=EventCategory.valueOf(category),color=color,repeat=mode,basis=RepeatCalendar.valueOf(basis),shortMonth=ShortMonthRule.valueOf(short),until=until,reminders=reminders,remindersEnabled=enabled,exceptions=initial.exceptions.filter{it>=date}.toSet()))
         },modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Save event","ذخیره رویداد"))}
     }

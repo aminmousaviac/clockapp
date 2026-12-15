@@ -5,8 +5,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 import java.util.UUID
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import ir.clockapp.engine.planner.PlannerRepository
+import android.os.Looper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 
 object PlannerCodec{
     const val LIMIT=500
@@ -45,20 +47,17 @@ object PlannerCodec{
 }
 object PlannerStore{
     private fun prefs(c:Context)=c.applicationContext.getSharedPreferences("personal_calendar_v1",Context.MODE_PRIVATE)
-    private val changes=MutableStateFlow(0)
-    val revision=changes.asStateFlow()
-    @Synchronized fun events(c:Context)=PlannerCodec.decodeAll(JSONArray(prefs(c).getString("events","[]")!!))
-    private fun write(c:Context,events:List<PlannerEvent>){
-        check(prefs(c).edit().putString("events",PlannerCodec.encodeAll(events).toString()).commit());changes.value++
-    }
-    @Synchronized fun save(c:Context,e:PlannerEvent){write(c,events(c).filterNot{it.id==e.id}+e)}
-    @Synchronized fun delete(c:Context,id:String){write(c,events(c).filterNot{it.id==id})}
-    @Synchronized fun exception(c:Context,id:String,date:LocalDate,replacement:PlannerEvent?){
-        val old=events(c);val e=old.first{it.id==id};require(e.repeat!=EventRepeat.NONE&&e.occurs(date))
-        require(replacement==null||replacement.id!=id&&replacement.repeat==EventRepeat.NONE)
-        write(c,old.map{if(it.id==id)it.copy(exceptions=it.exceptions+date)else it}+listOfNotNull(replacement))
-    }
-    @Synchronized fun merge(c:Context,items:List<PlannerEvent>){write(c,PlannerCodec.merge(events(c),items))}
+    val revision=PlannerRepository.revision
+    /** Temporary bridge for legacy synchronous receiver/widget callers. UI uses IO explicitly.
+     * No allowMainThreadQueries; bounded legacy data, worker calls execute directly. */
+    private fun <T> legacyIo(block:()->T):T =
+        if(Looper.myLooper()==Looper.getMainLooper())runBlocking(Dispatchers.IO){block()}else block()
+    fun events(c:Context)=legacyIo{PlannerRepository.events(c)}
+    fun save(c:Context,e:PlannerEvent)=legacyIo{PlannerRepository.saveEvent(c,e)}
+    fun delete(c:Context,id:String)=legacyIo{PlannerRepository.deleteEvent(c,id)}
+    fun exception(c:Context,id:String,date:LocalDate,replacement:PlannerEvent?)=
+        legacyIo{PlannerRepository.replaceOccurrence(c,id,date,replacement)}
+    fun merge(c:Context,items:List<PlannerEvent>)=legacyIo{PlannerRepository.mergeEvents(c,items)}
     fun planned(c:Context)=prefs(c).getLong("planned",0)
     fun plan(c:Context,at:Long){check(prefs(c).edit().putLong("planned",at).commit())}
     fun delivered(c:Context,key:String)=key in prefs(c).getStringSet("delivered",emptySet()).orEmpty()

@@ -45,7 +45,10 @@ class CalendarWidgetProvider:AppWidgetProvider(){
             val am=c.getSystemService(AlarmManager::class.java);val pi=pending(c)
             if(ids.isEmpty()){am.cancel(pi);return}
             val today=AppTime.localDate();val fa=PrayerStore.fa(c)
-            val events=runCatching{PlannerStore.events(c)}.getOrDefault(emptyList())
+            val events=runCatching{PlannerStore.events(c)}.getOrElse{
+                android.util.Log.w("SepidehWidget","Calendar data unavailable; retaining previous render",it)
+                return
+            }
             ids.forEach{id->runCatching{
                 val o=WidgetProfiles.calendar(c,id);val sizes=WidgetBounds.reported(c,id)
                 val date=WidgetProfiles.calendarAnchor(c,id)?:today
