@@ -121,7 +121,7 @@ class PrayerWidgetProvider:AppWidgetProvider(){
                     val e=shown.getOrNull(i)
                     show(row,e!=null)
                     if(e!=null){
-                        val color=if(e==next?.event)accent else ink
+                        val color=if(e==next?.event&&next.at==f.day[e].at)accent else ink
                         text(labels[i],PrayerLabels.name(e,fa),g.detailSp,color)
                         text(values[i],time(f.day[e])+(if(i==shown.lastIndex&&more>0)"  +" + ClockFormat.digits(more.toString(),digits) else ""),g.detailSp,color)
                     }

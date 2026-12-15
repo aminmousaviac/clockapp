@@ -178,7 +178,7 @@ class FlipWidgetProvider:AppWidgetProvider(){
             v.setOnClickPendingIntent(R.id.widget_settings,if(settings)config else null)
             val openClock=PendingIntent.getActivity(c,0,Intent(c,MainActivity::class.java).putExtra("open_clock",true),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             v.setOnClickPendingIntent(R.id.widget_time,openClock);v.setOnClickPendingIntent(R.id.widget_unified_time,openClock)
-            val content=if(studio)openClock else config
+            val content=if(studio||!settings)openClock else config
             v.setOnClickPendingIntent(R.id.widget_analog,content)
             v.setOnClickPendingIntent(R.id.widget_zone,content);v.setOnClickPendingIntent(R.id.widget_secondary_row,content)
             v.setOnClickPendingIntent(R.id.widget_date,content)

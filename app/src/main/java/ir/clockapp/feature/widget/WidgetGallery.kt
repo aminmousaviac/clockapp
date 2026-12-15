@@ -78,6 +78,7 @@ private fun candidate(base:WidgetTemplate,index:Int,theme:WidgetTheme,fa:Boolean
                     draft.clock!=null->WidgetLivePreview(draft.clock,w,h,m)
                     draft.prayer!=null->PrayerWidgetPreview(draft.prayer,fa,w,h,m)
                     draft.calendar!=null->CalendarWidgetPreview(draft.calendar,fa,w,h,m)
+                    else->Unit
                 }
             }
             Text(local(fa,"Sample size · actual native renderer","اندازه نمونه · رندر واقعی ویجت"),style=MaterialTheme.typography.bodySmall)

@@ -79,8 +79,8 @@ class CalendarWidgetProvider:AppWidgetProvider(){
             val fs=c.resources.configuration.fontScale.coerceAtLeast(1f)
             val layout=CalendarWidgetPolicy.layout(o.layout,w,h,fs)
             val gridMode=layout==CalendarWidgetLayout.MONTH||layout==CalendarWidgetLayout.WEEK
-            val navigation=gridMode&&(!studio||WidgetDesignPolicy.navigation(w,h,fs))
-            val settings=WidgetDesignPolicy.settings(o.design,o.showSettings,w,h,fs)
+            val navigation=gridMode&&(!studio||WidgetDesignPolicy.calendarNavigation(layout,w,h,fs))
+            val settings=WidgetDesignPolicy.calendarSettings(layout,o,w,h,fs)
             val footer=if(studio)WidgetDesignPolicy.footer(settings,navigation)else 24
             val date=if(studio&&!navigation)today else anchor
             val scale=o.textScale/100f
@@ -96,14 +96,16 @@ class CalendarWidgetProvider:AppWidgetProvider(){
             detail+=personal.map{it.title}
             val bodySize=min(14f*scale,((w-16)/20f)/fs).coerceAtLeast(8f)
             v.setViewVisibility(R.id.calendar_month_grid,View.GONE)
+            if(studio)v.setViewVisibility(R.id.calendar_date_caption,View.GONE)
             when(layout){
                 CalendarWidgetLayout.DATE->{
                     val weekday=date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL,if(fa)java.util.Locale.forLanguageTag("fa")else java.util.Locale.ENGLISH)
-                    text(R.id.calendar_title,if(studio)weekday+" · "+month else weekday,12f*scale,ink)
+                    text(R.id.calendar_title,if(studio)month else weekday,minOf(12f*scale,(w-16)/9f/fs).coerceAtLeast(8f),ink)
                     val primary=if(studio)ClockFormat.digits((if(o.solar)p.day else date.dayOfMonth).toString(),digits)else day
-                    val primarySize=if(studio)minOf(42f*scale,(w-16)/2.1f/fs,(h-footer-30)/1.7f/fs).coerceAtLeast(12f)else min(22f*scale,(w-16)/6.5f/fs).coerceAtLeast(11f)
+                    val primarySize=if(studio)minOf(42f*scale,(w-16)/2.1f/fs,(h-footer-43)/1.5f/fs).coerceAtLeast(12f)else min(22f*scale,(w-16)/6.5f/fs).coerceAtLeast(11f)
                     text(R.id.calendar_day,primary,primarySize,accent)
-                    val n=((h-footer-30-primarySize*1.4f*fs)/(bodySize*1.5f*fs)).toInt().coerceIn(0,5)
+                    if(studio)text(R.id.calendar_date_caption,weekday,10f*scale,ink)
+                    val n=((if(studio)h-footer-43-primarySize*1.4f*fs else h-76)/(bodySize*1.5f*fs)).toInt().coerceIn(0,5)
                     text(R.id.calendar_body,detail.take(n).joinToString("\n"),bodySize,ink)
                 }
                 CalendarWidgetLayout.MONTH,CalendarWidgetLayout.WEEK->{
@@ -111,7 +113,7 @@ class CalendarWidgetProvider:AppWidgetProvider(){
                         val week=CalendarWidgetPolicy.week(date);val first=ir.clockapp.feature.calendar.monthTitle(week.first(),o.solar,fa);val last=ir.clockapp.feature.calendar.monthTitle(week.last(),o.solar,fa)
                         if(first==last)first else first+" / "+last
                     }else month
-                    text(R.id.calendar_title,title,min(12f*scale,(w-(if(navigation)80 else 16))/12f/fs).coerceAtLeast(9f),accent)
+                    text(R.id.calendar_title,title,min(12f*scale,(w-(if(!studio)66 else if(navigation)80 else 16))/12f/fs).coerceAtLeast(9f),accent)
                     text(R.id.calendar_day,if(o.showSecondary&&h>=190f)other else "",10f*scale,ink)
                     val grid=if(layout==CalendarWidgetLayout.WEEK)CalendarWidgetPolicy.week(date)else PlannerDates.grid(date,o.solar)
                     run{
@@ -120,7 +122,7 @@ class CalendarWidgetProvider:AppWidgetProvider(){
                         val cells=intArrayOf(R.id.calendar_cell_0,R.id.calendar_cell_1,R.id.calendar_cell_2,R.id.calendar_cell_3,R.id.calendar_cell_4,R.id.calendar_cell_5,R.id.calendar_cell_6,R.id.calendar_cell_7,R.id.calendar_cell_8,R.id.calendar_cell_9,R.id.calendar_cell_10,R.id.calendar_cell_11,R.id.calendar_cell_12,R.id.calendar_cell_13,R.id.calendar_cell_14,R.id.calendar_cell_15,R.id.calendar_cell_16,R.id.calendar_cell_17,R.id.calendar_cell_18,R.id.calendar_cell_19,R.id.calendar_cell_20,R.id.calendar_cell_21,R.id.calendar_cell_22,R.id.calendar_cell_23,R.id.calendar_cell_24,R.id.calendar_cell_25,R.id.calendar_cell_26,R.id.calendar_cell_27,R.id.calendar_cell_28,R.id.calendar_cell_29,R.id.calendar_cell_30,R.id.calendar_cell_31,R.id.calendar_cell_32,R.id.calendar_cell_33,R.id.calendar_cell_34,R.id.calendar_cell_35,R.id.calendar_cell_36,R.id.calendar_cell_37,R.id.calendar_cell_38,R.id.calendar_cell_39,R.id.calendar_cell_40,R.id.calendar_cell_41)
                         val rows=intArrayOf(R.id.calendar_row_1,R.id.calendar_row_2,R.id.calendar_row_3,R.id.calendar_row_4,R.id.calendar_row_5,R.id.calendar_row_6)
                         val reserved=if(studio)footer+(if(navigation)32 else 18)+(if(o.showSecondary&&h>=190f)18 else 0)+18 else if(o.showSecondary&&h>=190f)82 else 60
-                        val font=minOf(15f*scale,(w-26)/7f/(if(studio)3.0f else 2.5f)/fs,(h-reserved-(if(h>=240f)2 else if(h>=210f)1 else 0)*bodySize*1.5f*fs)/(grid.size/7+1)/1.5f/fs).coerceAtLeast(8f)
+                        val font=minOf(15f*scale,(w-(if(studio)26 else 12))/7f/(if(studio)3.0f else 2.5f)/fs,(h-reserved-(if(h>=240f)2 else if(h>=210f)1 else 0)*bodySize*1.5f*fs)/(grid.size/7+1)/1.5f/fs).coerceAtLeast(8f)
                         val extra=detail.take(if(h>=240f)2 else if(h>=210f)1 else 0)
                         text(R.id.calendar_body,extra.joinToString("\n"),bodySize,ink)
                         v.setViewVisibility(R.id.calendar_month_grid,View.VISIBLE)
@@ -139,7 +141,7 @@ class CalendarWidgetProvider:AppWidgetProvider(){
                                 val n=if(o.solar)pd.day else d.dayOfMonth
                                 val holiday=d.dayOfWeek==DayOfWeek.FRIDAY||IranHolidays.official(pd)!=null
                                 val marked=o.showPersonal&&events.any{it.occurs(d)}
-                                val adjacent=layout==CalendarWidgetLayout.MONTH&&if(o.solar)pd.month!=p.month||pd.year!=p.year else d.month!=date.month||d.year!=date.year
+                                val adjacent=layout==CalendarWidgetLayout.MONTH&&(if(o.solar)pd.month!=p.month||pd.year!=p.year else d.month!=date.month||d.year!=date.year)
                                 val selected=studio&&d==date&&d!=today
                                 val marker=if(studio)(if(holiday)"*" else "")+(if(marked)"•" else "")+(if(selected)"◦" else "")else if(marked)"•" else ""
                                 val color=if(d==today)ClockColors.safe(o.background,accent) else if(holiday)ClockColors.safe(0xffe45b61.toInt(),o.background)else if(studio&&adjacent)WidgetDesignPolicy.muted(ink,o.background)else ink

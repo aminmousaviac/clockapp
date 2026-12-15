@@ -14,6 +14,10 @@ object WidgetDesignPolicy{
     fun settings(design:WidgetDesign,requested:Boolean,w:Float,h:Float,font:Float=1f)=
         requested&&(design==WidgetDesign.CLASSIC||w>=180f*font.coerceAtLeast(1f)&&h>=120f*font.coerceAtLeast(1f))
     fun navigation(w:Float,h:Float,font:Float=1f)=w>=180f*font.coerceAtLeast(1f)&&h>=125f*font.coerceAtLeast(1f)
+    fun calendarNavigation(layout:CalendarWidgetLayout,w:Float,h:Float,font:Float=1f)=
+        navigation(w,h,font)&&(layout!=CalendarWidgetLayout.MONTH||h>=200f*font.coerceAtLeast(1f))
+    fun calendarSettings(layout:CalendarWidgetLayout,o:CalendarWidgetOptions,w:Float,h:Float,font:Float=1f)=
+        settings(o.design,o.showSettings,w,h,font)&&(o.design==WidgetDesign.CLASSIC||layout!=CalendarWidgetLayout.MONTH||h>=200f*font.coerceAtLeast(1f))
     fun footer(settings:Boolean,navigation:Boolean=false)=if(settings||navigation)32 else 0
     fun clock(o:ClockOptions,theme:WidgetTheme,style:WidgetDigitalStyle):ClockOptions{
         val c=colors(theme)
