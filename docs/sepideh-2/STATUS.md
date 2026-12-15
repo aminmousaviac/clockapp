@@ -6,8 +6,8 @@
 - شاخه یکپارچه توسعه: sepideh/v2.0.0
 - مبنای قطعی سورس: v1.4.1 / 33e590ffeff9ba782af819cc7fd2b75ba297a665
 - main با fast-forward بدون force از b9a5666 به کامیت دقیق v1.4.1 منتقل شد. شاخه sepideh/v1.4.0 همان مبناست؛ شاخه publish/sepideh-1.4.1-signed فقط توزیع APK است.
-- وضعیت: A01 تا W01 (هسته‌ها) ادغام و CI موفق؛ W01 run 49640151075. W02 ویجت‌های برنامه/تمرکز، تنظیمات مستقل شرعی، مدیریت و remap شناسه در شاخه کاری؛ CI و پذیرش لانچر باقی. FULL_ALARM، مقیاس رویداد/ICS گسترده، صوت تمرکز در پس‌زمینه همچنان باز. بدون انتشار رسمی.
-- پیشرفت: 18/28 پارت یا هسته دارای CI موفق (64.29%)؛ W02 بخش اصلی پیاده‌سازی، CI و پذیرش باقی (19/28 دارای پیاده‌سازی).
+- وضعیت: A01 تا W01 (هسته‌ها) ادغام و CI موفق؛ W02 دو خطای کامپایل اصلاح شد، CI مجدد 49643538597 هنوز در بررسی آخر؛ D01 دفتر رخداد و XP، Room v7، اتصال منابع و تنظیم اختیاری در شاخه کاری مبتنی بر W02 اصلاح‌شده؛ CI و پذیرش باقی. بدون انتشار رسمی.
+- پیشرفت: 18/28 پارت یا هسته دارای CI موفق (64.29%)؛ W02 و D01 دارای کد بخش اصلی، CI باقی (20/28 دارای پیاده‌سازی).
 - تصمیم قطعی مالک: UX ساده در همه بخش‌ها (حتی تغییر منطق کاربری)، امکانات جدید کامل، Focus حرفه‌ای، برنامه‌ریز جامع، ویجت‌های تقویم و شرعی بازطراحی بنیادی و جایگاه تنظیمات اصلاح شود، دستاورد اختیاری، راهنمای شناور غیرعملیاتی، اصلاح زمان ایران با تأیید، آفلاین بودن.
 
 ## ادامه دقیق از این نقطه
@@ -37,7 +37,7 @@ A01 تا B03 ادغام شدند. CIهای [A05 ترکیبی](https://github.com
 | F02 | CORE MERGED / CI VERIFIED; background audio and runtime acceptance open | Focus UX, history, audio, tasks and goals |
 | W01 | CORE MERGED / CI VERIFIED; launcher and visual acceptance open | Visual redesign: clock/calendar/prayer widget gallery |
 | W02 | CORE IMPLEMENTED / CI pending; launcher, scale and actions acceptance open | New planner/focus widgets, per-instance settings and migration |
-| D01 | TODO | Event ledger and scoring |
+| D01 | CORE IMPLEMENTED / CI pending; restore and runtime acceptance open | Event ledger and scoring |
 | D02 | TODO | Missions |
 | D03 | TODO | Achievements, medals, streaks |
 | D04 | TODO | Simplified analytics and reports |
@@ -96,3 +96,6 @@ F02 CI 49638216936 succeeded and integration advanced to acac9176050ccc2bb8e5052
 
 ## W02 checkpoint
 W01 CI 49640151075 succeeded; integration fast-forwarded to 99cd59963ace48ed73efa93e45aa6454053445c2. W02 branch sepideh/v2.0.0-w02-widget-actions; see W02_WIDGET_ACTIONS.md. Five dashboard modes, full independent prayer snapshot, native previews and manager/copy/templates, bounded data reads, focus commands and host ID restore handling. CI and device tests pending; task/goal editing opens app, countdown civil days only, launcher touch/resize/restore and query scale unverified. Next D01 ledger, not scoring before reliable events. No official release.
+
+## D01 checkpoint
+W02 initial run 49642537814 failed Kotlin pagination parser; fix 9ba8a7a4ff1f1952e46f0d8c815faf6f90fa6c73; run 49643121911 failed companion data reference, fixed 92306bc5ff05c29b89c34e86197d96a6b2cdcb52; run 49643538597 pending at checkpoint. D01 based on corrected W02, separate branch sepideh/v2.0.0-d01-activity-ledger. See D01_ACTIVITY_LEDGER.md. Room v7, idempotent event+XP, opt-in and summary, transactional task/focus/manual habit hooks, asynchronous confirmed-wake evidence. No historical XP. Mission/levels D02/D03; complete backup/import E02. Do not fast-forward until exact CI verified. No official release.

@@ -219,7 +219,9 @@ object TaskReminderScheduler{
                     PlannerRepository.saveOccurrence(db,row.taskId,TaskOccurrenceOverride(notice.occurrence,TaskOccurrenceStatus.COMPLETED,changedAt=now))
                 }else{
                     val task=detail.task;val at=maxOf(now,task.updatedAt)
-                    db.planner().saveTask(PlannerTaskEntity.from(task.copy(status=TaskStatus.COMPLETED,completedAt=at,updatedAt=at)))
+                    val next=task.copy(status=TaskStatus.COMPLETED,completedAt=at,updatedAt=at)
+                    db.planner().saveTask(PlannerTaskEntity.from(next))
+                    ir.clockapp.engine.activity.ActivityRepository.task(db,task,next,false)
                 }
                 dao.updateDelivery(row.copy(actioned=true))
             }else dao.updateDelivery(row.copy(dueAt=now+SNOOZE_MS,firedAt=null))

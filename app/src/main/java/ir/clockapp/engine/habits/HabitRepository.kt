@@ -1,6 +1,7 @@
 package ir.clockapp.engine.habits
 
 import android.content.Context
+import ir.clockapp.engine.activity.*
 import ir.clockapp.core.database.*
 import ir.clockapp.core.time.AppTime
 import ir.clockapp.engine.planner.*
@@ -48,7 +49,7 @@ object HabitRepository{
         require(old==null||old.unit==h.unit.name||dao.entryCount(h.id)==0){"Cannot reinterpret recorded units"}
         dao.save(HabitEntity.from(h))
     };PlannerRepository.notifyChange()}
-    suspend fun delete(c:Context,id:String){access(c){_,dao->dao.delete(id)};PlannerRepository.notifyChange()}
+    suspend fun delete(c:Context,id:String){access(c){db,dao->dao.delete(id);ActivityRepository.revokeSource(db,ActivityKind.HABIT,id)};PlannerRepository.notifyChange()}
     internal fun record(dao:HabitDao,h:Habit,e:HabitEntry,today:LocalDate){
         require(e.habitId==h.id)
         require(e.amount<=if(h.unit==HabitUnit.COUNT)100000 else 31*86400)
@@ -60,21 +61,25 @@ object HabitRepository{
         require(old!=null||dao.entryCount(h.id)<MAX_ENTRIES)
         dao.putEntry(HabitEntryEntity.from(e))
     }
-    suspend fun setManual(c:Context,id:String,date:LocalDate,amount:Int){access(c){_,dao->
+    suspend fun setManual(c:Context,id:String,date:LocalDate,amount:Int){access(c){db,dao->
         val h=requireNotNull(dao.habit(id)).model()
         record(dao,h,HabitEntry(id,HabitSource.MANUAL,HabitPolicy.manualId(date),date,amount),AppTime.localDate())
+        ActivityRepository.habit(db,id,date,amount,HabitPolicy.canRecord(h,date,AppTime.localDate(),dao.rest(id,date.toEpochDay())))
     };PlannerRepository.notifyChange()}
-    suspend fun addManual(c:Context,id:String,date:LocalDate,delta:Int){access(c){_,dao->
+    suspend fun addManual(c:Context,id:String,date:LocalDate,delta:Int){access(c){db,dao->
         require(delta>0)
         val h=requireNotNull(dao.habit(id)).model()
         val key=HabitPolicy.manualId(date)
         val previous=dao.entry(id,HabitSource.MANUAL.name,key)?.amount?:0
-        record(dao,h,HabitEntry(id,HabitSource.MANUAL,key,date,Math.addExact(previous,delta)),AppTime.localDate())
+        val amount=Math.addExact(previous,delta)
+        record(dao,h,HabitEntry(id,HabitSource.MANUAL,key,date,amount),AppTime.localDate())
+        ActivityRepository.habit(db,id,date,amount,HabitPolicy.canRecord(h,date,AppTime.localDate(),dao.rest(id,date.toEpochDay())))
     };PlannerRepository.notifyChange()}
-    suspend fun rest(c:Context,id:String,date:LocalDate,on:Boolean){access(c){_,dao->
+    suspend fun rest(c:Context,id:String,date:LocalDate,on:Boolean){access(c){db,dao->
         val h=requireNotNull(dao.habit(id)).model()
         require(date<=AppTime.localDate()&&h.scheduled(date))
-        if(on)dao.putRest(HabitRestEntity(id,date.toEpochDay()))else dao.removeRest(id,date.toEpochDay())
+        if(on){dao.putRest(HabitRestEntity(id,date.toEpochDay()));ActivityRepository.revoke(db,ActivityKind.HABIT,id,date.toString())}
+        else dao.removeRest(id,date.toEpochDay())
     };PlannerRepository.notifyChange()}
     /** Explicit selection of an already-completed task. Repeated imports replace the same key. */
     suspend fun recordTask(c:Context,habitId:String,taskId:String,occurrence:LocalDate?){access(c){db,dao->
@@ -101,8 +106,9 @@ object HabitRepository{
         require(seconds>0)
         if(old?.amount!=0)record(dao,h,HabitEntry(habitId,HabitSource.FOCUS,sessionId,old?.let{LocalDate.ofEpochDay(it.day)}?:date,seconds),AppTime.localDate())
     };PlannerRepository.notifyChange()}
-    suspend fun removeEntry(c:Context,e:HabitEntry){access(c){_,dao->
+    suspend fun removeEntry(c:Context,e:HabitEntry){access(c){db,dao->
         val old=requireNotNull(dao.entry(e.habitId,e.source.name,e.sourceId))
         dao.putEntry(old.copy(amount=0))
+        if(e.source==HabitSource.MANUAL)ActivityRepository.revoke(db,ActivityKind.HABIT,e.habitId,e.date.toString())
     };PlannerRepository.notifyChange()}
 }

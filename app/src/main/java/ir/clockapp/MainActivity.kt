@@ -88,6 +88,7 @@ class MainActivity : ComponentActivity() {
         runCatching { PrayerWidgetProvider.refreshAll(this) }.onFailure{android.util.Log.w("SepidehHealth","Prayer widget refresh failed",it)}
         ir.clockapp.engine.planner.TaskReminderScheduler.request(this)
         ir.clockapp.engine.focus.FocusScheduler.request(this)
+        ir.clockapp.engine.activity.ActivityRepository.requestWake(this)
         ir.clockapp.feature.widget.DashboardWidgetProvider.enqueue(this)
         runCatching { ir.clockapp.engine.calendar.PlannerReminderScheduler.refresh(this) }.onFailure{android.util.Log.w("SepidehHealth","Calendar scheduling failed",it)}
         runCatching { ir.clockapp.feature.widget.CalendarWidgetProvider.refreshAll(this) }.onFailure{android.util.Log.w("SepidehHealth","Calendar widget refresh failed",it)}
