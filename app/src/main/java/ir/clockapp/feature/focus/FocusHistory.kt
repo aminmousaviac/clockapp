@@ -58,7 +58,7 @@ private fun finishedDay(s:FocusSession)=Instant.ofEpochMilli(requireNotNull(s.fi
     else if(page==null)LinearProgressIndicator(Modifier.fillMaxWidth())
     page?.let{p->
         Text(local(fa,"${p.total} recorded sessions","${p.total} جلسه ثبت‌شده"),style=MaterialTheme.typography.titleMedium)
-        if(p.items.isEmpty())Text(local(fa,"Finish a focus session to see it here.","با پایان اولین جلسه، تاریخچه را اینجا می‌بینی."))
+        if(p.items.isEmpty())StatusNotice(NoticeKind.INFO,local(fa,"No sessions yet","هنوز جلسه‌ای ثبت نشده"),local(fa,"Finish a focus session to see it here.","با پایان اولین جلسه، تاریخچه را اینجا می‌بینی."))
         p.items.forEach{s->key(s.id){
             OutlinedCard(onClick={onOpen(s.id)},modifier=Modifier.fillMaxWidth()){
                 Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
@@ -114,10 +114,10 @@ private fun finishedDay(s:FocusSession)=Instant.ofEpochMilli(requireNotNull(s.fi
             s?.let{row->
                 Text(row.title,style=MaterialTheme.typography.headlineSmall)
                 Text(plannerDate(finishedDay(row),fa)+" · "+statusTitle(row.status,fa))
-                Text(local(fa,"Actual focus: ","تمرکز واقعی: ")+focusDuration(row.focusMs,fa),style=MaterialTheme.typography.titleLarge)
+                Text(local(fa,"Recorded focus time: ","زمان ثبت‌شده تمرکز: ")+focusDuration(row.focusMs,fa),style=MaterialTheme.typography.titleLarge)
                 Text(local(fa,"Rest: ","استراحت: ")+focusDuration(row.restMs,fa))
                 Text(local(fa,"Interruptions: ","وقفه‌ها: ")+row.interruptions.sumOf{it.count.toLong()})
-                DisclosureSection(local(fa,"Phase history","تاریخچه مراحل")){
+                DisclosureSection(local(fa,"Phase history","تاریخچه مراحل"),initiallyOpen=true){
                     row.segments.forEach{segment->Text("${segment.phaseIndex+1}. "+phaseTitle(row.preset.phases[segment.phaseIndex].kind,fa)+" · "+focusDuration(segment.elapsedMs,fa))}
                 }
                 if(row.link.habitId!=null)Text(if(goal)local(fa,"Progress recorded in the linked goal.","پیشرفت در هدف مرتبط ثبت شد.")else local(fa,"No active goal credit (ineligible day, removed entry or unavailable goal).","سهم فعالی در هدف ثبت نشده؛ روز نامعتبر، ثبت حذف‌شده یا هدف در دسترس نیست."))

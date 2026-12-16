@@ -86,7 +86,7 @@ import java.util.UUID
             if(failed)StatusNotice(NoticeKind.ERROR,local(fa,"Lists unavailable","فهرست‌ها در دسترس نیستند"),local(fa,"Stored data was not reset.","داده‌های ذخیره‌شده بازنشانی نشده‌اند."),local(fa,"Retry","تلاش مجدد"),{retry++})
             else if(page==null)LinearProgressIndicator(Modifier.fillMaxWidth())
             page?.let{p->
-                if(p.items.isEmpty())Text(local(fa,"No lists yet. Create one when you need it.","هنوز فهرستی نیست؛ در صورت نیاز یکی بساز."))
+                if(p.items.isEmpty())StatusNotice(NoticeKind.INFO,local(fa,"No lists or projects yet","هنوز فهرست یا پروژه‌ای نیست"),local(fa,"Create a list to group related tasks.","برای دسته‌بندی کارهای مرتبط یک فهرست بساز."))
                 p.items.forEach{item->key(item.id){
                     OutlinedCard(Modifier.fillMaxWidth()){
                         Column(Modifier.padding(12.dp)){
@@ -110,7 +110,7 @@ import java.util.UUID
         var kind by rememberSaveable{mutableStateOf(item.kind.name)}
         var archived by rememberSaveable{mutableStateOf(item.archivedAt!=null)}
         var color by rememberSaveable{mutableIntStateOf(item.color)}
-        AlertDialog(onDismissRequest={if(!busy)editing=null},title={Text(local(fa,"List details","مشخصات فهرست"))},text={
+        AlertDialog(onDismissRequest={if(!busy)editing=null},title={Text(local(fa,"List or project details","مشخصات فهرست یا پروژه"))},text={
             Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 OutlinedTextField(title,{title=it.take(150)},label={Text(local(fa,"Title","عنوان"))},singleLine=true,modifier=Modifier.fillMaxWidth())
                 ChoiceMenu(ListKind.valueOf(kind),ListKind.entries,{if(it==ListKind.PROJECT)local(fa,"Project","پروژه")else local(fa,"List","فهرست")}){kind=it.name}

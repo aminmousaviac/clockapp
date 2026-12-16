@@ -80,8 +80,9 @@ import java.time.LocalDate
                 OutlinedButton(onClick={pick=true},modifier=Modifier.fillMaxWidth()){Text(plannerDate(date,fa)+" · "+local(fa,"Change day","تغییر روز"))}
                 ProgressBlock(fa,s)
                 previous?.let{p->Text(local(fa,"Previous period: ","دوره قبل: ")+amount(p.progress.recorded,h.unit,fa)+" / "+amount(p.progress.target,h.unit,fa))}
-                Text(local(fa,"Recorded on selected day: ","ثبت روز انتخاب‌شده: ")+amount(s.today.amount,h.unit,fa))
-                Text(local(fa,"Manual amount: ","مقدار دستی: ")+amount(manual.toLong(),h.unit,fa),style=MaterialTheme.typography.bodySmall)
+                SectionHeading(local(fa,"Selected day","روز انتخاب‌شده"))
+                Text(local(fa,"Total recorded: ","مجموع ثبت‌شده: ")+amount(s.today.amount,h.unit,fa),style=MaterialTheme.typography.titleLarge)
+                Text(local(fa,"Manual entries only: ","فقط ثبت‌های دستی: ")+amount(manual.toLong(),h.unit,fa),style=MaterialTheme.typography.bodySmall)
                 if(h.scheduled(date)&&date<=today)CheckOption(local(fa,"Rest day","روز استراحت"),s.today.rest,{on->mutate({HabitRepository.rest(c,id,date,on)})},
                     enabled=!busy,detail=local(fa,"Keeps entries; excludes this day from goal calculation.","ثبت‌ها حفظ می‌شوند؛ این روز از محاسبه هدف کنار گذاشته می‌شود."))
                 SettingsGroup(local(fa,"Recent progress","روند اخیر")){
@@ -99,7 +100,7 @@ import java.time.LocalDate
                         LinearProgressIndicator(progress={(d.amount.toDouble()/max).toFloat().coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth())
                     }
                 }
-                DisclosureSection(local(fa,"Day entries","ثبت‌های این روز")){
+                DisclosureSection(local(fa,"Day entries","ثبت‌های این روز"),initiallyOpen=true){
                     if(entries.isEmpty())Text(local(fa,"No entries.","ثبتی وجود ندارد."))
                     entries.forEach{e->key(e.source.name+e.sourceId){
                         Text(when(e.source){HabitSource.MANUAL->local(fa,"Manual","دستی");HabitSource.TASK->local(fa,"Completed task","کار تکمیل‌شده");HabitSource.FOCUS->local(fa,"Focus session","جلسه تمرکز")}+" · "+amount(e.amount.toLong(),h.unit,fa))
@@ -108,7 +109,7 @@ import java.time.LocalDate
                     if(entryOffset>0||entries.size==50)ActionPair(local(fa,"Next page","صفحه بعد"),{entryOffset+=50},local(fa,"Previous page","صفحه قبل"),{entryOffset=(entryOffset-50).coerceAtLeast(0)},entries.size==50,entryOffset>0)
                 }
                 DisclosureSection(local(fa,"Manage habit","مدیریت عادت")){
-                    TextButton(enabled=!busy,onClick={mutate({HabitRepository.save(c,h.copy(paused=!h.paused))})}){Text(if(h.paused)local(fa,"Resume habit","ادامه عادت")else local(fa,"Pause habit","توقف عادت"))}
+                    TextButton(enabled=!busy,onClick={mutate({HabitRepository.save(c,h.copy(paused=!h.paused))})}){Text(if(h.paused)local(fa,"Resume habit","ادامه عادت")else local(fa,"Pause habit","مکث عادت"))}
                     TextButton(enabled=!busy,onClick={mutate({HabitRepository.save(c,h.copy(archived=!h.archived))})}){Text(if(h.archived)local(fa,"Restore from archive","خروج از آرشیو")else local(fa,"Archive habit","آرشیو عادت"))}
                     TextButton(enabled=!busy,onClick={deleting=true}){Text(local(fa,"Delete habit","حذف عادت"),color=MaterialTheme.colorScheme.error)}
                 }

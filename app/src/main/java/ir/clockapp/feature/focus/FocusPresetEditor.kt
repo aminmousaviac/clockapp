@@ -89,7 +89,7 @@ internal fun presetSummary(p:FocusPreset,fa:Boolean)=if(p.kind==FocusKind.FLOW)l
                 OutlinedTextField(flowReminder,{flowReminder=numeric(it)},label={Text(local(fa,"Optional break reminder (minutes)","یادآوری اختیاری استراحت (دقیقه)"))},
                     supportingText={Text(local(fa,"Leave empty for no reminder.","برای غیرفعال‌بودن خالی بگذار."))},singleLine=true,modifier=Modifier.fillMaxWidth())
             }else{
-                if(p.kind==FocusKind.POMODORO)DisclosureSection(local(fa,"Build Pomodoro cycle","ساخت چرخه پومودورو")){
+                if(p.kind==FocusKind.POMODORO)DisclosureSection(local(fa,"Build Pomodoro cycle","ساخت چرخه پومودورو"),initiallyOpen=true){
                     MinuteField(fa,work,{work=it},local(fa,"Focus minutes","دقیقه تمرکز"))
                     MinuteField(fa,short,{short=it},local(fa,"Short break minutes","دقیقه استراحت کوتاه"))
                     MinuteField(fa,long,{long=it},local(fa,"Long break minutes","دقیقه استراحت بلند"))
@@ -99,7 +99,7 @@ internal fun presetSummary(p:FocusPreset,fa:Boolean)=if(p.kind==FocusKind.FLOW)l
                     OutlinedButton(onClick={attempt{
                         update(FocusPresets.pomodoro(p.id,p.title,work.toInt(),short.toInt(),long.toInt(),rounds.toInt(),longEvery.toInt(),p.autoAdvance,finalBreak)
                             .copy(alarmPolicy=p.alarmPolicy,sound=p.sound))
-                    }},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Apply cycle","اعمال چرخه"))}
+                    }},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Update draft cycle","به‌روزرسانی چرخه پیش‌نویس"))}
                 }
                 Text(presetSummary(p,fa),style=MaterialTheme.typography.bodyMedium)
                 p.phases.forEachIndexed{i,phase->key(i){
@@ -123,7 +123,7 @@ internal fun presetSummary(p:FocusPreset,fa:Boolean)=if(p.kind==FocusKind.FLOW)l
                     OutlinedButton(onClick={attempt{
                         update(FocusPresets.custom(p.id,p.title,p.phases,repeatPattern.toInt(),p.autoAdvance).copy(alarmPolicy=p.alarmPolicy,sound=p.sound))
                         repeatPattern="1"
-                    }}){Text(local(fa,"Apply repeats","اعمال تکرار"))}
+                    }}){Text(local(fa,"Update draft repeats","به‌روزرسانی تکرار پیش‌نویس"))}
                 }
                 CheckOption(local(fa,"Automatically advance phases","انتقال خودکار مراحل"),p.autoAdvance,{update(p.copy(autoAdvance=it))},
                     detail=local(fa,"Otherwise wait for you before starting the next phase.","در حالت عادی برای شروع مرحله بعد منتظر انتخاب شما می‌ماند."))

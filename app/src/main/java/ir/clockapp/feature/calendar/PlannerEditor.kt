@@ -90,7 +90,7 @@ internal fun monthTitle(date:LocalDate,solar:Boolean,fa:Boolean):String{
     fun chooseTime(minute:Int,save:(Int)->Unit){TimePickerDialog(c,{_,h,m->save(h*60+m)},(minute/60).coerceAtMost(23),minute%60,true).show()}
     ChallengeFullPage(local(fa,"Personal event","رویداد شخصی"),fa,{if(!busy)onClose()}){
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            OutlinedTextField(title,{title=it.take(150)},label={Text(local(fa,"Title","عنوان"))},singleLine=true,modifier=Modifier.fillMaxWidth())
+            OutlinedTextField(title,{title=it.take(150)},label={Text(local(fa,"Event title","عنوان رویداد"))},singleLine=true,modifier=Modifier.fillMaxWidth())
             ChoiceMenu(EventCategory.valueOf(category),EventCategory.entries,{eventCategory(it,fa)}){category=it.name;if(it==EventCategory.BIRTHDAY||it==EventCategory.ANNIVERSARY){if(repeat!=EventRepeat.YEARLY.name){interval="1";weekdays=0;nth=null};repeat=EventRepeat.YEARLY.name;allDay=true}}
             OutlinedButton(onClick={pick=1},modifier=Modifier.fillMaxWidth()){Text(format(date))}
             Row(verticalAlignment=Alignment.CenterVertically){Text(local(fa,"All day","تمام روز"),Modifier.weight(1f));Switch(allDay,{allDay=it})}
@@ -107,7 +107,7 @@ internal fun monthTitle(date:LocalDate,solar:Boolean,fa:Boolean):String{
                 ChoiceMenu(ShortMonthRule.valueOf(short),ShortMonthRule.entries,{if(it==ShortMonthRule.LAST_DAY)local(fa,"Short month: last day","ماه کوتاه: روز آخر")else local(fa,"Short month: skip","ماه کوتاه: رد شود")}){short=it.name}
             }
             if(mode!=EventRepeat.NONE){
-                DisclosureSection(local(fa,"Custom repeat pattern","الگوی تکرار اختصاصی"),local(fa,"Every $interval cycle(s)","هر $interval دوره")){
+                DisclosureSection(local(fa,"Custom repeat pattern","الگوی تکرار اختصاصی"),ClockFormat.digits(local(fa,"Every $interval cycle(s)","هر $interval دوره"),if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN)){
                     OutlinedTextField(interval,{interval=ClockFormat.digits(it,ClockDigits.LATIN).filter{ch->ch in '0'..'9'}.take(3)},
                         label={Text(local(fa,"Repeat interval (1–365)","فاصله تکرار (۱ تا ۳۶۵)"))},singleLine=true,
                         isError=interval.toIntOrNull()?.let{it in 1..365}!=true,modifier=Modifier.fillMaxWidth())
@@ -135,13 +135,13 @@ internal fun monthTitle(date:LocalDate,solar:Boolean,fa:Boolean):String{
             OutlinedTextField(notes,{notes=it.take(2000)},label={Text(local(fa,"Notes","یادداشت"))},modifier=Modifier.fillMaxWidth(),minLines=2)
             SharedColorField(fa,local(fa,"Event color","رنگ رویداد"),PaletteCatalog.opaque(color),0xff7861c7L,{it?.let{color=it.toInt()}})
             }
-            DisclosureSection(local(fa,"Reminders","یادآوری‌ها"),if(enabled&&reminders.isNotEmpty())local(fa,"${reminders.size} active","${reminders.size} فعال")else local(fa,"Off","خاموش"),initiallyOpen=initial.remindersEnabled&&initial.reminders.isNotEmpty()){
-            Text(local(fa,"Notification only. No alarm or challenge is started.","فقط اعلان؛ زنگ یا چالش اجرا نمی‌شود."),style=MaterialTheme.typography.bodySmall)
+            DisclosureSection(local(fa,"Reminders","یادآوری‌ها"),if(enabled&&reminders.isNotEmpty())ClockFormat.digits(local(fa,"${reminders.size} active","${reminders.size} فعال"),if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN)else local(fa,"Off","خاموش"),initiallyOpen=initial.remindersEnabled&&initial.reminders.isNotEmpty()){
+            Text(local(fa,"Reminders appear as notifications, not wake-up alarms.","یادآوری‌ها به‌صورت اعلان نمایش داده می‌شوند، نه زنگ بیدارباش."),style=MaterialTheme.typography.bodySmall)
             if(allDay)OutlinedButton(onClick={chooseTime(allDayMinute){allDayMinute=it}},modifier=Modifier.fillMaxWidth()){
                 Text(local(fa,"All-day reminder reference: ","ساعت مبنای یادآوری تمام‌روز: ")+eventTime(allDayMinute))
             }
             Row(verticalAlignment=Alignment.CenterVertically){Text(local(fa,"Enable reminders","فعال‌سازی یادآوری"),Modifier.weight(1f));Switch(enabled,{enabled=it})}
-            reminders.sorted().forEach{m->Row(verticalAlignment=Alignment.CenterVertically){Text(local(fa,"$m minutes before","$m دقیقه قبل"),Modifier.weight(1f));TextButton(onClick={leads=(reminders-m).sorted().joinToString(",")}){Text(local(fa,"Remove","حذف"))}}}
+            reminders.sorted().forEach{m->Row(verticalAlignment=Alignment.CenterVertically){Text(ClockFormat.digits(local(fa,"$m minutes before","$m دقیقه قبل"),if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN),Modifier.weight(1f));TextButton(onClick={leads=(reminders-m).sorted().joinToString(",")}){Text(local(fa,"Remove","حذف"))}}}
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 OutlinedTextField(leadText,{leadText=ClockFormat.digits(it,ClockDigits.LATIN).filter{ch->ch in '0'..'9'}.take(5)},label={Text(local(fa,"Minutes before","دقیقه قبل"))},singleLine=true,modifier=Modifier.weight(1f))
                 TextButton(enabled=reminders.size<20&&leadText.toIntOrNull()?.let{it in 0..10080&&it !in reminders}==true,onClick={leads=(reminders+leadText.toInt()).sorted().joinToString(",")}){Text(local(fa,"Add","افزودن"))}

@@ -139,7 +139,7 @@ internal fun viewTitle(v:TaskView,fa:Boolean)=when(v){
             OutlinedButton(onClick={pickDate=true},modifier=Modifier.fillMaxWidth()){
                 Text(plannerDate(selectedDate,fa)+" · "+local(fa,"Change date","تغییر تاریخ"))
             }
-            Text(local(fa,"For recurring tasks, date views show the earliest matching unfinished occurrence per series.","در نماهای زمانی، اولین رخداد انجام‌نشده منطبق از هر سری نمایش داده می‌شود."),style=MaterialTheme.typography.bodySmall)
+            Text(local(fa,"For repeating tasks, this view shows the first unfinished occurrence that matches the date filter.","از هر کار تکرارشونده، نخستین نوبت انجام‌نشده مطابق فیلتر تاریخ نمایش داده می‌شود."),style=MaterialTheme.typography.bodySmall)
         }
         if(view!=TaskView.INBOX){
             OutlinedButton(onClick={listPicker=true},modifier=Modifier.fillMaxWidth()){
@@ -151,7 +151,7 @@ internal fun viewTitle(v:TaskView,fa:Boolean)=when(v){
             local(fa,"Saved tasks were not reset.","کارهای ذخیره‌شده بازنشانی نشده‌اند."),local(fa,"Retry","تلاش مجدد"),{retry++})
         else if(page==null)LinearProgressIndicator(Modifier.fillMaxWidth())
         page?.let{p->
-            if(p.rows.isEmpty())Text(local(fa,"No tasks match this view.","کاری مطابق این نما نیست."),style=MaterialTheme.typography.bodyMedium)
+            if(p.rows.isEmpty())StatusNotice(NoticeKind.INFO,local(fa,"No tasks in this view","کاری در این نما نیست"),local(fa,"Choose another view or add a task.","نمای دیگری انتخاب کن یا کار جدیدی بساز."))
             p.rows.forEach{row->key(row.task.id){
                 TaskRow(fa,row,!busy,{open(row.task.id)},{actions=row;message=""}){
                     if(row.task.status in setOf(TaskStatus.COMPLETED,TaskStatus.CANCELLED))reopen(row)else complete(row)
@@ -236,7 +236,7 @@ internal fun viewTitle(v:TaskView,fa:Boolean)=when(v){
             if(t.priority!=TaskPriority.NONE)Text(local(fa,"Priority: ","اولویت: ")+taskPriority(t.priority,fa),style=MaterialTheme.typography.bodySmall)
             Row{
                 TextButton(enabled=enabled,onClick=onOpen){Text(local(fa,"Open","بازکردن"))}
-                TextButton(enabled=enabled,onClick=onActions){Text(local(fa,"Actions","عملیات"))}
+                TextButton(enabled=enabled,onClick=onActions){Text(local(fa,"More actions","گزینه‌های کار"))}
             }
         }
     }
