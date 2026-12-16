@@ -35,3 +35,5 @@ UX24: QA PLAN COMPLETE / TESTS NOT RUN / ACCEPTANCE OPEN — [پذیرش](UX24_A
 
 ## اجرای ۲.۱ — checkpoint
 مالک طراحی را برای اجرا تصویب کرد. شاخه اجرایی sepideh/v2.1.0. I0: CI allowlist/device gate تنظیم شد؛ اجرای تجمعی 49820237047 روی 9d0623f هر دو job verify و device-regression موفق. I1: surface roles، typography، Today shortcuts، alarm editor dedicated pages و navigation/context/external priority در 45d6bef ثبت شد؛ CI این تغییر جدید هنوز تأیید نشده. I1 همچنان OPEN برای بررسی تست و پوشش باقی‌مانده. I2–I6 باز. نسخه 2.0.0/24، امضا و موتور و schema بدون تغییر؛ پذیرش فیزیکی و انتشار انجام نشده.
+
+I1 pilot follow-up bf753c3: dedicated challenge entry, focus ordering, live region; CI pending at checkpoint. I2 OPEN: baefce1 first presentation slice in WakeGoalPicker, ChallengeSettings, ClockScreen, TimeTools, RingActivity (copy only), PlaylistAudition. Full ring layout, challenge interaction and time tool redesign, SW/CH/CT coverage and physical smoke remain. No engine behavior/schema/signing changes. No acceptance or release claimed.
