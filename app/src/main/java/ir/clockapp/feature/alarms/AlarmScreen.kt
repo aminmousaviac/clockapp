@@ -70,7 +70,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
     .format(DateTimeFormatter.ofPattern("EEE, HH:mm",if(fa)Locale.forLanguageTag("fa")else Locale.ENGLISH))
 
 @Composable fun AlarmScreen(fa:Boolean,exact:Boolean,notificationReady:Boolean,fullScreenReady:Boolean,onProfiles:()->Unit,onPermissions:()->Unit,
-    openNew:Boolean=false,onEntryConsumed:()->Unit={}){
+    openNew:Boolean=false,onEntryConsumed:()->Unit={},onChallenges:(()->Unit)?=null){
     val c=LocalContext.current
     val revision by AlarmEngine.revision.collectAsState()
     var retry by remember{mutableIntStateOf(0)}
@@ -87,6 +87,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
         }
         return
     }
+    if(onChallenges!=null)DestinationCard(local(fa,"Wake-up challenges","چالش‌های بیدارباش"),local(fa,"Practice and manage QR codes","تمرین و مدیریت کدهای QR"),Icons.Default.Settings,onClick=onChallenges)
     val (state,defs)=pair
     val legacy=state.alarms.filter{!it.test&&it.timerDurationMs==0L&&it.profileId==null&&defs.none{p->p.legacyAlarmId==it.id}}
     val all=defs+legacy.map{legacyDefinition(c,it)}

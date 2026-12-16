@@ -16,6 +16,14 @@ object HomeNavigation {
         openClock->ClockRoute.CLOCK
         else->ClockRoute.ALARMS
     }
+    fun external(openToday:Boolean,openFocus:Boolean,openCalendar:Boolean,openPrayer:Boolean,openClock:Boolean,openHabits:Boolean=false):ClockRoute?=when{
+        openToday->ClockRoute.TODAY
+        openFocus->ClockRoute.FOCUS
+        openCalendar||openHabits->ClockRoute.CALENDAR
+        openPrayer->ClockRoute.PRAYER
+        openClock->ClockRoute.CLOCK
+        else->null
+    }
     fun defaultRoot(prefs:HomePreferences)=if(prefs.startToday)ClockRoute.TODAY else ClockRoute.ALARMS
     fun back(route:ClockRoute,origin:ClockRoute?,permissionOrigin:ClockRoute?,prefs:HomePreferences):ClockRoute? {
         if(route==ClockRoute.PERMISSIONS)return permissionOrigin?.takeUnless{it==route}?:ClockRoute.SETTINGS

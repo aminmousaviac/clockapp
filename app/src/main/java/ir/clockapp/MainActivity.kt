@@ -70,10 +70,11 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private var health by mutableStateOf(AlarmHealth(false,false,false,false))
-    private var todayRequest by mutableIntStateOf(0)
-    private var focusRequest by mutableIntStateOf(0)
-    private var clockRequest by mutableIntStateOf(0)
-    private var prayerRequest by mutableIntStateOf(0)
+    private var externalRequest by mutableIntStateOf(0)
+    private fun externalRoute(i:Intent)=HomeNavigation.external(
+        i.getBooleanExtra("open_today",false),i.getBooleanExtra("open_focus",false),
+        i.getBooleanExtra("open_calendar",false),i.getBooleanExtra("open_prayer",false),
+        i.getBooleanExtra("open_clock",false),i.getBooleanExtra("open_habits",false))
     private var calendarRequest by mutableIntStateOf(0)
     private var healthRefresh by mutableIntStateOf(0)
     private var spotlightStopRequest by mutableIntStateOf(0)
@@ -98,11 +99,11 @@ class MainActivity : ComponentActivity() {
     override fun onStop(){spotlightStopRequest++;MusicPreviewGate.stop();ir.clockapp.engine.focus.FocusAudio.stop();ir.clockapp.engine.focus.FocusScheduler.request(this);super.onStop()}
     override fun onNewIntent(intent:Intent){
         super.onNewIntent(intent);setIntent(intent)
-        if(intent.getBooleanExtra("open_today",false))todayRequest++
-        if(intent.getBooleanExtra("open_focus",false))focusRequest++
-        if(intent.getBooleanExtra("open_clock",false))clockRequest++
-        if(intent.getBooleanExtra("open_prayer",false))prayerRequest++
-        if(intent.getBooleanExtra("open_calendar",false))calendarRequest++
+        val target=externalRoute(intent)
+        if(target!=null){
+            if(target==ClockRoute.CALENDAR)calendarRequest++
+            externalRequest++
+        }
     }
     private fun openSetting(intent:Intent){
         try{startActivity(intent)}catch(_:Exception){
@@ -131,12 +132,11 @@ class MainActivity : ComponentActivity() {
                 catch(e:kotlinx.coroutines.CancellationException){throw e}
                 catch(e:Exception){android.util.Log.w("SepidehAchievement","Optional alert unavailable",e)}
             }
-            val externalLaunch=intent.getBooleanExtra("open_calendar",false)||intent.getBooleanExtra("open_prayer",false)||intent.getBooleanExtra("open_clock",false)||intent.getBooleanExtra("open_focus",false)||intent.getBooleanExtra("open_today",false)
-            var routeName by rememberSaveable{mutableStateOf(if(intent.getBooleanExtra("open_today",false))ClockRoute.TODAY.name else HomeNavigation.initial(intent.getBooleanExtra("open_calendar",false),
-                intent.getBooleanExtra("open_prayer",false),intent.getBooleanExtra("open_clock",false),intent.getBooleanExtra("open_focus",false)).name)}
+            val externalLaunch=externalRoute(intent)!=null
+            var routeName by rememberSaveable{mutableStateOf((externalRoute(intent)?:ClockRoute.ALARMS).name)}
             var startupHandled by rememberSaveable{mutableStateOf(false)}
             var trail by rememberSaveable{mutableStateOf("")}
-            var pendingAction by rememberSaveable{mutableStateOf<String?>(if(intent.getBooleanExtra("open_habits",false))EntryAction.HABITS.name else null)}
+            var pendingAction by rememberSaveable{mutableStateOf<String?>(if(externalRoute(intent)==ClockRoute.CALENDAR&&intent.getBooleanExtra("open_habits",false))EntryAction.HABITS.name else null)}
             var searchOpen by rememberSaveable{mutableStateOf(false)}
             var calendarDate by rememberSaveable{mutableStateOf(intent.getStringExtra("calendar_date"))}
             var plannerTaskId by rememberSaveable{mutableStateOf(intent.getStringExtra("planner_task_id"))}
@@ -270,11 +270,19 @@ class MainActivity : ComponentActivity() {
                 else {if(entry.route==ClockRoute.PRAYER)prayerDate=null;go(entry.route,contextual=true)}
             }
             fun closeGuideForExternalEntry(){pauseSpotlight();guideOpen=false;firstOffer=false;releaseOpen=false;searchOpen=false;offerHandled=true}
-            LaunchedEffect(todayRequest){if(todayRequest>0){closeGuideForExternalEntry();go(ClockRoute.TODAY,reset=true)}}
-            LaunchedEffect(focusRequest){if(focusRequest>0){closeGuideForExternalEntry();go(ClockRoute.FOCUS,reset=true)}}
-            LaunchedEffect(clockRequest){if(clockRequest>0){closeGuideForExternalEntry();go(ClockRoute.CLOCK,reset=true)}}
-            LaunchedEffect(prayerRequest){if(prayerRequest>0){closeGuideForExternalEntry();prayerDate=null;go(ClockRoute.PRAYER,reset=true)}}
-            LaunchedEffect(calendarRequest){if(calendarRequest>0){closeGuideForExternalEntry();calendarDate=intent.getStringExtra("calendar_date");go(ClockRoute.CALENDAR,reset=true);plannerTaskId=intent.getStringExtra("planner_task_id");if(intent.getBooleanExtra("open_habits",false))pendingAction=EntryAction.HABITS.name}}
+            LaunchedEffect(externalRequest){
+                if(externalRequest>0){
+                    val target=externalRoute(intent)?:return@LaunchedEffect
+                    closeGuideForExternalEntry()
+                    go(target,reset=true)
+                    if(target==ClockRoute.PRAYER)prayerDate=null
+                    if(target==ClockRoute.CALENDAR){
+                        calendarDate=intent.getStringExtra("calendar_date")
+                        plannerTaskId=intent.getStringExtra("planner_task_id")
+                        if(intent.getBooleanExtra("open_habits",false))pendingAction=EntryAction.HABITS.name
+                    }
+                }
+            }
             LaunchedEffect(fa,settings.setupSeen){if(settings.setupSeen&&PrayerStore.language(this@MainActivity,fa)){PrayerWidgetProvider.refreshAll(this@MainActivity);ir.clockapp.feature.widget.CalendarWidgetProvider.refreshAll(this@MainActivity);ir.clockapp.feature.widget.DashboardWidgetProvider.enqueue(this@MainActivity)}}
             val notifications=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){refreshHealth()}
             val requestNotification={
@@ -359,27 +367,29 @@ class MainActivity : ComponentActivity() {
                                             onHealth={permissions(ClockRoute.TODAY)})
                                         ClockRoute.ALARMS->AlarmScreen(fa,health.exact,health.notifications,health.fullscreen,
                                             onProfiles={go(ClockRoute.PROFILES)},onPermissions={permissions(ClockRoute.ALARMS)},
-                                            openNew=screenAction==EntryAction.NEW_ALARM.name,onEntryConsumed=::consumeEntry)
+                                            openNew=screenAction==EntryAction.NEW_ALARM.name,onEntryConsumed=::consumeEntry,onChallenges={go(ClockRoute.CHALLENGES,contextual=true)})
                                         ClockRoute.PROFILES->ProfileScreen(fa){go(ClockRoute.ALARMS)}
-                                        ClockRoute.CLOCK->ClockScreen(fa,onTimeTools={go(ClockRoute.TIME_TOOLS)},onFocus={go(ClockRoute.FOCUS)},
+                                        ClockRoute.CLOCK->ClockScreen(fa,onTimeTools={go(ClockRoute.TIME_TOOLS)},onFocus={go(ClockRoute.FOCUS,contextual=true)},
                                             openWorld=screenAction==EntryAction.WORLD_CLOCK.name,onEntryConsumed=::consumeEntry)
                                         ClockRoute.FOCUS->{LaunchedEffect(screenAction){if(screenAction==EntryAction.FOCUS.name)consumeEntry()};FocusScreen(fa)}
-                                        ClockRoute.TIME_TOOLS->TimeTools(fa,onFocus={go(ClockRoute.FOCUS)},requestedTab=when(screenAction){
+                                        ClockRoute.TIME_TOOLS->TimeTools(fa,onFocus={go(ClockRoute.FOCUS,contextual=true)},requestedTab=when(screenAction){
                                             EntryAction.TIMER.name->0;EntryAction.STOPWATCH.name->1
                                             EntryAction.COUNTDOWNS.name->2;else->null
                                         },onEntryConsumed=::consumeEntry)
                                         ClockRoute.PRAYER->PrayerScreen(fa,prayerDate?.let{runCatching{java.time.LocalDate.parse(it)}.getOrNull()})
                                         ClockRoute.CALENDAR->PlannerScreen(fa,(if(spotlightStep==null)calendarDate else null)?.let{runCatching{java.time.LocalDate.parse(it)}.getOrNull()},
                                             openNewEvent=screenAction==EntryAction.NEW_EVENT.name,openNewTask=screenAction==EntryAction.NEW_TASK.name,openHabits=screenAction==EntryAction.HABITS.name,
-                                            entryTaskId=if(spotlightStep==null)plannerTaskId else null,entrySerial=calendarRequest,onEntryConsumed=::consumeEntry){date->
-                                            calendarDate=date.toString();prayerDate=date.toString();go(ClockRoute.PRAYER)
+                                            entryTaskId=if(spotlightStep==null)plannerTaskId else null,entrySerial=calendarRequest,onEntryConsumed=::consumeEntry,onFocus={go(ClockRoute.FOCUS,contextual=true)}){date->
+                                            calendarDate=date.toString();prayerDate=date.toString();go(ClockRoute.PRAYER,contextual=true)
                                         }
                                         ClockRoute.MUSIC->MusicScreen(fa,spotlightMusic?:musicDraft)
                                         ClockRoute.MORE->{
+                                            DestinationCard(local(fa,"Progress & missions","پیشرفت و مأموریت‌ها"),local(fa,"Optional levels, medals and goals","سطح، مدال و هدف‌های اختیاری"),Icons.Default.Info){go(ClockRoute.MISSIONS)}
                                             SettingsGroup(local(fa,"Tools & history","ابزارها و تاریخچه")){
+                                                DestinationCard(local(fa,"Prayer times","اوقات شرعی"),local(fa,"Prayer schedule and reminders","جدول اوقات شرعی و یادآوری‌ها"),Icons.Default.DateRange){prayerDate=null;go(ClockRoute.PRAYER)}
+                                                DestinationCard(local(fa,"Widgets","ویجت‌ها"),local(fa,"Gallery and installed widgets","گالری و ویجت‌های نصب‌شده"),Icons.Default.Settings){openAction(EntryAction.WIDGETS)}
                                                 DestinationCard(local(fa,"Music","موسیقی"),local(fa,"Alarm sounds and playlists","صدای زنگ و پلی‌لیست‌ها"),Icons.Default.PlayArrow){go(ClockRoute.MUSIC)}
-                                                DestinationCard(local(fa,"Challenges","چالش‌ها"),local(fa,"Practice and QR codes","تمرین و کدهای QR"),Icons.Default.Build){go(ClockRoute.CHALLENGES)}
-                                                DestinationCard(local(fa,"Progress & missions","پیشرفت و مأموریت‌ها"),local(fa,"Optional levels, medals and goals","سطح، مدال و هدف‌های اختیاری"),Icons.Default.Info){go(ClockRoute.MISSIONS)}
+                                                DestinationCard(local(fa,"Challenges","چالش‌ها"),local(fa,"Practice and QR codes","تمرین و کدهای QR"),Icons.Default.Build){go(ClockRoute.CHALLENGES,contextual=true)}
                                                 DestinationCard(local(fa,"Reports & history","آمار و گزارش‌ها"),local(fa,"Wake, tasks, focus and habits","بیدارباش، کارها، تمرکز و عادت‌ها"),Icons.Default.Info){go(ClockRoute.INSIGHTS)}
                                             }
                                             HorizontalDivider()

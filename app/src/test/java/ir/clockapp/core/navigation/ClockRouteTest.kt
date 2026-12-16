@@ -5,7 +5,9 @@ class ClockRouteTest{
     @Test fun revisedDestinationsAndLegacyRoute(){
         assertEquals(listOf(ClockRoute.TODAY,ClockRoute.ALARMS,ClockRoute.CLOCK,ClockRoute.CALENDAR,ClockRoute.MORE),ClockRoute.tabs)
         assertEquals(ClockRoute.MORE,ClockRoute.MUSIC.parent)
-        assertEquals(ClockRoute.CALENDAR,ClockRoute.PRAYER.parent)
+        assertEquals(ClockRoute.MORE,ClockRoute.PRAYER.parent)
+        assertEquals(ClockRoute.ALARMS,ClockRoute.CHALLENGES.parent)
+        assertEquals(ClockRoute.CALENDAR,ClockRoute.FOCUS.parent)
         assertEquals(ClockRoute.SETTINGS,ClockRoute.ALARM_BEHAVIOR.parent)
         assertEquals(ClockRoute.SETTINGS,ClockRoute.restore("GENERAL"))
         assertEquals(ClockRoute.ALARMS,ClockRoute.restore("invalid"))

@@ -2,6 +2,7 @@ package ir.clockapp.feature.planner
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -18,7 +19,7 @@ import java.time.LocalDate
 
 /** The legacy calendar remains a real tab, not a second store. */
 @Composable fun PlannerScreen(fa:Boolean,initialDate:LocalDate?=null,openNewEvent:Boolean=false,
-    openNewTask:Boolean=false,openHabits:Boolean=false,entryTaskId:String?=null,entrySerial:Int=0,onEntryConsumed:()->Unit={},onPrayer:(LocalDate)->Unit){
+    openNewTask:Boolean=false,openHabits:Boolean=false,entryTaskId:String?=null,entrySerial:Int=0,onEntryConsumed:()->Unit={},onFocus:(()->Unit)?=null,onPrayer:(LocalDate)->Unit){
     var tab by rememberSaveable{mutableIntStateOf(if(initialDate!=null||openNewEvent)1 else 0)}
     var rawDate by rememberSaveable{mutableStateOf((initialDate?:AppTime.localDate()).toString())}
     var taskView by rememberSaveable{mutableStateOf(TaskView.ALL.name)}
@@ -35,6 +36,7 @@ import java.time.LocalDate
         else if(openNewTask||entryTaskId!=null)tab=0
         else if(openNewEvent)tab=1
     }
+    if(onFocus!=null)DestinationCard(local(fa,"Focus","تمرکز"),local(fa,"Start or manage a focus session","شروع یا مدیریت جلسه تمرکز"),androidx.compose.material.icons.Icons.Default.Info,onClick=onFocus)
     var tools by rememberSaveable{mutableStateOf("")}
     ActionPair(local(fa,"Search & organize","جست‌وجو و سازمان‌دهی"),{tools="SEARCH"},local(fa,"Calendar files","فایل تقویم"),{tools="ICS"})
     if(tools=="SEARCH")PlannerSearchScreen(fa){tools=""}
