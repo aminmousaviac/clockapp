@@ -35,16 +35,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 
 @Composable fun TimeTools(fa:Boolean,requestedTab:Int?=null,onEntryConsumed:()->Unit={},onFocus:()->Unit={}){
-    OutlinedButton(onClick=onFocus,modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Open Focus studio","مرکز تمرکز"))}
     var tab by rememberSaveable{mutableIntStateOf(0)}
     LaunchedEffect(requestedTab){if(requestedTab!=null){tab=requestedTab.coerceIn(0,2);onEntryConsumed()}}
     TabRow(selectedTabIndex=tab){
         Tab(tab==0,{tab=0},text={Text(cl(fa,"Timer","تایمر"))})
         Tab(tab==1,{tab=1},text={Text(cl(fa,"Stopwatch","کرنومتر"))})
-        Tab(tab==2,{tab=2},text={Text(cl(fa,"Events","رویدادها"))})
+        Tab(tab==2,{tab=2},text={Text(cl(fa,"Countdowns","شمارش معکوس"))})
     }
     val holder=rememberSaveableStateHolder()
     holder.SaveableStateProvider(tab){when(tab){0->TimerScreen(fa);1->StopwatchScreen(fa);else->{CountdownPanel(fa);BedtimePanel(fa)}}}
+    OutlinedButton(onClick=onFocus,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(cl(fa,"Open Focus studio","مرکز تمرکز"))}
 }
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable private fun TimerScreen(fa:Boolean){
@@ -113,7 +113,7 @@ import kotlinx.coroutines.CancellationException
             Text(cl(fa,"Quick durations","زمان‌های آماده"),style=MaterialTheme.typography.labelLarge)
             listOf(1,5,10,25).chunked(2).forEach{group->
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){group.forEach{n->
-                    FilterChip(duration==n*60000L,{h="0";m=n.toString();s="0"},label={Text(n.toString()+cl(fa," min"," دقیقه"))},modifier=Modifier.weight(1f))
+                    FilterChip(duration==n*60000L,{h="0";m=n.toString();s="0"},label={Text(ir.clockapp.engine.calendar.ClockFormat.digits(n.toString(),if(fa)ir.clockapp.engine.calendar.ClockDigits.PERSIAN else ir.clockapp.engine.calendar.ClockDigits.LATIN)+cl(fa," min"," دقیقه"))},modifier=Modifier.weight(1f))
                 }}
             }
             DisclosureSection(cl(fa,"Timer options","تنظیمات تایمر"),name.ifBlank{cl(fa,"$volume% volume","صدا $volume٪")}){
@@ -137,7 +137,7 @@ import kotlinx.coroutines.CancellationException
             Text(when{ringing->cl(fa,"Time is up","زمان تمام شد");isRunning->cl(fa,"Running","در حال شمارش");left>0->cl(fa,"Paused","متوقف موقت");else->cl(fa,"Completed","پایان یافته")})
             if(isRunning)Text(java.time.Instant.ofEpochMilli(a.nextAt).atZone(AppTime.localZone(java.time.Instant.ofEpochMilli(a.nextAt))).toLocalDateTime().toString().replace('T',' '),style=MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                if(isRunning&&!ringing)Button(onClick={act{AlarmEngine.pauseTimer(c,a.id)}}){Text(cl(fa,"Pause","توقف"))}
+                if(isRunning&&!ringing)Button(onClick={act{AlarmEngine.pauseTimer(c,a.id)}}){Text(cl(fa,"Pause","مکث"))}
                 if(!isRunning&&!ringing)Button(onClick={act{AlarmEngine.startTimer(c,a.timerDurationMs,if(left>0)left else a.timerDurationMs,id=a.id)}}){Text(if(left>0)cl(fa,"Resume","ادامه")else cl(fa,"Repeat","تکرار"))}
             }
             Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){

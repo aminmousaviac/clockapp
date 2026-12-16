@@ -163,7 +163,7 @@ class RingActivity : ComponentActivity() {
                                 RingScreenLayout(o,ringTime(now),ringDate(fa,now),greeting.first,subtitle,requested&&!prompting,message=greeting.second){
                                                 val track=visual.track?.takeIf{visual.token==current.token}
                                                 if(o.track&&!prompting&&track!=null)Text("♫  "+track,color=Color(o.inkOn(o.bg)),textAlign=TextAlign.Center)
-                                                if(state.active.size>1)Text(local(fa,"${state.active.size-1} other alarms queued","${state.active.size-1} زنگ دیگر در صف"),style=MaterialTheme.typography.bodySmall)
+                                                if(state.active.size>1)Text(ir.clockapp.engine.calendar.ClockFormat.digits(local(fa,"${state.active.size-1} other alarms queued","${state.active.size-1} زنگ دیگر در صف"),if(fa)ir.clockapp.engine.calendar.ClockDigits.PERSIAN else ir.clockapp.engine.calendar.ClockDigits.LATIN),style=MaterialTheme.typography.bodySmall)
                                                 if(prompting){
                                                     RingPrompt(fa,ms,spec.checkResponseSeconds)
                                                 }
@@ -194,7 +194,7 @@ class RingActivity : ComponentActivity() {
                                                 }
                                                 if(!spec.test&&spec.timerDurationMs==0L){
                                                     TextButton(onClick={emergency=true;confirmAt=SystemClock.elapsedRealtime()},modifier=Modifier.heightIn(min=48.dp)){
-                                                        Text(local(fa,"Other options · emergency","گزینه‌های دیگر · اضطراری"),color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                                        Text(local(fa,"Emergency stop options","گزینه توقف اضطراری"),color=MaterialTheme.colorScheme.onSurfaceVariant)
                                                     }
                                                 }
                                 }

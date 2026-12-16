@@ -25,7 +25,7 @@ import kotlinx.coroutines.delay
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text(entry.track.title+" · "+entry.track.artist)
             Text("${index+1} / ${p.entries.size}")
-            Text(mt(fa,"Preview uses media volume and is limited to 30 seconds; actual alarms use alarm volume.","پخش آزمایشی با حجم رسانه و حداکثر ۳۰ ثانیه؛ زنگ واقعی از حجم صدای زنگ استفاده می‌کند."))
+            Text(mt(fa,"Preview uses media volume and is limited to 30 seconds; actual alarms use alarm volume.","پخش آزمایشی با بلندی صدای رسانه و حداکثر ۳۰ ثانیه؛ زنگ واقعی از بلندی صدای زنگ استفاده می‌کند."))
             key(entry.track.uri){AudioSample(fa,entry.track,p.rule(entry),100,0)}
             Row{TextButton(enabled=index>0,onClick={index--}){Text(mt(fa,"Previous","قبلی"))};TextButton(enabled=index<p.entries.lastIndex,onClick={index++}){Text(mt(fa,"Next","بعدی"))}}
         }
@@ -45,10 +45,10 @@ import kotlinx.coroutines.delay
     var refresh by remember{mutableIntStateOf(0)}
     val current=remember(refresh){system.getStreamVolume(AudioManager.STREAM_ALARM)}
     val max=remember(refresh){system.getStreamMaxVolume(AudioManager.STREAM_ALARM)}
-    Text(mt(fa,"System alarm volume: $current / $max","حجم زنگ سیستم: $current / $max"),style=MaterialTheme.typography.bodySmall)
+    Text(mt(fa,"System alarm volume: $current / $max","بلندی صدای زنگ سیستم: $current / $max"),style=MaterialTheme.typography.bodySmall)
     if(current==0)Text(mt(fa,"Alarm stream is muted. Check Android sound settings.","صدای زنگ سیستم صفر است؛ تنظیمات صدای اندروید را بررسی کن."),color=MaterialTheme.colorScheme.error)
-    TextButton(onClick={refresh++}){Text(mt(fa,"Recheck volume","بررسی دوباره حجم صدا"))}
-    Text(mt(fa,"Sample uses media volume, not actual alarm loudness. No system volume changes.","نمونه با حجم رسانه پخش می‌شود، نه بلندی واقعی زنگ؛ حجم سیستم تغییر نمی‌کند."),style=MaterialTheme.typography.bodySmall)
+    TextButton(onClick={refresh++}){Text(mt(fa,"Recheck volume","بررسی دوباره صدا"))}
+    Text(mt(fa,"Sample uses media volume, not actual alarm loudness. No system volume changes.","نمونه با بلندی صدای رسانه پخش می‌شود، نه بلندی واقعی زنگ؛ بلندی صدای سیستم تغییر نمی‌کند."),style=MaterialTheme.typography.bodySmall)
 }
 @Composable private fun AudioSample(fa:Boolean,track:Track,rule:ClipRule,volume:Int,ramp:Int){
     val c=LocalContext.current;val owner=LocalLifecycleOwner.current

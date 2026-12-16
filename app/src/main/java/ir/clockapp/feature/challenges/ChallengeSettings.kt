@@ -68,7 +68,7 @@ import kotlin.random.Random
             }){
                 Text(ct(fa,"Choose your wake-up tasks and adjust each one here.","چالش‌ها را انتخاب کن و سختی و تعداد آن‌ها را همین‌جا تنظیم کن."),style=MaterialTheme.typography.bodyMedium)
                 if(!requireEnabled)GoalChoice(ct(fa,"No challenge","بدون چالش"),ct(fa,"No task required","بدون شرط انجام چالش"),!cfg.enabled,{cfg=cfg.copy(kinds=emptyList())})
-                DisclosureSection(ct(fa,"Combine or randomize tasks","ترکیب یا انتخاب تصادفی چالش‌ها"),modeTitle(cfg.mode,fa),initiallyOpen=cfg.mode!=ChallengeMode.SINGLE){
+                DisclosureSection(ct(fa,"Combine or randomize tasks","ترکیب یا انتخاب تصادفی چالش‌ها"),modeTitle(cfg.mode,fa),initiallyOpen=true){
                     Column(Modifier.selectableGroup(),verticalArrangement=Arrangement.spacedBy(4.dp)){
                         ChallengeMode.entries.forEach{mode->
                             val detail=when(mode){
@@ -91,7 +91,7 @@ import kotlin.random.Random
                             CheckOption(kindName(k,fa),selected,{cfg=cfg.copy(kinds=ChallengeEditing.toggle(cfg.kinds,k,cfg.mode))},detail=kindHint(k,fa))
                             if(selected){
                                 if(k!=ChallengeKind.QR)DisclosureSection(ct(fa,"Task details","جزئیات انجام چالش"),
-                                    if(k==ChallengeKind.STEPS)ct(fa,"${cfg.steps} steps","${cfg.steps} قدم")else difficultyTitle(cfg.difficultyFor(k),fa)){
+                                    if(k==ChallengeKind.STEPS)ct(fa,"${cfg.steps} steps","${cfg.steps} قدم")else difficultyTitle(cfg.difficultyFor(k),fa),initiallyOpen=true){
                                 if(k in listOf(ChallengeKind.MATH,ChallengeKind.MEMORY,ChallengeKind.PUZZLE,ChallengeKind.TYPING)){
                                     Text(ct(fa,"Difficulty","سطح دشواری"),style=MaterialTheme.typography.labelLarge)
                                     (1..4).chunked(2).forEach{levels->
@@ -178,7 +178,7 @@ import kotlin.random.Random
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
         Text(label,Modifier.weight(1f))
         OutlinedButton(onClick={change((value-step).coerceAtLeast(min))},enabled=value>min,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(48.dp).semantics{contentDescription=ct(fa,"Decrease $label","کاهش $label")}){Text("−")}
-        Text(value.toString(),Modifier.padding(horizontal=8.dp),style=MaterialTheme.typography.titleLarge)
+        Text(ir.clockapp.engine.calendar.ClockFormat.digits(value.toString(),if(fa)ir.clockapp.engine.calendar.ClockDigits.PERSIAN else ir.clockapp.engine.calendar.ClockDigits.LATIN),Modifier.padding(horizontal=8.dp),style=MaterialTheme.typography.titleLarge)
         OutlinedButton(onClick={change((value+step).coerceAtMost(max))},enabled=value<max,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(48.dp).semantics{contentDescription=ct(fa,"Increase $label","افزایش $label")}){Text("+")}
     }
 }

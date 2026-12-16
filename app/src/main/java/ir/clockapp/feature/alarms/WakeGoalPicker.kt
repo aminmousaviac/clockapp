@@ -6,6 +6,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import ir.clockapp.engine.calendar.ClockFormat
+import ir.clockapp.engine.calendar.ClockDigits
 import ir.clockapp.core.designsystem.*
 import ir.clockapp.engine.smartwake.*
 
@@ -31,7 +33,7 @@ import ir.clockapp.engine.smartwake.*
                 }
                 val desc=if(goal==WakeGoal.BY_TARGET)local(fa,"${w.count} rings over ${w.before} min, ending at target","${w.count} زنگ در ${w.before} دقیقه، تا ساعت هدف")
                     else local(fa,"${w.count} rings, ±${w.before} min","${w.count} زنگ، ${w.before} دقیقه قبل و بعد")
-                GoalChoice(label,desc,selected==p,{onPreset(p)})
+                GoalChoice(label,ClockFormat.digits(desc,if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN),selected==p,{onPreset(p)})
             }
         }
         if(selected==null)Text(local(fa,"Custom timing is active; a preset changes timing only.","زمان‌بندی اختصاصی فعال است؛ انتخاب الگو فقط زمان‌بندی را عوض می‌کند."),style=MaterialTheme.typography.bodySmall)
@@ -51,8 +53,14 @@ import ir.clockapp.engine.smartwake.*
                 Text(local(fa,"${preview.slots.size} upcoming rings · target date ${preview.date}","${preview.slots.size} نوبت آینده · تاریخ هدف ${preview.date}"))
                 if(preview.elapsedCount>0)Text(local(fa,"${preview.elapsedCount} slots have already passed and are not included.","${preview.elapsedCount} نوبت گذشته‌اند و در برنامه آینده نیستند."),style=MaterialTheme.typography.bodySmall)
                 if(hide)Text(local(fa,"Secondary times are hidden in normal views.","زمان‌های فرعی در نماهای عادی پنهان‌اند."),style=MaterialTheme.typography.bodySmall)
-                else DisclosureSection(local(fa,"All planned times","همه زمان‌های پیشنهادی")){
-                    preview.slots.forEach{slot->Text(displayAt(slot.at,fa)+(if(slot.offset==0)local(fa," · target"," · هدف")else ""))}
+                else DisclosureSection(local(fa,"All planned times","همه زمان‌های پیشنهادی"),initiallyOpen=true){
+                    preview.slots.forEachIndexed{index,slot->
+                        Row(Modifier.fillMaxWidth().padding(vertical=4.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                            Text(ClockFormat.digits((index+1).toString(),if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
+                            Text(displayAt(slot.at,fa),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+                            if(slot.offset==0)Text(local(fa,"Target","هدف"),color=MaterialTheme.colorScheme.primary)
+                        }
+                    }
                 }
                 Text(local(fa,"Calculated draft, not proof of Android delivery. Existing consumed slots, snoozes and later daily patterns may differ.","پیش‌نمایش محاسباتی است، نه تأیید اجرای اندروید. نوبت‌های مصرف‌شده، تعویق‌ها و الگوی روزهای بعد ممکن است متفاوت باشند."),style=MaterialTheme.typography.bodySmall)
                 if(onRetryPattern!=null)TextButton(onClick=onRetryPattern){Text(local(fa,"Generate another pattern","الگوی زمانی دیگر"))}

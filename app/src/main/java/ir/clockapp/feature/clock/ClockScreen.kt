@@ -252,9 +252,9 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     },error=saveError)
     HorizontalDivider()
     SettingsGroup(cl(fa,"Time tools","ابزارهای زمان")){
-        DestinationCard(cl(fa,"Focus studio","مرکز تمرکز"),cl(fa,"Pomodoro, deep focus and history","پومودورو، تمرکز عمیق و تاریخچه"),Icons.Default.List,onFocus)
         DestinationCard(cl(fa,"Timer & stopwatch","تایمر و کرنومتر"),cl(fa,"Countdown and elapsed time","شمارش معکوس و اندازه‌گیری زمان"),Icons.Default.Notifications,onTimeTools)
         DestinationCard(cl(fa,"World clock","ساعت جهانی"),cl(fa,"Cities and time conversion","شهرها و تبدیل زمان"),Icons.Default.Place){worlds=true}
+        DestinationCard(cl(fa,"Focus studio","مرکز تمرکز"),cl(fa,"Pomodoro, deep focus and history","پومودورو، تمرکز عمیق و تاریخچه"),Icons.Default.List,onFocus)
     }
     Box(Modifier.fillMaxWidth().spotlightAnchor(SpotlightStep.CLOCK_WIDGET)){
         SettingsGroup(cl(fa,"Home screen","صفحه اصلی گوشی")){
@@ -274,7 +274,7 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     var reorder by rememberSaveable{mutableStateOf(false)}
     val now=clockNow(o.seconds)
     val localTime=Instant.ofEpochMilli(now).atZone(AppTime.localZone())
-    Text(cl(fa,"Local time","زمان محلی")+" · "+localTime.format(DateTimeFormatter.ofPattern("HH:mm")),style=MaterialTheme.typography.titleLarge)
+    Text(cl(fa,"Local time","زمان محلی")+" · "+ClockFormat.digits(localTime.format(DateTimeFormatter.ofPattern("HH:mm")),o.digits),style=MaterialTheme.typography.titleLarge)
     fun save(v:List<String>){zones=v;prefs.edit().putString("zones",v.joinToString(",")).apply()}
     ActionPair(cl(fa,"Add city","افزودن شهر"),{add=true},cl(fa,"Convert time","تبدیل زمان"),{converter=true},zones.size<60)
     if(zones.isEmpty())Text(cl(fa,"Add a city to compare its time with your local time.","برای مقایسه زمان، یک شهر اضافه کن."))
@@ -290,7 +290,7 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
                 val offsetDiff=(z.offset.totalSeconds-localTime.offset.totalSeconds)/60
                 Text(cl(fa,"Relative to local: ","اختلاف با محلی: ")+(if(offsetDiff<0)"−"else "+")+kotlin.math.abs(offsetDiff)/60+":"+String.format(java.util.Locale.ROOT,"%02d",kotlin.math.abs(offsetDiff)%60)+(when{dayDiff<0->cl(fa," · Yesterday"," · دیروز");dayDiff>0->cl(fa," · Tomorrow"," · فردا");else->""}),style=MaterialTheme.typography.bodySmall)
             }
-            Text(ClockFormat.two(ClockFormat.hour(z.hour,o.twelve),o.digits)+":"+ClockFormat.two(z.minute,o.digits)+(if(o.seconds)":"+ClockFormat.two(z.second,o.digits)else "")+(if(o.twelve)if(z.hour<12)" AM" else " PM" else ""),style=MaterialTheme.typography.titleLarge)
+            Text(ClockFormat.two(ClockFormat.hour(z.hour,o.twelve),o.digits)+":"+ClockFormat.two(z.minute,o.digits)+(if(o.seconds)":"+ClockFormat.two(z.second,o.digits)else "")+(if(o.twelve)if(z.hour<12)cl(fa," AM"," قبل‌ازظهر") else cl(fa," PM"," بعدازظهر") else ""),style=MaterialTheme.typography.titleLarge)
             Column{
                 if(reorder){
                     TextButton(enabled=index>0,onClick={save(zones.toMutableList().apply{java.util.Collections.swap(this,index,index-1)})},modifier=Modifier.semantics{contentDescription=cl(fa,"Move city up","انتقال شهر به بالا")}){Text("↑")}
