@@ -20,6 +20,10 @@ UX15: DESIGN COMPLETE / pending integrated approval — [گزارش‌ها](UX15
 UX16: DESIGN COMPLETE / pending integrated approval — [شرعی و خواب](UX16_PRAYER_BEDTIME.fa.md): 9 وقت، 7 روش، محاسبه و یادآوری مستقل، اذان، جدول و خواب؛ PT01–13.
 UX17: DESIGN COMPLETE / pending integrated approval — [ویجت‌ها](UX17_WIDGETS.fa.md): 4 provider، 13 طرح gallery، 5 نوع dashboard، preview native، pin و template، حریم و ID؛ WG01–15.
 UX14–17 در این نوبت تکمیل طراحی؛ 54 معیار پذیرش جدید؛ تست‌ها شناسایی شدند ولی اجرا نشدند. هیچ runtime تغییر نکرده.
-UX18–24: TODO. گروه بعدی UX18–20 (تنظیمات، پشتیبان و راهنما)، سپس UX21–24 (حرکت، دسترس‌پذیری، یکپارچه‌سازی، پذیرش و انتشار مشروط). هیچ تغییر اجرایی یا انتشار انجام نشده؛ تا تصویب طراحی کدنویسی ممنوع.
+UX18: DESIGN COMPLETE / pending integrated approval — [تنظیمات و شخصی‌سازی](UX18_SETTINGS_PERSONALIZATION.fa.md): معماری تنظیمات، پوسته، سلامت، زمان ایران، ظاهر زنگ و کتابخانه موسیقی؛ ST01–14.
+UX19: DESIGN COMPLETE / pending integrated approval — [پشتیبان و انتقال](UX19_BACKUP_TRANSFER.fa.md): انتخاب بخش، رمز، review، نتیجه جزئی، receipt و بازیابی گوشی جدید؛ BK01–15.
+UX20: DESIGN COMPLETE / pending integrated approval — [شروع و راهنما](UX20_ONBOARDING_GUIDE.fa.md): شروع اختیاری، 7 مرحله tour واقعی، راهنمای مرجع، upgrade و release copy مشروط؛ ON01–12.
+UX18–20 در این نوبت تکمیل طراحی؛ 41 معیار پذیرش جدید؛ تست‌ها شناسایی شدند ولی اجرا نشدند. هیچ runtime تغییر نکرده.
+UX21–24: TODO. گروه نهایی: حرکت و microinteractions، دسترس‌پذیری، یکپارچه‌سازی و تدوین MASTER_UX_BLUEPRINT/roadmap/acceptance/handoff و برنامه آزمون نهایی؛ اجرای runtime و انتشار همچنان فقط بعد تصویب صریح. هیچ تغییر اجرایی یا انتشار انجام نشده؛ تا تصویب طراحی کدنویسی ممنوع.
 گزارش مالک: نصب 2.0.0 روی گوشی و 323 JVM /22 Android موفق؛ مستقلاً بازاجرا یا احراز نشده. مستند قبلی پذیرش فیزیکی را باز می‌داند.
 مستند اصلی: [UX01_AUDIT.fa.md](UX01_AUDIT.fa.md). اسکیل اختصاصی UX/Compose در فهرست قابل دسترس یافت نشد.
