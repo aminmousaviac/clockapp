@@ -1,0 +1,27 @@
+# UX07 — بیدارباش هوشمند و بررسی بیداری
+طرح پیشنهادی، بدون تغییر منطق. شواهد WakeGoalPicker.kt، AlarmScreen.kt:240–260,279–348,384–408,487–498، engine/smartwake/{WakeModels,WakeDraftSchedule,WakeScheduling,SkipPolicy}. P15 و P17، L12–15,22–24. 
+## مدل واقعی و تمایز
+هدف ساعت مرکزی است، نه الزاماً اولین/آخرین نوبت. WakeGoals: SINGLE count=1؛ BY_TARGET قبل و خود هدف (after=0)؛ AROUND_TARGET قبل و بعد؛ CUSTOM شامل حالت‌های موجود غیرقابل طبقه‌بندی، از مقادیر کاربر حفظ. سه preset LIGHT(3,10), BALANCED(5,20), STRONG(7,30)، gap ثابت 5، varyDaily=false. BY_TARGET 3 در 10 دقیقه، 5 در20،7 در30؛ AROUND_TARGET ±5/10/15 با 3/5/7؛ هیچ عدد تازه تحمیل نشود. default انتخاب هدف جدید BALANCED طبق کد فعلی؛ کاربر قبلی با custom وارد همان حالت. WakePlanner count شامل هدف، توزیع feasible و min/max gap، seed و varyDaily با تاریخ؛ offsets elapsed minute و cross midnight/DST؛ closed sessions و elapsed slots در WakeDraftSchedule لحاظ می‌شوند. BY_TARGET فقط نوبت اولیه را محدود می‌کند؛ تعویق و بررسی ممکن است بعد هدف رخ دهد. SkipPolicy: !check && used<limit && (hasLater || !challenge)، مشترک قطع/تعویق؛ نوبت آخر دارای چالش عادی قابل قطع نیست.
+## مسیر طراحی
+ویرایش زنگ → «حالت بیدارباش» → انتخاب سه گزینه با شرح یک خط و نمونه هدف، custom فعلی اگر وجود دارد؛ دکمه «اعمال» به پیش‌نویس. اگر معمولی هیچ کنترل زمان‌بندی هوشمند لازم نیست. اگر هوشمند سه کارت preset با اعداد واقعی، کارت انتخاب‌شده و «تنظیم دقیق زمان‌بندی >». پیش‌نمایش بلافاصله بعد تغییر، اول/هدف/آخر و تعداد آینده، تاریخ در هر نقطه اگر عبور نیمه‌شب، badge هدف؛ خط timeline متناسب زمان، نقاط متعدد با متن قابل خواندن، برای بیش از 7 نقاط نمای خلاصه + «همه نوبت‌ها»؛ لیست دقیق موجود اگر hideSecondary خاموش. اگر hideSecondary روشن، زمان‌های فرعی در نماهای عادی و پیش‌نمایش مطابق قرارداد موجود پنهان؛ گزینه روشن/خاموش در پیشرفته با توضیح، هیچ افشای غیرمجاز. first/last در editor مثل WakeDraftPreview فعلی؛ Today حفظ هشدار. «الگوی زمانی دیگر» فقط وقتی smart و varyDaily یا min≠max طبق کد، فقط seed draft و preview؛ هیچ تغییر زنگ واقعی قبل save.
+```text
+بازگشت       حالت بیدارباش
+[زنگ معمولی] در یک ساعت
+[تا این ساعت بیدارم کن] نوبت‌های اولیه تا هدف
+[نزدیک این ساعت بیدارم کن] قبل و بعد
+فرصت‌های بیداری (فقط هوشمند)
+[ملایم ۳] [متعادل ۵] [فرصت بیشتر ۷]
+پیش‌نمایش نمونه تا هدف ۰۶:۳۰ (۵ نوبت)
+۰۶:۱۰ ●──●──●──●──◎ ۰۶:۳۰ هدف
+اولین / آخرین / تعداد / تاریخ
+تنظیم دقیق زمان‌بندی >
+[اعمال]
+```
+## تنظیم دقیق
+صفحه مستقل، before/after 0–180 دقیقه؛ count 2–30 در حالت smart (مدل 1–30)؛ minGap 1–60 و maxGap min..60، manual split 0..count−1؛ varyDaily و hideSecondary؛ stepper + slider عدددار و ورودی فقط عدد معتبر، واحد و +/- با semantics؛ اگر تغییر min/max باعث تنظیم متقابل طبق کد می‌شود مقدار جدید نمایش و توضیح؛ تغییر count split clamp به همان حد. validation WakeWindow/WakePlanner.plan، نه فرمول UI جدا؛ اگر infeasible متن «این تعداد زنگ در بازه جا نمی‌شود؛ بازه را بیشتر یا تعداد و فاصله را کمتر کن» و CTA اعمال disabled، حفظ draft. هیچ reset به preset؛ custom edit و تغییر goal فقط پس از انتخاب صریح، اگر تغییر فیلدهای زمان‌بندی قبلی از دست می‌رود خلاصه اثر. تغییر preset فقط window نه sound/check/profile؛ hideSecondary طبق کد حفظ. Preview invalid/disabled/no upcoming/elapsed/hidden/stale متمایز؛ no upcoming با review یا save disabled یا acknowledge در UX06؛ تازه‌سازی مجدد قبل Save.
+## بررسی بیداری
+لینک مستقیم در editor «بررسی بیداری / Wake-up check» با off/on و summary. توضیح بالای صفحه: پس از تأیید بیداری، پیام بی‌صدا؛ بی‌پاسخی تا مهلت → صوت و چالش؛ نه حسگر خواب یا تضمین. on فعال → تعداد 1–5، فاصله پس از تأیید 1–60min، مهلت پاسخ 15–300s؛ چالش پس از پیام بی‌پاسخ (مستقل یا ارثی چالش اصلی وقتی خالی)، تمرین واقعی بدون آمار، آزمون پیام 15s (عمل واقعی مجزا با هشدار و مجوز؛ نه preview). نمایش timeline مفهومی «تأیید → {delay} → پیام → {response} → در صورت بی‌پاسخی زنگ» نه زمان قطعی نوبت بعد. در حالت off count=0 و رفتار ذخیره مقادیر مدل موجود حفظ. تنظیم global wake channel و fallback audible UX18؛ Android اعلان ممکن است پنهان شود، عدم پاسخ به اجرای صوتی می‌انجامد طبق قرارداد. پس از تأیید واقعی، صفحه RingActivity زمان بررسی بعدی یا عدم بررسی را نمایش می‌دهد.
+## متن و حالت
+FA/EN: زنگ معمولی/Single alarm؛ تا این ساعت بیدارم کن/Wake me by this time؛ نزدیک این ساعت/Wake me around this time؛ تنظیم دقیق/Customize timing؛ اولین زنگ/First ring؛ ساعت هدف/Wake-up target؛ بررسی بیداری/Wake-up check؛ «تعویق و بررسی بیداری ممکن است بعد از هدف رخ دهند»/Snoozes and wake checks can occur after the target. عددهای محلی، وقت شرعی/date zone دقیق؛ لحن بدون وعده تشخیص خواب. selected outline+check، 48dp و font200، timeline دارای لیست متن جایگزین، RTL بصری و زمان‌ها با جهت منطقی، رنگ هدف تنها نشان نباشد. motion 180ms هنگام انتخاب، نه در timer؛ reduce motion. Back/Cancel حفظ draft طبق UX02؛ preview فقط محاسبه و هیچ write.
+## پذیرش
+SW01 سه هدف و 3 preset مطابق WakeGoals، SW02 custom/seed/hide/legacy roundtrip، SW03 ranges و infeasible، SW04 first/target/last/count/date/DST/elapsed/closed، SW05 preview refresh gate، SW06 BY_TARGET no initial ring after target و استثنای snooze/check، SW07 budget 0–10 و final challenge/check gating، SW08 checks count/delay/response و fallback/challenge، SW09 آزمون و تمرین بدون XP، SW10 permission/channel hidden و audible fallback واقعی روی lock، SW11 RTL/EN/200% و حفظ پیش‌نویس، SW12 no engine/ID changes. WakePlannerTest, WakeDraftScheduleTest, WakeSchedulingTest, SkipPolicyTest, WakeCountdownTest شناسایی؛ اجرا نشده. فایل محتمل AlarmScreen/WakeGoalPicker/shared detail pages، engine بدون تغییر؛ وابسته UX06/08/18/23/24؛ ریسک false promise، date shift، lost custom و schedule race.
