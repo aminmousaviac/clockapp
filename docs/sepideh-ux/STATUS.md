@@ -47,3 +47,5 @@ I3 second slice d13a667: TaskBrowser, PlannerLists, PlannerEditor, HabitDetail, 
 Parallel branch sepideh/v2.1.0-next from 6ae3364: I3 ICS preview readability and localized counts; I4 initial achievement overview and prayer widget discovery. Main branch CI 49828502590 device-regression succeeded, verify still running at checkpoint. Parallel changes not yet tested or merged. I3/I4 remain OPEN.
 
 Parallel checkpoint: I4 goals/medals tabs, installed widget selection and preview, gallery size labels; I5 guide route and backup copy correction, backup scope visibility and progress preferences. No tests requested until final integration. All remain open; reports, deeper widget and settings interactions, and preservation review outstanding.
+
+I1 follow-up: alarm list now prioritizes next alarm and saved alarms, explicit no-upcoming state, direct tools and dedicated forecast/management entry, localized alarm row status and times, bulk selection count/clear, conflict truncation disclosure. Existing engine calls preserved. I1 remains pending full acceptance and shared navigation/accessibility audit; no tests run per owner request.

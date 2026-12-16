@@ -68,8 +68,9 @@ internal fun legacyDefinition(c:android.content.Context,a:AlarmSpec)=WakeProfile
     window=plainWindow(),playlistId=MusicStore.alarmPlaylist(c,a.id),groupId=null,legacyAlarmId=a.id)
 internal fun challengeFor(c:android.content.Context,p:WakeProfile)=if(p.legacyAlarmId!=null&&AlarmEngine.profiles(c).none{it.id==p.id})
     ChallengeStore.config(c,"a_${p.legacyAlarmId}")else ChallengeStore.config(c,"p_${p.id}")
-internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTime.localZone(Instant.ofEpochMilli(at)))
-    .format(DateTimeFormatter.ofPattern("EEE, HH:mm",if(fa)Locale.forLanguageTag("fa")else Locale.ENGLISH))
+internal fun alarmDigits(value:String,fa:Boolean)=ClockFormat.digits(value,if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN)
+internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).atZone(AppTime.localZone(Instant.ofEpochMilli(at)))
+    .format(DateTimeFormatter.ofPattern("EEE, HH:mm",if(fa)Locale.forLanguageTag("fa")else Locale.ENGLISH)),fa)
 
 @Composable fun AlarmScreen(fa:Boolean,exact:Boolean,notificationReady:Boolean,fullScreenReady:Boolean,onProfiles:()->Unit,onPermissions:()->Unit,
     openNew:Boolean=false,onEntryConsumed:()->Unit={},onChallenges:(()->Unit)?=null){
@@ -89,7 +90,6 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
         }
         return
     }
-    if(onChallenges!=null)DestinationCard(local(fa,"Wake-up challenges","چالش‌های بیدارباش"),local(fa,"Practice and manage QR codes","تمرین و مدیریت کدهای QR"),Icons.Default.Settings,onClick=onChallenges)
     val (state,defs)=pair
     val legacy=state.alarms.filter{!it.test&&it.timerDurationMs==0L&&it.profileId==null&&defs.none{p->p.legacyAlarmId==it.id}}
     val all=defs+legacy.map{legacyDefinition(c,it)}
@@ -97,6 +97,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
     var newId by rememberSaveable{mutableStateOf<String?>(null)}
     var feedback by rememberSaveable{mutableStateOf("")}
     var management by rememberSaveable{mutableStateOf(false)}
+    var forecast by rememberSaveable{mutableStateOf(false)}
     var countdownId by rememberSaveable{mutableStateOf<String?>(null)}
     var delete by remember{mutableStateOf<WakeProfile?>(null)}
     var nextEdit by remember{mutableStateOf<Pair<WakeProfile,LocalDate>?>(null)}
@@ -122,6 +123,15 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
         }
         return
     }
+    if(management||forecast){
+        ChallengeFullPage(if(forecast)local(fa,"Upcoming schedule","برنامه آینده")else local(fa,"Manage alarms","مدیریت زنگ‌ها"),fa,{management=false;forecast=false}){
+            ScrollActionPage(Modifier.weight(1f).fillMaxWidth(),actions={}){
+                if(forecast)ScheduleOverview(fa,all,initiallyExpanded=true){forecast=false;editId=it}
+                else BulkScheduleActions(fa,defs,initiallyOpen=true){feedback=it;management=false}
+            }
+        }
+        return
+    }
     if(!exact||!notificationReady||!fullScreenReady)OutlinedCard(onClick=onPermissions,modifier=Modifier.fillMaxWidth()){
         Column(Modifier.padding(12.dp)){Text(local(fa,"Alarm permissions need attention","مجوزهای زنگ نیاز به بررسی دارند"),color=MaterialTheme.colorScheme.error)
             Text(local(fa,"Check exact alarm and lock-screen permissions","بررسی زنگ دقیق و نمایش صفحه قفل"))}
@@ -140,15 +150,8 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
         }
     }
     Button(onClick={newId=freshId()},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp).spotlightAnchor(SpotlightStep.SMART)){Text(local(fa,"+ Add alarm","+ افزودن زنگ"))}
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        TextButton(onClick=onProfiles,modifier=Modifier.weight(1f)){Text(local(fa,"Profiles","پروفایل‌ها"))}
-        TextButton(onClick={management=!management},modifier=Modifier.weight(1f)){Text(local(fa,if(management)"Close tools"else"Manage alarms",if(management)"بستن مدیریت"else"مدیریت زنگ‌ها"))}
-    }
-    if(management){
-        ScheduleOverview(fa,all){editId=it}
-        BulkScheduleActions(fa,defs){feedback=it}
-    }
     if(feedback.isNotBlank())Text(feedback)
+    if(next==null)StatusNotice(NoticeKind.INFO,local(fa,"No upcoming alarm","زنگ آینده‌ای نیست"),local(fa,"Add or enable an alarm to schedule your next wake-up.","برای بیدارباش بعدی زنگی بساز یا فعال کن."))
     if(all.isEmpty())Text(local(fa,"No alarms yet. Add one for a single time or several chances to wake.","هنوز زنگی تنظیم نشده است. یک زنگ معمولی یا چند فرصت بیدارشدن بساز."),color=MaterialTheme.colorScheme.onSurfaceVariant)
     else Text(local(fa,"My alarms","زنگ‌های من"),style=MaterialTheme.typography.titleMedium)
     all.sortedBy{it.alarm.hour*60+it.alarm.minute}.forEach{p->key(p.id){
@@ -178,6 +181,12 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
             }
         }
     }}
+    SectionHeading(local(fa,"Alarm tools","ابزارهای زنگ"))
+    DestinationCard(local(fa,"Profiles","پروفایل‌ها"),local(fa,"Group alarm schedules","گروه‌بندی برنامه‌های زنگ"),Icons.Default.Settings,onClick=onProfiles)
+    if(onChallenges!=null)DestinationCard(local(fa,"Wake-up challenges","چالش‌های بیدارباش"),local(fa,"Practice and manage QR codes","تمرین و مدیریت کدهای QR"),Icons.Default.Settings,onClick=onChallenges)
+    DestinationCard(local(fa,"Upcoming schedule & conflicts","برنامه آینده و تداخل"),local(fa,"Review the next 7, 14 or 30 days","بررسی ۷، ۱۴ یا ۳۰ روز آینده"),Icons.Default.DateRange){forecast=true}
+    DestinationCard(local(fa,"Manage several alarms","مدیریت گروهی زنگ‌ها"),local(fa,"Enable, pause or shift selected alarms","فعال‌سازی، توقف یا جابه‌جایی زنگ‌های انتخابی"),Icons.Default.Settings){management=true}
+    DestinationCard(local(fa,"Alarm health","سلامت زنگ"),local(fa,"Permissions and test alarm","مجوزها و زنگ آزمایشی"),Icons.Default.Info,onClick=onPermissions)
     countdownId?.let{id->WakeCountdownNotice(fa,id,onDismiss={countdownId=null},onEdit={countdownId=null;editId=id})}
     nextEdit?.let{(p,date)->AlertDialog(onDismissRequest={nextEdit=null},title={Text(local(fa,"Edit next alarm","ویرایش زنگ بعدی"))},text={Text(date.toString())},
         confirmButton={TextButton(onClick={
@@ -204,11 +213,12 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
         Column(Modifier.padding(ClockSpacing.medium),verticalArrangement=Arrangement.spacedBy(4.dp)){
             Row(verticalAlignment=Alignment.CenterVertically){
                 Column(Modifier.weight(1f)){
-                    Text(p.prayerRule?.let{PrayerLabels.name(it.event,fa)+" "+(if(it.offsetMinutes>0)"+"else"")+it.offsetMinutes+local(fa," min"," دقیقه")}?:alarmTime(p.alarm),
+                    Text(alarmDigits(p.prayerRule?.let{PrayerLabels.name(it.event,fa)+" "+(if(it.offsetMinutes>0)"+"else"")+it.offsetMinutes+local(fa," min"," دقیقه")}?:alarmTime(p.alarm),fa),
                         style=if(p.prayerRule==null)MaterialTheme.typography.displaySmall else MaterialTheme.typography.titleLarge,
                         color=if(enabled)MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(p.title,style=MaterialTheme.typography.titleMedium)
-                    Text(repeatLabel(p.alarm.days,fa)+(if(p.dateLocked)"، "+p.onceDate else ""),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(alarmDigits(repeatLabel(p.alarm.days,fa)+(if(p.dateLocked)"، "+p.onceDate else ""),fa),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if(enabled)local(fa,"Enabled","فعال")else local(fa,"Disabled","غیرفعال"),style=MaterialTheme.typography.labelMedium)
                     if(p.groupId!=null)Text(p.groupName,color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
                 }
                 Switch(enabled,onToggle,modifier=Modifier.semantics{contentDescription=local(fa,"Enable "+p.title,"فعال بودن "+p.title)})
@@ -221,8 +231,8 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
                     }
                 }
             }
-            if(p.window.count>1)Text(local(fa,"Smart wake-up: ${p.window.count} alarms","بیدارباش هوشمند: ${p.window.count} زنگ"),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.bodySmall)
-            if(p.checks.count>0)Text(local(fa,"Wake checks: ${p.checks.count}","بررسی بیداری: ${p.checks.count}"),style=MaterialTheme.typography.bodySmall)
+            if(p.window.count>1)Text(alarmDigits(local(fa,"Smart wake-up: ${p.window.count} alarms","بیدارباش هوشمند: ${p.window.count} زنگ"),fa),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.bodySmall)
+            if(p.checks.count>0)Text(alarmDigits(local(fa,"Wake checks: ${p.checks.count}","بررسی بیداری: ${p.checks.count}"),fa),style=MaterialTheme.typography.bodySmall)
             if(p.holidayRule.behavior!=HolidayBehavior.NORMAL)Text(local(fa,"Holiday rule active","برنامه ویژه تعطیلات"),style=MaterialTheme.typography.bodySmall)
             p.pausedUntil?.let{Text(local(fa,"Paused through ","توقف تا پایان ")+it,style=MaterialTheme.typography.bodySmall)}
         }

@@ -61,13 +61,13 @@ import kotlin.math.roundToInt
     }
 }
 
-@Composable internal fun ScheduleOverview(fa:Boolean,profiles:List<WakeProfile>,onEdit:(String)->Unit){
+@Composable internal fun ScheduleOverview(fa:Boolean,profiles:List<WakeProfile>,initiallyExpanded:Boolean=false,onEdit:(String)->Unit){
     val c=LocalContext.current
     val revision by AlarmEngine.revision.collectAsState()
-    var expanded by rememberSaveable{mutableStateOf(false)}
+    var expanded by rememberSaveable{mutableStateOf(initiallyExpanded)}
     var days by rememberSaveable{mutableIntStateOf(7)}
     var details by rememberSaveable{mutableStateOf(false)}
-    OutlinedButton(onClick={expanded=!expanded},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Upcoming schedule & conflicts","برنامه آینده و تداخل زنگ‌ها")+(if(expanded)" −"else" +"))}
+    if(!initiallyExpanded)OutlinedButton(onClick={expanded=!expanded},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Upcoming schedule & conflicts","برنامه آینده و تداخل زنگ‌ها")+(if(expanded)" −"else" +"))}
     if(!expanded)return
     val zone=AppTime.localZone()
     val rows=remember(profiles,days,revision){WakeSchedule.rows(profiles,Instant.now(),zone,days){p,d->WakeStore.closed(c,p.session(d))}}
@@ -80,7 +80,7 @@ import kotlin.math.roundToInt
         FilterChip(days==30,{days=30},label={Text(local(fa,"30 days","۳۰ روز"))})
     }
     Text(local(fa,"Conflicts are warnings only (overlapping smart windows or slots within 5 minutes). Alarms are not canceled.","تداخل فقط هشدار است (هم‌پوشانی بازه هوشمند یا فاصله حداکثر ۵ دقیقه). هیچ زنگی حذف نمی‌شود."),style=MaterialTheme.typography.bodySmall)
-    Text(local(fa,"${conflicts.size} potential conflicts","${conflicts.size} تداخل احتمالی"),color=if(conflicts.isEmpty())MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
+    Text(alarmDigits(local(fa,"${conflicts.size} potential conflicts","${conflicts.size} تداخل احتمالی"),fa),color=if(conflicts.isEmpty())MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
     conflicts.take(20).forEach{x->OutlinedCard(Modifier.fillMaxWidth()){
         Column(Modifier.padding(10.dp)){
             Text(x.first.title+" / "+x.second.title,color=MaterialTheme.colorScheme.error)
@@ -89,6 +89,7 @@ import kotlin.math.roundToInt
             Row{TextButton(onClick={onEdit(x.first.profileId)}){Text(x.first.title)};TextButton(onClick={onEdit(x.second.profileId)}){Text(x.second.title)}}
         }
     }}
+    if(conflicts.size>20)Text(local(fa,"First 20 conflicts shown","۲۰ تداخل اول نمایش داده شده"),style=MaterialTheme.typography.bodySmall)
     Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text(local(fa,"Show individual smart slots","نمایش تمام زنگ‌های بازه هوشمند"),Modifier.weight(1f));Switch(details,{details=it})}
     if(rows.isEmpty())Text(local(fa,"No upcoming profile alarms","زنگ برنامه‌ریزی‌شده‌ای نیست"))
     rows.take(100).forEach{r->OutlinedCard(onClick={onEdit(r.profileId)},modifier=Modifier.fillMaxWidth()){
@@ -101,9 +102,9 @@ import kotlin.math.roundToInt
     }}
     if(rows.size>100)Text(local(fa,"First 100 entries shown","۱۰۰ برنامه اول نمایش داده شده"))
 }
-@Composable internal fun BulkScheduleActions(fa:Boolean,profiles:List<WakeProfile>,onResult:(String)->Unit){
+@Composable internal fun BulkScheduleActions(fa:Boolean,profiles:List<WakeProfile>,initiallyOpen:Boolean=false,onResult:(String)->Unit){
     val c=LocalContext.current
-    var open by rememberSaveable{mutableStateOf(false)}
+    var open by rememberSaveable{mutableStateOf(initiallyOpen)}
     var selected by rememberSaveable{mutableStateOf("")}
     var action by rememberSaveable{mutableIntStateOf(0)}
     var amount by rememberSaveable{mutableIntStateOf(15)}
@@ -112,7 +113,8 @@ import kotlin.math.roundToInt
     OutlinedButton(onClick={open=true;selected=""},enabled=profiles.isNotEmpty(),modifier=Modifier.fillMaxWidth()){Text(local(fa,"Manage several alarms","مدیریت گروهی زنگ‌ها"))}
     if(open)AlertDialog(onDismissRequest={open=false},title={Text(local(fa,"Bulk alarm changes","تغییر گروهی زنگ‌ها"))},text={
         Column(Modifier.heightIn(max=450.dp).then(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())),verticalArrangement=Arrangement.spacedBy(4.dp)){
-            TextButton(onClick={selected=profiles.joinToString(","){it.id}}){Text(local(fa,"Select all","انتخاب همه"))}
+            Row{TextButton(onClick={selected=profiles.joinToString(","){it.id}}){Text(local(fa,"Select all","انتخاب همه"))};TextButton(onClick={selected=""}){Text(local(fa,"Clear selection","لغو انتخاب"))}}
+            Text(alarmDigits(local(fa,"${ids.size} selected","${ids.size} زنگ انتخاب شده"),fa))
             profiles.forEach{p->Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Checkbox(p.id in ids,{on->selected=(if(on)ids+p.id else ids-p.id).joinToString(",")});Text(p.title)}}
             ChoiceMenu(action,listOf(0,1,2,3,4),{when(it){0->local(fa,"Disable","غیرفعال‌سازی");1->local(fa,"Enable","فعال‌سازی");2->local(fa,"Shift time","جابه‌جایی زمان");3->local(fa,"Pause through date","توقف تا تاریخ");else->local(fa,"Resume paused alarms","لغو توقف")}}){action=it}
             if(action==2){Text(local(fa,"Shift minutes: ","اختلاف دقیقه: ")+amount);Slider(amount.toFloat(),{amount=it.roundToInt()},valueRange=-180f..180f);Text(local(fa,"Fixed times crossing midnight are rejected; prayer offsets move within allowed limits.","عبور ساعت ثابت از نیمه‌شب پذیرفته نمی‌شود؛ اختلاف وقت شرعی در محدوده مجاز تغییر می‌کند."))}
