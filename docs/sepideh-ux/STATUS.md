@@ -41,3 +41,5 @@ I1 pilot follow-up bf753c3: dedicated challenge entry, focus ordering, live regi
 I2 second slice f56444c: shared ring layout compact header, localized wake prompt, challenge progress surface, active timer priority and dial, stopwatch localized lap displays. Prior I1/I2 CI runs cancelled; cumulative build and regression not yet verified. I2 remains OPEN pending full acceptance and remaining UX07–09 coverage.
 
 I3 OPEN (owner requested parallel progress): 122e166 first presentation slice in PlannerScreen, TaskEditor, CalendarScreen, HabitsScreen, FocusScreen. Remaining UX10–13: event/ICS flows, task browser and project management, habit detail and focus presets/history, acceptance tests. I2 remains open; cumulative CI and physical acceptance not verified. No repository/schema changes.
+
+I3 second slice d13a667: TaskBrowser, PlannerLists, PlannerEditor, HabitDetail, FocusHistory, FocusPresetEditor presentation and copy. I3 remains OPEN: full UX10–13 interaction redesign, ICS, tests and acceptance not complete. No persistence or scheduling changes.
