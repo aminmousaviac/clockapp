@@ -15,6 +15,11 @@ UX11: DESIGN COMPLETE / pending integrated approval — [کارها و پروژ�
 UX12: DESIGN COMPLETE / pending integrated approval — [عادت‌ها](UX12_HABITS_GOALS.fa.md): هدف تعدادی/زمانی، دوره، روز استراحت، ثبت و پیوند منابع؛ HG01–12.
 UX13: DESIGN COMPLETE / pending integrated approval — [تمرکز](UX13_FOCUS.fa.md): جلسه واحد، 5 الگوی آماده، چرخه دلخواه، وضعیت‌ها، اولویت زنگ، صوت فقط صفحه visible، تاریخچه/گزارش؛ FO01–14.
 UX09–13 در این نوبت تکمیل طراحی؛ 63 معیار پذیرش جدید، تست‌ها شناسایی شدند ولی اجرا نشدند. هیچ runtime تغییر نکرده.
-UX14–24: TODO. گروه بعدی UX14–17 (پیشرفت و مدال، گزارش، اوقات شرعی و خواب، ویجت‌ها)؛ سپس UX18–20 و UX21–24. هیچ تغییر اجرایی یا انتشار انجام نشده؛ تا تصویب طراحی کدنویسی ممنوع.
+UX14: DESIGN COMPLETE / pending integrated approval — [پیشرفت و مدال](UX14_PROGRESS_ACHIEVEMENTS.fa.md): سطح و XP واقعی، 18 مدال، 5 مأموریت، رکوردها و opt-in؛ PR01–14.
+UX15: DESIGN COMPLETE / pending integrated approval — [گزارش‌ها](UX15_REPORTS.fa.md): خلاصه چهار منبع، جزئیات بیداری، نمودار/فیلتر/تاریخچه و CSV، داده ناموجود؛ RP01–12.
+UX16: DESIGN COMPLETE / pending integrated approval — [شرعی و خواب](UX16_PRAYER_BEDTIME.fa.md): 9 وقت، 7 روش، محاسبه و یادآوری مستقل، اذان، جدول و خواب؛ PT01–13.
+UX17: DESIGN COMPLETE / pending integrated approval — [ویجت‌ها](UX17_WIDGETS.fa.md): 4 provider، 13 طرح gallery، 5 نوع dashboard، preview native، pin و template، حریم و ID؛ WG01–15.
+UX14–17 در این نوبت تکمیل طراحی؛ 54 معیار پذیرش جدید؛ تست‌ها شناسایی شدند ولی اجرا نشدند. هیچ runtime تغییر نکرده.
+UX18–24: TODO. گروه بعدی UX18–20 (تنظیمات، پشتیبان و راهنما)، سپس UX21–24 (حرکت، دسترس‌پذیری، یکپارچه‌سازی، پذیرش و انتشار مشروط). هیچ تغییر اجرایی یا انتشار انجام نشده؛ تا تصویب طراحی کدنویسی ممنوع.
 گزارش مالک: نصب 2.0.0 روی گوشی و 323 JVM /22 Android موفق؛ مستقلاً بازاجرا یا احراز نشده. مستند قبلی پذیرش فیزیکی را باز می‌داند.
 مستند اصلی: [UX01_AUDIT.fa.md](UX01_AUDIT.fa.md). اسکیل اختصاصی UX/Compose در فهرست قابل دسترس یافت نشد.
