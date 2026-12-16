@@ -110,9 +110,10 @@ private data class TodayData(val events:List<PlannerEvent>?,val tasks:TaskViewPa
             TextButton(onClick={onAction(EntryAction.TIMER)}){Text(local(fa,"Manage timers","مدیریت تایمرها"))}
         }
     }
+    if(prefs?.showFocus!=false)FocusTodayCard(fa){onAction(EntryAction.FOCUS)}
     TodayShortcuts(fa,onRoute,onAction)
     if(prefs?.showEvents!=false){
-        SettingsGroup(local(fa,"Today's events","برنامه امروز")){
+        SettingsGroup(local(fa,"Today’s plans","برنامه امروز")){
             val events=data?.events
             when{
                 data==null->LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -128,7 +129,7 @@ private data class TodayData(val events:List<PlannerEvent>?,val tasks:TaskViewPa
                             Text(e.title,Modifier.weight(1f),style=MaterialTheme.typography.bodyLarge)
                         }
                     }
-                    if(events.size>3)Text(local(fa,"${events.size-3} more events","${events.size-3} رویداد دیگر"),style=MaterialTheme.typography.bodySmall)
+                    if(events.size>3)Text(ClockFormat.digits(local(fa,"${events.size-3} more events","${events.size-3} رویداد دیگر"),digits),style=MaterialTheme.typography.bodySmall)
                 }
             }
             HorizontalDivider()
@@ -156,7 +157,6 @@ private data class TodayData(val events:List<PlannerEvent>?,val tasks:TaskViewPa
         }
     }
     if(prefs?.showCountdowns!=false)ir.clockapp.feature.tools.CountdownPanel(fa,compact=true,onManage={onAction(EntryAction.COUNTDOWNS)})
-    if(prefs?.showFocus!=false)FocusTodayCard(fa){onAction(EntryAction.FOCUS)}
     if(prefs?.showProgress!=false)ir.clockapp.feature.activity.MissionTodaySummary(fa){onRoute(ClockRoute.MISSIONS)}
     if(prefs!=null)HomeCustomization(fa,prefs,onPreferences)
 }

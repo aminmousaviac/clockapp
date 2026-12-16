@@ -390,7 +390,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
     }){
     TaskPanel(if(days!=0&&prayer!=null)local(fa,"Time relative to prayer","زمان وابسته به اوقات شرعی")else local(fa,"When do you want to wake up?","چه ساعتی می‌خواهی بیدار شوی؟")){
         OutlinedButton(enabled=days==0||prayer==null,onClick={TimePickerDialog(c,{_,h,m->hour=h;minute=m},hour,minute,true).show()},modifier=Modifier.fillMaxWidth().heightIn(min=80.dp)){
-            Text(if(days!=0&&prayer!=null)PrayerLabels.name(prayer.event,fa) else alarmTime(initial.alarm.copy(hour=hour,minute=minute)),
+            Text(if(days!=0&&prayer!=null)PrayerLabels.name(prayer.event,fa) else ClockFormat.digits(alarmTime(initial.alarm.copy(hour=hour,minute=minute)),if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN),
                 style=if(days!=0&&prayer!=null)MaterialTheme.typography.titleLarge else MaterialTheme.typography.displayLarge)
         }
         Text(if(selectedFixedDate!=null)selectedFixedDate.toString()else repeatLabel(days,fa),style=MaterialTheme.typography.bodyMedium)
@@ -406,7 +406,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
     DestinationCard(local(fa,"Wake-up mode","حالت بیدارباش"),goalLabel,Icons.Default.Notifications){detail="goal"}
     if(days==0&&(prayer!=null||holiday.behavior!=HolidayBehavior.NORMAL))Text(local(fa,"One-time alarms do not use prayer or holiday rules. Saving will remove these repeating rules.","زنگ یک‌بار از قواعد اوقات شرعی یا تعطیلات استفاده نمی‌کند؛ با ذخیره، این قواعد تکرار حذف می‌شوند."),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
 
-    ChallengeSettings(fa,challenge,{challenge=it},local(fa,"Wake-up challenge","چالش بیدارباش"))
+    DestinationCard(local(fa,"Wake-up challenge","چالش بیدارباش"),if(challenge.enabled)local(fa,"On · configure challenge","فعال · تنظیم چالش")else local(fa,"Off · choose a challenge","خاموش · انتخاب چالش"),Icons.Default.Settings){detail="challenge"}
     if(challenge.enabled)OutlinedButton(onClick={practice=1},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Practice this alarm's challenge","تمرین چالش همین زنگ"))}
     if(challenge.enabled)Text(local(fa,"The last alarm requires this challenge. Emergency exit remains available.","زنگ آخر به این چالش نیاز دارد؛ خروج اضطراری در دسترس است."),style=MaterialTheme.typography.bodySmall)
 
@@ -417,7 +417,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
     WakeDraftPreview(fa,preview,enabled,valid,hide,if(smart&&(vary||window?.minGap!=window?.maxGap)){{seed=Random.nextInt()}}else null)
 
     SectionHeading(local(fa,"Alarm settings","تنظیمات اختصاصی"))
-    DestinationCard(local(fa,"Sound & snooze","صدا و تعویق"),local(fa,"$volume% volume · $snooze min snooze","صدا $volume٪ · تعویق $snooze دقیقه"),Icons.Default.Settings){detail="sound"}
+    DestinationCard(local(fa,"Sound & snooze","صدا و تعویق"),ClockFormat.digits(local(fa,"$volume% volume · $snooze min snooze","صدا $volume٪ · تعویق $snooze دقیقه"),if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN),Icons.Default.Settings){detail="sound"}
     DestinationCard(local(fa,"Wake-up check","بررسی بیداری"),if(checksOn)local(fa,"$checks checks","$checks بررسی")else local(fa,"Off","خاموش"),Icons.Default.Info){detail="checks"}
     DestinationCard(local(fa,"Schedule & profile","برنامه و پروفایل"),if(days!=0&&prayer!=null)PrayerLabels.name(prayer.event,fa)else if(enabled)local(fa,"Enabled","فعال")else local(fa,"Disabled","غیرفعال"),Icons.Default.DateRange){detail="schedule"}
     DestinationCard(local(fa,"Appearance & greeting","ظاهر و خوشامدگویی"),greeting?.let{local(fa,"Individual greeting","متن اختصاصی")}?:local(fa,"Inherited appearance","ظاهر پیش‌فرض"),Icons.Default.Settings){detail="appearance"}

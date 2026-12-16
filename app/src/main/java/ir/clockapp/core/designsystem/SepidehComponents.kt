@@ -12,6 +12,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
@@ -49,7 +51,7 @@ enum class NoticeKind { INFO, SUCCESS, ATTENTION, ERROR }
     }
     fun Color.argb()=toArgb().toLong() and 0xffffffffL
     val ink=Color(SemanticInk.readable(preferred.argb(),scheme.surface.argb(),scheme.onSurface.argb()))
-    OutlinedCard(Modifier.fillMaxWidth(),colors=CardDefaults.outlinedCardColors(containerColor=scheme.surface)){
+    OutlinedCard(Modifier.fillMaxWidth().semantics{if(kind==NoticeKind.ERROR||kind==NoticeKind.ATTENTION)liveRegion=LiveRegionMode.Polite},colors=CardDefaults.outlinedCardColors(containerColor=scheme.surface)){
         Column(Modifier.padding(ClockSpacing.section),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Text(title,style=MaterialTheme.typography.titleMedium,color=ink)
             Text(message,style=MaterialTheme.typography.bodyMedium)
