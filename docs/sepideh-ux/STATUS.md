@@ -45,3 +45,5 @@ I3 OPEN (owner requested parallel progress): 122e166 first presentation slice in
 I3 second slice d13a667: TaskBrowser, PlannerLists, PlannerEditor, HabitDetail, FocusHistory, FocusPresetEditor presentation and copy. I3 remains OPEN: full UX10–13 interaction redesign, ICS, tests and acceptance not complete. No persistence or scheduling changes.
 
 Parallel branch sepideh/v2.1.0-next from 6ae3364: I3 ICS preview readability and localized counts; I4 initial achievement overview and prayer widget discovery. Main branch CI 49828502590 device-regression succeeded, verify still running at checkpoint. Parallel changes not yet tested or merged. I3/I4 remain OPEN.
+
+Parallel checkpoint: I4 goals/medals tabs, installed widget selection and preview, gallery size labels; I5 guide route and backup copy correction, backup scope visibility and progress preferences. No tests requested until final integration. All remain open; reports, deeper widget and settings interactions, and preservation review outstanding.

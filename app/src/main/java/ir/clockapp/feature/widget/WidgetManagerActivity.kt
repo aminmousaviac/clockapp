@@ -38,6 +38,7 @@ class WidgetManagerActivity:ComponentActivity(){
             val dashboards=remember(revision){DashboardWidgetProvider.ids(c).sorted()}
             var status by rememberSaveable{mutableStateOf("")}
             var gallery by rememberSaveable{mutableStateOf(false)}
+            var previewId by rememberSaveable{mutableStateOf<Int?>(null)}
             var kind by rememberSaveable{mutableIntStateOf(intent.getIntExtra("kind",0).coerceIn(0,3))}
             WidgetAppTheme{
                 CompositionLocalProvider(LocalLayoutDirection provides if(fa)LayoutDirection.Rtl else LayoutDirection.Ltr){
@@ -46,7 +47,7 @@ class WidgetManagerActivity:ComponentActivity(){
                             Row(verticalAlignment=Alignment.CenterVertically){TextButton(onClick={finish()}){Text(local(fa,"Back","بازگشت"))};Text(local(fa,"My widgets","ویجت‌های من"),style=MaterialTheme.typography.headlineSmall)}
                             ScrollableTabRow(selectedTabIndex=kind){
                                 listOf(local(fa,"Clock","ساعت")+" (${clocks.size})",local(fa,"Prayer","اوقات شرعی")+" (${prayers.size})",local(fa,"Calendar","تقویم")+" (${calendars.size})",local(fa,"Plans & focus","برنامه‌ها و تمرکز")+" (${dashboards.size})").forEachIndexed{i,title->
-                                    Tab(kind==i,{kind=i;status=""},text={Text(title)})
+                                    Tab(kind==i,{kind=i;status="";previewId=null},text={Text(ClockFormat.digits(title,if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN))})
                                 }
                             }
                             if(kind!=3)OutlinedButton(onClick={gallery=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Browse designs","گالری طرح‌ها"))}
@@ -73,7 +74,8 @@ class WidgetManagerActivity:ComponentActivity(){
                                 },modifier=Modifier.fillMaxWidth()){Text(local(fa,"+ Add widget","+ افزودن ویجت"))}
                             }else Text(local(fa,"Long-press home screen → Widgets → Sepideh.","برای افزودن، صفحه اصلی گوشی را نگه دار و از بخش ویجت‌ها سپیده را انتخاب کن."))
                             TextButton(onClick={revision++;status=""}){Text(local(fa,"Refresh list","تازه‌سازی فهرست"))}
-                            if(ids.isEmpty())Text(local(fa,"No widgets of this type installed.","ویجتی از این نوع نصب نشده است."),color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            SectionHeading(local(fa,"Installed widgets","ویجت‌های نصب‌شده"))
+                            if(ids.isEmpty())StatusNotice(NoticeKind.INFO,local(fa,"No installed widgets","هنوز ویجتی نصب نشده"),local(fa,"Add a widget using the launcher to see it here.","با افزودن ویجت از صفحه اصلی گوشی، آن را اینجا ببین."))
                             ids.forEach{id->key(kind,id){
                                 val name=remember(revision,id){WidgetProfiles.name(c,id)}
                                 val fallback=when(kind){0->local(fa,"Clock","ساعت");1->local(fa,"Prayer times","اوقات شرعی");2->local(fa,"Calendar","تقویم");else->local(fa,"Plans & focus","برنامه‌ها و تمرکز")}
@@ -88,10 +90,11 @@ class WidgetManagerActivity:ComponentActivity(){
                                     prayer!=null->prayer.settings(PrayerStore.read(c)).place.title(fa)
                                     else->local(fa,"Calendar widget","ویجت تقویم")
                                 }
-                                DestinationCard(name.ifBlank{fallback+" #"+id},subtitle,Icons.Default.Settings){
+                                DestinationCard(name.ifBlank{fallback+" #"+ClockFormat.digits(id.toString(),if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN)},subtitle,Icons.Default.Settings){
                                     startActivity(Intent(c,config).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).putExtra("ui_fa",fa))
                                 }
-                                DisclosureSection(local(fa,"Preview","پیش‌نمایش")){
+                                OutlinedButton(onClick={previewId=if(previewId==id)null else id},modifier=Modifier.fillMaxWidth()){Text(if(previewId==id)local(fa,"Close preview","بستن پیش‌نمایش")else local(fa,"Preview widget","پیش‌نمایش ویجت"))}
+                                if(previewId==id){
                                     when{
                                         clock!=null->WidgetPreviewSizes(fa,id){w,h,v->WidgetLivePreview(clock,w,h,v)}
                                         prayer!=null->WidgetPreviewSizes(fa,id){w,h,v->PrayerWidgetPreview(prayer,fa,w,h,v)}
@@ -102,7 +105,7 @@ class WidgetManagerActivity:ComponentActivity(){
                                 HorizontalDivider()
                             }}
                             Text(local(fa,"To remove a widget, use your home screen.","حذف ویجت از صفحه اصلی گوشی انجام می‌شود."),style=MaterialTheme.typography.bodySmall)
-                            if(status.isNotBlank())Text(status,style=MaterialTheme.typography.bodySmall)
+                            if(status.isNotBlank())StatusNotice(NoticeKind.INFO,local(fa,"Widget request","وضعیت درخواست ویجت"),status)
                         }
                     }
                 }

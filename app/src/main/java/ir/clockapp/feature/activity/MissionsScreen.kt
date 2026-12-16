@@ -72,6 +72,7 @@ private fun description(d:MissionDefinition,fa:Boolean)=when(d.metric){
     var board by remember{mutableStateOf<MissionBoard?>(null)}
     var history by remember{mutableStateOf<List<MissionProgress>>(emptyList())}
     var historyOpen by rememberSaveable{mutableStateOf(false)}
+    var section by rememberSaveable{mutableIntStateOf(0)}
     var offset by rememberSaveable{mutableIntStateOf(0)}
     var retry by remember{mutableIntStateOf(0)}
     var busy by remember{mutableStateOf(false)}
@@ -108,8 +109,11 @@ private fun description(d:MissionDefinition,fa:Boolean)=when(d.metric){
                 Text(local(fa,"Enable progress","فعال‌سازی پیشرفت"))
             }
         }else{
-            AchievementsPanel(fa)
-            Text(local(fa,"Your missions","مأموریت‌های من"),style=MaterialTheme.typography.titleLarge)
+            ScrollableTabRow(selectedTabIndex=section){
+                listOf(local(fa,"Goals","هدف‌ها"),local(fa,"Medals & records","مدال‌ها و رکوردها")).forEachIndexed{i,title->Tab(selected=section==i,onClick={section=i},text={Text(title)})}
+            }
+            if(section==1){AchievementsPanel(fa)}else{
+            SectionHeading(local(fa,"Your missions","هدف‌های من"))
             val active=b.current.filter{it.state!=MissionState.DECLINED}
             if(active.isEmpty())Text(local(fa,"No active missions. Select a category below to begin.","مأموریت فعالی نیست؛ برای شروع یکی از دسته‌های زیر را انتخاب کن."))
             MissionCycle.entries.forEach{cycle->
@@ -147,6 +151,7 @@ private fun description(d:MissionDefinition,fa:Boolean)=when(d.metric){
                 ActionPair(local(fa,"Older","قدیمی‌تر"),{offset+=20},local(fa,"Newer","جدیدتر"),{offset=(offset-20).coerceAtLeast(0)},history.size==20,offset>0)
             }
             Text(local(fa,"Mission completion currently tracks progress only. XP comes from actual activity; no repeatable mission bonus.","فعلاً تکمیل مأموریت، پیشرفت را ثبت می‌کند. امتیاز از فعالیت واقعی به دست می‌آید؛ پاداش تکرارشونده جداگانه ندارد."),style=MaterialTheme.typography.bodySmall)
+            }
         }
     }
     if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
@@ -209,7 +214,7 @@ private fun description(d:MissionDefinition,fa:Boolean)=when(d.metric){
                 label={Text(local(fa,"Target","هدف")+" · "+(if(d.metric==MissionMetric.HABIT_PERCENT)"%"else unit(d.metric,fa)))},
                 isError=!valid,supportingText={Text("1 – "+MissionCatalog.max(d.metric,selected))},singleLine=true,modifier=Modifier.fillMaxWidth())
             if(selected==MissionCycle.MONTH)CheckOption(local(fa,"Solar Hijri month","ماه شمسی"),solar,{solar=it})
-            DisclosureSection(local(fa,"Scheduled weekdays","روزهای برنامه")){
+            DisclosureSection(local(fa,"Scheduled weekdays","روزهای برنامه"),initiallyOpen=true){
                 val days=java.time.DayOfWeek.entries.sortedBy{(it.value+1)%7}
                 days.forEach{day->
                     val mask=1 shl(day.value-1)

@@ -70,7 +70,7 @@ private fun candidate(base:WidgetTemplate,index:Int,theme:WidgetTheme,fa:Boolean
             Text(selected.title,style=MaterialTheme.typography.titleMedium)
             Text(selected.detail,style=MaterialTheme.typography.bodySmall)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                dimensions.forEachIndexed{i,d->FilterChip(size==i,{size=i},label={Text("${d.first.toInt()}×${d.second.toInt()} dp")})}
+                dimensions.forEachIndexed{i,d->FilterChip(size==i,{size=i},label={Text(listOf(local(fa,"Small","کوچک"),local(fa,"Medium","متوسط"),local(fa,"Large","بزرگ"))[i])})}
             }
             Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),contentAlignment=Alignment.Center){
                 val m=Modifier.width(w.dp).height(h.dp)
@@ -81,7 +81,7 @@ private fun candidate(base:WidgetTemplate,index:Int,theme:WidgetTheme,fa:Boolean
                     else->Unit
                 }
             }
-            Text(local(fa,"Sample size · actual native renderer","اندازه نمونه · رندر واقعی ویجت"),style=MaterialTheme.typography.bodySmall)
+            Text(local(fa,"Sample preview · actual size depends on launcher","پیش‌نمایش نمونه؛ اندازه نصب‌شده به صفحه اصلی بستگی دارد"),style=MaterialTheme.typography.bodySmall)
             catalog.forEachIndexed{i,choice->GoalChoice(choice.title,choice.detail,index==i,{index=i;theme=choice.theme.name})}
             Text(local(fa,"Color theme","پوسته رنگی"),style=MaterialTheme.typography.titleSmall)
             WidgetTheme.entries.forEach{t->

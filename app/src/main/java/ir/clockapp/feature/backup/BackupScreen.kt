@@ -108,10 +108,10 @@ private fun sectionName(fa:Boolean,s:LibrarySection)=when(s){
     TaskPanel(cl(fa,"Create a backup","ساخت پشتیبان"),cl(fa,"Save your Sepideh data in a file you control.","اطلاعات سپیده را در فایلی که خودت انتخاب می‌کنی ذخیره کن.")){
         CheckOption(cl(fa,"Protect with a password","محافظت با رمز عبور"),encrypted,{encrypted=it},!busy)
         Text(if(encrypted)cl(fa,"Recommended. Forgotten passwords cannot be recovered.","پیشنهادی؛ رمز فراموش‌شده قابل بازیابی نیست.")else cl(fa,"Unencrypted file. QR codes and personal records are readable by anyone with the file.","فایل بدون رمز است؛ هر دارنده فایل می‌تواند کدهای QR و سوابق شخصی را بخواند."),style=MaterialTheme.typography.bodySmall,color=if(encrypted)MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
-        DisclosureSection(cl(fa,"Choose what to include","انتخاب اطلاعات پشتیبان"),cl(fa,"Full backup by default","پشتیبان کامل به‌صورت پیش‌فرض")){
+        DisclosureSection(cl(fa,"Choose what to include","انتخاب اطلاعات پشتیبان"),cl(fa,"Full backup by default","پشتیبان کامل به‌صورت پیش‌فرض"),initiallyOpen=true){
             CheckOption(cl(fa,"Alarms, settings and extras","زنگ‌ها، تنظیمات و امکانات تکمیلی"),includeCore,{includeCore=it},!busy)
             CheckOption(cl(fa,"Planner, focus, progress and time tools","برنامه‌ریز، تمرکز، پیشرفت و ابزارهای زمان"),includeLibrary,{includeLibrary=it},!busy)
-            if(includeLibrary)DisclosureSection(cl(fa,"Library sections","بخش‌های کتابخانه")){
+            if(includeLibrary)DisclosureSection(cl(fa,"Library sections","بخش‌های کتابخانه"),initiallyOpen=true){
                 LibrarySection.entries.forEach{section->CheckOption(sectionName(fa,section),section in exportSections,{on->
                     exportLibraryNames=(if(on)exportSections+section else exportSections-section).joinToString(","){it.name}
                 },!busy)}
@@ -167,7 +167,7 @@ private fun sectionName(fa:Boolean,s:LibrarySection)=when(s){
                     if(old.plannerEvents.isNotEmpty())CheckOption(cl(fa,"Personal events","رویدادهای شخصی"),calendar,{calendar=it},detail=old.plannerEvents.size.toString())
                     if(old.timerPresets.isNotEmpty()||old.stopwatchRecords.isNotEmpty())CheckOption(sectionName(fa,LibrarySection.TIME_TOOLS),timeTools,{timeTools=it})
                     CheckOption(cl(fa,"Appearance, themes and world clocks","ظاهر، پوسته و ساعت جهانی"),appearance,{appearance=it},detail=cl(fa,"Updates selected settings","تنظیمات منتخب را تغییر می‌دهد"))
-                    DisclosureSection(cl(fa,"Other settings","سایر تنظیمات"),cl(fa,"Optional; keep existing settings by default","اختیاری؛ پیش‌فرض حفظ تنظیمات فعلی")){
+                    DisclosureSection(cl(fa,"Other settings","سایر تنظیمات"),cl(fa,"Optional; keep existing settings by default","اختیاری؛ پیش‌فرض حفظ تنظیمات فعلی"),initiallyOpen=true){
                         if(old.alarmBehavior!=null)CheckOption(cl(fa,"Alarm behavior","رفتار زنگ"),behavior,{behavior=it})
                         if(old.prayer!=null||old.prayerNotices!=null)CheckOption(cl(fa,"Prayer city and calculation","شهر و محاسبه اوقات شرعی"),prayer,{prayer=it;if(!it)notices=false})
                         if(prayer)Text(cl(fa,"Changing prayer city recalculates existing reminders.","تغییر شهر، زمان یادآوری‌های فعلی را دوباره محاسبه می‌کند."),style=MaterialTheme.typography.bodySmall)

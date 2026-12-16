@@ -5,6 +5,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import ir.clockapp.core.designsystem.*
 import ir.clockapp.engine.activity.*
+import ir.clockapp.engine.calendar.ClockFormat
+import ir.clockapp.engine.calendar.ClockDigits
 import ir.clockapp.engine.planner.PlannerRepository
 import ir.clockapp.engine.focus.FocusRepository
 import kotlinx.coroutines.CancellationException
@@ -40,14 +42,15 @@ import kotlinx.coroutines.launch
             CheckOption(local(fa,"Enable activity rewards","فعال‌سازی امتیاز فعالیت"),p.enabled,{save(it,p.notifications)},enabled=!busy)
             if(p.enabled){
                 summary?.let{s->
-                    Text(local(fa,"Total XP: ","مجموع امتیاز: ")+s.totalXp,style=MaterialTheme.typography.titleLarge)
-                    Text(local(fa,"Today's XP: ","امتیاز امروز: ")+s.todayXp)
-                    Text(local(fa,"Recorded activities: ","فعالیت‌های ثبت‌شده: ")+s.activeEvents)
+                    Text(local(fa,"Total XP: ","مجموع امتیاز: ")+ClockFormat.digits(s.totalXp.toString(),if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN),style=MaterialTheme.typography.titleLarge)
+                    Text(local(fa,"Today's XP: ","امتیاز امروز: ")+ClockFormat.digits(s.todayXp.toString(),if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN))
+                    Text(local(fa,"Recorded activities: ","فعالیت‌های ثبت‌شده: ")+ClockFormat.digits(s.activeEvents.toString(),if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN))
                 }
                 CheckOption(local(fa,"Achievement notifications","اعلان دستاوردها"),p.notifications,{save(true,it)},enabled=!busy)
                 Text(local(fa,"Silent optional alerts for new medals when the app refreshes. Android notification settings also apply. Find levels and missions in More.","اعلان بی‌صدای اختیاری برای مدال تازه هنگام به‌روزرسانی برنامه؛ تنظیمات اعلان اندروید نیز اعمال می‌شود. سطح‌ها و مأموریت‌ها در بخش بیشتر در دسترس‌اند."),style=MaterialTheme.typography.bodySmall)
             }
         }
-        if(failed)TextButton(onClick={retry++}){Text(local(fa,"Retry reading progress","تلاش مجدد برای خواندن پیشرفت"))}
+        if(failed)StatusNotice(NoticeKind.ERROR,local(fa,"Progress unavailable","پیشرفت در دسترس نیست"),local(fa,"Saved records are unchanged.","سوابق ذخیره‌شده بازنشانی نشده‌اند."),local(fa,"Retry","تلاش مجدد"),{retry++})
+        else if(prefs==null||busy)LinearProgressIndicator()
     }
 }
