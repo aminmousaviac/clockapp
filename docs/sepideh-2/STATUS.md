@@ -6,7 +6,7 @@
 - شاخه یکپارچه توسعه: sepideh/v2.0.0
 - مبنای قطعی سورس: v1.4.1 / 33e590ffeff9ba782af819cc7fd2b75ba297a665
 - main با fast-forward بدون force از b9a5666 به کامیت دقیق v1.4.1 منتقل شد. شاخه sepideh/v1.4.0 همان مبناست؛ شاخه publish/sepideh-1.4.1-signed فقط توزیع APK است.
-- وضعیت: A01 تا E02 دارای CI موفق و ادغام؛ E03 در شاخه کاری؛ CI نهایی و پذیرش دستگاه باقی. بدون انتشار رسمی.
+- وضعیت: A01 تا E02 دارای CI موفق و ادغام؛ E03 و Q01/Q02 در شاخه کاری؛ CI و پذیرش دستگاه باقی. بدون انتشار رسمی.
 - پیشرفت: 25/28 دارای CI موفق (89.29%)؛ E03 دارای پیاده‌سازی بخش اصلی (26/28، 92.86%)؛ تأیید دقیق CI باقی.
 - تصمیم قطعی مالک: UX ساده در همه بخش‌ها (حتی تغییر منطق کاربری)، امکانات جدید کامل، Focus حرفه‌ای، برنامه‌ریز جامع، ویجت‌های تقویم و شرعی بازطراحی بنیادی و جایگاه تنظیمات اصلاح شود، دستاورد اختیاری، راهنمای شناور غیرعملیاتی، اصلاح زمان ایران با تأیید، آفلاین بودن.
 
@@ -44,8 +44,8 @@ A01 تا B03 ادغام شدند. CIهای [A05 ترکیبی](https://github.com
 | E01 | CORE MERGED / CI VERIFIED; device acceptance open | Prayer audio and other agreed extras |
 | E02 | CORE MERGED / CI VERIFIED; device, cross-store and scale acceptance open | Complete backup and restoration |
 | E03 | CORE IMPLEMENTED / CI pending; physical UX, battery and integration acceptance open | Integration, performance, UX review |
-| Q01 | TODO | Regression, migration, security, test APK |
-| Q02 | TODO | Physical device/novice acceptance, signing, release |
+| Q01 | IN PROGRESS / cumulative verification and emulator configured | Regression, migration, security, test APK |
+| Q02 | IN PROGRESS / version and owner signing preparation; physical acceptance open | Physical device/novice acceptance, signing, release |
 
 Note: 5+5+5+2+2+4+3+2 = 28. Blueprint provides detailed gates and dependencies; this table summarizes the status only. Tentative internal milestones: after A alpha.1, after B alpha.2, after C/F alpha.3, after W alpha.4, after D beta.1, after E beta.2, after Q01 RC.1, after Q02 2.0.0. Verify versionCode monotonicity and sign/test strategy before builds.
 
@@ -117,3 +117,6 @@ E01 original CI 49652596417 failed MissingTranslation lint; corrected E01 57b6ad
 
 ## E03 checkpoint
 E02 CI 49656098354 passed; integration advanced to d9362976b9839931c2897e538696e4ceb874d8a1. E03 branch sepideh/v2.0.0-e03-integration; see [E03_INTEGRATION.md](E03_INTEGRATION.md). Today preferences and bounded reads, lifecycle-aware UI ticks, dashboard snapshot reuse, reward scan coalescing, indexed report and paged timeline, streaming CSV, same-origin history dedup, safer portable media/JSON, restore UX and missing mission source recovery. First CI cancelled; second 49727591355 failed positional KSP comparison, corrected in final checkpoint. Five JVM and one instrumentation test authored. Verify exact final CI, then integrate and proceed Q01; device/performance/release gates remain open. No release.
+
+## Q01/Q02 checkpoint
+User requested combined QA and signed APK. Branch sepideh/v2.0.0-q01-q02; versionName 2.0.0, versionCode 24, unchanged package/signature pin and offline contract. See [Q01_Q02_ACCEPTANCE.md](Q01_Q02_ACCEPTANCE.md). Exact CI, owner-local signing and physical upgrade checks must be verified separately; no official release.
