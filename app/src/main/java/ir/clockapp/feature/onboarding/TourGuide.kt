@@ -72,7 +72,15 @@ internal fun guideMatches(copy:GuideCopy,query:String):Boolean{
 @Composable fun ReleaseGuide(fa:Boolean,version:String,onTour:()->Unit,onDismiss:()->Unit){
     AlertDialog(onDismissRequest=onDismiss,title={Text(local(fa,"What's new in Sepideh $version","تازه‌های سپیده $version"))},
         text={Column(Modifier.heightIn(max=320.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            val items=if(version.startsWith("1.4"))listOf(
+            val items=if(version.startsWith("2.0"))listOf(
+                local(fa,"A simpler Today overview with customizable shortcuts and essential alarm health guidance.","صفحه امروز با خلاصه ساده‌تر، میانبرهای قابل شخصی‌سازی و راهنمای سلامت زنگ."),
+                local(fa,"Tasks, projects, checklists, recurring plans, habits and personal calendar.","کارها، پروژه‌ها، چک‌لیست، برنامه‌های تکرارشونده، عادت‌ها و تقویم شخصی."),
+                local(fa,"Focus studio with Pomodoro, flexible sessions, presets and session history.","مرکز تمرکز با پومودورو، جلسات انعطاف‌پذیر، الگوها و تاریخچه تمرکز."),
+                local(fa,"New widget layouts and planner, habit, countdown and focus widgets.","چیدمان‌های جدید ویجت و ویجت‌های برنامه‌ریز، عادت، شمارش معکوس و تمرکز."),
+                local(fa,"Optional missions, medals and activity reports; no penalties for resting.","مأموریت‌ها، مدال‌ها و گزارش فعالیت اختیاری؛ بدون جریمه برای استراحت."),
+                local(fa,"Local adhan, bedtime reminders and event countdowns.","پخش محلی اذان، یادآوری خواب و شمارش معکوس رویدادها."),
+                local(fa,"Password-protected portable backups and selective restore. Existing alarms remain local.","پشتیبان قابل انتقال با رمز عبور و بازیابی انتخابی؛ زنگ‌های موجود محلی باقی می‌مانند.")
+            )else if(version.startsWith("1.4"))listOf(
                 local(fa,"Four main tabs and simpler alarm and playlist editors.","چهار بخش اصلی و ساخت ساده‌تر زنگ و پلی‌لیست."),
                 local(fa,"Personal calendar events, recurring schedules and dated alarms.","رویدادهای شخصی، برنامه‌های تکرارشونده و زنگ تاریخ‌دار."),
                 local(fa,"Independent clock, prayer and calendar widgets in one manager.","مدیریت یکپارچه ویجت‌های ساعت، اوقات شرعی و تقویم با تنظیمات مستقل."),

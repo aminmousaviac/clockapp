@@ -1,9 +1,10 @@
 # Sepideh | سپیده
 
-Native, offline Android alarm, clock and personal time management. Stable release: [v1.4.1](https://github.com/aminmousaviac/clockapp/releases/tag/v1.4.1). This branch, `sepideh/v2.0.0`, is the integration branch for the planned 2.0 update, not a released version. The app build version stays 1.4.1 / 23 until the first approved alpha checkpoint.
+Native, offline Android alarm, clock and personal time management. Stable release: [v1.4.1](https://github.com/aminmousaviac/clockapp/releases/tag/v1.4.1). This branch, `sepideh/v2.0.0`, is the integration branch for the planned 2.0 update, not a released version. The Q01/Q02 candidate declares 2.0.0 / 24; physical acceptance remains pending and the stable published release is still 1.4.1.
 
 ## Start here for Sepideh 2.0
 - [Current development checkpoint / next part](docs/sepideh-2/STATUS.md)
+- [Combined Q01/Q02 release candidate acceptance](docs/sepideh-2/Q01_Q02_ACCEPTANCE.md)
 - [Master Blueprint (FA)](docs/sepideh-2/MASTER_BLUEPRINT.fa.md)
 - [Baseline features and regression contract](docs/sepideh-2/BASELINE.md)
 - [A01 repository, build and release policy](docs/sepideh-2/A01_FOUNDATION.md)
