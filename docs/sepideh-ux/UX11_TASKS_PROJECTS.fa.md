@@ -1,0 +1,31 @@
+# UX11 — کارها، فهرست‌ها، پروژه‌ها و سازمان‌دهی
+طرح پیشنهادی؛ بدون تغییر runtime. مبنا UX01–10، PlannerScreen.kt:20–79، TaskBrowser.kt:25–286، TaskEditor.kt:33–265، PlannerLists.kt:19–133، PlannerSearchScreen.kt:27–200، engine/planner/{PlannerModels,TaskViewPolicy,TaskReminderPolicy}. P23/P24، L27–29.
+## صفحه کارها
+برنامه‌ها → کارها، ردیف ثابت مرکز تمرکز، CTA «کار جدید»، لینک فهرست‌ها و پروژه‌ها، جستجوی داده‌ها مستقل از جستجوی امکانات. بالای لیست فیلتر نمای فعال و خلاصه تاریخ/فهرست؛ انتخاب نمای ساده با sheet کوتاه یا صفحه فیلتر، نه منوی طولانی روی هر ردیف. همه ۹ نما ALL (همه کارهای باز)، TODAY (روز انتخاب‌شده)، WEEK (۷ روز)، UPCOMING (۳۰ روز)، OVERDUE (عقب‌افتاده)، INBOX (بدون فهرست)، UNSCHEDULED (بدون تاریخ)، DONE (انجام‌شده یا لغوشده)، ARCHIVED (بایگانی) حفظ. تاریخ در نماهای زمانی قابل تغییر و برگشت به تقویم context؛ انتخاب default فعلی ALL و filter مستقل. برای recurring در date views فقط اولین رخداد انجام‌نشده منطبق هر سری، label دقیق؛ ALL/search تعریف سری است نه occurrence. هر ردیف: checkbox فقط canCheck واقعی، title، وضعیت/تکرار، مهلت و تاریخ رخداد در صورت وجود، priority با متن، نشان checklist فقط اگر داده معتبر موجود (بدون query سنگین N+1). لمس متن→editor، منوی مورد→عملیات، checkbox مستقل. pagination cursor و previous trail حفظ، بدون از دست دادن filter و selected date هنگام بازگشت.
+```text
+برنامه‌ها [کارها | تقویم | عادت‌ها]
+مرکز تمرکز >
+[+ کار جدید] [فهرست‌ها و پروژه‌ها]
+[روز انتخاب‌شده ▾] [تاریخ] [فیلتر فهرست]
+ ○ تکمیل گزارش           تا ۱۶:۰۰   ⋮
+ ○ تمرین روزانه     تکرارشونده/رخداد امروز ⋮
+[صفحه بعد / قبل در صورت نیاز]
+```
+## ثبت سریع و ویرایش
+عنوان ≤150، تنها فیلد الزامی؛ پیش‌فرض initial موجود و context list/date حفظ. CTA «ذخیره کار»؛ ردیف مستقیم «مهلت»، «فهرست یا پروژه»، «اولویت»، «تکرار»، «یادآوری»، «چک‌لیست»، «جزئیات» با خلاصه فعلی و صفحات کوتاه/مستقل. هیچ تغییر در یادآوری یا تاریخ از نمایش فرم؛ draft stable ID و dirty check، Save busy، error کنار فیلد، Cancel فقط draft.
+|گروه|کنترل و قرارداد حفظ|
+|---|---|
+|زمان|شروع/مهلت اختیاری، ساعت مستقل فقط با تاریخ، حذف ساعت/تاریخ، 1900–2200 Gregorian؛ due>=start و در یک روز dueMinute>=startMinute؛ تغییر anchor اگر reminder/recurrence وابسته نامعتبر می‌شود با توضیح، نه حذف خاموش|
+|جزئیات|notes≤2000، وضعیت OPEN/IN_PROGRESS/COMPLETED/CANCELLED با completedAt طبق مدل، priority NONE/LOW/MEDIUM/HIGH، تخمین 1..525600 دقیقه یا خالی، actualFocus فقط خواندنی، tags حداکثر20 هرکدام50، title/list stable IDs|
+|چک‌لیست|100 زیرکار، عنوان≤150، checkbox، افزودن/ویرایش/حذف/ترتیب بالا، لغو ویرایش زیرکار مستقل، ID و done حفظ؛ تغییر تکمیل سری با منطق موجود نه reset UI|
+|تکرار|NONE/DAILY/WEEKLY/MONTHLY/YEARLY، anchor شروع یا مهلت، interval 1..365، mask روزها (خالی=روز anchor)، basis شمسی/میلادی، short month آخر/رد، nth 0/1..5/-1، until>=anchor، حفظ model validation و نمایش اثر تغییر mode|
+|یادآوری|تا20، anchor START/DUE فقط تاریخ موجود، lead 0..10080 min، ساعت مبنای تاریخ بدون ساعت، فعال/خاموش، ویرایش/حذف؛ عادی و مهم اعلان‌اند؛ FULL_ALARM قدیمی unsupported و switch غیرفعال، فقط تبدیل صریح به حالت مجاز یا حذف؛ no full-screen promise؛ exact/notification warning و permission recheck|
+|فهرست|کارهای بدون فهرست (null) یا LIST/PROJECT موجود، archived برای انتخاب جدید غیرمجاز مگر current؛ جستجو/صفحه‌بندی طبق موجود|
+## عملیات و ارتباطات
+تکمیل/بازگشایی تعریف غیرتکراری و series فقط وقتی معنی دقیق معلوم؛ رخداد دارای date → complete occurrence، move occurrence، skip occurrence با TaskOccurrenceOverride، occurrence history/undo و ثبت در عادت؛ اگر تعریف recurring بدون occurrence: «نمای زمانی را انتخاب کن»، checkbox جعلی ممنوع. جابه‌جایی غیرتکراری فاصله start/due را مطابق منطق postpone حفظ می‌کند. کپی new ID، OPEN، بدون completed/archive و reminders off، subtasks unchecked؛ هیچ یادآوری فعال خودکار. بایگانی/خروج از بایگانی با اثر واقعی، حذف task definition و checklist و occurrence history با تایید؛ ارتباط تمرکز و عادت independent طبق repository و محدودیت cross-module deletion، وعده حذف/rollback همه نده. ثبت کار تکمیل‌شده در عادت از عمل صریح و eligibility UX12، نه هر checkbox خودکار. 
+فهرست‌ها و پروژه‌ها: directory با نوع، عنوان، رنگ، وضعیت بایگانی، افزودن/ویرایش/حذف/دیدن کارها، 1000 list، pagination50؛ حذف فهرست کارهایش را به inbox منتقل می‌کند و بایگانی فهرست کارها را بایگانی نمی‌کند. هیچ کانبان/درصد پروژه ساختگی؛ تعداد کار فقط اگر query واقعی و ارزان در اجرا موجود. 
+## جستجو و گروهی
+صفحه دو زیرتب کار/رویداد؛ query≤150؛ فیلتر کار scope active/done/archive/all، priority، list، from/through original due date، sort title/due/priority/updated؛ جستجو شامل عنوان/یادداشت/زیرکار/tag/list name، نتایج تعریف (نه occurrence). رویداد تاریخ any occurrence در بازه و نتایج definition؛ ویرایش مستقیم با قرارداد UX10. نتایج pagination 50؛ انتخاب کار فقط در تب کار، تا100 ID، select page و cancel، فیلتر تغییر کرد انتخاب reset مطابق کد؛ اعمال گروهی COMPLETE/REOPEN تعریف کامل و سری، ARCHIVE/RESTORE، MOVE_LIST/INBOX، DELETE definition/history. قبل تایید تعداد، نوع و اثر، receipt واقعی و عدم ادعای partial یا atomic مگر قرارداد repository. سقف مدل 100,000 item، 10,000 occurrence override و محدودیت‌های موجود، نه حذف خودکار. 
+## حالات، زبان و تست
+Loading/empty/no match/read error/write error/stale deleted ID/limit/permission جدا، retry بدون reset؛ پیام فارسی UX04 و English: New task, Save task, Due date, Lists & projects, Complete this occurrence, Edit entire series, Archive, Restore from archive. 48dp target، font200، RTL، contentDescription شامل عنوان/تاریخ/وضعیت، chip قابل wrap، انتخاب و focus خوانا، کلیدهای پایدار برای draft و rows؛ animation کوتاه و کاهش حرکت؛ no delayed mutation. 
+TP01 ۹ نما/anchor/date/pagination، TP02 ثبت فقط عنوان و حفظ context، TP03 تمام فیلدها و حدود، TP04 تکرار/exception و تفاوت series/occurrence، TP05 checklist IDs/order/status، TP06 reminders عادی/مهم و FULL_ALARM unsupported، TP07 list archive/delete/inbox و limit، TP08 copy off/rename/move/reopen/delete، TP09 search/filter/sort و bulk 100، TP10 پیوند عادت/تمرکز بدون credit تکراری، TP11 dirty/cancel/error/recreate/no reset، TP12 FA/EN/TalkBack/200% و بازگشت Today/Calendar، TP13 upgrade/DB invariance و task notification on phone. PlannerModelTest, TaskViewPolicyTest, PlannerSearchTest, TaskReminderPolicyTest, RecurrencePolicyTest شناسایی؛ اجرا نشده. فایل‌های محتمل همه feature/planner و calendar entry و Today؛ engine/database/schema/export/signature تغییر نکند. وابسته UX10/12/13/14/19/23/24؛ ریسک حذف سری به جای رخداد، notification گمراه‌کننده و داده‌خوانی سنگین.
