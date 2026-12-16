@@ -250,7 +250,6 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
     var seed by rememberSaveable(initial.id){mutableIntStateOf(initial.seed)}
     var skips by rememberSaveable(initial.id){mutableIntStateOf(initial.skipLimit)}
     var advanced by rememberSaveable{mutableStateOf(false)}
-    var more by rememberSaveable(initial.id){mutableStateOf(false)}
     var detail by rememberSaveable(initial.id){mutableStateOf("")}
     var repeatOpen by rememberSaveable(initial.id){mutableStateOf(false)}
     var ringAppearance by rememberSaveable{mutableStateOf(false)}
@@ -363,7 +362,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
         }
     },confirmButton={TextButton(onClick={readinessWarning=emptyList();save(true)}){Text(local(fa,"Save anyway","ذخیره با وجود هشدار"))}},dismissButton={
         Column{
-            TextButton(onClick={readinessWarning=emptyList();more=true;detail="readiness";scrollToReadiness=true}){Text(local(fa,"Review readiness","بررسی آمادگی"))}
+            TextButton(onClick={readinessWarning=emptyList();detail="readiness";scrollToReadiness=true}){Text(local(fa,"Review readiness","بررسی آمادگی"))}
             TextButton(onClick={readinessWarning=emptyList();enabled=false;save(true)}){Text(local(fa,"Save disabled","ذخیره غیرفعال"))}
         }
     })
@@ -372,7 +371,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
         if(saveError.isNotBlank())Text(saveError,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
         if(reviewError)Text(local(fa,"The upcoming schedule changed. Review the refreshed preview and save again.","زمان‌بندی آینده تغییر کرد؛ پیش‌نمایش تازه را بررسی و دوباره ذخیره کن."),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
         if(!valid)Text(if(plan==null)local(fa,"Adjust the smart wake-up window.","بازه یا تعداد زنگ‌های هوشمند را اصلاح کن.")else local(fa,"Choose a future date and time or save disabled.","تاریخ و ساعت آینده انتخاب کن یا زنگ را غیرفعال ذخیره کن."),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
-        Button(enabled=valid,onClick={save()},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Save alarm","ذخیره زنگ"))}
+        Button(enabled=valid,onClick={save()},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){Text(local(fa,"Save alarm","ذخیره زنگ"))}
     }){
     TaskPanel(if(days!=0&&prayer!=null)local(fa,"Time relative to prayer","زمان وابسته به اوقات شرعی")else local(fa,"When do you want to wake up?","چه ساعتی می‌خواهی بیدار شوی؟")){
         OutlinedButton(enabled=days==0||prayer==null,onClick={TimePickerDialog(c,{_,h,m->hour=h;minute=m},hour,minute,true).show()},modifier=Modifier.fillMaxWidth().heightIn(min=80.dp)){
@@ -406,7 +405,7 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
         }
     }
     if(goal==WakeGoal.BY_TARGET)Text(local(fa,"This limits the initial wake-up window only; snooze and wake checks can occur later.","این محدودیت برای بازه اولیه زنگ‌هاست؛ تعویق و بررسی مجدد بیداری ممکن است بعدتر باشند."),style=MaterialTheme.typography.bodySmall)
-    if(days!=0&&prayer!=null)EditorSection(local(fa,"Prayer-relative alarm","زنگ وابسته به اوقات شرعی"),PrayerLabels.name(prayer.event,fa)+local(fa," (fixed time is not used)","؛ ساعت ثابت ملاک نیست"),more&&detail=="schedule"){more=true;detail="schedule";scrollToReadiness=true}
+    if(days!=0&&prayer!=null)EditorSection(local(fa,"Prayer-relative alarm","زنگ وابسته به اوقات شرعی"),PrayerLabels.name(prayer.event,fa)+local(fa," (fixed time is not used)","؛ ساعت ثابت ملاک نیست"),detail=="schedule"){detail="schedule";scrollToReadiness=true}
     DisclosureSection(local(fa,"Alarm name","نام زنگ"),name.ifBlank{local(fa,"Optional","اختیاری")}){
         OutlinedTextField(name,{name=it.take(100)},label={Text(local(fa,"Name (optional)","نام زنگ (اختیاری)"))},singleLine=true,modifier=Modifier.fillMaxWidth())
     }
@@ -442,19 +441,8 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
     AlarmSoundCard(fa,initial.id,playlist,builtIn,lists){id,internal->playlist=id;builtIn=internal}
     HorizontalDivider()
     WakeDraftPreview(fa,preview,enabled,valid,hide,if(smart&&(vary||window?.minGap!=window?.maxGap)){{seed=Random.nextInt()}}else null)
-    val moreSummary=buildList{
-        if(challenge.enabled)add(local(fa,"Challenge","چالش"))
-        if(checksOn)add(local(fa,"Wake check","بررسی بیداری"))
-        if(days!=0&&(prayer!=null||holiday.behavior!=HolidayBehavior.NORMAL||pause!=null||exceptions.isNotEmpty()))add(local(fa,"Special schedule","برنامه ویژه"))
-        if(greeting!=null)add(local(fa,"Custom greeting","متن اختصاصی"))
-        if(group!=null)add(local(fa,"Profile","پروفایل"))
-        if(!enabled)add(local(fa,"Disabled","غیرفعال"))
-        if(volume!=100||ramp!=30||!vibrate||snooze!=5||timeout!=15||skips!=3)add(local(fa,"Custom sound / behavior","صدا یا رفتار اختصاصی"))
-    }.joinToString("، ")
     HorizontalDivider()
-    EditorSection(local(fa,"More settings","تنظیمات بیشتر"),moreSummary.ifBlank{local(fa,"Challenges, sound, schedule and appearance","چالش، صدا، برنامه و ظاهر")},more){more=!more}
     fun choose(id:String){detail=if(detail==id)""else id}
-    if(more){
     EditorSection(local(fa,"Challenges","چالش بیدارباش"),if(challenge.enabled)local(fa,"${challenge.kinds.size} selected types","${challenge.kinds.size} نوع انتخاب‌شده")else local(fa,"None","بدون چالش"),detail=="challenge"){choose("challenge")}
     if(detail=="challenge"){
     ChallengeSettings(fa,challenge,{challenge=it})
@@ -464,13 +452,13 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
     EditorSection(local(fa,"Sound & snooze","صدا و تعویق"),local(fa,"$volume% volume, $snooze min snooze","صدا $volume٪، تعویق $snooze دقیقه"),detail=="sound"){choose("sound")}
     if(detail=="sound"){
         Toggle(fa,local(fa,"Built-in fallback sound","صدای داخلی پشتیبان"),builtIn){builtIn=it}
-        Scale(local(fa,"Volume %","حجم صدا ٪"),volume,1,100){volume=it}
+        Scale(local(fa,"Volume %","بلندی صدا ٪"),volume,1,100){volume=it}
         Scale(local(fa,"Fade-in seconds","افزایش تدریجی صدا (ثانیه)"),ramp,0,120){ramp=it}
         ir.clockapp.feature.music.AlarmSoundSample(fa,lists.firstOrNull{it.id==playlist},builtIn,volume,ramp)
         Toggle(fa,local(fa,"Vibration","لرزش"),vibrate){vibrate=it}
         Scale(local(fa,"Snooze minutes","تعویق (دقیقه)"),snooze,1,30){snooze=it}
         Scale(local(fa,"Auto stop minutes","توقف خودکار (دقیقه)"),timeout,1,120){timeout=it}
-        Scale(local(fa,"Shared skip / snooze allowance","سهمیه مشترک قطع و تعویق"),skips,0,10){skips=it}
+        Scale(local(fa,"Shared skip / snooze allowance","تعداد مشترک قطع و تعویق"),skips,0,10){skips=it}
     }
     EditorSection(local(fa,"Appearance & greeting","ظاهر و خوشامدگویی"),greeting?.let{local(fa,"Individual greeting","متن اختصاصی")}?:local(fa,"Inherited appearance","ظاهر پیش‌فرض"),detail=="appearance"){choose("appearance")}
     if(detail=="appearance"){
@@ -519,7 +507,6 @@ internal fun displayAt(at:Long,fa:Boolean)=Instant.ofEpochMilli(at).atZone(AppTi
     }
     EditorSection(local(fa,"Alarm readiness","آمادگی اجرای زنگ"),local(fa,"Permissions and audio","مجوزها و صدا"),detail=="readiness"){choose("readiness")}
     if(detail=="readiness")AlarmReadinessPanel(fa,challenge,checkChallenge,playlist,checksOn)
-    }
     if(visualPreview){
         val appearance=RingAppearanceStore.resolve(c,RingAppearanceStore.alarm(initial.id),group?.let(RingAppearanceStore::group))
         RingPreview(fa,appearance,challenge,checkChallenge,name,greeting,snooze,skips,response,(window?.count?:1)-1,smart){visualPreview=false}

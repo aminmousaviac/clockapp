@@ -9,6 +9,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import ir.clockapp.core.designsystem.*
 import ir.clockapp.core.navigation.*
@@ -75,11 +76,15 @@ private data class TodayData(val events:List<PlannerEvent>?,val tasks:TaskViewPa
         style=MaterialTheme.typography.titleLarge)
     val alarm=alarmState
     val overview=alarm?.overview
+    if(!health.exact||!health.notifications||!health.fullscreen||alarm?.policyPending==true)
+        StatusNotice(NoticeKind.ATTENTION,local(fa,"Alarm health needs attention","سلامت زنگ نیاز به بررسی دارد"),
+            local(fa,"Review permissions and pending schedule changes. The displayed time is not a guarantee of delivery.","مجوزها و تغییرات ناتمام زمان‌بندی را بررسی کن. ساعت نمایشی تضمین اجرای زنگ نیست."),
+            local(fa,"Review","بررسی"),onHealth)
     TaskPanel(local(fa,"Next alarm","زنگ بعدی")){
         when{
             alarmLoading->LinearProgressIndicator(Modifier.fillMaxWidth())
             alarm==null->StatusNotice(NoticeKind.ERROR,local(fa,"Alarm information unavailable","اطلاعات زنگ در دسترس نیست"),
-                local(fa,"Stored data was not reset. Check alarm health before relying on alarms.","اطلاعات بازنشانی نشده است. پیش از اتکا به زنگ، سلامت آن را بررسی کن."),
+                local(fa,"Could not read alarm data. Use a separate alarm until you check alarm health.","اطلاعات زنگ خوانده نشد. تا بررسی سلامت زنگ، به زنگ دیگری هم تکیه کن."),
                 local(fa,"Check alarm health","بررسی سلامت زنگ"),onHealth)
             else->{
                 val next=alarm.overview.next
@@ -88,21 +93,24 @@ private data class TodayData(val events:List<PlannerEvent>?,val tasks:TaskViewPa
                     Text(ClockFormat.digits(z.format(DateTimeFormatter.ofPattern("HH:mm",Locale.ROOT)),digits),style=MaterialTheme.typography.displayMedium)
                     Text(ClockFormat.date(z.toLocalDate(),if(fa)CalendarMode.PERSIAN else CalendarMode.GREGORIAN,DateStyle.SHORT,digits,fa))
                     alarm.title?.let{Text(it,style=MaterialTheme.typography.bodyMedium)}
-                    Text(local(fa,"Planned time, not delivery confirmation","زمان برنامه‌ریزی‌شده، نه تأیید اجرای زنگ"),style=MaterialTheme.typography.bodySmall)
+                    Text(local(fa,"Scheduled time; delivery is not confirmed.","زمان برنامه‌ریزی‌شده؛ اجرای واقعی هنوز تأیید نشده است."),style=MaterialTheme.typography.bodySmall)
                 }else if(!alarm.overview.earlierHidden)Text(local(fa,"No upcoming alarm slot found.","زمان آینده‌ای برای زنگ پیدا نشد."))
                 if(alarm.overview.earlierHidden)Text(local(fa,"Hidden smart-alarm slots may ring earlier.","زنگ‌های فرعی مخفی ممکن است زودتر اجرا شوند."),style=MaterialTheme.typography.bodyMedium)
-                if(alarm.overview.activeCount>0)Text(local(fa,"An alarm session is active.","یک جلسه بیدارباش فعال است."),style=MaterialTheme.typography.bodyMedium)
+                if(alarm.overview.activeCount>0)Text(local(fa,"A wake-up session is active.","یک بیدارباش در حال اجراست."),style=MaterialTheme.typography.bodyMedium)
             }
         }
-        Button(onClick={onAction(EntryAction.NEW_ALARM)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"New alarm","زنگ جدید"))}
+        Button(onClick={onAction(EntryAction.NEW_ALARM)},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){Text(local(fa,"New alarm","زنگ جدید"))}
         TextButton(onClick={onRoute(ClockRoute.ALARMS)}){Text(local(fa,"All alarms","همه زنگ‌ها"))}
     }
-    if(!health.exact||!health.notifications||!health.fullscreen||alarm?.policyPending==true)
-        StatusNotice(NoticeKind.ATTENTION,local(fa,"Alarm health needs attention","سلامت زنگ نیاز به بررسی دارد"),
-            local(fa,"Review permissions and pending schedule changes. The displayed time is not a guarantee of delivery.","مجوزها و تغییرات ناتمام زمان‌بندی را بررسی کن. ساعت نمایشی تضمین اجرای زنگ نیست."),
-            local(fa,"Review","بررسی"),onHealth)
     if(!alarmLoading&&alarm==null||data?.let{it.events==null||it.tasks==null||it.habits==null}==true)
         TextButton(onClick={retry++}){Text(local(fa,"Refresh information","به‌روزرسانی اطلاعات"))}
+    if(prefs?.showTimers!=false&&overview!=null&&(overview.runningTimers+overview.pausedTimers)>0){
+        SettingsGroup(local(fa,"Timers","تایمرها")){
+            Text(ClockFormat.digits(local(fa,"${overview.runningTimers} running · ${overview.pausedTimers} paused","${overview.runningTimers} تایمر فعال · ${overview.pausedTimers} تایمر در مکث"),digits))
+            TextButton(onClick={onAction(EntryAction.TIMER)}){Text(local(fa,"Manage timers","مدیریت تایمرها"))}
+        }
+    }
+    TodayShortcuts(fa,onRoute,onAction)
     if(prefs?.showEvents!=false){
         SettingsGroup(local(fa,"Today's events","برنامه امروز")){
             val events=data?.events
@@ -147,28 +155,38 @@ private data class TodayData(val events:List<PlannerEvent>?,val tasks:TaskViewPa
             }else if(data!=null&&habits==null)Text(local(fa,"Habit progress unavailable.","پیشرفت عادت‌ها در دسترس نیست."),style=MaterialTheme.typography.bodySmall)
         }
     }
-    if(prefs?.showTimers!=false&&overview!=null&&(overview.runningTimers+overview.pausedTimers)>0){
-        SettingsGroup(local(fa,"Timers","تایمرها")){
-            Text(local(fa,"${overview.runningTimers} counting · ${overview.pausedTimers} paused","${overview.runningTimers} در حال شمارش · ${overview.pausedTimers} متوقف موقت"))
-            TextButton(onClick={onAction(EntryAction.TIMER)}){Text(local(fa,"Manage timers","مدیریت تایمرها"))}
-        }
-    }
     if(prefs?.showCountdowns!=false)ir.clockapp.feature.tools.CountdownPanel(fa,compact=true,onManage={onAction(EntryAction.COUNTDOWNS)})
     if(prefs?.showFocus!=false)FocusTodayCard(fa){onAction(EntryAction.FOCUS)}
     if(prefs?.showProgress!=false)ir.clockapp.feature.activity.MissionTodaySummary(fa){onRoute(ClockRoute.MISSIONS)}
-    HorizontalDivider()
-    SettingsGroup(local(fa,"Quick actions","دسترسی سریع")){
-        Button(onClick={onAction(EntryAction.NEW_TASK)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"New task","کار جدید"))}
-        OutlinedButton(onClick={onAction(EntryAction.NEW_EVENT)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"New event","رویداد جدید"))}
-        FormActions(local(fa,"Timer","تایمر"),{onAction(EntryAction.TIMER)},local(fa,"Stopwatch","کرنومتر"),{onAction(EntryAction.STOPWATCH)})
-        DisclosureSection(local(fa,"More shortcuts","میانبرهای بیشتر")){
-            TextButton(onClick={onAction(EntryAction.FOCUS)}){Text(local(fa,"Focus studio","مرکز تمرکز"))}
-            TextButton(onClick={onAction(EntryAction.COUNTDOWNS)}){Text(local(fa,"Countdowns & bedtime","شمارش معکوس و زمان خواب"))}
-            TextButton(onClick={onRoute(ClockRoute.PRAYER)}){Text(local(fa,"Prayer times","اوقات شرعی"))}
-            TextButton(onClick={onAction(EntryAction.WIDGETS)}){Text(local(fa,"My widgets","ویجت‌های من"))}
-        }
-    }
     if(prefs!=null)HomeCustomization(fa,prefs,onPreferences)
+}
+
+@Composable private fun TodayShortcuts(fa:Boolean,onRoute:(ClockRoute)->Unit,onAction:(EntryAction)->Unit){
+    SettingsGroup(local(fa,"Quick actions","دسترسی سریع")){
+        val actions=listOf(
+            local(fa,"New task","کار جدید") to EntryAction.NEW_TASK,
+            local(fa,"Focus","تمرکز") to EntryAction.FOCUS,
+            local(fa,"Timer","تایمر") to EntryAction.TIMER,
+            local(fa,"New event","رویداد جدید") to EntryAction.NEW_EVENT
+        )
+        BoxWithConstraints(Modifier.fillMaxWidth()){
+            val columns=SepidehLayoutPolicy.columns(maxWidth.value,LocalDensity.current.fontScale)
+            Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                actions.chunked(columns).forEach{items->
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        items.forEach{(label,action)->
+                            OutlinedButton(onClick={onAction(action)},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(label)}
+                        }
+                        repeat(columns-items.size){Spacer(Modifier.weight(1f))}
+                    }
+                }
+            }
+        }
+        TextButton(onClick={onAction(EntryAction.STOPWATCH)}){Text(local(fa,"Stopwatch","کرنومتر"))}
+        TextButton(onClick={onAction(EntryAction.COUNTDOWNS)}){Text(local(fa,"Countdowns & bedtime","شمارش معکوس و یادآوری خواب"))}
+        TextButton(onClick={onRoute(ClockRoute.PRAYER)}){Text(local(fa,"Prayer times","اوقات شرعی"))}
+        TextButton(onClick={onAction(EntryAction.WIDGETS)}){Text(local(fa,"Widgets","ویجت‌ها"))}
+    }
 }
 
 @Composable private fun HomeCustomization(fa:Boolean,prefs:HomePreferences,onSave:suspend (HomePreferences)->Unit){
@@ -188,7 +206,7 @@ private data class TodayData(val events:List<PlannerEvent>?,val tasks:TaskViewPa
     if(open)AlertDialog(onDismissRequest={if(!busy)open=false},title={Text(local(fa,"Customize Today","شخصی‌سازی امروز"))},text={
         Column(Modifier.heightIn(max=440.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
             HomeToggle(local(fa,"Open Today when launching Sepideh","شروع سپیده از صفحه امروز"),start,{start=it},!busy)
-            HomeToggle(local(fa,"Show today's events","نمایش رویدادهای امروز"),events,{events=it},!busy)
+            HomeToggle(local(fa,"Show today’s plans (events, tasks and habits)","نمایش برنامه امروز (رویدادها، کارها و عادت‌ها)"),events,{events=it},!busy)
             HomeToggle(local(fa,"Show active timers","نمایش تایمرهای فعال"),timers,{timers=it},!busy)
             HomeToggle(local(fa,"Show focus","نمایش تمرکز"),focus,{focus=it},!busy)
             HomeToggle(local(fa,"Show countdowns","نمایش شمارش معکوس"),countdowns,{countdowns=it},!busy)
