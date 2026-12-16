@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.dp
 import ir.clockapp.core.designsystem.*
 import ir.clockapp.core.time.AppTime
 import ir.clockapp.engine.calendar.PlannerIcs
+import ir.clockapp.engine.calendar.ClockFormat
+import ir.clockapp.engine.calendar.ClockDigits
 import ir.clockapp.engine.planner.PlannerRepository
 import ir.clockapp.feature.challenges.ChallengeFullPage
 import kotlinx.coroutines.CancellationException
@@ -71,7 +73,7 @@ import java.nio.charset.StandardCharsets
     ChallengeFullPage(local(fa,"Calendar files (ICS)","فایل‌های تقویم (ICS)"),fa,{if(!busy)onClose()}){
         ScrollActionPage(Modifier.weight(1f),actions={
             if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
-            if(message.isNotBlank())Text(message,style=MaterialTheme.typography.bodyMedium)
+            if(message.isNotBlank())Text(icsDigits(message,fa),style=MaterialTheme.typography.bodyMedium)
         }){
             Text(local(fa,"Exchange events and supported tasks with calendar apps. This is not a full backup.","رویدادها و کارهای قابل تبدیل را با برنامه‌های تقویم مبادله کن. این فایل پشتیبان کامل نیست."))
             SettingsGroup(local(fa,"Import","واردسازی")){
@@ -89,7 +91,7 @@ import java.nio.charset.StandardCharsets
             Text(local(fa,"Maximum 4 MiB, 2,000 components per file; calendar storage still supports 500 event definitions. Files are unencrypted.","حداکثر ۴ مگابایت و ۲۰۰۰ مؤلفه در هر فایل؛ سقف فعلی تقویم ۵۰۰ رویداد است. فایل رمزگذاری نشده است."),style=MaterialTheme.typography.bodySmall)
             incoming?.let{data->
                 SettingsGroup(local(fa,"Import preview","پیش‌نمایش واردسازی")){
-                    Text(local(fa,"${data.events.size} events, ${data.tasks.size} tasks ready to import","${data.events.size} رویداد و ${data.tasks.size} کار آماده واردسازی"))
+                    Text(icsDigits(local(fa,"${data.events.size} events, ${data.tasks.size} tasks ready to import","${data.events.size} رویداد و ${data.tasks.size} کار آماده واردسازی"),fa),style=MaterialTheme.typography.titleLarge)
                     data.events.take(5).forEach{Text(it.title+" · "+plannerDate(it.date,fa),style=MaterialTheme.typography.bodySmall)}
                     data.tasks.take(5).forEach{Text(it.task.title,style=MaterialTheme.typography.bodySmall)}
                     Report(fa,data.issues,issueOffset,{issueOffset=it})
@@ -103,7 +105,7 @@ import java.nio.charset.StandardCharsets
             }
             outgoing?.let{data->
                 SettingsGroup(local(fa,"Export preview","پیش‌نمایش خروجی")){
-                    Text(local(fa,"${data.events} events, ${data.tasks} tasks in output","${data.events} رویداد و ${data.tasks} کار در خروجی"))
+                    Text(icsDigits(local(fa,"${data.events} events, ${data.tasks} tasks in output","${data.events} رویداد و ${data.tasks} کار در خروجی"),fa),style=MaterialTheme.typography.titleLarge)
                     Report(fa,data.issues,issueOffset,{issueOffset=it})
                     ActionPair(local(fa,"Save ICS","ذخیره ICS"),{write.launch("sepideh-calendar.ics")},local(fa,"Cancel","انصراف"),{outgoing=null},!busy&&(data.events+data.tasks>0),!busy)
                 }
@@ -112,7 +114,7 @@ import java.nio.charset.StandardCharsets
     }
 }
 @Composable private fun Report(fa:Boolean,issues:List<PlannerIcs.Issue>,offset:Int,onOffset:(Int)->Unit){
-    Text(local(fa,"${issues.size} compatibility notices","${issues.size} نکته سازگاری"))
+    SectionHeading(icsDigits(local(fa,"${issues.size} compatibility notices","${issues.size} نکته سازگاری"),fa))
     issues.drop(offset).take(20).forEach{issue->
         val explanation=if(!fa)issue.code else when(issue.code){
             "extra properties omitted"->"ویژگی‌های اضافی منتقل نشدند"
@@ -126,7 +128,9 @@ import java.nio.charset.StandardCharsets
             "multi-day timed event unsupported","multi-day all-day event unsupported"->"رویداد چندروزه پشتیبانی نمی‌شود"
             else->"ناسازگاری: "+issue.code
         }
-        Text("#${issue.component} · "+explanation,style=MaterialTheme.typography.bodySmall)
+        Text(icsDigits("#${issue.component}",fa)+" · "+explanation,style=MaterialTheme.typography.bodySmall)
     }
     if(issues.size>20)ActionPair(local(fa,"Next notices","موارد بعد"),{onOffset(offset+20)},local(fa,"Previous notices","موارد قبل"),{onOffset((offset-20).coerceAtLeast(0))},(offset+20<issues.size),offset>0)
 }
+
+private fun icsDigits(value:String,fa:Boolean)=ClockFormat.digits(value,if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN)

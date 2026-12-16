@@ -94,7 +94,7 @@ private fun timeText(p:PrayerTime,date:LocalDate,zone:ZoneId,fa:Boolean):String{
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
         TextButton(onClick={selectedDate=movedPrayerDate(selectedDate,today,-1)}){Text(local(fa,"Previous","قبلی"))}
         Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){
-            TextButton(onClick={jump=true}){Text(date.toString()+" ▾",style=MaterialTheme.typography.titleMedium)}
+            TextButton(onClick={jump=true}){Text(ir.clockapp.engine.calendar.ClockFormat.digits(date.toString(),if(fa)ir.clockapp.engine.calendar.ClockDigits.PERSIAN else ir.clockapp.engine.calendar.ClockDigits.LATIN)+" ▾",style=MaterialTheme.typography.titleMedium)}
             if(fa)Text(ir.clockapp.engine.calendar.ClockFormat.date(date,ir.clockapp.engine.calendar.CalendarMode.PERSIAN,
                 ir.clockapp.engine.calendar.DateStyle.FULL,ir.clockapp.engine.calendar.ClockDigits.PERSIAN,true),style=MaterialTheme.typography.bodySmall)
             TextButton(onClick={selectedDate=null}){Text(local(fa,"Today","امروز"))}
@@ -116,7 +116,7 @@ private fun timeText(p:PrayerTime,date:LocalDate,zone:ZoneId,fa:Boolean):String{
     ActionPair(local(fa,"Reminders","یادآوری‌ها"),{reminders=true},local(fa,"Timetable","جدول اوقات"),{table=true})
     if(table)PrayerTable(fa,s,date){table=false}
     if(jump)ir.clockapp.feature.calendar.PlannerDatePicker(fa,date,true,{jump=false}){selectedDate=it.toString();jump=false}
-    DisclosureSection(local(fa,"Prayer options","گزینه‌های اوقات شرعی")){PrayerWidgetButton(fa)}
+    PrayerWidgetButton(fa)
     if(reminders)PrayerReminderSettings(fa){reminders=false}
     Text(local(fa,"Astronomical estimates; local official timetables may differ. Verify religious observance with your trusted local authority.",
         "اوقات برآورد نجومی هستند و ممکن است با تقویم رسمی محل تفاوت داشته باشند. برای عمل شرعی با مرجع معتبر محل تطبیق بده."),style=MaterialTheme.typography.bodySmall)

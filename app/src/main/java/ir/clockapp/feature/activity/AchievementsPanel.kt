@@ -41,7 +41,7 @@ private fun tierName(tier:Int,fa:Boolean)=when(tier){
     var snapshot by remember{mutableStateOf<AchievementSnapshot?>(null)}
     var failed by remember{mutableStateOf(false)}
     var retry by remember{mutableIntStateOf(0)}
-    var expanded by rememberSaveable{mutableStateOf(false)}
+    var expanded by rememberSaveable{mutableStateOf(true)}
     LaunchedEffect(activity,planner,focus,day,retry){
         try{snapshot=AchievementRepository.snapshot(c);failed=false}
         catch(e:CancellationException){throw e}catch(_:Exception){snapshot=null;failed=true}
@@ -54,7 +54,8 @@ private fun tierName(tier:Int,fa:Boolean)=when(tier){
         SettingsGroup(local(fa,"Progress overview","خلاصه مسیر پیشرفت")){
             val l=s.level
             Text(local(fa,"Level ","سطح ")+number(l.level.toLong(),fa),style=MaterialTheme.typography.headlineSmall)
-            Text(number(l.xp,fa)+local(fa," XP"," امتیاز")+" · "+number(l.next-l.xp,fa)+local(fa," to next level"," تا سطح بعد"))
+            Text(number(l.xp,fa)+local(fa," XP"," امتیاز"),style=MaterialTheme.typography.titleLarge)
+            Text(number((l.next-l.xp).coerceAtLeast(0L),fa)+local(fa," to next level"," تا سطح بعد"),style=MaterialTheme.typography.bodyMedium)
             LinearProgressIndicator(progress={l.ratio},modifier=Modifier.fillMaxWidth())
             Text(number(s.medals.count{it.reached}.toLong(),fa)+" / "+number(s.medals.size.toLong(),fa)+local(fa," medals earned"," مدال کسب‌شده"))
             val rec=s.records
@@ -77,7 +78,7 @@ private fun tierName(tier:Int,fa:Boolean)=when(tier){
                         }
                     }
                 }
-                Text(local(fa,"Personal records","رکوردهای شخصی"),style=MaterialTheme.typography.titleMedium)
+                SectionHeading(local(fa,"Personal records","رکوردهای شخصی"))
                 Text(local(fa,"Active days: ","روزهای فعال: ")+number(rec.activeDays,fa))
                 Text(local(fa,"Active weeks: ","هفته‌های فعال: ")+number(rec.activeWeeks.toLong(),fa))
                 Text(local(fa,"Current active-week run: ","هفته‌های فعال پیوسته: ")+number(rec.currentRun.toLong(),fa))
