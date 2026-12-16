@@ -93,7 +93,7 @@ import java.util.Locale
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
                 time.split(':').forEach{part->
                     Box(Modifier.weight(1f).background(Color(o.palette.surface),MaterialTheme.shapes.medium).padding(vertical=5.dp),contentAlignment=Alignment.Center){
-                        Text(part,color=Color(o.inkOn(o.palette.surface)),style=clockStyle.copy(fontSize=(o.size*.72).sp),maxLines=1)
+                        Text(part,color=Color(o.inkOn(o.palette.surface)),style=clockStyle.copy(fontSize=minOf(o.size*.72f, (o.size*.72f)/LocalDensity.current.fontScale.coerceAtLeast(1f)).sp),maxLines=1)
                         HorizontalDivider(Modifier.fillMaxWidth().align(Alignment.Center),color=Color(o.bg))
                     }
                 }
@@ -123,7 +123,7 @@ fun ringButtonShape(o:RingAppearance)=RoundedCornerShape(if(o.rounded)28.dp else
 @Composable fun RingScreenLayout(o:RingAppearance,time:String,date:String?,title:String,subtitle:String?,challenge:Boolean,modifier:Modifier=Modifier,dialog:Boolean=false,message:String?=null,content:@Composable ColumnScope.()->Unit){
     BoxWithConstraints(modifier.fillMaxSize().sepidehSafeContent(dialog=dialog)){
         val focused=challenge&&o.challengeLayout==RingChallengeLayout.FOCUSED
-        val headerHeight=if(challenge)(maxHeight*.12f).coerceIn(48.dp,100.dp)else(maxHeight*.36f).coerceIn(100.dp,310.dp)
+        val headerHeight=if(challenge)(maxHeight*.10f).coerceIn(48.dp,88.dp)else(maxHeight*.25f).coerceIn(72.dp,220.dp)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start=16.dp,end=16.dp,top=12.dp,bottom=28.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             if(!focused)Box(Modifier.fillMaxWidth().heightIn(min=headerHeight),contentAlignment=when(o.position){
                 RingClockPosition.TOP->Alignment.TopCenter;RingClockPosition.CENTER->Alignment.Center;RingClockPosition.BOTTOM->Alignment.BottomCenter
@@ -178,7 +178,7 @@ fun ringTime(at:Long):String=Instant.ofEpochMilli(at).atZone(AppTime.localZone(I
 @Composable fun RingPrompt(fa:Boolean,ms:Long,totalSeconds:Int){
     val seconds=(ms+999)/1000
     Text(local(fa,"Confirm before the countdown ends.","پیش از پایان مهلت، بیداری را تأیید کن."),textAlign=TextAlign.Center)
-    Text(String.format(Locale.ROOT,"%02d:%02d",seconds/60,seconds%60),style=MaterialTheme.typography.displaySmall)
+    Text(ir.clockapp.engine.calendar.ClockFormat.digits(String.format(Locale.ROOT,"%02d:%02d",seconds/60,seconds%60),if(fa)ir.clockapp.engine.calendar.ClockDigits.PERSIAN else ir.clockapp.engine.calendar.ClockDigits.LATIN),style=MaterialTheme.typography.displaySmall)
     LinearProgressIndicator(progress={(ms/(totalSeconds*1000f).coerceAtLeast(1f)).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth())
     Text(local(fa,"No response → alarm sounds again","بدون پاسخ ← زنگ دوباره به صدا درمی‌آید"),style=MaterialTheme.typography.bodySmall)
 }

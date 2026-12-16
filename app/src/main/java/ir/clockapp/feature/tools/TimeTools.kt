@@ -103,6 +103,26 @@ import kotlinx.coroutines.CancellationException
     val formRequester=remember{androidx.compose.foundation.relocation.BringIntoViewRequester()}
     var showForm by remember{mutableStateOf(false)}
     LaunchedEffect(showForm){if(showForm){withFrameNanos{};formRequester.bringIntoView();showForm=false}}
+    if(timers.size>=20)Text(cl(fa,"20 timer slots used; remove a completed timer.","۲۰ جایگاه تایمر پر است؛ یک تایمر پایان‌یافته را حذف کن."))
+    if(timers.isNotEmpty())Text(cl(fa,"My timers","تایمرهای من"),style=MaterialTheme.typography.titleMedium)
+    timers.sortedWith(compareBy<ir.clockapp.engine.alarm.AlarmSpec>{if(it.id in active)0 else if(it.nextAt>0)1 else if(it.timerRemainingMs>0)2 else 3}.thenBy{it.nextAt}).forEach{a->key(a.id){
+        val isRunning=a.nextAt>0;val ringing=a.id in active
+        val left=if(isRunning)TimerMath.remaining(a.timerEndElapsed,now).coerceAtMost(a.timerDurationMs)else a.timerRemainingMs
+        OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            Text(AlarmEngine.label(c,a.id),style=MaterialTheme.typography.titleMedium)
+            TimerDial(toolDisplay(TimerMath.format(left),fa),left.toFloat().div(a.timerDurationMs.coerceAtLeast(1L)).coerceIn(0f,1f))
+            Text(when{ringing->cl(fa,"Time is up","زمان تمام شد");isRunning->cl(fa,"Running","در حال شمارش");left>0->cl(fa,"Paused","متوقف موقت");else->cl(fa,"Completed","پایان یافته")})
+            if(isRunning)Text(java.time.Instant.ofEpochMilli(a.nextAt).atZone(AppTime.localZone(java.time.Instant.ofEpochMilli(a.nextAt))).toLocalDateTime().toString().replace('T',' '),style=MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                if(isRunning&&!ringing)Button(onClick={act{AlarmEngine.pauseTimer(c,a.id)}}){Text(cl(fa,"Pause","مکث"))}
+                if(!isRunning&&!ringing)Button(onClick={act{AlarmEngine.startTimer(c,a.timerDurationMs,if(left>0)left else a.timerDurationMs,id=a.id)}}){Text(if(left>0)cl(fa,"Resume","ادامه")else cl(fa,"Repeat","تکرار"))}
+            }
+            Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                TextButton(onClick={remove=a.id}){Text(if(ringing)cl(fa,"Stop and remove","قطع و حذف")else cl(fa,"Remove","حذف"))}
+                TextButton(onClick={rename=a.id;renameText=AlarmEngine.label(c,a.id)}){Text(cl(fa,"Name","نام"))}
+            }
+        }}
+    }}
     if(timers.isNotEmpty())Button(onClick={newOpen=!newOpen},modifier=Modifier.fillMaxWidth()){Text(if(newOpen)cl(fa,"Close new timer","بستن تایمر جدید")else cl(fa,"+ New timer","+ تایمر جدید"))}
     if(timers.isEmpty()||newOpen){
         Column(Modifier.fillMaxWidth().bringIntoViewRequester(formRequester),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -125,27 +145,6 @@ import kotlinx.coroutines.CancellationException
             OutlinedButton(enabled=duration!=null&&duration>0&&!libraryBusy&&!libraryError&&presetsPage!=null&&presetsPage!!.total<TimeToolCodec.PRESET_LIMIT,onClick={editing=TimerPreset(java.util.UUID.randomUUID().toString(),name.ifBlank{cl(fa,"Timer","تایمر")+" "+TimerMath.format(duration!!)},duration!!,volume,vibrate)},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Save preset","ذخیره تایمر پرکاربرد"))}
         }
     }
-    if(timers.size>=20)Text(cl(fa,"20 timer slots used; remove a completed timer.","۲۰ جایگاه تایمر پر است؛ یک تایمر پایان‌یافته را حذف کن."))
-    if(timers.isNotEmpty())Text(cl(fa,"My timers","تایمرهای من"),style=MaterialTheme.typography.titleMedium)
-    timers.sortedWith(compareBy<ir.clockapp.engine.alarm.AlarmSpec>{if(it.id in active)0 else if(it.nextAt>0)1 else if(it.timerRemainingMs>0)2 else 3}.thenBy{it.nextAt}).forEach{a->key(a.id){
-        val isRunning=a.nextAt>0;val ringing=a.id in active
-        val left=if(isRunning)TimerMath.remaining(a.timerEndElapsed,now).coerceAtMost(a.timerDurationMs)else a.timerRemainingMs
-        OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-            Text(AlarmEngine.label(c,a.id),style=MaterialTheme.typography.titleMedium)
-            Text(TimerMath.format(left),style=MaterialTheme.typography.headlineMedium)
-            LinearProgressIndicator(progress={left.toFloat().div(a.timerDurationMs).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth())
-            Text(when{ringing->cl(fa,"Time is up","زمان تمام شد");isRunning->cl(fa,"Running","در حال شمارش");left>0->cl(fa,"Paused","متوقف موقت");else->cl(fa,"Completed","پایان یافته")})
-            if(isRunning)Text(java.time.Instant.ofEpochMilli(a.nextAt).atZone(AppTime.localZone(java.time.Instant.ofEpochMilli(a.nextAt))).toLocalDateTime().toString().replace('T',' '),style=MaterialTheme.typography.bodySmall)
-            Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                if(isRunning&&!ringing)Button(onClick={act{AlarmEngine.pauseTimer(c,a.id)}}){Text(cl(fa,"Pause","مکث"))}
-                if(!isRunning&&!ringing)Button(onClick={act{AlarmEngine.startTimer(c,a.timerDurationMs,if(left>0)left else a.timerDurationMs,id=a.id)}}){Text(if(left>0)cl(fa,"Resume","ادامه")else cl(fa,"Repeat","تکرار"))}
-            }
-            Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                TextButton(onClick={remove=a.id}){Text(cl(fa,"Remove / stop","حذف / قطع"))}
-                TextButton(onClick={rename=a.id;renameText=AlarmEngine.label(c,a.id)}){Text(cl(fa,"Name","نام"))}
-            }
-        }}
-    }}
     DisclosureSection(cl(fa,"Saved presets","تایمرهای پرکاربرد"),presetsPage?.let{cl(fa,"${it.total} saved","${it.total} ذخیره‌شده")}.orEmpty()){
     if(libraryBusy)LinearProgressIndicator(Modifier.fillMaxWidth())
     if(libraryError){
@@ -198,7 +197,7 @@ import kotlinx.coroutines.CancellationException
     val total=state.elapsed(now)
     ElevatedCard(Modifier.fillMaxWidth()){
         Column(Modifier.padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr){Text(TimerMath.format(total,true),style=MaterialTheme.typography.displaySmall,textAlign=TextAlign.Center,maxLines=1)}
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr){Text(toolDisplay(TimerMath.format(total,true),fa),style=MaterialTheme.typography.displaySmall,textAlign=TextAlign.Center,maxLines=1)}
             Text(if(state.running)cl(fa,"Running","در حال شمارش")else cl(fa,"Paused","متوقف"),style=MaterialTheme.typography.labelLarge)
             ActionPair(if(state.running)cl(fa,"Pause","توقف")else if(total>0)cl(fa,"Resume","ادامه")else cl(fa,"Start","شروع"),{
                 val t=SystemClock.elapsedRealtime()
@@ -225,12 +224,12 @@ import kotlinx.coroutines.CancellationException
         state.laps.indices.reversed().forEach{i->
             val previous=state.laps.getOrElse(i-1){0L}
             Row(Modifier.fillMaxWidth().padding(vertical=4.dp)){
-                Text("#${i+1}",Modifier.weight(.5f))
+                Text(toolDisplay("#${i+1}",fa),Modifier.weight(.5f))
                 Column(Modifier.weight(1f)){
-                    Text(TimerMath.format(state.laps[i]-previous,true))
+                    Text(toolDisplay(TimerMath.format(state.laps[i]-previous,true),fa))
                     if(splits.size>1&&best!=worst){if(splits[i]==best)Text(cl(fa,"Fastest","سریع‌ترین"),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelSmall)else if(splits[i]==worst)Text(cl(fa,"Slowest","کندترین"),style=MaterialTheme.typography.labelSmall)}
                 }
-                Text(TimerMath.format(state.laps[i],true),Modifier.weight(1f))
+                Text(toolDisplay(TimerMath.format(state.laps[i],true),fa),Modifier.weight(1f))
             }
         }
     }}
@@ -238,6 +237,7 @@ import kotlinx.coroutines.CancellationException
     Text(cl(fa,"Continues when the app is closed; after reboot it stops at the last saved checkpoint.","با بستن برنامه ادامه می‌یابد؛ بعد از ری‌استارت در آخرین نقطه ذخیره‌شده متوقف می‌شود."),style=MaterialTheme.typography.bodySmall)
 }
 
+private fun toolDisplay(s:String,fa:Boolean)=ir.clockapp.engine.calendar.ClockFormat.digits(s,if(fa)ir.clockapp.engine.calendar.ClockDigits.PERSIAN else ir.clockapp.engine.calendar.ClockDigits.LATIN)
 private fun toolNumber(s:String):Int = ir.clockapp.engine.calendar.ClockFormat.digits(s.ifBlank{"0"},ir.clockapp.engine.calendar.ClockDigits.LATIN).toInt()
 @Composable private fun TimerDial(time:String,progress:Float){
     val track=MaterialTheme.colorScheme.outline.copy(alpha=.28f)

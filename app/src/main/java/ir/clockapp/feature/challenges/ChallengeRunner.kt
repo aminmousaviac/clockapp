@@ -74,10 +74,14 @@ fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStag
             askFallback=false
             if(canUseAlternative&&!usingAlternative&&!done&&index==stageIndex){onStage(original,"UNAVAILABLE",(android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0));fallback=true}
         }){Text(ct(fa,"Use math","چالش ریاضی"))}},dismissButton={TextButton(onClick={askFallback=false}){Text(ct(fa,"Cancel","انصراف"))}})
-    Text(ct(fa,"Challenge ${index+1} of ${sequence.size}","چالش ${index+1} از ${sequence.size}"),style=MaterialTheme.typography.labelLarge)
-    LinearProgressIndicator(progress={index.toFloat()/sequence.size},modifier=Modifier.fillMaxWidth())
-    Text(kindName(kind,fa),style=MaterialTheme.typography.headlineSmall)
-    Text(kindHint(kind,fa),style=MaterialTheme.typography.bodyMedium)
+    Surface(shape=MaterialTheme.shapes.large,color=MaterialTheme.colorScheme.surfaceVariant,modifier=Modifier.fillMaxWidth()){
+        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Text(ir.clockapp.engine.calendar.ClockFormat.digits(ct(fa,"Challenge ${index+1} of ${sequence.size}","چالش ${index+1} از ${sequence.size}"),if(fa)ir.clockapp.engine.calendar.ClockDigits.PERSIAN else ir.clockapp.engine.calendar.ClockDigits.LATIN),style=MaterialTheme.typography.labelLarge)
+            LinearProgressIndicator(progress={index.toFloat()/sequence.size},modifier=Modifier.fillMaxWidth())
+            Text(kindName(kind,fa),style=MaterialTheme.typography.headlineSmall)
+            Text(kindHint(kind,fa),style=MaterialTheme.typography.bodyMedium)
+        }
+    }
     if(usingAlternative)Text(ct(fa,"Math alternative","جایگزین ریاضی"),color=MaterialTheme.colorScheme.primary)
     key(index,usingAlternative){
         when(kind){
