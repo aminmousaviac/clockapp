@@ -11,6 +11,7 @@ import ir.clockapp.engine.planner.*
 import ir.clockapp.engine.focus.FocusSession
 import ir.clockapp.engine.prayer.PrayerReminderScheduler
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -24,6 +25,8 @@ object ActivityRepository{
     val revision=changes.asStateFlow()
     internal fun notifyRestored(){changes.update{it+1}}
     private val worker=CoroutineScope(SupervisorJob()+Dispatchers.IO)
+    private val wakeRequests=Channel<Context>(Channel.CONFLATED)
+    init{worker.launch{for(app in wakeRequests)reconcileWake(app)}}
     private fun db(c:Context)=(c.applicationContext as ClockApplication).database
     private fun prefs(dao:ActivityDao)=dao.preferences()?.model()?:ActivityPreferences()
     private fun day(at:Long)=Instant.ofEpochMilli(at).let{it.atZone(AppTime.localZone(it)).toLocalDate()}
@@ -39,21 +42,23 @@ object ActivityRepository{
     }
     /** Call inside the same Room transaction as source completion. Existing row retains its
      * first day and points when re-completed, not an additive transaction. */
-    internal fun record(db:ClockDatabase,e:ActivityEvent){
+    internal fun record(db:ClockDatabase,e:ActivityEvent):Boolean{
         val dao=db.activity();val p=prefs(dao)
-        if(!p.enabled||e.at<p.enabledSince)return
+        if(!p.enabled||e.at<p.enabledSince)return false
         val old=dao.event(e.id)
         if(old!=null){
             // Preserve first observed time/day; manual quantity edits change the activity value,
             // not the fixed per-day reward. Reopening/re-completion restores the same row.
-            if(!old.active||e.kind==ActivityKind.HABIT&&e.value!=old.value)
-                dao.putEvent(old.copy(active=true,value=if(e.kind==ActivityKind.HABIT)e.value else old.value))
-            return
+            if(!old.active||e.kind==ActivityKind.HABIT&&e.value!=old.value){
+                dao.putEvent(old.copy(active=true,value=if(e.kind==ActivityKind.HABIT)e.value else old.value));return true
+            }
+            return false
         }
-        if(dao.count()>=MAX_EVENTS)return
+        if(dao.count()>=MAX_EVENTS)return false
         dao.putEvent(ActivityEventEntity.from(e))
         dao.putLedger(XpLedgerEntity(e.id,ActivityCatalog.VERSION,ActivityCatalog.points(e)))
         MissionRepository.observe(db,e)
+        return true
     }
     internal fun revoke(db:ClockDatabase,kind:ActivityKind,source:String,occurrence:String)=
         db.activity().revoke(ActivityEvent.key(kind,source,occurrence))
@@ -98,12 +103,11 @@ object ActivityRepository{
     }
     /** Wake history remains separate from the alarm journal. Reconcile only the bounded retained
      * source history after opt-in. No Room calls on the ringing path; no retroactive XP. */
-    fun requestWake(c:Context){
-        val app=c.applicationContext
-        worker.launch{
+    fun requestWake(c:Context){wakeRequests.trySend(c.applicationContext)}
+    private fun reconcileWake(app:Context){
             try{
-                if(!PrayerReminderScheduler.unlocked(app))return@launch
-                val d=db(app);val p=prefs(d.activity());if(!p.enabled)return@launch
+                if(!PrayerReminderScheduler.unlocked(app))return
+                val d=db(app);val p=prefs(d.activity());if(!p.enabled)return
                 val alarms=AlarmEngine.events(app).filter{!it.timer&&!it.test&&it.checkIndex==0}
                 val wakes=WakeStore.events(app).filter{it.checkIndex==0&&it.outcome=="CONFIRMED"&&it.at>=p.enabledSince}
                 val solved=ChallengeStore.events(app).filter{it.outcome=="SOLVED"&&it.at>=p.enabledSince}
@@ -111,7 +115,8 @@ object ActivityRepository{
                 val fired=alarms.filter{it.outcome==AlarmOutcome.FIRED}.groupBy{Triple(it.id,it.scheduledAt,it.kind)}
                 val solvedByToken=solved.groupBy{it.occurrence}
                 val wakesBySession=wakes.groupBy{it.session}
-                d.runInTransaction(Callable{
+                val dirty=d.runInTransaction(Callable{
+                    var mutated=false
                     confirmed.forEach{a->
                         val civil=day(a.recordedAt)
                         if(civil.year !in 1900..2200||fired[Triple(a.id,a.scheduledAt,a.kind)].orEmpty().none{it.recordedAt<=a.recordedAt})return@forEach
@@ -119,13 +124,15 @@ object ActivityRepository{
                         val occurrence=a.session?:civil.toString()
                         val wake=a.session?.let{wakesBySession[it]}.orEmpty().firstOrNull{it.profileId==a.profileId&&it.at==a.recordedAt}
                         val target=wake?.targetAt?:0L
-                        record(d,ActivityEvent(ActivityKind.WAKE,source,occurrence,a.recordedAt,civil,onTime=ActivityCatalog.onTime(a.recordedAt,target)))
+                        if(record(d,ActivityEvent(ActivityKind.WAKE,source,occurrence,a.recordedAt,civil,onTime=ActivityCatalog.onTime(a.recordedAt,target))))mutated=true
                         val token=a.kind?.let{"${a.id}/${it.name}/${a.scheduledAt}"}
-                        if(token!=null&&solvedByToken[token].orEmpty().any{it.at<=a.recordedAt&&it.kind!=null})record(d,ActivityEvent(ActivityKind.CHALLENGE,source,occurrence,a.recordedAt,civil))
+                        if(token!=null&&solvedByToken[token].orEmpty().any{it.at<=a.recordedAt&&it.kind!=null}){
+                            if(record(d,ActivityEvent(ActivityKind.CHALLENGE,source,occurrence,a.recordedAt,civil)))mutated=true
+                        }
                     }
-                });changed()
+                    mutated
+                });if(dirty)changed()
             }catch(e:CancellationException){throw e}
             catch(e:Exception){android.util.Log.w("SepidehActivity","Wake activity reconciliation unavailable",e)}
-        }
     }
 }

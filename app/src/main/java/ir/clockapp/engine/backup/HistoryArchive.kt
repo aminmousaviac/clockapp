@@ -78,27 +78,31 @@ object HistoryArchive{
         }
         return JSONObject(raw).also(::validate)
     }
+    internal fun mergeRecords(a:RecordedHistory,b:RecordedHistory)=RecordedHistory(
+        (a.alarms+b.alarms).distinct(),(a.wakes+b.wakes).distinct(),(a.music+b.music).distinct(),
+        (a.challenges+b.challenges).distinct(),a.liveCapped||b.liveCapped)
+    private fun mergeSource(old:JSONObject?,incoming:JSONObject):JSONObject{
+        val next=JSONObject()
+        fields.forEach{key->
+            val existing=old?.optJSONArray(key)?:JSONArray();val added=incoming.getJSONArray(key)
+            val unique=linkedMapOf<String,JSONArray>()
+            for(a in listOf(existing,added))for(i in 0 until a.length()){
+                val row=a.getJSONArray(i);unique[row.toString()]=row
+            }
+            next.put(key,array(unique.values.toList()))
+        }
+        return next
+    }
     fun snapshot(c:Context):JSONObject{
         val source=identity(c);val local=encode(live(c));val j=stored(c)
-        j.put(source,local);validate(j);return j
+        j.put(source,mergeSource(j.optJSONObject(source),local));validate(j);return j
     }
     @Synchronized fun restore(c:Context,incoming:JSONObject):Int{
         validate(incoming)
-        val current=stored(c);val origin=identity(c);val before=count(current)
+        val current=stored(c);val before=count(current)
+        // Keep same-origin history too. Exact duplicates are suppressed in the report view.
         incoming.keys().forEach{source->
-            if(source!=origin){
-                val old=current.optJSONObject(source)?:JSONObject()
-                val next=JSONObject()
-                fields.forEach{key->
-                    val existing=old.optJSONArray(key)?:JSONArray();val added=incoming.getJSONObject(source).getJSONArray(key)
-                    val unique=linkedMapOf<String,JSONArray>()
-                    for(a in listOf(existing,added))for(i in 0 until a.length()){
-                        val row=a.getJSONArray(i);unique[row.toString()]=row
-                    }
-                    next.put(key,array(unique.values.toList()))
-                }
-                current.put(source,next)
-            }
+            current.put(source,mergeSource(current.optJSONObject(source),incoming.getJSONObject(source)))
         }
         validate(current)
         val bytes=current.toString().toByteArray(Charsets.UTF_8)
@@ -109,7 +113,8 @@ object HistoryArchive{
     }
     private fun hashed(s:String)=MessageDigest.getInstance("SHA-256").digest(s.toByteArray(Charsets.UTF_8))
     private fun namespaced(source:String,h:RecordedHistory):RecordedHistory{
-        fun id(id:Long)=-(ByteBuffer.wrap(hashed("$source/$id")).long and Long.MAX_VALUE).coerceAtLeast(1)
+        val ids=hashMapOf<Long,Long>()
+        fun id(id:Long)=ids.getOrPut(id){-(ByteBuffer.wrap(hashed("$source/$id")).long and Long.MAX_VALUE).coerceAtLeast(1)}
         fun p(v:String?)=v?.let{"archive:$source:$it"}
         fun session(v:String?)=v?.let{"$source/$it"}
         fun occurrence(v:String):String{
@@ -124,8 +129,9 @@ object HistoryArchive{
     }
     /** Only report screens read this combined view. Historical rows can never trigger a new reward. */
     fun combined(c:Context):RecordedHistory{
-        val current=live(c);val archived=stored(c)
-        val all=archived.keys().asSequence().map{source->namespaced(source,decode(archived.getJSONObject(source)))}.toList()+current
+        val current=live(c);val archived=stored(c);val origin=identity(c)
+        val local=archived.optJSONObject(origin)?.let{mergeRecords(decode(it),current)}?:current
+        val all=archived.keys().asSequence().filter{it!=origin}.map{source->namespaced(source,decode(archived.getJSONObject(source)))}.toList()+local
         return RecordedHistory(all.flatMap{it.alarms},all.flatMap{it.wakes},all.flatMap{it.music},all.flatMap{it.challenges},current.liveCapped)
     }
 }

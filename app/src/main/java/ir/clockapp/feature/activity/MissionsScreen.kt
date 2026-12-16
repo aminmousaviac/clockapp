@@ -62,6 +62,12 @@ private fun description(d:MissionDefinition,fa:Boolean)=when(d.metric){
     val planner by PlannerRepository.revision.collectAsState()
     val focus by FocusRepository.revision.collectAsState()
     val rev by MissionRepository.revision.collectAsState()
+    val alarmRevision by ir.clockapp.engine.alarm.AlarmEngine.revision.collectAsState()
+    var wakeIds by remember{mutableStateOf<Set<String>?>(null)}
+    LaunchedEffect(alarmRevision){
+        try{wakeIds=withContext(Dispatchers.IO){WakeStore.profiles(c).map{it.id}.toSet()}}
+        catch(e:CancellationException){throw e}catch(_:Exception){wakeIds=null}
+    }
     val tick=clockNow(false)
     var board by remember{mutableStateOf<MissionBoard?>(null)}
     var history by remember{mutableStateOf<List<MissionProgress>>(emptyList())}
@@ -125,6 +131,8 @@ private fun description(d:MissionDefinition,fa:Boolean)=when(d.metric){
                         Column(Modifier.padding(12.dp)){
                             Text(missionName(d.metric,fa),style=MaterialTheme.typography.titleMedium)
                             Text(cycleName(d.cycle,fa)+" · "+num(d.target.toLong(),fa)+" "+(if(d.metric==MissionMetric.HABIT_PERCENT)"%"else unit(d.metric,fa)),style=MaterialTheme.typography.bodySmall)
+                            if(d.metric==MissionMetric.WAKE_DAYS&&d.sourceId!=null&&wakeIds?.let{d.sourceId !in it}==true)
+                                Text(local(fa,"Linked alarm unavailable. Choose a new alarm for future periods; past progress stays intact.","زنگ مرتبط در دسترس نیست؛ برای دوره‌های آینده زنگ دیگری انتخاب کن. پیشرفت قبلی حفظ می‌شود."),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
                             CheckOption(local(fa,"Enable","فعال"),d.enabled,{on->if(on)edit=d.metric.name else write({MissionRepository.save(c,d.copy(enabled=false))})},enabled=!busy&&!failed)
                             TextButton(enabled=!busy&&!failed,onClick={edit=d.metric.name}){Text(local(fa,"Customize","تنظیم هدف و برنامه"))}
                         }
@@ -174,7 +182,19 @@ private fun description(d:MissionDefinition,fa:Boolean)=when(d.metric){
     var source by rememberSaveable(d.metric){mutableStateOf(d.sourceId)}
     var picker by rememberSaveable{mutableStateOf(false)}
     var sourceName by remember{mutableStateOf<String?>(null)}
-    LaunchedEffect(source){sourceName=source?.let{id->runCatching{if(d.metric==MissionMetric.WAKE_DAYS)withContext(Dispatchers.IO){WakeStore.profiles(c).firstOrNull{it.id==id}?.title}else HabitRepository.get(c,id,AppTime.localDate())?.habit?.title}.getOrNull()}}
+    var checkedSource by remember{mutableStateOf<String?>(null)}
+    LaunchedEffect(source){
+        sourceName=null;checkedSource=null
+        val id=source
+        if(id!=null){
+            try{
+                sourceName=if(d.metric==MissionMetric.WAKE_DAYS)withContext(Dispatchers.IO){WakeStore.profiles(c).firstOrNull{it.id==id}?.title}
+                    else HabitRepository.get(c,id,AppTime.localDate())?.habit?.takeUnless{it.archived}?.title
+            }catch(e:CancellationException){throw e}catch(_:Exception){sourceName=null}
+            checkedSource=id
+        }
+    }
+    val sourceValid=source==null||checkedSource==source&&sourceName!=null
     val selected=MissionCycle.valueOf(cycle)
     val amount=target.toIntOrNull()
     val valid=amount!=null&&amount in 1..MissionCatalog.max(d.metric,selected)&&weekdays!=0
@@ -206,9 +226,10 @@ private fun description(d:MissionDefinition,fa:Boolean)=when(d.metric){
                     Text(local(fa,"Habit: ","عادت: ")+(sourceName?:if(source==null)local(fa,"Any habit","هر عادت")else local(fa,"Unavailable","در دسترس نیست")))
                 }
             }
+            if(source!=null&&checkedSource==source&&!sourceValid)Text(local(fa,"Select an available source or choose Any.","یک منبع در دسترس یا گزینه هر مورد را انتخاب کن."),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
             Text(local(fa,"The current period stays unchanged if already started. This schedule is independent of the alarm and habit schedules.","اگر دوره شروع شده باشد، تغییر نمی‌کند. این برنامه مستقل از زمان‌بندی زنگ و عادت‌هاست."),style=MaterialTheme.typography.bodySmall)
         }
-    },confirmButton={TextButton(enabled=valid&&!busy,onClick={onSave(MissionDefinition(d.metric,selected,requireNotNull(amount),weekdays,solar,true,source))}){Text(local(fa,"Save & enable","ذخیره و فعال‌سازی"))}},
+    },confirmButton={TextButton(enabled=valid&&sourceValid&&!busy,onClick={onSave(MissionDefinition(d.metric,selected,requireNotNull(amount),weekdays,solar,true,source))}){Text(local(fa,"Save & enable","ذخیره و فعال‌سازی"))}},
         dismissButton={TextButton(enabled=!busy,onClick=onClose){Text(local(fa,"Cancel","انصراف"))}})
     if(picker){
         if(d.metric==MissionMetric.WAKE_DAYS)MissionWakePicker(fa,{picker=false}){source=it;picker=false}

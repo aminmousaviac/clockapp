@@ -71,6 +71,9 @@ object MissionRepository{
         })
     }
     suspend fun save(c:Context,definition:MissionDefinition)=withContext(Dispatchers.IO){
+        // Read alarm definitions before entering Room; never acquire the alarm-side lock in a DB transaction.
+        if(definition.enabled&&definition.metric==MissionMetric.WAKE_DAYS&&definition.sourceId!=null)
+            require(ir.clockapp.engine.smartwake.WakeStore.profiles(c).any{it.id==definition.sourceId})
         val d=db(c);val now=System.currentTimeMillis()
         d.runInTransaction(Callable{
             require(enabled(d))

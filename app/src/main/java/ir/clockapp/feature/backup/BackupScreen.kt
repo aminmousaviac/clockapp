@@ -160,13 +160,14 @@ private fun sectionName(fa:Boolean,s:LibrarySection)=when(s){
         AlertDialog(onDismissRequest={preview=null},title={Text(cl(fa,"Review and restore","بررسی و بازیابی"))},text={
             Column(Modifier.heightIn(max=440.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text(cl(fa,"Existing library records are kept. Identical records are skipped; conflicting IDs stop the selected library import. Imported alarms stay disabled.","سوابق فعلی حفظ می‌شوند. داده‌های یکسان دوباره وارد نمی‌شوند؛ شناسه‌های متعارض بازیابی کتابخانه را متوقف می‌کنند. زنگ‌های واردشده غیرفعال می‌مانند."),style=MaterialTheme.typography.bodySmall)
+                if(isError&&message.isNotBlank())Text(message,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
                 if(old!=null){
                     CheckOption(cl(fa,"Alarms, music and challenges","زنگ‌ها، موسیقی و چالش‌ها"),core,{core=it},
                         detail="${old.alarms.size} "+cl(fa,"alarms","زنگ")+" · ${old.profiles.size} "+cl(fa,"profiles","پروفایل")+" · ${old.playlists.size} "+cl(fa,"playlists","پلی‌لیست")+" · ${old.qr.size} QR")
                     if(old.plannerEvents.isNotEmpty())CheckOption(cl(fa,"Personal events","رویدادهای شخصی"),calendar,{calendar=it},detail=old.plannerEvents.size.toString())
                     if(old.timerPresets.isNotEmpty()||old.stopwatchRecords.isNotEmpty())CheckOption(sectionName(fa,LibrarySection.TIME_TOOLS),timeTools,{timeTools=it})
-                    DisclosureSection(cl(fa,"Appearance and other settings","ظاهر و تنظیمات دیگر")){
-                        CheckOption(cl(fa,"Appearance, themes and world clocks","ظاهر، پوسته و ساعت جهانی"),appearance,{appearance=it},detail=cl(fa,"Updates selected settings","تنظیمات منتخب را تغییر می‌دهد"))
+                    CheckOption(cl(fa,"Appearance, themes and world clocks","ظاهر، پوسته و ساعت جهانی"),appearance,{appearance=it},detail=cl(fa,"Updates selected settings","تنظیمات منتخب را تغییر می‌دهد"))
+                    DisclosureSection(cl(fa,"Other settings","سایر تنظیمات"),cl(fa,"Optional; keep existing settings by default","اختیاری؛ پیش‌فرض حفظ تنظیمات فعلی")){
                         if(old.alarmBehavior!=null)CheckOption(cl(fa,"Alarm behavior","رفتار زنگ"),behavior,{behavior=it})
                         if(old.prayer!=null||old.prayerNotices!=null)CheckOption(cl(fa,"Prayer city and calculation","شهر و محاسبه اوقات شرعی"),prayer,{prayer=it;if(!it)notices=false})
                         if(prayer)Text(cl(fa,"Changing prayer city recalculates existing reminders.","تغییر شهر، زمان یادآوری‌های فعلی را دوباره محاسبه می‌کند."),style=MaterialTheme.typography.bodySmall)
@@ -178,6 +179,7 @@ private fun sectionName(fa:Boolean,s:LibrarySection)=when(s){
                 }
                 if(LibrarySection.FOCUS in librarySections&&LibrarySection.PLANS !in librarySections&&counts.getOrDefault(LibrarySection.PLANS,0)>0)
                     Text(cl(fa,"Select Plans as well to retain linked tasks and habits on a new phone.","برای حفظ ارتباط با کارها و عادت‌ها در گوشی جدید، برنامه‌ها را هم انتخاب کن."),style=MaterialTheme.typography.bodySmall)
+                if(LibrarySection.PROGRESS in librarySections)Text(cl(fa,"A mission tied to an unavailable alarm or habit can be reselected in Missions. Historical periods stay unchanged.","اگر مأموریت به زنگ یا عادت ناموجود متصل باشد، آن را در مأموریت‌ها دوباره انتخاب کن؛ دوره‌های گذشته تغییر نمی‌کنند."),style=MaterialTheme.typography.bodySmall)
                 if(d.history!=null)CheckOption(cl(fa,"Recorded wake history","تاریخچه ثبت‌شده بیدارباش"),history,{history=it},detail="${HistoryArchive.count(d.history)} "+cl(fa,"records","رکورد"))
                 if(d.extras!=null){
                     CheckOption(cl(fa,"Countdowns, bedtime and Today settings","شمارش معکوس، خواب و تنظیمات امروز"),extras,{extras=it;if(!it)timeMode=false})
@@ -215,7 +217,7 @@ private fun sectionName(fa:Boolean,s:LibrarySection)=when(s){
                     message=(if(failed)cl(fa,"Restore partially completed","بازیابی به‌صورت جزئی انجام شد")else cl(fa,"Restore completed","بازیابی انجام شد"))+"\n"+results.joinToString("\n")
                     isError=failed
                 }catch(e:CancellationException){throw e}
-                catch(_:LibraryConflict){error("Conflicting library records. Library rolled back; existing data kept. Select other sections or use a clean destination.","سوابق متعارض در کتابخانه؛ تغییرات کتابخانه برگشت و داده‌های فعلی حفظ شد. بخش‌های دیگر را انتخاب کن یا از مقصد خالی استفاده کن.")}
+                catch(_:LibraryConflict){error("Conflicting library records. Library rolled back; existing data kept. Select other sections or use a clean destination.","سوابق متعارض در کتابخانه؛ تغییرات کتابخانه برگشت و داده‌های فعلی حفظ شد. بخش‌های دیگر را انتخاب کن یا از مقصد خالی استفاده کن.");preview=d}
                 catch(_:Exception){error("Restore interrupted. Review existing data; some completed sections may remain.","بازیابی متوقف شد. داده‌های فعلی را بررسی کن؛ ممکن است بعضی بخش‌ها قبلاً وارد شده باشند.");if(results.isNotEmpty())message+="\n"+results.joinToString("\n")}
                 finally{busy=false}
             }
