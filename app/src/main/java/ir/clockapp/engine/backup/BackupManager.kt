@@ -56,7 +56,7 @@ object BackupManager{
         val activePrayers=PrayerWidgetProvider.ids(c).map{id->WidgetTemplate(UUID.randomUUID().toString(),WidgetProfiles.name(c,id).ifBlank{"Prayer #$id"},prayer=WidgetProfiles.prayer(c,id))}
         val activeCalendars=CalendarWidgetProvider.ids(c).map{id->WidgetTemplate(UUID.randomUUID().toString(),WidgetProfiles.name(c,id).ifBlank{"Calendar #$id"},calendar=WidgetProfiles.calendar(c,id))}
         val activeDashboards=ir.clockapp.feature.widget.DashboardWidgetProvider.ids(c).map{id->WidgetTemplate(UUID.randomUUID().toString(),WidgetProfiles.name(c,id).ifBlank{"Dashboard #$id"},dashboard=WidgetProfiles.dashboard(c,id))}
-        val portable=(named+activeClocks+activePrayers+activeCalendars+activeDashboards).distinctBy{it.copy(id="compare")}
+        val portable=(named+activeClocks+activePrayers+activeCalendars+activeDashboards).map{it.portable()}.distinctBy{it.copy(id="compare")}
         require(portable.size<=WidgetTemplateCodec.LIMIT){"Widget template backup limit"}
         val custom=(c.applicationContext as ClockApplication).settings.customPalette.first()
         val timeTools=if(legacyLibraries)TimeToolLibrary.snapshot(c)else null
@@ -64,7 +64,7 @@ object BackupManager{
             legacy.map{a->
                 SavedAlarm(a,AlarmEngine.label(c,a.id),MusicStore.alarmPlaylist(c,a.id),ChallengeStore.config(c,"a_${a.id}"),a.id)},
             definitions.map{p->SavedProfile(p,ChallengeStore.config(c,"p_${p.id}"),ChallengeStore.config(c,"check_p_${p.id}"))},
-            MusicStore.playlists(c),ChallengeStore.targets(c),custom,ring,images,widgetStyles,ChallengeStore.playlists(c),(c.applicationContext as ClockApplication).settings.savedThemes.first(),looks,AlarmBehaviorStore.read(c),PrayerStore.read(c),PrayerStore.notices(c),(c.applicationContext as ClockApplication).settings.colorCollection.first(),portable,if(legacyLibraries)PlannerStore.events(c)else emptyList(),timeTools?.presets.orEmpty(),timeTools?.records.orEmpty())
+            MusicStore.playlists(c),ChallengeStore.targets(c),custom,ring,images,widgetStyles,ChallengeStore.playlists(c),(c.applicationContext as ClockApplication).settings.savedThemes.first(),looks,AlarmBehaviorStore.read(c),PrayerStore.read(c),PrayerStore.notices(c).copy(adhanUri=null),(c.applicationContext as ClockApplication).settings.colorCollection.first(),portable,if(legacyLibraries)PlannerStore.events(c)else emptyList(),timeTools?.presets.orEmpty(),timeTools?.records.orEmpty())
     }
     suspend fun export(c:Context,uri:Uri,includePhotos:Boolean=true)=operation.withLock{withContext(Dispatchers.IO){
         val bytes=BackupPolicy.verifiedBytes(collect(c,includePhotos,true))
@@ -195,7 +195,7 @@ object BackupManager{
             step("clock"){ClockOptionsStore.save(c,d.clock)}
             step("zones"){check(zones(c).edit().putString("zones",d.zones.joinToString(",")).commit())}
             step("legacyWidgets"){val merged=(ClockOptionsStore.widgetTemplates(c)+d.widgetStyles).distinct();require(merged.size<=30);ClockOptionsStore.saveWidgetTemplates(c,merged)}
-            step("widgets"){WidgetProfiles.merge(c,d.namedWidgetTemplates)}
+            step("widgets"){WidgetProfiles.merge(c,d.namedWidgetTemplates.map{it.portable()})}
         }
         // Old backups omit these optional fields; do not overwrite existing preferences with defaults.
         if(timeTools)runCatching{TimeToolLibrary.merge(c,d.timerPresets,d.stopwatchRecords)}.onFailure{failure("timeTools")}

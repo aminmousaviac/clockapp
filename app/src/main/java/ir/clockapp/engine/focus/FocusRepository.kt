@@ -48,6 +48,7 @@ object FocusRepository{
         val alarmActive=runCatching{AlarmEngine.state(c).active.isNotEmpty()}.getOrDefault(true)
         val db=db(c)
         var flowReminder=false
+        var mutated=false
         val result=tx(db){
             val dao=db.focus()
             val old=dao.active()?.model()
@@ -57,10 +58,12 @@ object FocusRepository{
                 ir.clockapp.engine.activity.ActivityRepository.focus(db,value)
             }
             flowReminder=old!=null&&value!=null&&old.id==value.id&&value.flowNotified>old.flowNotified
+            mutated=old!=value
             value
         }
-        changes.update{it+1}
-        if(result!=null&&!result.active)PlannerRepository.notifyChange()
+        // A no-session refresh still reconciles OS alarms/notifications but does not invalidate every screen and widget.
+        if(mutated)changes.update{it+1}
+        if(mutated&&result!=null&&!result.active)PlannerRepository.notifyChange()
         FocusScheduler.reconcile(c,result,flowReminder)
         return result
     }

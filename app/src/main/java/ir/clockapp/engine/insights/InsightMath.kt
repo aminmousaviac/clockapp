@@ -22,14 +22,22 @@ object InsightMath {
         val a=values.sorted();if(a.isEmpty())return null
         return (a[(a.size-1)/2]+a[a.size/2])/2
     }
+    private fun through(sorted:List<Long>,at:Long):Int{
+        var low=0;var high=sorted.size
+        while(low<high){val mid=low+(high-low)/2;if(sorted[mid]<=at)low=mid+1 else high=mid}
+        return low
+    }
     fun report(alarms:List<AlarmEvent>,wakes:List<WakeEvent>,music:List<MusicPlaybackEvent>,challenges:List<ChallengeEvent>,
         since:Long,profile:String?,zone:ZoneId=AppTime.localZone()):InsightReport {
         val a=alarms.filter{!it.timer&&!it.test&&(profile==null||it.profileId==profile)}
         val recent=a.filter{it.recordedAt>=since}
         val w=wakes.filter{it.at>=since&&(profile==null||it.profileId==profile)}
         val initial=w.filter{it.checkIndex==0&&it.outcome=="CONFIRMED"}.groupBy{it.session}.map{(_,v)->v.minBy{it.at}}
+        // Index once. Large restored histories must not scan every alarm for every wake day.
+        val ringsBySession=a.asSequence().filter{it.session!=null&&it.checkIndex==0&&it.outcome==AlarmOutcome.FIRED}
+            .groupBy{requireNotNull(it.session)}.mapValues{(_,v)->v.map{it.recordedAt}.sorted()}
         val days=initial.filter{it.targetAt>0}.map{e->WakeDay(e.session,e.title,e.targetAt,e.at,(e.at-e.targetAt)/60000.0,
-            a.count{it.session==e.session&&it.checkIndex==0&&it.outcome==AlarmOutcome.FIRED&&it.recordedAt<=e.at})}.sortedBy{it.confirmed}
+            through(ringsBySession[e.session].orEmpty(),e.at))}.sortedBy{it.confirmed}
         val observed=(recent.filter{it.checkIndex==0&&it.outcome in listOf(AlarmOutcome.FIRED,AlarmOutcome.MISSED,AlarmOutcome.COALESCED)}.mapNotNull{it.session}+initial.map{it.session}).distinct().size
         // Circular mean avoids an incorrect noon average for 23:59 and 00:01.
         val angles=initial.map{Instant.ofEpochMilli(it.at).atZone(zone).let{z->(z.hour*60+z.minute)*2*PI/1440}}

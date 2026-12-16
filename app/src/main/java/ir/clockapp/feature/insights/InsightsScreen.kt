@@ -24,6 +24,8 @@ import ir.clockapp.engine.smartwake.WakeStore
 import ir.clockapp.engine.music.MusicStore
 import ir.clockapp.engine.challenge.ChallengeStore
 import ir.clockapp.engine.insights.*
+import ir.clockapp.engine.backup.RecordedHistory
+import ir.clockapp.feature.clock.clockNow
 import ir.clockapp.feature.challenges.kindName
 import ir.clockapp.feature.music.ChoiceMenu
 import ir.clockapp.feature.clock.cl
@@ -45,6 +47,7 @@ import java.util.Locale
         OverviewPanel(fa)
     }
 }
+private data class WakeReportSnapshot(val history:RecordedHistory,val since:Long,val profile:String?,val report:InsightReport,val names:Map<String,String>,val zone:ZoneId)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun WakeInsightsScreen(fa:Boolean){
     val c=LocalContext.current
@@ -56,32 +59,45 @@ import java.util.Locale
     val historyRevision by InsightUpdates.revision.collectAsState()
     var section by rememberSaveable{mutableIntStateOf(0)}
     var loading by remember{mutableStateOf(true)}
-    var report by remember{mutableStateOf<InsightReport?>(null)}
-    var timeline by remember{mutableStateOf<List<TimelineItem>>(emptyList())}
-    var names by remember{mutableStateOf<Map<String,String>>(emptyMap())}
+    var snapshot by remember{mutableStateOf<WakeReportSnapshot?>(null)}
+    val report=snapshot?.report
+    val names=snapshot?.names.orEmpty()
+    val stamp=Instant.ofEpochMilli(clockNow(false))
+    val zone=AppTime.localZone(stamp)
+    val civil=stamp.atZone(zone).toLocalDate()
+    var timeline by remember{mutableStateOf<List<TimelineItem>?>(null)}
     var error by remember{mutableStateOf("")}
-    var csv by remember{mutableStateOf("")}
-    var pendingCsv by remember{mutableStateOf<String?>(null)}
+    var pendingCsv by remember{mutableStateOf<WakeReportSnapshot?>(null)}
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){uri->
-        val snapshot=pendingCsv;pendingCsv=null
-        if(uri!=null&&snapshot==null)error=cl(fa,"Export selection expired; try again.","انتخاب خروجی از دست رفت؛ دوباره تلاش کن.")
-        if(uri!=null&&snapshot!=null)scope.launch{
-            error=if(runCatching{withContext(Dispatchers.IO){requireNotNull(c.contentResolver.openOutputStream(uri,"w")).use{it.write(snapshot.toByteArray(Charsets.UTF_8))}}}.isSuccess)
-                cl(fa,"CSV saved","CSV ذخیره شد")else cl(fa,"Export failed","خروجی ناموفق بود")
+        val selected=pendingCsv;pendingCsv=null
+        if(uri!=null&&selected==null)error=cl(fa,"Export selection expired; try again.","انتخاب خروجی از دست رفت؛ دوباره تلاش کن.")
+        if(uri!=null&&selected!=null)scope.launch{
+            try{
+                withContext(Dispatchers.IO){requireNotNull(c.contentResolver.openOutputStream(uri,"w")).bufferedWriter(Charsets.UTF_8).use{out->
+                    InsightExport.write(out,selected.history.alarms,selected.history.wakes,selected.since,selected.profile)
+                }}
+                error=cl(fa,"CSV saved","CSV ذخیره شد")
+            }catch(e:kotlinx.coroutines.CancellationException){throw e}
+            catch(_:Exception){error=cl(fa,"Export failed","خروجی ناموفق بود")}
         }
     }
-    LaunchedEffect(period,profile,refresh,revision,historyRevision){
-        report=null;csv="";loading=true;error=""
+    LaunchedEffect(period,profile,refresh,revision,historyRevision,civil,zone){
+        snapshot=null;loading=true;error=""
         try{
             val result=withContext(Dispatchers.IO){
                 val h=ir.clockapp.engine.backup.HistoryArchive.combined(c);val a=h.alarms;val w=h.wakes
-                val n=w.associate{it.profileId to it.title}+a.mapNotNull{it.profileId}.distinct().associateWith{id->w.lastOrNull{it.profileId==id}?.title?:id}+AlarmEngine.profiles(c).associate{it.id to (if(it.groupId!=null)it.groupName+" · "+it.title else it.title)}
-                val since=if(period==0)0L else AppTime.localDate().minusDays((period-1).toLong()).atStartOfDay(AppTime.localZone()).toInstant().toEpochMilli()
-                val r=InsightMath.report(a,w,h.music,h.challenges,since,profile)
-                Pair(Triple(r,n,InsightExport.csv(a,w,since,profile)),InsightTimeline.rows(a,w,since,profile,n))
+                val wakeNames=w.associate{it.profileId to it.title}
+                val n=a.mapNotNull{it.profileId}.distinct().associateWith{id->wakeNames[id]?:id}+wakeNames+AlarmEngine.profiles(c).associate{it.id to (if(it.groupId!=null)it.groupName+" · "+it.title else it.title)}
+                val since=if(period==0)0L else civil.minusDays((period-1).toLong()).atStartOfDay(zone).toInstant().toEpochMilli()
+                WakeReportSnapshot(h,since,profile,InsightMath.report(a,w,h.music,h.challenges,since,profile,zone),n,zone)
             }
-            report=result.first.first;names=result.first.second;csv=result.first.third;timeline=result.second
+            snapshot=result
         }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){error=cl(fa,"Unable to read history","خواندن تاریخچه ناموفق بود")}finally{loading=false}
+    }
+    LaunchedEffect(snapshot,section){
+        timeline=null
+        val selected=snapshot
+        if(selected!=null&&section==4)timeline=withContext(Dispatchers.Default){InsightTimeline.rows(selected.history.alarms,selected.history.wakes,selected.since,selected.profile,selected.names)}
     }
     Text(cl(fa,"Recorded confirmations, not sleep measurements.","تأییدهای ثبت‌شده بیدارباش؛ نه اندازه‌گیری خواب."),modifier=Modifier.fillMaxWidth().spotlightAnchor(SpotlightStep.HISTORY),style=MaterialTheme.typography.bodySmall)
     Text(cl(fa,"Period","بازه گزارش"),style=MaterialTheme.typography.labelLarge)
@@ -92,7 +108,7 @@ import java.util.Locale
     }
     DisclosureSection(cl(fa,"Filter & export","فیلتر و خروجی"),profile?.let{names[it]?:cl(fa,"Selected alarm","زنگ انتخاب‌شده")}?:cl(fa,"All alarms","همه زنگ‌ها")){
         ChoiceMenu(profile,listOf<String?>(null)+names.keys.toList(),{it?.let{names[it]?:it}?:cl(fa,"All profiles and alarms","همه پروفایل‌ها و زنگ‌ها")}){profile=it}
-        Row{TextButton(onClick={refresh++}){Text(cl(fa,"Refresh","تازه‌سازی"))};TextButton(enabled=report!=null&&csv.isNotBlank(),onClick={pendingCsv=csv;export.launch("Sepideh-history.csv")}){Text(cl(fa,"Export CSV","خروجی CSV"))}}
+        Row{TextButton(onClick={refresh++}){Text(cl(fa,"Refresh","تازه‌سازی"))};TextButton(enabled=snapshot!=null&&pendingCsv==null,onClick={pendingCsv=snapshot;export.launch("Sepideh-history.csv")}){Text(cl(fa,"Export CSV","خروجی CSV"))}}
     }
     if(error.isNotBlank())Text(error,style=MaterialTheme.typography.bodySmall)
     val r=report?:run{if(loading)LinearProgressIndicator(Modifier.fillMaxWidth());return}
@@ -156,7 +172,7 @@ import java.util.Locale
     r.challenges.forEach{v->Metric(kindName(v.kind,fa),"${v.solved} "+cl(fa,"solved","حل‌شده")+" · ${v.unavailable} "+cl(fa,"unavailable","ناموجود")+" · "+(v.medianSeconds?.let{String.format(Locale.ROOT,"%.0f s",it)}?:"—"))}
     if(r.challenges.isEmpty())Text(cl(fa,"No challenge results yet.","هنوز نتیجه چالشی ثبت نشده است."))
     }
-    if(section==4)TimelinePanel(fa,timeline,r)
+    if(section==4){val rows=timeline;if(rows==null)LinearProgressIndicator(Modifier.fillMaxWidth())else TimelinePanel(fa,rows,r)}
     if(section==0){
     DisclosureSection(cl(fa,"Suggestions","پیشنهادها"),cl(fa,"${r.suggestions.size} suggestions","${r.suggestions.size} پیشنهاد")){
     if(r.suggestions.isEmpty())Text(cl(fa,"No rule-based suggestions for this selection.","برای این انتخاب پیشنهاد مبتنی بر قواعد وجود ندارد."))

@@ -9,14 +9,18 @@ object BackupJsonGuard{
         .onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT)
         .decode(ByteBuffer.wrap(bytes)).toString().removePrefix("\uFEFF")
     fun checkDepth(raw:String){
-        var depth=0;var inString=false;var escaped=false
+        val stack=CharArray(64);var depth=0;var inString=false;var escaped=false
         for(c in raw){
             if(inString){
-                if(escaped)escaped=false else if(c=='\\')escaped=true else if(c=='"')inString=false
+                require(c>=' ')
+                if(escaped){require(c in "\"\\/bfnrtu");escaped=false} else if(c=='\\')escaped=true else if(c=='"')inString=false
             }else when(c){
                 '"'->inString=true
-                '{','['->{depth++;require(depth<=64)}
-                '}',']'->{depth--;require(depth>=0)}
+                '{','['->{require(depth<stack.size);stack[depth++]=c}
+                '}',']'->{require(depth>0);val opened=stack[--depth];require(opened=='{'&&c=='}'||opened=='['&&c==']')}
+                // Android JSONTokener accepts single-quoted strings and comments; reject those before parsing.
+                '\'', '/', '#', '\\', ';', '=' -> error("Non-standard JSON token")
+                else->require(c>=' '||c in "\t\r\n")
             }
         }
         require(depth==0&&!inString&&!escaped)

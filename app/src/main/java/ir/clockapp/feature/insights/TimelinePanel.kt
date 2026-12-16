@@ -14,14 +14,30 @@ import ir.clockapp.engine.calendar.*
 import java.time.*
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import ir.clockapp.core.navigation.FeatureSearch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 
 @Composable internal fun TimelinePanel(fa:Boolean,rows:List<TimelineItem>,report:InsightReport){
     val zone=AppTime.localZone()
-    val days=remember(rows,report,zone){InsightTimeline.days(rows,report,zone)}
-    val weekdays=remember(report,zone){InsightTimeline.weekdays(report,zone)}
+    var summary by remember{mutableStateOf<Pair<List<DayInsight>,List<WeekdayInsight>>?>(null)}
+    LaunchedEffect(rows,report,zone){summary=null;summary=withContext(Dispatchers.Default){InsightTimeline.days(rows,report,zone) to InsightTimeline.weekdays(report,zone)}}
+    val days=summary?.first.orEmpty();val weekdays=summary?.second.orEmpty()
     var query by rememberSaveable{mutableStateOf("")}
     var filter by rememberSaveable{mutableStateOf("ALL")}
-    var limit by rememberSaveable{mutableIntStateOf(30)}
+    var page by rememberSaveable{mutableIntStateOf(0)}
+    var matching by remember{mutableStateOf<List<TimelineItem>?>(null)}
+    var index by remember{mutableStateOf<List<Pair<TimelineItem,String>>?>(null)}
+    LaunchedEffect(rows){index=null;page=0;index=withContext(Dispatchers.Default){rows.map{it to FeatureSearch.normalize(it.title)}}}
+    LaunchedEffect(index,query,filter){
+        matching=null;page=0
+        val data=index?:return@LaunchedEffect
+        delay(120)
+        matching=withContext(Dispatchers.Default){val q=FeatureSearch.normalize(query);data.filter{(item,name)->name.contains(q)&&(filter=="ALL"||if(filter=="CONFIRMED")item.outcome in listOf("CONFIRMED","AWAKE_CONFIRMED")else item.outcome==filter)}.map{it.first}}
+    }
+    if(summary==null)LinearProgressIndicator(Modifier.fillMaxWidth())
+    else{
     DisclosureSection(cl(fa,"Daily activity","فعالیت روزانه"),cl(fa,"Last 7 recorded days","۷ روز ثبت‌شده اخیر")){
     Text(cl(fa,"Current recorded confirmation streak: ","روزهای متوالی دارای تأیید: ")+InsightTimeline.streak(days,LocalDate.now(zone)))
     Text(cl(fa,"Counts calendar days, not scheduled days; missing data breaks the streak.","براساس روز تقویمی است، نه روز برنامه‌ریزی‌شده؛ داده ناموجود زنجیره را قطع می‌کند."),style=MaterialTheme.typography.bodySmall)
@@ -41,11 +57,15 @@ import java.util.Locale
     }}
     Text(cl(fa,"Within ±5 min / samples · mean signed delay in minutes","در فاصله ±۵ دقیقه / نمونه‌ها · میانگین فاصله علامت‌دار به دقیقه"),style=MaterialTheme.typography.bodySmall)
     }
+    }
     Text(cl(fa,"Event timeline","ریز رویدادها"),style=MaterialTheme.typography.titleMedium)
-    OutlinedTextField(query,{query=it;limit=30},singleLine=true,label={Text(cl(fa,"Search alarm name","جست‌وجوی نام زنگ"))},modifier=Modifier.fillMaxWidth())
-    ir.clockapp.feature.music.ChoiceMenu(filter,listOf("ALL","CONFIRMED","MISSED","SNOOZED","SKIPPED","EMERGENCY_STOPPED"),{outcomeText(fa,it)}){filter=it;limit=30}
-    val matching=remember(rows,query,filter){rows.filter{it.title.contains(query,true)&&(filter=="ALL"||if(filter=="CONFIRMED")it.outcome in listOf("CONFIRMED","AWAKE_CONFIRMED")else it.outcome==filter)}}
-    matching.take(limit).forEach{item->
+    OutlinedTextField(query,{query=it.take(150);page=0},singleLine=true,label={Text(cl(fa,"Search alarm name","جست‌وجوی نام زنگ"))},modifier=Modifier.fillMaxWidth())
+    ir.clockapp.feature.music.ChoiceMenu(filter,listOf("ALL","CONFIRMED","MISSED","SNOOZED","SKIPPED","EMERGENCY_STOPPED"),{outcomeText(fa,it)}){filter=it;page=0}
+    val result=matching
+    if(result==null){LinearProgressIndicator(Modifier.fillMaxWidth());return}
+    val pageCount=((result.size+29)/30).coerceAtLeast(1)
+    val at=page.coerceIn(0,pageCount-1)
+    result.drop(at*30).take(30).forEach{item->
         val z=Instant.ofEpochMilli(item.at).atZone(zone)
         OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){
             Text(item.title+" · "+outcomeText(fa,item.outcome))
@@ -53,8 +73,11 @@ import java.util.Locale
             Text((if(item.kind=="WAKE")cl(fa,"Wake session","جلسه بیداری")else cl(fa,"Alarm event","رویداد زنگ"))+(if(item.check>0)" · "+cl(fa,"Check ","بررسی ")+item.check else ""),style=MaterialTheme.typography.bodySmall)
         }}
     }
-    if(matching.isEmpty())Text(cl(fa,"No matching events","رویداد مطابق فیلتر نیست"))
-    if(limit<matching.size)TextButton(onClick={limit+=30}){Text(cl(fa,"Show more","نمایش بیشتر"))}
+    if(result.isEmpty())Text(cl(fa,"No matching events","رویداد مطابق فیلتر نیست"))
+    if(pageCount>1){
+        Text(cl(fa,"Page ${at+1} of $pageCount","صفحه ${at+1} از $pageCount"),style=MaterialTheme.typography.bodySmall)
+        ir.clockapp.core.designsystem.ActionPair(cl(fa,"Older","قدیمی‌تر"),{page=at+1},cl(fa,"Newer","جدیدتر"),{page=at-1},at+1<pageCount,at>0)
+    }
 }
 private fun outcomeText(fa:Boolean,key:String)=when(key){
     "ALL"->cl(fa,"All events","همه رویدادها")

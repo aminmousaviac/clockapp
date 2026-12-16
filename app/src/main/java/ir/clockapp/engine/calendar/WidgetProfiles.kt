@@ -8,6 +8,8 @@ import java.util.UUID
 /** Widget IDs belong to the launcher. Backups contain portable snapshots, not host IDs. */
 data class WidgetTemplate(val id:String,val name:String,val clock:ClockOptions?=null,val prayer:PrayerWidgetOptions?=null,val calendar:CalendarWidgetOptions?=null,val dashboard:DashboardOptions?=null){
     init{require(id.isNotBlank()&&id.length<=200&&name.isNotBlank()&&name.length<=100);require(listOfNotNull(clock,prayer,calendar,dashboard).size==1)}
+    /** Launcher templates must never carry source-device audio permissions into a backup. */
+    fun portable()=copy(dashboard=dashboard?.let{o->o.copy(focusPreset=o.focusPreset.copy(sound=o.focusPreset.sound.copy(uri=null)))})
     val isPrayer get()=prayer!=null
     val kind get()=if(dashboard!=null)3 else if(calendar!=null)2 else if(prayer!=null)1 else 0
 }

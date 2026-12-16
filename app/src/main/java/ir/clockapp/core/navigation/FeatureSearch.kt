@@ -23,7 +23,7 @@ object FeatureSearch {
         FeatureEntry("habit_goals","Habits & goals","عادت‌ها و اهداف","Track count or time goals in Plans","ثبت هدف تعدادی یا زمانی در برنامه‌ها",ClockRoute.CALENDAR,EntryAction.HABITS,"habit goal routine عادت هدف مطالعه ورزش"),
         FeatureEntry("task","New task","کار جدید","Create a task or checklist","ساخت کار یا چک‌لیست",ClockRoute.CALENDAR,EntryAction.NEW_TASK,"todo project list checklist deadline کار پروژه فهرست وظیفه"),
         FeatureEntry("event","New event","رویداد جدید","Open today's event editor","ساخت رویداد برای امروز",ClockRoute.CALENDAR,EntryAction.NEW_EVENT,"add reminder event یادآوری جلسه تولد"),
-        FeatureEntry("prayer","Prayer times","اوقات شرعی","Prayer schedule and reminders","وقت نماز و یادآوری",ClockRoute.PRAYER,keywords="اذان نماز افطار سحر"),
+        FeatureEntry("prayer","Prayer times","اوقات شرعی","Prayer schedule and reminders","وقت نماز و یادآوری",ClockRoute.PRAYER,keywords="اذان نماز افطار سحر صوت پخش کامل اذان adhan prayer audio"),
         FeatureEntry("widgets","My widgets","ویجت‌های من","Add or edit home-screen widgets","افزودن و ویرایش ابزارک",ClockRoute.CLOCK,EntryAction.WIDGETS,"widget ابزارک ویدجت"),
         FeatureEntry("music","Music","موسیقی","Sounds, playlists and clips","صدا، پلی‌لیست و برش آهنگ",ClockRoute.MUSIC,keywords="sound song volume آهنگ"),
         FeatureEntry("challenge","Challenges","چالش‌ها","Math, memory, steps, typing, QR","ریاضی، حافظه، قدم، تایپ، QR",ClockRoute.CHALLENGES,keywords="puzzle barcode کد کیو آر"),
@@ -34,7 +34,7 @@ object FeatureSearch {
         FeatureEntry("ring","Alarm screen","ظاهر بیدارباش","Ring background and buttons","پس‌زمینه و دکمه‌های زنگ",ClockRoute.RING_APPEARANCE),
         FeatureEntry("behavior","Alarm behavior","رفتار زنگ","Volume buttons, QR and lock screen","دکمه صدا، QR و صفحه قفل",ClockRoute.ALARM_BEHAVIOR),
         FeatureEntry("health","Alarm health","سلامت زنگ","Permissions, battery, exact alarms","مجوزها، باتری و زنگ دقیق",ClockRoute.PERMISSIONS,keywords="permission notification battery مجوز اعلان"),
-        FeatureEntry("backup","Backup & restore","پشتیبان‌گیری و بازیابی","Local export and import","خروجی و ورود اطلاعات",ClockRoute.BACKUP,keywords="backup restore انتقال بکاپ"),
+        FeatureEntry("backup","Backup & restore","پشتیبان‌گیری و بازیابی","Local export and import","خروجی و ورود اطلاعات",ClockRoute.BACKUP,keywords="backup restore encrypted password انتقال بکاپ پشتیبان رمزگذاری رمز عبور"),
         FeatureEntry("about","About Sepideh","درباره سپیده","Version and privacy","نسخه و حریم خصوصی",ClockRoute.ABOUT)
     )
     fun normalize(s:String):String=s.lowercase(Locale.ROOT)
