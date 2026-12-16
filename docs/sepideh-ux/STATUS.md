@@ -9,6 +9,12 @@ UX06: DESIGN COMPLETE / pending integrated approval — [زنگ‌ها](UX06_ALA
 UX07: DESIGN COMPLETE / pending integrated approval — [بیدارباش هوشمند](UX07_SMART_WAKE.fa.md): preset واقعی 3/5/7، timeline، custom و check، SW01–12.
 UX08: DESIGN COMPLETE / pending integrated approval — [چالش‌ها و رینگ](UX08_CHALLENGES_RING.fa.md): 6 چالش، 3 mode، 6 QR mode، تمرین، appearance، emergency و CH01–13.
 از این checkpoint پارت‌های مرتبط به صورت گروهی طراحی می‌شوند (درخواست مالک)، با حفظ سند و معیار مستقل برای هر پارت. UX05–08 در این نوبت تکمیل طراحی؛ تست‌ها شناسایی شدند، اجرا نشدند. هیچ runtime تغییر نکرده.
-UX09–24: TODO. گروه بعدی UX09–13 (ساعت و ابزارهای زمان، تقویم، کار و پروژه، عادت، تمرکز) با توجه به ظرفیت نوبت؛ سپس گروه پیشرفت/گزارش/شرعی/ویجت و تنظیمات/پشتیبان/راهنما و پذیرش. هیچ تغییر اجرایی یا انتشار انجام نشده؛ تا تصویب طراحی کدنویسی ممنوع.
+UX09: DESIGN COMPLETE / pending integrated approval — [ساعت و ابزار زمان](UX09_CLOCK_TIME_TOOLS.fa.md): ساعت/شخصی‌سازی، تایمر مستقل، کرنومتر/بایگانی، شهرها و تبدیل زمان؛ CT01–12.
+UX10: DESIGN COMPLETE / pending integrated approval — [تقویم و شمارش](UX10_CALENDAR_EVENTS_COUNTDOWN.fa.md): پنج نما، رویداد/تکرار، یادآوری، زنگ تاریخ‌دار، ICS و countdown؛ CA01–12.
+UX11: DESIGN COMPLETE / pending integrated approval — [کارها و پروژه‌ها](UX11_TASKS_PROJECTS.fa.md): ثبت سریع، 9 نما، تکرار/رخداد، چک‌لیست، فهرست، جستجو/گروهی؛ TP01–13.
+UX12: DESIGN COMPLETE / pending integrated approval — [عادت‌ها](UX12_HABITS_GOALS.fa.md): هدف تعدادی/زمانی، دوره، روز استراحت، ثبت و پیوند منابع؛ HG01–12.
+UX13: DESIGN COMPLETE / pending integrated approval — [تمرکز](UX13_FOCUS.fa.md): جلسه واحد، 5 الگوی آماده، چرخه دلخواه، وضعیت‌ها، اولویت زنگ، صوت فقط صفحه visible، تاریخچه/گزارش؛ FO01–14.
+UX09–13 در این نوبت تکمیل طراحی؛ 63 معیار پذیرش جدید، تست‌ها شناسایی شدند ولی اجرا نشدند. هیچ runtime تغییر نکرده.
+UX14–24: TODO. گروه بعدی UX14–17 (پیشرفت و مدال، گزارش، اوقات شرعی و خواب، ویجت‌ها)؛ سپس UX18–20 و UX21–24. هیچ تغییر اجرایی یا انتشار انجام نشده؛ تا تصویب طراحی کدنویسی ممنوع.
 گزارش مالک: نصب 2.0.0 روی گوشی و 323 JVM /22 Android موفق؛ مستقلاً بازاجرا یا احراز نشده. مستند قبلی پذیرش فیزیکی را باز می‌داند.
 مستند اصلی: [UX01_AUDIT.fa.md](UX01_AUDIT.fa.md). اسکیل اختصاصی UX/Compose در فهرست قابل دسترس یافت نشد.
