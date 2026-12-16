@@ -29,6 +29,7 @@ data class HabitDayTotal(val day:Long,val amount:Long)
     @Query("SELECT COUNT(*) FROM habits") fun count():Int
     @Query("SELECT COUNT(*) FROM habits WHERE archived=:archived") fun count(archived:Boolean):Int
     @Query("SELECT * FROM habits WHERE archived=:archived ORDER BY paused,title,id LIMIT :limit OFFSET :offset") fun page(archived:Boolean,limit:Int,offset:Int):List<HabitEntity>
+    @Query("SELECT * FROM habits WHERE archived=0 AND paused=0 ORDER BY title,id LIMIT :limit") fun activePreview(limit:Int):List<HabitEntity>
     @Query("SELECT * FROM habits WHERE id=:id") fun habit(id:String):HabitEntity?
     @Upsert fun save(row:HabitEntity)
     @Query("DELETE FROM habits WHERE id=:id") fun delete(id:String)

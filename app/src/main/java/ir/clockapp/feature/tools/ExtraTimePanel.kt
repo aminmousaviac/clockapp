@@ -18,7 +18,7 @@ import ir.clockapp.feature.clock.clockNow
 import java.time.*
 import java.util.Locale
 
-@Composable internal fun CountdownPanel(fa:Boolean,compact:Boolean=false){
+@Composable internal fun CountdownPanel(fa:Boolean,compact:Boolean=false,onManage:(()->Unit)?=null){
     val c=LocalContext.current
     var reload by remember{mutableIntStateOf(0)}
     val result=remember(reload){runCatching{ExtraTimeStore.countdowns(c)}}
@@ -36,13 +36,13 @@ import java.util.Locale
         editId=item?.id;title=item?.title.orEmpty();day=(item?.date?:instant.atZone(zone).toLocalDate().plusDays(1)).toString()
         minute=item?.minute?:0;error=false;editing=true
     }
-    if(compact&&items.isNullOrEmpty())return
+    if(compact&&items?.isEmpty()==true)return
     SettingsGroup(local(fa,"Event countdowns","شمارش معکوس رویدادها")){
         if(items==null){
             Text(local(fa,"Cannot read saved countdowns. No data was reset.","خواندن شمارش‌های ذخیره‌شده ناموفق بود؛ داده‌ها بازنشانی نشدند."))
             TextButton(onClick={reload++}){Text(local(fa,"Retry","تلاش مجدد"))}
         }else{
-            val ordered=items.sortedWith(compareBy<EventCountdown>{it.target(zone)<=instant}.thenBy{it.target(zone)})
+            val ordered=ExtraTimePolicy.ordered(items,instant,zone)
             if(ordered.isEmpty())Text(local(fa,"Add a deadline, birthday or important date.","یک موعد، تولد یا تاریخ مهم اضافه کن."))
             (if(compact)ordered.take(1)else ordered).forEach{item->
                 val rem=ExtraTimePolicy.remaining(instant,item.target(zone))
@@ -56,6 +56,7 @@ import java.util.Locale
                     }
                 }}
             }
+            if(compact&&onManage!=null)TextButton(onClick=onManage){Text(local(fa,"Manage countdowns","مدیریت شمارش معکوس‌ها"))}
             if(!compact){
                 Button(onClick={open(null)},enabled=items.size<ExtraTimeStore.MAX_COUNTDOWNS,modifier=Modifier.fillMaxWidth()){Text(local(fa,"Add countdown","شمارش جدید"))}
                 Text(local(fa,"Saved locally. Countdown follows the app's local civil time; no alarm is created.","محلی ذخیره می‌شود؛ شمارش تابع زمان مدنی برنامه است و زنگی ایجاد نمی‌کند."),style=MaterialTheme.typography.bodySmall)

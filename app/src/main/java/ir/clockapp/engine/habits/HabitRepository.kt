@@ -35,6 +35,9 @@ object HabitRepository{
         val total=dao.count(archived);val at=PlannerRepository.pageOffset(total,offset)
         PlannerPage(dao.page(archived,PlannerLimits.PAGE_SIZE,at).map{summary(dao,it.model(),date)},total,at)
     }
+    suspend fun activeSummary(c:Context,date:LocalDate,limit:Int):List<HabitSummary> = access(c){_,dao->
+        require(limit in 1..5);dao.activePreview(limit).map{summary(dao,it.model(),date)}
+    }
     suspend fun get(c:Context,id:String,date:LocalDate):HabitSummary?=access(c){_,dao->dao.habit(id)?.model()?.let{summary(dao,it,date)}}
     suspend fun history(c:Context,id:String,through:LocalDate,count:Int=30):List<HabitDay> = access(c){_,dao->
         require(count in 1..366);days(dao,id,through.minusDays((count-1).toLong()),through)

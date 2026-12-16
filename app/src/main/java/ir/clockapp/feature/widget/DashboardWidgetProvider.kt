@@ -82,10 +82,11 @@ class DashboardWidgetProvider:AppWidgetProvider(){
             val manager=AppWidgetManager.getInstance(c)
             val date=AppTime.localDate()
             val fa=PrayerStore.fa(c)
+            val snapshots=mutableMapOf<DashboardOptions,Data>()
             for(id in ids){
                 try{
                     val o=WidgetProfiles.dashboard(c,id)
-                    val data=load(c,o,date,fa)
+                    val data=snapshots.getOrPut(o){load(c,o,date,fa)}
                     val sizes=WidgetBounds.reported(c,id)
                     val v=when{
                         Build.VERSION.SDK_INT>=31&&sizes.isNotEmpty()->RemoteViews(sizes.associateWith{render(c,id,o,data,it.width,it.height,fa)})
@@ -115,8 +116,10 @@ class DashboardWidgetProvider:AppWidgetProvider(){
             return when(o.kind){
                 DashboardKind.TODAY,DashboardKind.TASKS->{
                     // Bounded result list; never display a page count as the total.
-                    if(o.listId!=null&&PlannerRepository.list(c,o.listId)?.archivedAt!=null)return Data(title,if(fa)"فهرست آرشیوشده" else "Archived list")
-                    if(o.listId!=null&&PlannerRepository.list(c,o.listId)==null)return Data(title,if(fa)"فهرست ناموجود" else "List unavailable")
+                    if(o.listId!=null){
+                        val list=PlannerRepository.list(c,o.listId)?:return Data(title,if(fa)"فهرست ناموجود" else "List unavailable")
+                        if(list.archivedAt!=null)return Data(title,if(fa)"فهرست آرشیوشده" else "Archived list")
+                    }
                     val page=PlannerRepository.widgetToday(c,date,o.listId,o.rows)
                     val lines=page.rows.mapIndexed{i,row->Line(if(o.showPrivate)row.task.title else (if(fa)"کار " else "Task ")+number((i+1).toLong(),fa),row.task.id)}
                     val summary=if(page.nextCursor!=null&&lines.isEmpty())if(fa)"فهرست را باز کن" else "Open list" else number(lines.size.toLong(),fa)+(if(page.nextCursor!=null)"+" else "")+(if(fa)" کار" else " tasks")
@@ -125,7 +128,7 @@ class DashboardWidgetProvider:AppWidgetProvider(){
                 }
                 DashboardKind.HABITS->{
                     val selected=o.habitId
-                    val values=if(selected==null)HabitRepository.page(c,date).items.filter{!it.habit.paused}.take(o.rows)
+                    val values=if(selected==null)HabitRepository.activeSummary(c,date,o.rows)
                         else listOfNotNull(HabitRepository.get(c,selected,date)).filter{!it.habit.archived&&!it.habit.paused}
                     val lines=values.mapIndexed{i,h->
                         val name=if(o.showPrivate)h.habit.title else (if(fa)"هدف " else "Goal ")+number((i+1).toLong(),fa)

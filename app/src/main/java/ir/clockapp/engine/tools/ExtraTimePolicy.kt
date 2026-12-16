@@ -13,6 +13,11 @@ data class BedtimeConfig(val enabled:Boolean=false,val minute:Int=22*60+30){
     init{require(minute in 0..1439)}
 }
 object ExtraTimePolicy{
+    /** Upcoming first; among elapsed dates, show the most recent, not the oldest. */
+    fun ordered(items:List<EventCountdown>,now:Instant,zone:ZoneId):List<EventCountdown>{
+        val (past,future)=items.partition{it.target(zone)<=now}
+        return future.sortedBy{it.target(zone)}+past.sortedByDescending{it.target(zone)}
+    }
     fun remaining(now:Instant,target:Instant):CountdownRemaining{
         if(now>=target)return CountdownRemaining(0,0,0,true)
         val mins=(Duration.between(now,target).seconds+59)/60

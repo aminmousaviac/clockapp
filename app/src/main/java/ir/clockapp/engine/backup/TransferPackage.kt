@@ -23,7 +23,7 @@ object TransferPackageCodec{
         d.extras?.let{e->
             j.put("extras",JSONObject().put("countdowns",JSONArray(e.countdowns.map{c->JSONObject().put("id",c.id).put("title",c.title).put("date",c.date.toString()).put("minute",c.minute)}))
                 .put("bedtime",JSONObject().put("enabled",e.bedtime.enabled).put("minute",e.bedtime.minute))
-                .put("home",JSONObject().put("today",e.home.startToday).put("events",e.home.showEvents).put("timers",e.home.showTimers))
+                .put("home",JSONObject().put("today",e.home.startToday).put("events",e.home.showEvents).put("timers",e.home.showTimers).put("focus",e.home.showFocus).put("countdowns",e.home.showCountdowns).put("progress",e.home.showProgress))
                 .put("timeMode",e.timeMode?.name?:JSONObject.NULL))
         }
         return j.toString().toByteArray(Charsets.UTF_8).also{require(it.size<=TransferCrypto.MAX_PLAIN)}
@@ -44,7 +44,7 @@ object TransferPackageCodec{
             val items=List(a.length()){i->a.getJSONObject(i).let{EventCountdown(it.getString("id"),it.getString("title"),LocalDate.parse(it.getString("date")),it.getInt("minute"))}}
             require(items.map{it.id}.distinct().size==items.size)
             val b=e.getJSONObject("bedtime");val h=e.getJSONObject("home")
-            PortableExtras(items,BedtimeConfig(b.getBoolean("enabled"),b.getInt("minute")),HomePreferences(h.getBoolean("today"),h.getBoolean("events"),h.getBoolean("timers")),if(e.isNull("timeMode"))null else IranTimeMode.valueOf(e.getString("timeMode")))
+            PortableExtras(items,BedtimeConfig(b.getBoolean("enabled"),b.getInt("minute")),HomePreferences(h.getBoolean("today"),h.getBoolean("events"),h.getBoolean("timers"),h.optBoolean("focus",true),h.optBoolean("countdowns",true),h.optBoolean("progress",true)),if(e.isNull("timeMode"))null else IranTimeMode.valueOf(e.getString("timeMode")))
         }else null
         require(core!=null||library!=null||history!=null||extras!=null)
         return TransferPackage(core,library,history,extras)

@@ -53,10 +53,13 @@ class SettingsStore(context: Context) {
     private val startToday=booleanPreferencesKey("home_start_today_v2")
     private val homeEvents=booleanPreferencesKey("home_show_events_v2")
     private val homeTimers=booleanPreferencesKey("home_show_timers_v2")
+    private val homeFocus=booleanPreferencesKey("home_show_focus_v2")
+    private val homeCountdowns=booleanPreferencesKey("home_show_countdowns_v2")
+    private val homeProgress=booleanPreferencesKey("home_show_progress_v2")
     val homePreferences=store.data.catch{if(it is IOException)emit(emptyPreferences())else throw it}
-        .map{HomePreferences(it[startToday]?:false,it[homeEvents]?:true,it[homeTimers]?:true)}
+        .map{HomePreferences(it[startToday]?:false,it[homeEvents]?:true,it[homeTimers]?:true,it[homeFocus]?:true,it[homeCountdowns]?:true,it[homeProgress]?:true)}
     suspend fun saveHome(value:HomePreferences){store.edit{
-        it[startToday]=value.startToday;it[homeEvents]=value.showEvents;it[homeTimers]=value.showTimers
+        it[startToday]=value.startToday;it[homeEvents]=value.showEvents;it[homeTimers]=value.showTimers;it[homeFocus]=value.showFocus;it[homeCountdowns]=value.showCountdowns;it[homeProgress]=value.showProgress
     }}
     private val setup = booleanPreferencesKey("setup_seen")
     private val firstTour = booleanPreferencesKey("first_tour_pending")

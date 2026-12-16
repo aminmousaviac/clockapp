@@ -1,5 +1,7 @@
 package ir.clockapp.feature.clock
 
+import androidx.lifecycle.repeatOnLifecycle
+
 import ir.clockapp.feature.onboarding.spotlightAnchor
 import ir.clockapp.core.navigation.SpotlightStep
 
@@ -69,11 +71,14 @@ internal fun cl(fa:Boolean,en:String,ps:String)=if(fa)ps else en
 
 @Composable fun clockNow(seconds:Boolean):Long {
     var now by remember{mutableLongStateOf(System.currentTimeMillis())}
-    LaunchedEffect(seconds){
-        val period=if(seconds)1000L else 60_000L
-        while(true){
-            now=System.currentTimeMillis()
-            delay((period-Math.floorMod(now,period)).coerceAtLeast(50L))
+    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(seconds,lifecycle){
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED){
+            val period=if(seconds)1000L else 60_000L
+            while(true){
+                now=System.currentTimeMillis()
+                delay((period-Math.floorMod(now,period)).coerceAtLeast(50L))
+            }
         }
     }
     return now

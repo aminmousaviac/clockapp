@@ -6,7 +6,7 @@ enum class EntryAction(val route:ClockRoute){
     FOCUS(ClockRoute.FOCUS), TIMER(ClockRoute.TIME_TOOLS), STOPWATCH(ClockRoute.TIME_TOOLS), COUNTDOWNS(ClockRoute.TIME_TOOLS),
     WORLD_CLOCK(ClockRoute.CLOCK), WIDGETS(ClockRoute.CLOCK)
 }
-data class HomePreferences(val startToday:Boolean=false,val showEvents:Boolean=true,val showTimers:Boolean=true)
+data class HomePreferences(val startToday:Boolean=false,val showEvents:Boolean=true,val showTimers:Boolean=true,val showFocus:Boolean=true,val showCountdowns:Boolean=true,val showProgress:Boolean=true)
 
 object HomeNavigation {
     fun initial(openCalendar:Boolean,openPrayer:Boolean,openClock:Boolean,openFocus:Boolean=false):ClockRoute=when{
