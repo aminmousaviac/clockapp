@@ -81,4 +81,18 @@ class ActivityLedgerTest{
             assertEquals(0L,db.activity().activeCount())
         }finally{db.close()}
     }
+
+    @Test fun replayDoesNotSignalNewRewardButReactivationDoes(){
+        val db=Room.inMemoryDatabaseBuilder(InstrumentationRegistry.getInstrumentation().targetContext,ClockDatabase::class.java).build()
+        try{
+            val e=event()
+            assertFalse(PlannerRepository.tx(db){ActivityRepository.record(db,e)})
+            db.activity().savePreferences(ActivityPreferencesEntity(enabled=true,notifications=false,enabledSince=0))
+            assertTrue(PlannerRepository.tx(db){ActivityRepository.record(db,e)})
+            assertFalse(PlannerRepository.tx(db){ActivityRepository.record(db,e)})
+            PlannerRepository.tx(db){ActivityRepository.revoke(db,ActivityKind.TASK,"a","single")}
+            assertTrue(PlannerRepository.tx(db){ActivityRepository.record(db,e)})
+            assertEquals(1L,db.activity().count())
+        }finally{db.close()}
+    }
 }

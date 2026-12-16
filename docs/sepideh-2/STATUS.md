@@ -6,8 +6,8 @@
 - شاخه یکپارچه توسعه: sepideh/v2.0.0
 - مبنای قطعی سورس: v1.4.1 / 33e590ffeff9ba782af819cc7fd2b75ba297a665
 - main با fast-forward بدون force از b9a5666 به کامیت دقیق v1.4.1 منتقل شد. شاخه sepideh/v1.4.0 همان مبناست؛ شاخه publish/sepideh-1.4.1-signed فقط توزیع APK است.
-- وضعیت: A01 تا D04 (هسته‌ها) ادغام و CI موفق؛ E01 اصلاح lint و E02 در شاخه‌های کاری وابسته؛ CI و پذیرش دستگاه باقی. بدون انتشار رسمی.
-- پیشرفت: 23/28 دارای CI موفق (82.14%)؛ E01 و E02 دارای پیاده‌سازی بخش اصلی (25/28، 89.29%)؛ تأیید دقیق CI باقی.
+- وضعیت: A01 تا E02 دارای CI موفق و ادغام؛ E03 در شاخه کاری؛ CI نهایی و پذیرش دستگاه باقی. بدون انتشار رسمی.
+- پیشرفت: 25/28 دارای CI موفق (89.29%)؛ E03 دارای پیاده‌سازی بخش اصلی (26/28، 92.86%)؛ تأیید دقیق CI باقی.
 - تصمیم قطعی مالک: UX ساده در همه بخش‌ها (حتی تغییر منطق کاربری)، امکانات جدید کامل، Focus حرفه‌ای، برنامه‌ریز جامع، ویجت‌های تقویم و شرعی بازطراحی بنیادی و جایگاه تنظیمات اصلاح شود، دستاورد اختیاری، راهنمای شناور غیرعملیاتی، اصلاح زمان ایران با تأیید، آفلاین بودن.
 
 ## ادامه دقیق از این نقطه
@@ -39,11 +39,11 @@ A01 تا B03 ادغام شدند. CIهای [A05 ترکیبی](https://github.com
 | W02 | CORE MERGED / CI VERIFIED; launcher, scale and actions acceptance open | New planner/focus widgets, per-instance settings and migration |
 | D01 | CORE MERGED / CI VERIFIED; restore and runtime acceptance open | Event ledger and scoring |
 | D02 | CORE MERGED / CI VERIFIED; cycle and runtime acceptance open | Missions |
-| D03 | CORE IMPLEMENTED / CI pending; notification and device acceptance open | Achievements, medals, streaks |
-| D04 | CORE IMPLEMENTED / CI pending; long-term history, timeline, scale and device acceptance open | Simplified analytics and reports |
-| E01 | CORE IMPLEMENTED / CI pending; device acceptance open | Prayer audio and other agreed extras |
-| E02 | CORE IMPLEMENTED / CI pending; device, cross-store and scale acceptance open | Complete backup and restoration |
-| E03 | TODO | Integration, performance, UX review |
+| D03 | CORE MERGED / CI VERIFIED; notification and device acceptance open | Achievements, medals, streaks |
+| D04 | CORE MERGED / CI VERIFIED; long-term history, timeline, scale and device acceptance open | Simplified analytics and reports |
+| E01 | CORE MERGED / CI VERIFIED; device acceptance open | Prayer audio and other agreed extras |
+| E02 | CORE MERGED / CI VERIFIED; device, cross-store and scale acceptance open | Complete backup and restoration |
+| E03 | CORE IMPLEMENTED / CI pending; physical UX, battery and integration acceptance open | Integration, performance, UX review |
 | Q01 | TODO | Regression, migration, security, test APK |
 | Q02 | TODO | Physical device/novice acceptance, signing, release |
 
@@ -114,3 +114,6 @@ Stacked branch sepideh/v2.0.0-e01-extras based on D04 6f8b3de899b8243c011c72d5d9
 
 ## E02 checkpoint
 E01 original CI 49652596417 failed MissingTranslation lint; corrected E01 57b6adaf903f10fbefce3c4755cc7c9354761cd7, rerun 49654374363. E02 stacked branch sepideh/v2.0.0-e02-backup; [E02_BACKUP.md](E02_BACKUP.md). V4 optional encryption, explicit selection and preview, atomic validated Room library merge, inert history archive, extras, old v1–3 decode, safe core receipt. Four JVM and three instrumentation tests authored; CI/device acceptance pending. See limitations in document; E03 next. No release.
+
+## E03 checkpoint
+E02 CI 49656098354 passed; integration advanced to d9362976b9839931c2897e538696e4ceb874d8a1. E03 branch sepideh/v2.0.0-e03-integration; see [E03_INTEGRATION.md](E03_INTEGRATION.md). Today preferences and bounded reads, lifecycle-aware UI ticks, dashboard snapshot reuse, reward scan coalescing, indexed report and paged timeline, streaming CSV, same-origin history dedup, safer portable media/JSON, restore UX and missing mission source recovery. First CI cancelled; second 49727591355 failed positional KSP comparison, corrected in final checkpoint. Five JVM and one instrumentation test authored. Verify exact final CI, then integrate and proceed Q01; device/performance/release gates remain open. No release.

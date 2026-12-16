@@ -30,4 +30,13 @@ class ExtraTimePolicyTest{
         val d=LocalDate.of(2026,3,29)
         assertEquals(3,ExtraTimePolicy.bedtime(d,150,z).atZone(z).hour)
     }
+
+    @Test fun upcomingFirstThenMostRecentlyElapsed(){
+        val z=ZoneOffset.UTC
+        val d=LocalDate.of(2026,12,16)
+        val now=d.atTime(12,0).toInstant(z)
+        val items=listOf(EventCountdown("old","Old",d.minusDays(2),0),EventCountdown("late","Late",d.plusDays(2),0),
+            EventCountdown("recent","Recent",d,600),EventCountdown("next","Next",d,800))
+        assertEquals(listOf("next","late","recent","old"),ExtraTimePolicy.ordered(items,now,z).map{it.id})
+    }
 }

@@ -41,4 +41,25 @@ class InsightMathTest{
         val csv=InsightExport.csv(emptyList(),listOf(WakeEvent("p","=1+1","session",0,"CONFIRMED",t,t)),0,null)
         assertTrue(csv.contains("\"'=1+1\""))
     }
+
+    @Test fun indexedSessionCountsRetainDuplicatesAndExcludeLateRings(){
+        val sessions=(1..2000).map{i->"p/$i"}
+        val a=sessions.flatMapIndexed{i,id->listOf(
+            AlarmEvent(i.toLong()+1,t,t,AlarmOutcome.FIRED,"p",id),
+            AlarmEvent(i.toLong()+1,t,t,AlarmOutcome.FIRED,"p",id),
+            AlarmEvent(i.toLong()+1,t,t+1000,AlarmOutcome.FIRED,"p",id,checkIndex=1),
+            AlarmEvent(i.toLong()+1,t,t+3000,AlarmOutcome.FIRED,"p",id))}
+        val w=sessions.map{id->WakeEvent("p","P",id,0,"CONFIRMED",t+2000,t)}
+        val report=InsightMath.report(a,w,emptyList(),emptyList(),0,null,zone)
+        assertEquals(2000,report.confirmedSessions)
+        assertTrue(report.days.all{it.alarms==2})
+    }
+    @Test fun streamedCsvEqualsExistingExport(){
+        val a=listOf(AlarmEvent(1,t,t,AlarmOutcome.FIRED))
+        val w=listOf(WakeEvent("p","=1+1","session",0,"CONFIRMED",t,t))
+        val out=StringBuilder()
+        InsightExport.write(out,a,w,0,null)
+        assertEquals(InsightExport.csv(a,w,0,null),out.toString())
+        assertTrue(out.toString().contains("'=1+1"))
+    }
 }

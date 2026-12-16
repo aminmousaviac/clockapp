@@ -65,7 +65,7 @@ import kotlinx.coroutines.delay
     if(result==null){LinearProgressIndicator(Modifier.fillMaxWidth());return}
     val pageCount=((result.size+29)/30).coerceAtLeast(1)
     val at=page.coerceIn(0,pageCount-1)
-    result.drop(at*30).take(30).forEach{item->
+    result.subList(at*30,minOf(result.size,(at+1)*30)).forEach{item->
         val z=Instant.ofEpochMilli(item.at).atZone(zone)
         OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){
             Text(item.title+" · "+outcomeText(fa,item.outcome))
@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
     if(result.isEmpty())Text(cl(fa,"No matching events","رویداد مطابق فیلتر نیست"))
     if(pageCount>1){
         Text(cl(fa,"Page ${at+1} of $pageCount","صفحه ${at+1} از $pageCount"),style=MaterialTheme.typography.bodySmall)
-        ir.clockapp.core.designsystem.ActionPair(cl(fa,"Older","قدیمی‌تر"),{page=at+1},cl(fa,"Newer","جدیدتر"),{page=at-1},at+1<pageCount,at>0)
+        ir.clockapp.core.designsystem.ActionPair(cl(fa,"Older","قدیمی‌تر"),{page=at+1},cl(fa,"Newer","جدیدتر"),{page=at-1},firstEnabled=(at+1<pageCount),secondEnabled=(at>0))
     }
 }
 private fun outcomeText(fa:Boolean,key:String)=when(key){
