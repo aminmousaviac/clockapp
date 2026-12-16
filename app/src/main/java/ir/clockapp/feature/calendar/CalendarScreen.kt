@@ -155,7 +155,7 @@ import kotlinx.coroutines.withContext
                 val holidays=grid.count{it.dayOfWeek==DayOfWeek.FRIDAY||IranHolidays.official(PersianCalendar.fromGregorian(it))!=null}
                 val eventDays=grid.count{day->events.any{it.occurs(day)}}
                 OutlinedCard(onClick={select(d);mode=0},modifier=Modifier.weight(1f)){
-                    Column(Modifier.padding(10.dp)){Text(monthTitle(d,solar,fa),style=MaterialTheme.typography.titleSmall);Text(local(fa,"$holidays holidays · $eventDays event days","$holidays تعطیل · $eventDays روز برنامه"),style=MaterialTheme.typography.bodySmall)}
+                    Column(Modifier.padding(10.dp)){Text(monthTitle(d,solar,fa),style=MaterialTheme.typography.titleSmall);Text(ClockFormat.digits(local(fa,"$holidays holidays · $eventDays event days","$holidays تعطیل · $eventDays روز برنامه"),digits),style=MaterialTheme.typography.bodySmall)}
                 }
             }
         }}
@@ -198,7 +198,7 @@ import kotlinx.coroutines.withContext
         OutlinedButton(onClick={onPrayer(date)},modifier=Modifier.weight(1f)){Text(local(fa,"Prayer times","اوقات شرعی"))}
     }
     val selectedEvents=PlannerPolicy.day(events,date)
-    Text(local(fa,"Personal events","رویدادهای شخصی"),style=MaterialTheme.typography.titleMedium)
+    SectionHeading(local(fa,"Personal events","رویدادهای شخصی"))
     if(selectedEvents.isEmpty())Text(local(fa,"No events on this day.","رویدادی برای این روز ثبت نشده است."),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     selectedEvents.forEach{e->
         OutlinedCard(Modifier.fillMaxWidth()){
@@ -214,13 +214,13 @@ import kotlinx.coroutines.withContext
     }
     if(onTasksForDate!=null)TaskDayPreview(fa,date){onTasksForDate(date)}
     HorizontalDivider()
-    Text(local(fa,"Planned alarms","زنگ‌های این روز"),style=MaterialTheme.typography.titleMedium)
+    SectionHeading(local(fa,"Planned alarms","زنگ‌های برنامه‌ریزی‌شده"))
     val zone=AppTime.localZone()
     val targets=profiles.flatMap{p->(-2L..2L).mapNotNull{delta->val d=date.plusDays(delta);val t=p.targetInstant(d,zone)
         if(t!=null&&t.atZone(zone).toLocalDate()==date&&!WakeStore.closed(c,p.session(d)))p to t.atZone(zone).toLocalTime() else null}}
     targets.forEach{(p,t)->Text(p.title+" · "+t.toString()+(if(p.window.count>1)local(fa," · smart"," · هوشمند")else ""))}
     alarms.filter{a->a.enabled&&(a.days!=0&&(a.days and (1 shl (date.dayOfWeek.value-1)))!=0||a.days==0&&a.nextAt>0&&Instant.ofEpochMilli(a.nextAt).atZone(AppTime.localZone()).toLocalDate()==date)}.forEach{a->Text(AlarmEngine.label(c,a.id)+" · "+eventTime(a.hour*60+a.minute))}
-    OutlinedButton(enabled=date>=today&&alarmLoad.isSuccess,onClick={alarmId=UUID.randomUUID().toString()},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Create alarm for this date","ساخت زنگ برای این تاریخ"))}
+    OutlinedButton(enabled=date>=today&&alarmLoad.isSuccess,onClick={alarmId=UUID.randomUUID().toString()},modifier=Modifier.fillMaxWidth()){Text(local(fa,"New alarm for this day","زنگ جدید برای این روز"))}
     DisclosureSection(local(fa,"Calendar options","گزینه‌های تقویم")){
     OutlinedButton(onClick={openWidgetManager(c,fa,kind=2)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"My widgets","ویجت‌های من"))}
     Text(local(fa,"Annual holiday data 1400–1406; selected fixed occasions. Historical calendars may differ from later announcements. Hijri conversion is estimated.","داده تعطیلات سالانه ۱۴۰۰ تا ۱۴۰۶ و مناسبت‌های ثابت منتخب؛ تقویم تاریخی ممکن است با اعلام‌های بعدی متفاوت باشد. تاریخ قمری تقریبی است."),style=MaterialTheme.typography.bodySmall)

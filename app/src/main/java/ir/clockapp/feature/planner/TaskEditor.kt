@@ -117,7 +117,7 @@ private fun decodeReminders(raw:String)=JSONArray(raw).let{a->List(a.length()){a
     ChallengeFullPage(local(fa,if(isNew)"New task" else "Edit task",if(isNew)"کار جدید" else "ویرایش کار"),fa,::close){
         ScrollActionPage(Modifier.weight(1f),actions={
             if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
-            if(!valid&&title.isNotBlank())Text(local(fa,"Review dates, reminder anchors, repeat interval and field limits.","تاریخ‌ها، مبنای یادآوری، فاصله تکرار و محدودیت فیلدها را بررسی کن."),color=MaterialTheme.colorScheme.error)
+            if(!valid&&title.isNotBlank())Text(local(fa,"Check the dates, repeat settings and reminders before saving.","پیش از ذخیره، تاریخ‌ها، تکرار و یادآوری‌ها را بررسی کن."),color=MaterialTheme.colorScheme.error)
             if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
             FormActions(local(fa,"Save task","ذخیره کار"),{
                 if(!busy){
@@ -133,7 +133,7 @@ private fun decodeReminders(raw:String)=JSONArray(raw).let{a->List(a.length()){a
         }){
             OutlinedTextField(title,{title=it.take(150)},label={Text(local(fa,"What do you need to do?","چه کاری باید انجام دهی؟"))},
                 singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy)
-            Text(local(fa,"Only a title is required.","فقط عنوان کار الزامی است."),style=MaterialTheme.typography.bodySmall)
+            Text(local(fa,"Add a title and save, or set a date and other details below.","عنوان را بنویس و ذخیره کن؛ تاریخ و جزئیات اختیاری‌اند."),style=MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick={pickDate=2},modifier=Modifier.fillMaxWidth(),enabled=!busy){
                 Text(local(fa,"Due: ","مهلت: ")+(due?.let{plannerDate(it,fa)}?:local(fa,"No date","بدون تاریخ")))
             }
@@ -162,7 +162,7 @@ private fun decodeReminders(raw:String)=JSONArray(raw).let{a->List(a.length()){a
                 OutlinedTextField(tags,{tags=it.take(1020)},label={Text(local(fa,"Tags separated by commas","برچسب‌ها با ویرگول"))},modifier=Modifier.fillMaxWidth())
                 Text(local(fa,"Up to 20 tags, 50 characters each.","حداکثر ۲۰ برچسب، هرکدام ۵۰ نویسه."),style=MaterialTheme.typography.bodySmall)
             }
-            DisclosureSection(local(fa,"Checklist","چک‌لیست"),local(fa,"${subtasks.count{it.done}} of ${subtasks.size}","‌${subtasks.count{it.done}} از ${subtasks.size}"),initiallyOpen=subtasks.isNotEmpty()){
+            DisclosureSection(local(fa,"Checklist","چک‌لیست"),ClockFormat.digits(local(fa,"${subtasks.count{it.done}} of ${subtasks.size}","${subtasks.count{it.done}} از ${subtasks.size}"),if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN),initiallyOpen=subtasks.isNotEmpty()){
                 subtasks.forEachIndexed{i,sub->key(sub.id){
                     CheckOption(sub.title,sub.done,{v->subRaw=encodeSubtasks(subtasks.map{if(it.id==sub.id)it.copy(done=v)else it})})
                     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
@@ -208,7 +208,7 @@ private fun decodeReminders(raw:String)=JSONArray(raw).let{a->List(a.length()){a
                     if(untilRaw!=null)TextButton(onClick={untilRaw=null}){Text(local(fa,"Remove end date","حذف تاریخ پایان"))}
                 }
             }
-            DisclosureSection(local(fa,"Reminders","یادآوری‌ها"),local(fa,"${reminders.count{it.enabled}} enabled","${reminders.count{it.enabled}} فعال"),initiallyOpen=reminders.isNotEmpty()){
+            DisclosureSection(local(fa,"Reminders","یادآوری‌ها"),ClockFormat.digits(local(fa,"${reminders.count{it.enabled}} enabled","${reminders.count{it.enabled}} فعال"),if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN),initiallyOpen=reminders.isNotEmpty()){
                 if(start==null&&due==null)Text(local(fa,"Add a start or due date before adding a reminder.","برای افزودن یادآوری ابتدا تاریخ شروع یا مهلت را مشخص کن."))
                 OutlinedButton(onClick={time(allDayMinute){allDayMinute=it}},modifier=Modifier.fillMaxWidth()){
                     Text(local(fa,"Date-only reminder time: ","ساعت یادآوری تاریخ بدون ساعت: ")+eventTime(allDayMinute))

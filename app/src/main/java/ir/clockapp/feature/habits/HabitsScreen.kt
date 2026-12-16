@@ -35,12 +35,13 @@ internal fun amount(v:Long,u:HabitUnit,fa:Boolean):String {
 }
 @Composable internal fun ProgressBlock(fa:Boolean,item:HabitSummary){
     val p=item.progress;val h=item.habit
-    Text(periodTitle(h.period,fa)+" · "+amount(p.recorded,h.unit,fa)+" / "+amount(p.target,h.unit,fa))
+    Text(periodTitle(h.period,fa),style=MaterialTheme.typography.labelLarge)
+    Text(amount(p.recorded,h.unit,fa)+" / "+amount(p.target,h.unit,fa),style=MaterialTheme.typography.titleLarge)
     LinearProgressIndicator(progress={p.ratio},modifier=Modifier.fillMaxWidth())
     Text(plannerDate(p.from,fa)+" – "+plannerDate(p.through,fa),style=MaterialTheme.typography.bodySmall)
     Text(when{
-        h.archived->local(fa,"Archived","آرشیوشده")
-        h.paused->local(fa,"Paused","متوقف")
+        h.archived->local(fa,"Archived","بایگانی‌شده")
+        h.paused->local(fa,"Paused","در مکث")
         item.today.rest->local(fa,"Rest day","روز استراحت")
         p.target==0L->local(fa,"No scheduled days this period","در این دوره روز برنامه‌ریزی‌شده‌ای نیست")
         p.reached->local(fa,"Goal reached","هدف محقق شد")
@@ -91,7 +92,7 @@ internal fun amount(v:Long,u:HabitUnit,fa:Boolean):String {
             local(fa,"Saved progress was not reset.","پیشرفت ذخیره‌شده بازنشانی نشده است."),local(fa,"Retry","تلاش مجدد"),{retry++})
         else if(page==null)LinearProgressIndicator(Modifier.fillMaxWidth())
         page?.let{p->
-            if(p.items.isEmpty())Text(local(fa,"No habits here yet.","هنوز عادتی در این بخش نیست."))
+            if(p.items.isEmpty())StatusNotice(NoticeKind.INFO,local(fa,"No habits here yet.","هنوز عادتی در این بخش نیست."),if(archive)local(fa,"Archived habits appear here.","عادت‌های بایگانی‌شده اینجا نمایش داده می‌شوند.")else local(fa,"Create a small daily or weekly goal to get started.","با یک هدف کوچک روزانه یا هفتگی شروع کن."))
             p.items.forEach{item->key(item.habit.id){
                 val h=item.habit
                 OutlinedCard(Modifier.fillMaxWidth()){

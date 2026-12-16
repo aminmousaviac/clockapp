@@ -170,7 +170,7 @@ import java.util.UUID
         2->FocusHistory(fa){detail=it}
         3->FocusReportScreen(fa)
     }
-    if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
+    if(error.isNotBlank())StatusNotice(NoticeKind.ERROR,local(fa,"Could not complete the action","عملیات انجام نشد"),error)
     editor?.let{value->FocusPresetEditor(fa,remember(value){FocusCodec.preset(JSONObject(value))},{editor=null}){p->
         raw=FocusCodec.preset(p).toString();editor=null;tab=0
     }}
@@ -184,8 +184,10 @@ import java.util.UUID
     OutlinedCard(Modifier.fillMaxWidth()){
         Column(Modifier.padding(20.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
             Text(s.title,style=MaterialTheme.typography.titleLarge,textAlign=TextAlign.Center)
-            Text(phaseTitle(s.current.kind,fa)+" · ${s.phase+1}/${s.preset.phases.size}",style=MaterialTheme.typography.titleMedium)
-            val remaining=s.current.durationMs?.minus(s.phaseMs)
+            Text(phaseTitle(s.current.kind,fa),style=MaterialTheme.typography.titleMedium)
+            Text(ir.clockapp.engine.calendar.ClockFormat.digits(local(fa,"Phase ${s.phase+1} of ${s.preset.phases.size}","مرحله ${s.phase+1} از ${s.preset.phases.size}"),if(fa)ir.clockapp.engine.calendar.ClockDigits.PERSIAN else ir.clockapp.engine.calendar.ClockDigits.LATIN),style=MaterialTheme.typography.labelLarge)
+            val remaining=s.current.durationMs?.minus(s.phaseMs)?.coerceAtLeast(0L)
+            Text(local(fa,if(remaining==null)"Elapsed time" else "Time remaining",if(remaining==null)"زمان سپری‌شده" else "زمان باقی‌مانده"),style=MaterialTheme.typography.labelMedium)
             Text(focusDuration(remaining?:s.phaseMs,fa),fontSize=44.sp,textAlign=TextAlign.Center,modifier=Modifier.fillMaxWidth())
             s.current.durationMs?.let{duration->LinearProgressIndicator(progress={(s.phaseMs.toDouble()/duration).toFloat().coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth())}
             Text(local(fa,"Focus: ","تمرکز: ")+focusDuration(s.focusMs,fa)+" · "+local(fa,"Rest: ","استراحت: ")+focusDuration(s.restMs,fa),style=MaterialTheme.typography.bodySmall)

@@ -36,17 +36,17 @@ import java.time.LocalDate
         else if(openNewTask||entryTaskId!=null)tab=0
         else if(openNewEvent)tab=1
     }
-    if(onFocus!=null)DestinationCard(local(fa,"Focus","تمرکز"),local(fa,"Start or manage a focus session","شروع یا مدیریت جلسه تمرکز"),androidx.compose.material.icons.Icons.Default.Info,onClick=onFocus)
-    var tools by rememberSaveable{mutableStateOf("")}
-    ActionPair(local(fa,"Search & organize","جست‌وجو و سازمان‌دهی"),{tools="SEARCH"},local(fa,"Calendar files","فایل تقویم"),{tools="ICS"})
-    if(tools=="SEARCH")PlannerSearchScreen(fa){tools=""}
-    if(tools=="ICS")PlannerIcsScreen(fa){tools=""}
     val date=LocalDate.parse(rawDate)
     TabRow(tab,modifier=Modifier.spotlightAnchor(SpotlightStep.CALENDAR)){
         Tab(tab==0,{tab=0},text={Text(local(fa,"Tasks","کارها"))})
         Tab(tab==1,{tab=1},text={Text(local(fa,"Calendar","تقویم"))})
         Tab(tab==2,{tab=2},text={Text(local(fa,"Habits","عادت‌ها"))})
     }
+    if(onFocus!=null)DestinationCard(local(fa,"Focus","تمرکز"),local(fa,"Start or manage a focus session","شروع یا مدیریت جلسه تمرکز"),androidx.compose.material.icons.Icons.Default.Info,onClick=onFocus)
+    var tools by rememberSaveable{mutableStateOf("")}
+    ActionPair(local(fa,"Search & organize","جست‌وجو و سازمان‌دهی"),{tools="SEARCH"},local(fa,"Calendar files","فایل تقویم"),{tools="ICS"})
+    if(tools=="SEARCH")PlannerSearchScreen(fa){tools=""}
+    if(tools=="ICS")PlannerIcsScreen(fa){tools=""}
     if(tab==0)holder.SaveableStateProvider("planner-tasks-$viewSerial"){
         TaskBrowser(fa,date,TaskView.valueOf(taskView),openNewTask,entryTaskId,onEntryConsumed){rawDate=it.toString()}
     }else if(tab==2)holder.SaveableStateProvider("planner-habits"){
