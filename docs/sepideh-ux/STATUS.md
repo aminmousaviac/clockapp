@@ -24,6 +24,11 @@ UX18: DESIGN COMPLETE / pending integrated approval — [تنظیمات و شخ�
 UX19: DESIGN COMPLETE / pending integrated approval — [پشتیبان و انتقال](UX19_BACKUP_TRANSFER.fa.md): انتخاب بخش، رمز، review، نتیجه جزئی، receipt و بازیابی گوشی جدید؛ BK01–15.
 UX20: DESIGN COMPLETE / pending integrated approval — [شروع و راهنما](UX20_ONBOARDING_GUIDE.fa.md): شروع اختیاری، 7 مرحله tour واقعی، راهنمای مرجع، upgrade و release copy مشروط؛ ON01–12.
 UX18–20 در این نوبت تکمیل طراحی؛ 41 معیار پذیرش جدید؛ تست‌ها شناسایی شدند ولی اجرا نشدند. هیچ runtime تغییر نکرده.
-UX21–24: TODO. گروه نهایی: حرکت و microinteractions، دسترس‌پذیری، یکپارچه‌سازی و تدوین MASTER_UX_BLUEPRINT/roadmap/acceptance/handoff و برنامه آزمون نهایی؛ اجرای runtime و انتشار همچنان فقط بعد تصویب صریح. هیچ تغییر اجرایی یا انتشار انجام نشده؛ تا تصویب طراحی کدنویسی ممنوع.
+UX21: DESIGN COMPLETE / pending integrated approval — [حرکت](UX21_MOTION.fa.md): motion tokens و reduce motion، alarm preemption و feedback؛ MO01–08.
+UX22: DESIGN COMPLETE / pending integrated approval — [دسترس‌پذیری](UX22_ACCESSIBILITY.fa.md): 48dp، RTL/EN/FA، font200، TalkBack، insets و launcher؛ AC01–12.
+UX23: DESIGN COMPLETE / pending integrated approval — [یکپارچه‌سازی](UX23_INTEGRATION.fa.md): قراردادهای cross-module و CI gap، roadmap I0–I6؛ IN01–09.
+UX24: QA PLAN COMPLETE / TESTS NOT RUN / ACCEPTANCE OPEN — [پذیرش](UX24_ACCEPTANCE_RELEASE.fa.md): baseline، CI، device/upgrade، novice و signing/release gates؛ QA01–12.
+## جمع‌بندی طراحی
+24/24 سند پارت و 14 سند مشترک؛ 288 شناسه معیار پذیرش UX02–24 و 37 قرارداد حفظ قابلیت UX01؛ هیچ معیار اجرایی PASS اعلام نشده. [سند مادر](MASTER_UX_BLUEPRINT.fa.md)، [جریان‌ها](USER_FLOWS.md)، [الگوهای تعامل](INTERACTION_PATTERNS.md)، [پذیرش](ACCEPTANCE_CRITERIA.md)، [نقشه راه](IMPLEMENTATION_ROADMAP.md)، [پرامپت تحویل](HANDOFF_PROMPT.fa.md). مرحله طراحی آماده بررسی یکپارچه؛ هنوز تایید مالک دریافت نشده. گام بعد پس از تصویب صریح: I0 (شاخه اجرا، baseline و CI). مانع شناخته‌شده: CI push allowlist شامل شاخه 2.1 نیست؛ device-regression فقط شاخه Q01/Q02. workflow فعلی تغییر نکرد. هیچ build، test run، APK signing، tag یا انتشار جدید انجام نشده. هیچ تغییر اجرایی یا انتشار انجام نشده؛ تا تصویب طراحی کدنویسی ممنوع.
 گزارش مالک: نصب 2.0.0 روی گوشی و 323 JVM /22 Android موفق؛ مستقلاً بازاجرا یا احراز نشده. مستند قبلی پذیرش فیزیکی را باز می‌داند.
 مستند اصلی: [UX01_AUDIT.fa.md](UX01_AUDIT.fa.md). اسکیل اختصاصی UX/Compose در فهرست قابل دسترس یافت نشد.
