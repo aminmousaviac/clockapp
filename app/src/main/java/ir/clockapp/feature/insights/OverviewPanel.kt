@@ -56,66 +56,69 @@ import java.util.Locale
         catch(e:CancellationException){throw e}catch(_:Exception){failed=true}
         finally{loading=false}
     }
-    Text(local(fa,"Your activity at a glance","فعالیت‌های تو در یک نگاه"),style=MaterialTheme.typography.titleLarge)
-    Text(local(fa,"Complete days through yesterday, compared with the preceding equal period. Rewards are not required.","روزهای کامل تا دیروز، در مقایسه با بازه هم‌اندازه قبلی. نیازی به فعال‌سازی امتیازها نیست."),style=MaterialTheme.typography.bodySmall)
     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-        listOf(7,30,90).forEach{d->FilterChip(days==d,{days=d},label={Text(local(fa,"$d days","$d روز"))},modifier=Modifier.weight(1f))}
+        listOf(7,30,90).forEach{d->
+            FilterChip(days==d,{days=d},label={Text(displayNumbers(local(fa,"$d days","$d روز"),fa))},modifier=Modifier.weight(1f))
+        }
     }
+    Text(local(fa,"Through yesterday, compared with the previous period of the same length. No points required.",
+        "تا پایان دیروز، در مقایسه با بازهٔ هم‌اندازهٔ قبل. نیازی به فعال بودن امتیازها نیست."),
+        style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     if(loading)LinearProgressIndicator(Modifier.fillMaxWidth())
     if(failed)StatusNotice(NoticeKind.ERROR,local(fa,"Report unavailable","گزارش در دسترس نیست"),local(fa,"Stored history was not changed.","تاریخچه ذخیره‌شده تغییر نکرده است."),local(fa,"Retry","تلاش مجدد"),{retry++})
     report?.let{r->
         val a=r.current;val b=r.previous
         Text(plannerDate(a.window.first,fa)+" – "+plannerDate(a.window.last,fa),style=MaterialTheme.typography.labelLarge)
         if(a.wake==null||a.tasks==null||a.focus==null||a.habits==null)
-            StatusNotice(NoticeKind.ATTENTION,local(fa,"Partial report","گزارش ناقص"),local(fa,"Unavailable sources are shown as missing, not zero.","منابع در دسترس نبودن به صورت داده ناموجود نشان داده می‌شوند، نه صفر."),local(fa,"Retry","تلاش مجدد"),{retry++})
+            StatusNotice(NoticeKind.ATTENTION,local(fa,"Partial report","گزارش ناقص"),local(fa,"Unavailable sources are shown as missing, not zero.","مقادیر ناموجود با خط تیره نمایش داده می‌شوند."),local(fa,"Retry","تلاش مجدد"),{retry++})
         val wake=a.wake
         val rate=wake?.let{OverviewMath.rate(it.withinFive,it.knownTargets)}
         if(wake==null||wake.knownTargets>0||wake.observedSessions>0||wake.legacyConfirmed>0){
-            SettingsGroup(local(fa,"Wake-up","بیدارباش")){
-                Text(rate?.let{String.format(Locale.ROOT,"%.0f%%",it)}?:"—",style=MaterialTheme.typography.headlineMedium)
-                Text(local(fa,"Within 5 minutes of target: ","در فاصله ۵ دقیقه از هدف: ")+(wake?.let{"${it.withinFive} / ${it.knownTargets}"}?:"—"))
-                Text(local(fa,"Median signed delay (min): ","میانه فاصله تا هدف (دقیقه): ")+(wake?.medianDelay?.let{String.format(Locale.ROOT,"%+.1f",it)}?:"—"))
-                Text(local(fa,"Observed sessions confirmed: ","تأیید جلسه‌های مشاهده‌شده: ")+(wake?.let{"${it.confirmedSessions} / ${it.observedSessions}"}?:"—"))
-                Text(local(fa,"Change vs previous (percentage points): ","تغییر نسبت به دوره قبل (واحد درصد): ")+(OverviewMath.rateChange(wake,b.wake)?.let{String.format(Locale.ROOT,"%+.1f",it)}?:"—"))
+            TaskPanel(local(fa,"Wake-up","بیدارباش")){
+                Text(displayNumbers(rate?.let{String.format(Locale.ROOT,"%.0f%%",it)}?:"—",fa),style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary)
+                Text(displayNumbers(local(fa,"Within 5 minutes of target: ","در فاصله ۵ دقیقه از هدف: ")+(wake?.let{"${it.withinFive} / ${it.knownTargets}"}?:"—"),fa))
+                Text(displayNumbers(local(fa,"Median signed delay (min): ","میانه فاصله تا هدف (دقیقه): ")+(wake?.medianDelay?.let{String.format(Locale.ROOT,"%+.1f",it)}?:"—"),fa))
+                Text(displayNumbers(local(fa,"Observed sessions confirmed: ","تأیید جلسه‌های مشاهده‌شده: ")+(wake?.let{"${it.confirmedSessions} / ${it.observedSessions}"}?:"—"),fa))
+                Text(displayNumbers(local(fa,"Change vs previous (percentage points): ","تغییر نسبت به دوره قبل (واحد درصد): ")+(OverviewMath.rateChange(wake,b.wake)?.let{String.format(Locale.ROOT,"%+.1f",it)}?:"—"),fa))
                 Text(local(fa,"At least five known targets in each period are required for comparison. Not a sleep measurement.","برای مقایسه حداقل ۵ هدف معلوم در هر دوره لازم است؛ این آمار اندازه‌گیری خواب نیست."),style=MaterialTheme.typography.bodySmall)
             }
         }
         if(a.tasks==null||a.tasks.completed>0||(b.tasks?.completed?:0)>0){
-            SettingsGroup(local(fa,"Tasks","کارها")){
-                Text(a.tasks?.completed?.toString()?:"—",style=MaterialTheme.typography.headlineMedium)
+            TaskPanel(local(fa,"Tasks","کارها")){
+                Text(displayNumbers(a.tasks?.completed?.toString()?:"—",fa),style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary)
                 Text(local(fa,"Currently retained completions","تکمیل‌های موجود در تاریخچه"))
-                Text(local(fa,"Recurring occurrences: ","رخدادهای تکرارشونده: ")+(a.tasks?.recurring?.toString()?:"—"))
-                Text(local(fa,"Previous period: ","دوره قبل: ")+(b.tasks?.completed?.toString()?:"—"))
+                Text(displayNumbers(local(fa,"Recurring occurrences: ","رخدادهای تکرارشونده: ")+(a.tasks?.recurring?.toString()?:"—"),fa))
+                Text(displayNumbers(local(fa,"Previous period: ","دوره قبل: ")+(b.tasks?.completed?.toString()?:"—"),fa))
             }
         }
         if(a.focus==null||a.focus.sessions>0||(b.focus?.sessions?:0)>0){
-            SettingsGroup(local(fa,"Focus","تمرکز")){
-                Text(a.focus?.let{duration(it.focusMs,fa)}?:"—",style=MaterialTheme.typography.headlineMedium)
+            TaskPanel(local(fa,"Focus","تمرکز")){
+                Text(displayNumbers(a.focus?.let{duration(it.focusMs,fa)}?:"—",fa),style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary)
                 Text(local(fa,"Actual recorded work time","زمان واقعی ثبت‌شده تمرکز"))
-                Text(local(fa,"Completed / all sessions: ","جلسه کامل / همه جلسات: ")+(a.focus?.let{"${it.completed} / ${it.sessions}"}?:"—"))
-                Text(local(fa,"Rest: ","استراحت: ")+(a.focus?.let{duration(it.restMs,fa)}?:"—"))
-                Text(local(fa,"Previous period: ","دوره قبل: ")+(b.focus?.let{duration(it.focusMs,fa)}?:"—"))
+                Text(displayNumbers(local(fa,"Completed / all sessions: ","جلسه کامل / همه جلسات: ")+(a.focus?.let{"${it.completed} / ${it.sessions}"}?:"—"),fa))
+                Text(displayNumbers(local(fa,"Rest: ","استراحت: ")+(a.focus?.let{duration(it.restMs,fa)}?:"—"),fa))
+                Text(displayNumbers(local(fa,"Previous period: ","دوره قبل: ")+(b.focus?.let{duration(it.focusMs,fa)}?:"—"),fa))
             }
         }
         if(a.habits==null||a.habits.habitDays>0||(b.habits?.habitDays?:0)>0){
-            SettingsGroup(local(fa,"Habits","عادت‌ها")){
-                Text(a.habits?.practiceDays?.toString()?:"—",style=MaterialTheme.typography.headlineMedium)
+            TaskPanel(local(fa,"Habits","عادت‌ها")){
+                Text(displayNumbers(a.habits?.practiceDays?.toString()?:"—",fa),style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary)
                 Text(local(fa,"Distinct days with recorded practice","روزهای متمایز دارای فعالیت ثبت‌شده"))
-                Text(local(fa,"Habit-day pairs: ","تعداد عادت-روز: ")+(a.habits?.habitDays?.toString()?:"—"))
-                Text(local(fa,"Previous period (habit-day pairs): ","دوره قبل (عادت-روز): ")+(b.habits?.habitDays?.toString()?:"—"))
+                Text(displayNumbers(local(fa,"Habit-day pairs: ","تعداد عادت-روز: ")+(a.habits?.habitDays?.toString()?:"—"),fa))
+                Text(displayNumbers(local(fa,"Previous period (habit-day pairs): ","دوره قبل (عادت-روز): ")+(b.habits?.habitDays?.toString()?:"—"),fa))
                 Text(local(fa,"Manual and linked entries count once per habit per day; marked rest days excluded. Not a goal attainment percentage.","ثبت دستی و مرتبط هر عادت در هر روز یک بار؛ روزهای استراحت کنار گذاشته می‌شوند. درصد تحقق هدف نیست."),style=MaterialTheme.typography.bodySmall)
             }
         }
         val hasData=listOf(a,b).any{(it.wake?.knownTargets?:0)>0||(it.wake?.observedSessions?:0)>0||(it.wake?.legacyConfirmed?:0)>0||
             (it.tasks?.completed?:0)>0||(it.focus?.sessions?:0)>0||(it.habits?.habitDays?:0)>0}
         if(!hasData)Text(local(fa,"No retained activity for these periods yet. Try a longer period or inspect detailed history.","هنوز فعالیتی در این بازه‌ها ثبت نشده است؛ بازه بلندتر یا تاریخچه تخصصی را بررسی کن."))
-        SettingsGroup(local(fa,"Activity trend","روند فعالیت")){
+        TaskPanel(local(fa,"Activity trend","روند فعالیت")){
             if(r.trend==null)Text(local(fa,"Trend unavailable","روند در دسترس نیست"))
             else{
                 val peak=r.trend.maxOfOrNull{it.focusMs}?.coerceAtLeast(1L)?:1L
                 r.trend.forEach{bucket->
                     Text(plannerDate(bucket.window.first,fa)+(if(bucket.window.days>1)" – "+plannerDate(bucket.window.last,fa)else ""),style=MaterialTheme.typography.labelLarge)
-                    Text(local(fa,"Tasks: ","کار: ")+bucket.tasks+" · "+local(fa,"Focus: ","تمرکز: ")+duration(bucket.focusMs,fa)+" · "+local(fa,"Habit-days: ","عادت-روز: ")+bucket.habitDays,style=MaterialTheme.typography.bodySmall)
+                    Text(displayNumbers(local(fa,"Tasks: ","کار: ")+bucket.tasks+" · "+local(fa,"Focus: ","تمرکز: ")+duration(bucket.focusMs,fa)+" · "+local(fa,"Habit-days: ","عادت-روز: ")+bucket.habitDays,fa),style=MaterialTheme.typography.bodySmall)
                     LinearProgressIndicator(progress={(bucket.focusMs.toDouble()/peak).toFloat().coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth())
                 }
                 Text(local(fa,"Bars show relative focus time within this period; final bucket can be shorter.","نوارها زمان نسبی تمرکز در همین دوره را نشان می‌دهند؛ آخرین بخش ممکن است کوتاه‌تر باشد."),style=MaterialTheme.typography.bodySmall)

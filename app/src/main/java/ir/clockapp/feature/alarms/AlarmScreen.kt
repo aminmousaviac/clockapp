@@ -142,12 +142,13 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
     if(overview.earlierHidden)Text(local(fa,"A hidden ring may sound earlier.","ممکن است نوبت پنهان زودتر اجرا شود."))
     if(next!=null){
         val owner=all.firstOrNull{it.id==next.first.profileId||it.legacyAlarmId==next.first.id}
-        ElevatedCard(onClick={if(owner!=null){val date=next.first.session?.substringAfterLast('/')?.let{runCatching{LocalDate.parse(it)}.getOrNull()};if(date!=null&&owner.alarm.days!=0&&next.first.checkIndex==0)nextEdit=owner to date else editId=owner.id}},modifier=Modifier.fillMaxWidth()){
+        ElevatedCard(colors=CardDefaults.elevatedCardColors(containerColor=MaterialTheme.colorScheme.surface,
+            contentColor=MaterialTheme.colorScheme.onSurface),onClick={if(owner!=null){val date=next.first.session?.substringAfterLast('/')?.let{runCatching{LocalDate.parse(it)}.getOrNull()};if(date!=null&&owner.alarm.days!=0&&next.first.checkIndex==0)nextEdit=owner to date else editId=owner.id}},modifier=Modifier.fillMaxWidth()){
             Column(Modifier.padding(20.dp)){
                 Text(local(fa,"Next alarm","زنگ بعدی"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
-                Text(overview.next?.label(fa).orEmpty())
+                Text(overview.next?.label(fa).orEmpty(),color=MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(displayAt(next.second,fa),style=MaterialTheme.typography.displaySmall)
-                Text(owner?.title.orEmpty())
+                Text(owner?.title.orEmpty(),color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -211,7 +212,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
 @Composable internal fun AlarmDefinitionCard(fa:Boolean,p:WakeProfile,enabled:Boolean,onEdit:()->Unit,onToggle:(Boolean)->Unit,onDelete:()->Unit,
     extraActions:@Composable (() -> Unit)->Unit={}){
     var menu by rememberSaveable(p.id){mutableStateOf(false)}
-    Surface(onClick=onEdit,modifier=Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.medium,color=MaterialTheme.colorScheme.surface){
+    Surface(onClick=onEdit,modifier=Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.medium,color=MaterialTheme.colorScheme.surface,contentColor=MaterialTheme.colorScheme.onSurface){
         Column(Modifier.padding(ClockSpacing.medium),verticalArrangement=Arrangement.spacedBy(4.dp)){
             Row(verticalAlignment=Alignment.CenterVertically){
                 Column(Modifier.weight(1f)){
@@ -220,12 +221,13 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
                         color=if(enabled)MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(p.title,style=MaterialTheme.typography.titleMedium)
                     Text(alarmDigits(repeatLabel(p.alarm.days,fa)+(if(p.dateLocked)"، "+p.onceDate else ""),fa),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(if(enabled)local(fa,"Enabled","فعال")else local(fa,"Disabled","غیرفعال"),style=MaterialTheme.typography.labelMedium)
+                    Text(if(enabled)local(fa,"Enabled","فعال")else local(fa,"Disabled","غیرفعال"),style=MaterialTheme.typography.labelMedium,
+                        color=if(enabled)MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                     if(p.groupId!=null)Text(p.groupName,color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
                 }
                 Switch(enabled,onToggle,modifier=Modifier.semantics{contentDescription=local(fa,"Enable "+p.title,"فعال بودن "+p.title)})
                 Box{
-                    IconButton(onClick={menu=true}){Icon(Icons.Default.MoreVert,contentDescription=local(fa,"Alarm actions","گزینه‌های زنگ"))}
+                    IconButton(onClick={menu=true}){Icon(Icons.Default.MoreVert,tint=MaterialTheme.colorScheme.onSurfaceVariant,contentDescription=local(fa,"Alarm actions","گزینه‌های زنگ"))}
                     DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
                         DropdownMenuItem(text={Text(local(fa,"Edit","ویرایش"))},onClick={menu=false;onEdit()})
                         extraActions{menu=false}

@@ -330,12 +330,13 @@ class MainActivity : ComponentActivity() {
                     if(!setup&&releaseOpen&&!guideOpen)ReleaseGuide(fa,BuildConfig.VERSION_NAME,onTour={beginSpotlight()},onDismiss={dismissRelease()})
                     if(!setup&&guideOpen)AppGuide(fa,onClose={guideOpen=false},onOpen={target->guideOpen=false;if(target==ClockRoute.PERMISSIONS)permissions(ClockRoute.SETTINGS)else{if(target==ClockRoute.PRAYER)prayerDate=null;go(target)}},resume=SpotlightStep.restore(tourStatus?.spotlightNext),onTour={restart->beginSpotlight(restart)})
                     CompositionLocalProvider(LocalSpotlight provides anchors){
+                    val safeEdges=sepidehSystemInsets()
                     Scaffold(
                         containerColor=MaterialTheme.colorScheme.background,
-                        contentWindowInsets=sepidehSystemInsets(),
+                        contentWindowInsets=safeEdges,
                         topBar={
-                            if(musicEditing)Spacer(Modifier.windowInsetsPadding(sepidehSystemInsets().only(WindowInsetsSides.Top)))else Surface(color=MaterialTheme.colorScheme.background){
-                                Row(Modifier.fillMaxWidth().windowInsetsPadding(sepidehSystemInsets().only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal)).padding(horizontal=16.dp,vertical=8.dp),
+                            if(musicEditing)Spacer(Modifier.windowInsetsPadding(safeEdges.only(WindowInsetsSides.Top)))else Surface(color=MaterialTheme.colorScheme.background){
+                                Row(Modifier.fillMaxWidth().windowInsetsPadding(safeEdges.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal)).padding(horizontal=16.dp,vertical=8.dp),
                                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                                     if(!setup&&(route.parent!=null||origin!=null))IconButton(onClick={back()}){
                                         Icon(Icons.Default.ArrowBack,contentDescription=local(fa,"Back","بازگشت"),
@@ -351,7 +352,7 @@ class MainActivity : ComponentActivity() {
                         },
                         bottomBar={
 
-                            if(!setup&&!musicEditing&&route.isRoot)NavigationBar(containerColor=MaterialTheme.colorScheme.surface,windowInsets=sepidehSystemInsets().only(WindowInsetsSides.Bottom+WindowInsetsSides.Horizontal)){
+                            if(!setup&&!musicEditing&&route.isRoot)NavigationBar(containerColor=MaterialTheme.colorScheme.surface,windowInsets=safeEdges.only(WindowInsetsSides.Bottom+WindowInsetsSides.Horizontal)){
                                 ClockRoute.tabs.forEach{tab->
                                     NavigationBarItem(selected=route.tab==tab,onClick={go(tab,reset=true)},
                                         icon={
@@ -366,7 +367,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     ){padding->
-                        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).sepidehSafeContent(),contentAlignment=Alignment.TopCenter){
+                        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).windowInsetsPadding(safeEdges),contentAlignment=Alignment.TopCenter){
                             holder.SaveableStateProvider(if(setup)"setup" else spotlightStep?.let{"spotlight:"+it.name}?:route.name){
                                 val scroll=rememberScrollState()
                                 val base=Modifier.widthIn(max=ClockSpacing.contentMax).fillMaxWidth().fillMaxHeight()
@@ -412,23 +413,13 @@ class MainActivity : ComponentActivity() {
                                             calendarDate=date.toString();prayerDate=date.toString();go(ClockRoute.PRAYER,contextual=true)
                                         }
                                         ClockRoute.MUSIC->MusicScreen(fa,spotlightMusic?:musicDraft)
-                                        ClockRoute.MORE->{
-                                            DestinationCard(local(fa,"My progress","پیشرفت من"),local(fa,"Optional levels, medals and goals","سطح، مدال و هدف‌های اختیاری"),Icons.Default.Info){go(ClockRoute.MISSIONS)}
-                                            SettingsGroup(local(fa,"Tools & history","ابزارها و تاریخچه")){
-                                                DestinationCard(local(fa,"Prayer times","اوقات شرعی"),local(fa,"Prayer schedule and reminders","جدول اوقات شرعی و یادآوری‌ها"),Icons.Default.DateRange){prayerDate=null;go(ClockRoute.PRAYER)}
-                                                DestinationCard(local(fa,"Widgets","ویجت‌ها"),local(fa,"Gallery and installed widgets","گالری و ویجت‌های نصب‌شده"),Icons.Default.Settings){openAction(EntryAction.WIDGETS)}
-                                                DestinationCard(local(fa,"Music","موسیقی"),local(fa,"Alarm sounds and playlists","صدای زنگ و پلی‌لیست‌ها"),Icons.Default.PlayArrow){go(ClockRoute.MUSIC)}
-                                                DestinationCard(local(fa,"Challenges","چالش‌ها"),local(fa,"Practice and QR codes","تمرین و کدهای QR"),Icons.Default.Build){go(ClockRoute.CHALLENGES,contextual=true)}
-                                                DestinationCard(local(fa,"Reports & history","آمار و گزارش‌ها"),local(fa,"Wake, tasks, focus and habits","بیدارباش، کارها، تمرکز و عادت‌ها"),Icons.Default.Info){go(ClockRoute.INSIGHTS)}
-                                            }
-                                            HorizontalDivider()
-                                            SettingsGroup(local(fa,"App preferences","تنظیمات برنامه")){
-                                                DestinationCard(local(fa,"Bedtime reminder","یادآوری خواب"),local(fa,"Daily notification","اعلان روزانه"),Icons.Default.DateRange){go(ClockRoute.TIME_TOOLS,contextual=true);pendingAction="BEDTIME"}
-                                                DestinationCard(local(fa,"Backup & restore","پشتیبان‌گیری و بازیابی"),local(fa,"Transfer local data","انتقال اطلاعات محلی"),Icons.Default.Build){go(ClockRoute.BACKUP,contextual=true)}
-                                                DestinationCard(local(fa,"Sepideh guide","راهنمای سپیده"),local(fa,"Search or resume the tour","جست‌وجو یا ادامه آموزش"),Icons.Default.Info){startGuide()}
-                                                DestinationCard(local(fa,"Settings","تنظیمات"),local(fa,"Appearance, alarms, backup and help","ظاهر، زنگ، پشتیبان‌گیری و راهنما"),Icons.Default.Settings){go(ClockRoute.SETTINGS)}
-                                            }
-                                        }
+                                        ClockRoute.MORE->ir.clockapp.feature.settings.MoreScreen(fa,
+                                            onProgress={go(ClockRoute.MISSIONS)},onReports={go(ClockRoute.INSIGHTS)},
+                                            onPrayer={prayerDate=null;go(ClockRoute.PRAYER)},
+                                            onBedtime={go(ClockRoute.TIME_TOOLS,contextual=true);pendingAction="BEDTIME"},
+                                            onMusic={go(ClockRoute.MUSIC)},onChallenges={go(ClockRoute.CHALLENGES,contextual=true)},
+                                            onWidgets={openAction(EntryAction.WIDGETS)},onSettings={go(ClockRoute.SETTINGS)},
+                                            onBackup={go(ClockRoute.BACKUP,contextual=true)},onGuide={startGuide()})
                                         ClockRoute.CHALLENGES->ChallengeTools(fa)
                                         ClockRoute.INSIGHTS->InsightsScreen(fa)
                                         ClockRoute.MISSIONS->MissionsScreen(fa)

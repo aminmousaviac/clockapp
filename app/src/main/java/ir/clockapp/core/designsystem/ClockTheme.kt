@@ -36,18 +36,21 @@ private val shapes=Shapes(extraSmall=RoundedCornerShape(8.dp),small=RoundedCorne
     medium=RoundedCornerShape(16.dp),large=RoundedCornerShape(24.dp),extraLarge=RoundedCornerShape(28.dp))
 @Composable fun ClockTheme(theme:AppTheme,custom:CustomPalette?=null,content:@Composable ()->Unit){
     val p=custom?.let(Dawn::palette)?:ClockPalettes.resolve(theme,isSystemInDarkTheme())
+    MaterialTheme(colorScheme=clockColors(p,custom),typography=type,shapes=shapes,content=content)
+}
+
+internal fun clockColors(p:ClockPalette,custom:CustomPalette?=null):ColorScheme {
     val b=Color(p.background);val s=Color(p.surface);val accent=Color(p.primary);val fg=Color(p.onSurface);val ink=Color(p.onPrimary)
     val roles=SurfaceRolePolicy.resolve(p)
     val raised=Color(Dawn.raised(custom,roles.raised))
     val base=if(p.dark)darkColorScheme()else lightColorScheme()
-    val scheme=base.copy(primary=accent,onPrimary=ink,primaryContainer=raised,onPrimaryContainer=fg,
+    return base.copy(primary=accent,onPrimary=ink,primaryContainer=raised,onPrimaryContainer=fg,
         secondary=accent,onSecondary=ink,secondaryContainer=raised,onSecondaryContainer=fg,
         tertiary=accent,onTertiary=ink,tertiaryContainer=raised,onTertiaryContainer=fg,
         background=b,onBackground=fg,surface=s,onSurface=fg,surfaceVariant=s,onSurfaceVariant=Color(p.muted),
         outline=Color(roles.controlOutline),outlineVariant=Color(roles.controlOutline).copy(alpha=.5f),
-        error=Color(p.error),onError=Color(p.onError),errorContainer=s,onErrorContainer=Color(p.error),
+        error=Color(p.error),onError=Color(p.onError),errorContainer=Color(p.error),onErrorContainer=Color(p.onError),
         inverseSurface=fg,inverseOnSurface=b,inversePrimary=ink,surfaceTint=accent,
         surfaceBright=s,surfaceDim=b,surfaceContainerLowest=b,surfaceContainerLow=s,surfaceContainer=s,
         surfaceContainerHigh=raised,surfaceContainerHighest=raised)
-    MaterialTheme(colorScheme=scheme,typography=type,shapes=shapes,content=content)
 }

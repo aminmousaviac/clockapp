@@ -1,3 +1,36 @@
+## بازبینی رابط کاربری سپیده در ۱۷ دسامبر ۲۰۲۶
+
+مبنای مستقیم این نوبت ZIP تحویل قبلی با SHA-256 زیر است.
+
+`34366d7e47c2499a7ea7726d1480eef3374c980e062c2ecc48628b60e58ae5dc`
+
+این بسته را در پوشه‌ای مستقل باز کنید. اگر تحویل قبلی ادغام شده، فقط اختلاف زیر را نسبت به آن روی شاخهٔ تازه اعمال کنید. در صورت تغییر هم‌زمان از ادغام سه‌طرفه استفاده کنید. تنظیمات امضا و نسخهٔ جاری مخزن مالک را حفظ کنید. قبل از انتشار شمارهٔ نسخه را با نسخهٔ نصب‌شده مقایسه کنید. شناسه، نسخهٔ محلی 2.1.0 (25)، وابستگی‌ها، مجوزها و ساختار ذخیره‌سازی تغییر نکرده‌اند. حذف و مهاجرت نداریم. فرمان‌ها و آزمون گوشی در TEST_REPORT.md هستند.
+
+### جدید
+
+- `app/src/main/java/ir/clockapp/feature/settings/MoreScreen.kt`
+- `app/src/test/java/ir/clockapp/core/designsystem/UiRevisionTest.kt`
+
+### ویرایش‌شده
+
+- `app/src/main/java/ir/clockapp/MainActivity.kt`
+- `app/src/main/java/ir/clockapp/core/designsystem/ClockTheme.kt`
+- `app/src/main/java/ir/clockapp/core/designsystem/SafePages.kt`
+- `app/src/main/java/ir/clockapp/feature/alarms/AlarmScreen.kt`
+- `app/src/main/java/ir/clockapp/feature/insights/InsightsScreen.kt`
+- `app/src/main/java/ir/clockapp/feature/insights/OverviewPanel.kt`
+- `app/src/main/java/ir/clockapp/feature/onboarding/TourGuide.kt`
+- `app/src/main/java/ir/clockapp/feature/settings/GeneralSettingsScreen.kt`
+- `IMPLEMENTATION_REPORT.md`
+- `FEATURE_COVERAGE_MATRIX.md`
+- `INTEGRATION_HANDOFF.md`
+- `TEST_REPORT.md`
+- `docs/sepideh-ux/STATUS.md`
+
+---
+
+## گزارش تحویل پیشین
+
 # تحویل ادغام ۲.۱.۰
 
 مخزن [aminmousaviac/clockapp](https://github.com/aminmousaviac/clockapp)، شاخه `sepideh/v2.1.0-next` و [کامیت 07ecbc85d354d061a37b856b0bccab13391586a0](https://github.com/aminmousaviac/clockapp/commit/07ecbc85d354d061a37b856b0bccab13391586a0). تغییرات محلی‌اند. آرشیو شامل تاریخچهٔ گیت نیست.

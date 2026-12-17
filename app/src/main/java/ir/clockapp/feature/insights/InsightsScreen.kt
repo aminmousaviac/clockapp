@@ -38,12 +38,11 @@ import java.util.Locale
 
 @Composable fun InsightsScreen(fa:Boolean){
     var detailed by rememberSaveable{mutableStateOf(false)}
-    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-        FilterChip(!detailed,{detailed=false},label={Text(cl(fa,"Overview","خلاصه جامع"))},modifier=Modifier.weight(1f))
+    Row(Modifier.fillMaxWidth().spotlightAnchor(SpotlightStep.HISTORY),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        FilterChip(!detailed,{detailed=false},label={Text(cl(fa,"Overview","خلاصه فعالیت"))},modifier=Modifier.weight(1f))
         FilterChip(detailed,{detailed=true},label={Text(cl(fa,"Wake details","جزئیات بیدارباش"))},modifier=Modifier.weight(1f))
     }
     if(detailed)WakeInsightsScreen(fa) else {
-        Text(cl(fa,"Reports & history","آمار و گزارش‌ها"),modifier=Modifier.fillMaxWidth().spotlightAnchor(SpotlightStep.HISTORY),style=MaterialTheme.typography.bodySmall)
         OverviewPanel(fa)
     }
 }

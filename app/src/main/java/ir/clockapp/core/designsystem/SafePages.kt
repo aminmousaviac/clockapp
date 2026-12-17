@@ -21,23 +21,19 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 
 
-/**
- * System bars in the CURRENT window, including fullscreen dialogs.
- * Some edge-to-edge windows report zero/consumed Compose insets. Keep a conservative
- * floor for the navigation bar (three-button navigation included), and merge native
- * root insets rather than relying solely on Compose's dialog insets.
- * This is a union, not an addition: ancestors can consume these same insets.
+/** Visible edges of this window. A zero bottom is valid, e.g. with side navigation.
+ * Keep a native fallback for consumed dialog insets. Never add the IME to a bar.
  */
 @Composable fun sepidehSystemInsets(dialog:Boolean=false):WindowInsets {
     val view=LocalView.current
     val density=LocalDensity.current
-    var native by remember(view){mutableStateOf(Insets.NONE)}
+    var native by remember(view){mutableStateOf<Insets?>(null)}
     DisposableEffect(view){
         fun refresh(){
-            val root=ViewCompat.getRootWindowInsets(view)
-            native=root?.getInsetsIgnoringVisibility(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-            )?:Insets.NONE
+            native=ViewCompat.getRootWindowInsets(view)?.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or
+                    WindowInsetsCompat.Type.ime()
+            )
         }
         val listener=ViewTreeObserver.OnPreDrawListener{refresh();true}
         val observer=view.viewTreeObserver
@@ -49,36 +45,21 @@ import androidx.compose.ui.unit.dp
             else if(view.viewTreeObserver.isAlive)view.viewTreeObserver.removeOnPreDrawListener(listener)
         }
     }
-    val top=with(density){24.dp.roundToPx()}
-    val bottom=with(density){(if(dialog)56 else 48).dp.roundToPx()}
-    val guard=WindowInsets(left=native.left,top=SafePagePolicy.guardedInset(native.top,top),
-        right=native.right,bottom=SafePagePolicy.guardedInset(native.bottom,bottom))
-    return WindowInsets.safeDrawing.union(WindowInsets.navigationBars).union(guard)
+    val edges=native
+    val guard=WindowInsets(left=edges?.left?:0,top=edges?.top?:0,right=edges?.right?:0,
+        bottom=SafePagePolicy.windowEdge(edges?.bottom,with(density){if(dialog)48.dp.roundToPx() else 0}))
+    return WindowInsets.safeDrawing.union(guard)
 }
 
-/** Apply once at the window content root, after consuming any Scaffold padding. */
-@Composable fun Modifier.sepidehSafeContent(dialog:Boolean=false):Modifier{
-    val view=LocalView.current
-    var imeBottom by remember(view){mutableIntStateOf(0)}
-    DisposableEffect(view){
-        val observer=view.viewTreeObserver
-        fun refresh(){
-            imeBottom=ViewCompat.getRootWindowInsets(view)?.getInsets(WindowInsetsCompat.Type.ime())?.bottom?:0
-        }
-        val listener=ViewTreeObserver.OnPreDrawListener{refresh();true}
-        observer.addOnPreDrawListener(listener);refresh()
-        onDispose{
-            if(observer.isAlive)observer.removeOnPreDrawListener(listener)
-            else if(view.viewTreeObserver.isAlive)view.viewTreeObserver.removeOnPreDrawListener(listener)
-        }
-    }
-    return windowInsetsPadding(sepidehSystemInsets(dialog)
-        .union(WindowInsets.ime).union(WindowInsets(bottom=imeBottom)))
-}
+/** Apply once after any Scaffold padding has been consumed. */
+@Composable fun Modifier.sepidehSafeContent(dialog:Boolean=false):Modifier =
+    windowInsetsPadding(sepidehSystemInsets(dialog))
 
 /** Reserve space for the body, even when the IME is open or font scale is large. */
 object SafePagePolicy {
     fun guardedInset(reportedPx:Int,minimumPx:Int):Int=maxOf(reportedPx,minimumPx,0)
+    fun windowEdge(visiblePx:Int?,initialPx:Int):Int =
+        guardedInset(visiblePx?:initialPx,0)
     fun pinned(availableDp:Float,fontScale:Float):Boolean =
         availableDp >= 300f * fontScale.coerceIn(1f,2f)
 }
@@ -100,7 +81,6 @@ object SafePagePolicy {
                 verticalArrangement=Arrangement.spacedBy(12.dp)){
                 content()
                 if(!pinned)ActionPanel(actions)
-                Spacer(Modifier.height(16.dp))
             }
             if(pinned)ActionPanel(actions)
         }
