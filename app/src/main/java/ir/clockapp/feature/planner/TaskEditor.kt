@@ -112,24 +112,45 @@ private fun decodeReminders(raw:String)=JSONArray(raw).let{a->List(a.length()){a
                 if(mode in setOf(EventRepeat.MONTHLY,EventRepeat.YEARLY))nth else null,RepeatCalendar.valueOf(basis),
                 ShortMonthRule.valueOf(short),if(mode==EventRepeat.NONE)null else untilRaw?.let(LocalDate::parse)),allDayMinute)
     }
-    val valid=runCatching{draft()}.isSuccess
-    fun close(){if(!busy)discard=true}
+    val pendingItem=subTitle.isNotBlank() || editingSub!=null
+    val valid=!pendingItem && runCatching{draft()}.isSuccess
+    val dirty=title!=(if(isNew)"" else original.title) || notes!=original.notes || listId!=original.listId ||
+        start!=original.startDate || due!=original.dueDate || startMinute!=original.startMinute || dueMinute!=original.dueMinute ||
+        priority!=original.priority.name || state!=original.status.name || estimate!=original.estimateMinutes?.toString().orEmpty() ||
+        tags!=initial.tags.sorted().joinToString(", ") || pendingItem || subtasks!=initial.subtasks || reminders!=initial.reminders ||
+        mode!=initial.recurrence.repeat || interval!=initial.recurrence.interval.toString() || basis!=initial.recurrence.basis.name ||
+        weekdays!=initial.recurrence.weekdaysMask || nth!=initial.recurrence.nthWeekday || short!=initial.recurrence.shortMonth.name ||
+        untilRaw!=initial.recurrence.until?.toString() || allDayMinute!=initial.allDayMinute
+    fun close(){if(!busy){if(dirty)discard=true else onClose()}}
+    fun saveTask(){
+        if(!valid || busy)return
+        val value=runCatching{draft()}.getOrNull()?:return
+        busy=true
+        error=""
+        scope.launch{
+            try{PlannerRepository.saveTask(c,value);onSaved()}
+            catch(e:CancellationException){throw e}
+            catch(_:Exception){error=local(fa,"Could not save task. Your draft is still here.","ذخیره کار ناموفق بود؛ پیش‌نویس هنوز در دسترس است.")}
+            finally{busy=false}
+        }
+    }
     ChallengeFullPage(local(fa,if(isNew)"New task" else "Edit task",if(isNew)"کار جدید" else "ویرایش کار"),fa,::close){
         ScrollActionPage(Modifier.weight(1f),actions={
             if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
-            if(!valid&&title.isNotBlank())Text(local(fa,"Check the dates, repeat settings and reminders before saving.","پیش از ذخیره، تاریخ‌ها، تکرار و یادآوری‌ها را بررسی کن."),color=MaterialTheme.colorScheme.error)
+            if(!valid && (title.isNotBlank() || pendingItem)) Text(when {
+                pendingItem -> local(fa,"Save or cancel the unfinished checklist item.","در چک‌لیست، زیرکار ناتمام را ذخیره یا لغو کن.")
+                start!=null && due!=null && (due<start || due==start && (dueMinute?:1439)<(startMinute?:0)) ->
+                    local(fa,"Due time must be on or after the start.","مهلت نباید پیش از شروع باشد.")
+                estimate.isNotBlank() && estimate.toIntOrNull()?.let{it in 1..525600}!=true ->
+                    local(fa,"Enter an estimate of 1 to 525600 minutes.","زمان تخمینی باید بین ۱ تا ۵۲۵۶۰۰ دقیقه باشد.")
+                mode!=EventRepeat.NONE && start==null && due==null ->
+                    local(fa,"Choose a start or due date for repetition.","برای تکرار، تاریخ شروع یا مهلت را انتخاب کن.")
+                mode!=EventRepeat.NONE && interval.toIntOrNull()?.let{it in 1..365}!=true ->
+                    local(fa,"Set a repeat interval from 1 to 365.","فاصله تکرار را بین ۱ و ۳۶۵ انتخاب کن.")
+                else -> local(fa,"Review the dates and reminder anchors.","تاریخ‌ها و مبنای یادآوری را بررسی کن.")
+            },color=MaterialTheme.colorScheme.error)
             if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
-            FormActions(local(fa,"Save task","ذخیره کار"),{
-                if(!busy){
-                    val value=runCatching{draft()}.getOrNull()
-                    if(value!=null){busy=true;error="";scope.launch{
-                        try{PlannerRepository.saveTask(c,value);onSaved()}
-                        catch(e:CancellationException){throw e}
-                        catch(_:Exception){error=local(fa,"Could not save task. Your draft is still here.","ذخیره کار ناموفق بود؛ پیش‌نویس هنوز در دسترس است.")}
-                        finally{busy=false}
-                    }}
-                }
-            },local(fa,"Cancel","انصراف"),::close,enabled=valid,busy=busy)
+            FormActions(local(fa,"Save task","ذخیره کار"),::saveTask,local(fa,"Cancel","انصراف"),::close,enabled=valid,busy=busy)
         }){
             OutlinedTextField(title,{title=it.take(150)},label={Text(local(fa,"What do you need to do?","چه کاری باید انجام دهی؟"))},
                 singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy)
@@ -145,7 +166,7 @@ private fun decodeReminders(raw:String)=JSONArray(raw).let{a->List(a.length()){a
             OutlinedButton(onClick={chooseList=true},modifier=Modifier.fillMaxWidth(),enabled=!busy){
                 Text(local(fa,"List: ","فهرست: ")+(listTitle?:if(listId==null)local(fa,"Inbox","صندوق ورودی")else local(fa,"Selected list","فهرست انتخاب‌شده")))
             }
-            DisclosureSection(local(fa,"Details","جزئیات"),if(notes.isNotBlank())local(fa,"Has notes","دارای یادداشت")else ""){
+            ir.clockapp.core.designsystem.DetailPage(local(fa,"Details","جزئیات"),if(notes.isNotBlank())local(fa,"Has notes","دارای یادداشت")else ""){
                 OutlinedTextField(notes,{notes=it.take(2000)},label={Text(local(fa,"Notes","توضیحات"))},minLines=2,modifier=Modifier.fillMaxWidth())
                 Text(local(fa,"Priority","اولویت"));ChoiceMenu(TaskPriority.valueOf(priority),TaskPriority.entries,{taskPriority(it,fa)}){priority=it.name}
                 Text(local(fa,"Status","وضعیت"));ChoiceMenu(TaskStatus.valueOf(state),TaskStatus.entries,{taskStatus(it,fa)}){state=it.name}
@@ -162,7 +183,7 @@ private fun decodeReminders(raw:String)=JSONArray(raw).let{a->List(a.length()){a
                 OutlinedTextField(tags,{tags=it.take(1020)},label={Text(local(fa,"Tags separated by commas","برچسب‌ها با ویرگول"))},modifier=Modifier.fillMaxWidth())
                 Text(local(fa,"Up to 20 tags, 50 characters each.","حداکثر ۲۰ برچسب، هرکدام ۵۰ نویسه."),style=MaterialTheme.typography.bodySmall)
             }
-            DisclosureSection(local(fa,"Checklist","چک‌لیست"),ClockFormat.digits(local(fa,"${subtasks.count{it.done}} of ${subtasks.size}","${subtasks.count{it.done}} از ${subtasks.size}"),if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN),initiallyOpen=subtasks.isNotEmpty()){
+            ir.clockapp.core.designsystem.DetailPage(local(fa,"Checklist","چک‌لیست"),ClockFormat.digits(local(fa,"${subtasks.count{it.done}} of ${subtasks.size}","${subtasks.count{it.done}} از ${subtasks.size}"),if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN)){
                 subtasks.forEachIndexed{i,sub->key(sub.id){
                     CheckOption(sub.title,sub.done,{v->subRaw=encodeSubtasks(subtasks.map{if(it.id==sub.id)it.copy(done=v)else it})})
                     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
@@ -178,9 +199,9 @@ private fun decodeReminders(raw:String)=JSONArray(raw).let{a->List(a.length()){a
                         else subtasks.map{if(it.id==id)it.copy(title=subTitle.trim())else it})
                     editingSub=null;subTitle=""
                 },modifier=Modifier.fillMaxWidth()){Text(if(editingSub==null)local(fa,"Add item","افزودن زیرکار")else local(fa,"Save item","ذخیره زیرکار"))}
-                if(editingSub!=null)TextButton(onClick={editingSub=null;subTitle=""}){Text(local(fa,"Cancel item edit","انصراف از ویرایش زیرکار"))}
+                if(pendingItem)TextButton(onClick={editingSub=null;subTitle=""}){Text(local(fa,"Cancel item edit","انصراف از ویرایش زیرکار"))}
             }
-            DisclosureSection(local(fa,"Repeat","تکرار"),repeatTitle(mode,fa),initiallyOpen=mode!=EventRepeat.NONE){
+            ir.clockapp.core.designsystem.DetailPage(local(fa,"Repeat","تکرار"),repeatTitle(mode,fa)){
                 ChoiceMenu(mode,EventRepeat.entries,{repeatTitle(it,fa)}){if(repeat!=it.name){interval="1";weekdays=0;nth=null};repeat=it.name;if(it==EventRepeat.NONE)untilRaw=null}
                 if(mode!=EventRepeat.NONE){
                     if(start==null&&due==null)Text(local(fa,"Set a start or due date first.","ابتدا تاریخ شروع یا مهلت را مشخص کن."),color=MaterialTheme.colorScheme.error)
@@ -208,7 +229,7 @@ private fun decodeReminders(raw:String)=JSONArray(raw).let{a->List(a.length()){a
                     if(untilRaw!=null)TextButton(onClick={untilRaw=null}){Text(local(fa,"Remove end date","حذف تاریخ پایان"))}
                 }
             }
-            DisclosureSection(local(fa,"Reminders","یادآوری‌ها"),ClockFormat.digits(local(fa,"${reminders.count{it.enabled}} enabled","${reminders.count{it.enabled}} فعال"),if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN),initiallyOpen=reminders.isNotEmpty()){
+            ir.clockapp.core.designsystem.DetailPage(local(fa,"Reminders","یادآوری‌ها"),ClockFormat.digits(local(fa,"${reminders.count{it.enabled}} enabled","${reminders.count{it.enabled}} فعال"),if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN)){
                 if(start==null&&due==null)Text(local(fa,"Add a start or due date before adding a reminder.","برای افزودن یادآوری ابتدا تاریخ شروع یا مهلت را مشخص کن."))
                 OutlinedButton(onClick={time(allDayMinute){allDayMinute=it}},modifier=Modifier.fillMaxWidth()){
                     Text(local(fa,"Date-only reminder time: ","ساعت یادآوری تاریخ بدون ساعت: ")+eventTime(allDayMinute))
@@ -242,10 +263,7 @@ private fun decodeReminders(raw:String)=JSONArray(raw).let{a->List(a.length()){a
     reminderId?.let{id->key(id){ReminderDialog(fa,reminders.firstOrNull{it.id==id},start!=null,due!=null,{reminderId=null}){
         reminderRaw=encodeReminders(reminders.filterNot{r->r.id==it.id}+it);reminderId=null
     }}}
-    if(discard)AlertDialog(onDismissRequest={discard=false},title={Text(local(fa,"Discard draft?","از پیش‌نویس صرف‌نظر شود؟"))},
-        text={Text(local(fa,"Unsaved task changes will be lost.","تغییرات ذخیره‌نشده کار از بین می‌رود."))},
-        confirmButton={TextButton(onClick={discard=false;onClose()}){Text(local(fa,"Discard","انصراف از تغییرات"))}},
-        dismissButton={TextButton(onClick={discard=false}){Text(local(fa,"Keep editing","ادامه ویرایش"))}})
+    if(discard)DraftExit(fa,valid&&!busy,{discard=false;saveTask()},{discard=false;onClose()},{discard=false})
 }
 @Composable private fun ReminderDialog(fa:Boolean,initial:TaskReminder?,hasStart:Boolean,hasDue:Boolean,onClose:()->Unit,onSave:(TaskReminder)->Unit){
     val anchors=ReminderAnchor.entries.filter{if(it==ReminderAnchor.START)hasStart else hasDue}

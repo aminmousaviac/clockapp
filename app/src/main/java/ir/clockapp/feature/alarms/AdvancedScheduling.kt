@@ -104,15 +104,15 @@ import kotlin.math.roundToInt
 }
 @Composable internal fun BulkScheduleActions(fa:Boolean,profiles:List<WakeProfile>,initiallyOpen:Boolean=false,onResult:(String)->Unit){
     val c=LocalContext.current
-    var open by rememberSaveable{mutableStateOf(initiallyOpen)}
+    val open=initiallyOpen
     var selected by rememberSaveable{mutableStateOf("")}
     var action by rememberSaveable{mutableIntStateOf(0)}
     var amount by rememberSaveable{mutableIntStateOf(15)}
     var pause by rememberSaveable{mutableStateOf(AppTime.localDate().plusDays(7).toString())}
     val ids=selected.split(",").filter{it.isNotBlank()}.toSet()
-    OutlinedButton(onClick={open=true;selected=""},enabled=profiles.isNotEmpty(),modifier=Modifier.fillMaxWidth()){Text(local(fa,"Manage several alarms","مدیریت گروهی زنگ‌ها"))}
-    if(open)AlertDialog(onDismissRequest={open=false},title={Text(local(fa,"Bulk alarm changes","تغییر گروهی زنگ‌ها"))},text={
-        Column(Modifier.heightIn(max=450.dp).then(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())),verticalArrangement=Arrangement.spacedBy(4.dp)){
+    val targets=profiles.filter{it.id in ids}
+    var review by rememberSaveable{mutableStateOf(false)}
+    if(open){
             Row{TextButton(onClick={selected=profiles.joinToString(","){it.id}}){Text(local(fa,"Select all","انتخاب همه"))};TextButton(onClick={selected=""}){Text(local(fa,"Clear selection","لغو انتخاب"))}}
             Text(alarmDigits(local(fa,"${ids.size} selected","${ids.size} زنگ انتخاب شده"),fa))
             profiles.forEach{p->Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Checkbox(p.id in ids,{on->selected=(if(on)ids+p.id else ids-p.id).joinToString(",")});Text(p.title)}}
@@ -120,13 +120,28 @@ import kotlin.math.roundToInt
             if(action==2){Text(local(fa,"Shift minutes: ","اختلاف دقیقه: ")+amount);Slider(amount.toFloat(),{amount=it.roundToInt()},valueRange=-180f..180f);Text(local(fa,"Fixed times crossing midnight are rejected; prayer offsets move within allowed limits.","عبور ساعت ثابت از نیمه‌شب پذیرفته نمی‌شود؛ اختلاف وقت شرعی در محدوده مجاز تغییر می‌کند."))}
             if(action==3)OutlinedButton(onClick={val d=LocalDate.parse(pause);android.app.DatePickerDialog(c,{_,y,m,day->pause=LocalDate.of(y,m+1,day).toString()},d.year,d.monthValue-1,d.dayOfMonth).show()}){Text(pause)}
             Text(local(fa,"Only selected alarms change. Existing per-date exceptions remain unchanged. Partial failures are reported.","فقط زنگ‌های انتخابی تغییر می‌کنند. استثناهای تاریخ‌دار حفظ می‌شوند. خطاهای جزئی گزارش می‌شوند."),style=MaterialTheme.typography.bodySmall)
+        Button(enabled=targets.isNotEmpty(),onClick={review=true},modifier=Modifier.fillMaxWidth()){
+            Text(local(fa,"Review changes","بازبینی تغییرات"))
         }
-    },confirmButton={TextButton(enabled=ids.isNotEmpty(),onClick={
-        var saved=0;var failed=0;var attention=0
-        profiles.filter{it.id in ids}.forEach{p->runCatching{
+    }
+    if(review)AlertDialog(onDismissRequest={review=false},title={Text(local(fa,"Apply changes?","تغییرات اعمال شوند؟"))},
+        text={Column(Modifier.heightIn(max=320.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())){
+            targets.forEach{p->
+                val outcome=when(action){
+                    0->local(fa,"Disable","غیرفعال‌سازی")
+                    1->local(fa,"Enable","فعال‌سازی")
+                    2->runCatching{WakeSchedule.shift(p,amount)}.fold({alarmDigits(local(fa,"Shift by $amount minutes","جابه‌جایی $amount دقیقه"),fa)},{local(fa,"Invalid shift","جابه‌جایی نامعتبر")})
+                    3->alarmDigits(pause,fa)
+                    else->local(fa,"Resume","لغو توقف")
+                }
+                Text(p.title+" · "+outcome)
+            }
+        }},confirmButton={TextButton(enabled=targets.isNotEmpty(),onClick={
+        review=false
+        val report=applyAlarmBatch(targets){p->
             val next=when(action){0->p.copy(alarm=p.alarm.copy(enabled=false));1->p.copy(alarm=p.alarm.copy(enabled=true));2->WakeSchedule.shift(p,amount);3->p.copy(pausedUntil=LocalDate.parse(pause));else->p.copy(pausedUntil=null)}
             AlarmEngine.saveProfile(c,next,rearmOnce=action==1&&!AlarmEngine.isDefinitionEnabled(c,p))
-        }.onSuccess{saved++;if(!it)attention++}.onFailure{failed++}}
-        onResult(local(fa,"Saved $saved · failed $failed · scheduling attention $attention","ذخیره $saved · ناموفق $failed · نیاز به بررسی زمان‌بندی $attention"));open=false
-    }){Text(local(fa,"Apply","اعمال"))}},dismissButton={TextButton(onClick={open=false}){Text(local(fa,"Cancel","انصراف"))}})
+        }
+        onResult(report.summary(fa))
+    }){Text(local(fa,"Apply","اعمال"))}},dismissButton={TextButton(onClick={review=false}){Text(local(fa,"Back","بازگشت"))}})
 }

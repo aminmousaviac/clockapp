@@ -72,7 +72,12 @@ internal fun guideMatches(copy:GuideCopy,query:String):Boolean{
 @Composable fun ReleaseGuide(fa:Boolean,version:String,onTour:()->Unit,onDismiss:()->Unit){
     AlertDialog(onDismissRequest=onDismiss,title={Text(local(fa,"What's new in Sepideh $version","تازه‌های سپیده $version"))},
         text={Column(Modifier.heightIn(max=320.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            val items=if(version.startsWith("2.0"))listOf(
+            val items=if(version.startsWith("2.1"))listOf(
+                local(fa,"Choose Quiet Dawn in Appearance.","پوسته سپیده آرام را در ظاهر انتخاب کن."),
+                local(fa,"Find tasks, calendar files and bedtime reminders in search.","کارها، فایل تقویم و یادآوری خواب را در جست‌وجو پیدا کن."),
+                local(fa,"Review medals and records separately in My progress.","مدال‌ها و رکوردها را جداگانه در پیشرفت من ببین."),
+                local(fa,"Review selected data before restoring a backup.","قبل از بازیابی، داده‌های انتخابی را بازبینی کن.")
+            )else if(version.startsWith("2.0"))listOf(
                 local(fa,"A simpler Today overview with customizable shortcuts and essential alarm health guidance.","صفحه امروز با خلاصه ساده‌تر، میانبرهای قابل شخصی‌سازی و راهنمای سلامت زنگ."),
                 local(fa,"Tasks, projects, checklists, recurring plans, habits and personal calendar.","کارها، پروژه‌ها، چک‌لیست، برنامه‌های تکرارشونده، عادت‌ها و تقویم شخصی."),
                 local(fa,"Focus studio with Pomodoro, flexible sessions, presets and session history.","مرکز تمرکز با پومودورو، جلسات انعطاف‌پذیر، الگوها و تاریخچه تمرکز."),

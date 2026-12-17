@@ -57,8 +57,9 @@ internal fun playlistUsers(c:android.content.Context,id:String):List<String>{
         findings=withContext(Dispatchers.IO){p.entries.take(2000).associate{e->e.track.uri to runCatching{c.contentResolver.openFileDescriptor(Uri.parse(e.track.uri),"r")?.use{true}?:false}.getOrDefault(false)}}
         scanning=false
     }
+    var saving by remember{mutableStateOf(false)}
     val missing=p.entries.filter{findings[it.track.uri]==false}
-    ChallengeFullPage(mt(fa,"Playlist maintenance","نگهداری پلی‌لیست"),fa,close){
+    ChallengeFullPage(mt(fa,"Playlist maintenance","نگهداری پلی‌لیست"),fa,{if(!saving)close()}){
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text(p.name,style=MaterialTheme.typography.titleLarge)
             Text(mt(fa,"Linked alarms: ","زنگ‌های متصل: ")+users.size)
@@ -66,20 +67,31 @@ internal fun playlistUsers(c:android.content.Context,id:String):List<String>{
             Text(mt(fa,"Total clip time: ","مجموع طول بازه‌ها: ")+duration(PlaylistManagement.effectiveDuration(p)))
             Text(mt(fa,"File accessibility check, not a playback guarantee. Permission denial may appear as unreadable. No automatic deletion.","بررسی خوانایی فایل، نه تضمین پخش؛ نبود مجوز ممکن است فایل را غیرقابل خواندن نشان دهد. حذف خودکار انجام نمی‌شود."),style=MaterialTheme.typography.bodySmall)
             if(scanning)LinearProgressIndicator(Modifier.fillMaxWidth())else Text(mt(fa,"${findings.count{it.value}} readable · ${missing.size} unreadable","${findings.count{it.value}} قابل خواندن · ${missing.size} غیرقابل خواندن"))
+            val unchecked=p.entries.count{it.track.uri !in findings}
+            if(!scanning&&unchecked>0)Text(ir.clockapp.core.designsystem.displayNumbers(mt(fa,"$unchecked unchecked tracks","$unchecked قطعه بررسی نشده است"),fa))
             TextButton(onClick={check++}){Text(mt(fa,"Check again","بررسی دوباره"))}
             missing.forEach{e->OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(8.dp)){
                 Text(e.track.title)
-                TextButton(enabled=!scanning&&LocalMusic.allowed(c),onClick={scope.launch{
+                TextButton(enabled=!saving&&!scanning&&LocalMusic.allowed(c),onClick={scope.launch{
                     runCatching{LocalMusic.scan(c)}.onSuccess{library=it;query=e.track.title;replace=e.track.uri}.onFailure{error=mt(fa,"Unable to scan local music","خواندن موسیقی گوشی ناموفق")}
                 }}){Text(mt(fa,"Replace file","جایگزینی فایل"))}
             }}}
-            if(missing.isNotEmpty())OutlinedButton(enabled=!scanning&&LocalMusic.allowed(c)&&missing.size<p.entries.size,onClick={confirm=true},modifier=Modifier.fillMaxWidth()){Text(mt(fa,"Remove unreadable tracks","حذف قطعات غیرقابل خواندن"))}
+            if(missing.isNotEmpty())OutlinedButton(enabled=!saving&&!scanning&&LocalMusic.allowed(c)&&missing.size<p.entries.size,onClick={confirm=true},modifier=Modifier.fillMaxWidth()){Text(mt(fa,"Remove unreadable tracks","حذف قطعات غیرقابل خواندن"))}
             if(p!=initial)Text(mt(fa,"Saving updates every linked alarm's playlist. Existing clip rules are retained for replaced files.","ذخیره، پلی‌لیست تمام زنگ‌های متصل را تغییر می‌دهد. بازه قطعه جایگزین حفظ می‌شود."),style=MaterialTheme.typography.bodySmall)
             if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
         }
-        Button(enabled=p!=initial&&p.entries.isNotEmpty(),onClick={scope.launch{
-            runCatching{withContext(Dispatchers.IO){MusicStore.saveIfUnchanged(c,initial,p)}}.onSuccess{close()}.onFailure{error=mt(fa,"Save failed; playlist may have changed","ذخیره ناموفق؛ احتمال تغییر پلی‌لیست")}
-        }},modifier=Modifier.fillMaxWidth()){Text(mt(fa,"Save changes","ذخیره تغییرات"))}
+        Button(enabled=!saving&&!scanning&&p!=initial&&p.entries.isNotEmpty(),onClick={
+            val snapshot=p
+            saving=true
+            scope.launch{
+                try{
+                    withContext(Dispatchers.IO){MusicStore.saveIfUnchanged(c,initial,snapshot)}
+                    close()
+                }catch(e:kotlinx.coroutines.CancellationException){throw e}
+                catch(_:Exception){error=mt(fa,"Save failed; playlist may have changed","ذخیره ناموفق؛ احتمال تغییر پلی‌لیست")}
+                finally{saving=false}
+            }
+        },modifier=Modifier.fillMaxWidth()){Text(mt(fa,"Save changes","ذخیره تغییرات"))}
     }
     if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text(mt(fa,"Remove unreadable tracks from draft?","قطعات غیرقابل خواندن از پیش‌نویس حذف شوند؟"))},text={Text(mt(fa,"This does not delete audio files. Check permission first.","فایل صوتی حذف نمی‌شود؛ ابتدا مجوز را بررسی کن."))},confirmButton={TextButton(onClick={p=p.copy(entries=p.entries.filterNot{it.track.uri in missing.map{x->x.track.uri}.toSet()});confirm=false}){Text(mt(fa,"Remove","حذف"))}},dismissButton={TextButton(onClick={confirm=false}){Text(mt(fa,"Cancel","انصراف"))}})
     replace?.let{uri->AlertDialog(onDismissRequest={replace=null},title={Text(mt(fa,"Select replacement","انتخاب فایل جایگزین"))},text={

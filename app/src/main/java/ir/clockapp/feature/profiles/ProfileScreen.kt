@@ -97,8 +97,16 @@ import ir.clockapp.feature.music.ChoiceMenu
         Button(onClick={newId=freshId();copyId=null},modifier=Modifier.fillMaxWidth()){Text(local(fa,"+ Add schedule","+ افزودن ساعت"))}
         if(members.isNotEmpty()){
             OutlinedButton(onClick={appearance=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Customize profile alarm screen","شخصی‌سازی صفحه بیدارباش پروفایل"))}
-            Row{TextButton(onClick={members.forEach{save(it.copy(alarm=it.alarm.copy(enabled=true)),rearmOnce=true)}}){Text(local(fa,"Enable all","فعال‌سازی همه"))}
-                TextButton(onClick={members.forEach{save(it.copy(alarm=it.alarm.copy(enabled=false)))}}){Text(local(fa,"Disable all","غیرفعال‌سازی همه"))}}
+            var enabling by rememberSaveable(groupId){mutableStateOf<Boolean?>(null)}
+            ActionPair(local(fa,"Enable all","فعال‌سازی همه"),{enabling=true},local(fa,"Disable all","غیرفعال‌سازی همه"),{enabling=false})
+            enabling?.let{enable->
+                AlertDialog(onDismissRequest={enabling=null},title={Text(if(enable)local(fa,"Enable all schedules?","همه زنگ‌ها فعال شوند؟")else local(fa,"Disable all schedules?","همه زنگ‌ها غیرفعال شوند؟"))},
+                    text={Text(displayNumbers(local(fa,"${members.size} schedules","${members.size} زنگ"),fa))},
+                    confirmButton={TextButton(onClick={
+                        enabling=null
+                        feedback=applyAlarmBatch(members){p->AlarmEngine.saveProfile(c,p.copy(alarm=p.alarm.copy(enabled=enable)),rearmOnce=enable)}.summary(fa)
+                    }){Text(local(fa,"Apply","اعمال"))}},dismissButton={TextButton(onClick={enabling=null}){Text(local(fa,"Cancel","انصراف"))}})
+            }
             if(members.size>1)OutlinedButton(onClick={share=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Apply common settings from a schedule","اعمال تنظیمات مشترک از یک زنگ"))}
             OutlinedButton(onClick={
                 val id=freshId()
@@ -124,17 +132,17 @@ import ir.clockapp.feature.music.ChoiceMenu
         Row{listOf(0xFF7861C7,0xFF4779B9,0xFF3B927A,0xFFC58B48,0xFFAD5A77).forEach{x->FilterChip(color==x.toInt(),{color=x.toInt()},label={Text("●",color=Color(x))})}}
         ir.clockapp.core.designsystem.SharedColorField(fa,local(fa,"Custom profile color","رنگ دلخواه پروفایل"),ir.clockapp.core.designsystem.PaletteCatalog.opaque(color),0xff7861c7L,{it?.let{color=it.toInt()}})
     }},confirmButton={TextButton(enabled=groupName.isNotBlank(),onClick={
-        if(create){groupId=freshId();newId=freshId()}else members.forEach{save(it.copy(groupName=groupName.trim(),icon=icon,color=color))}
+        if(create){groupId=freshId();newId=freshId()}else feedback=applyAlarmBatch(members){AlarmEngine.saveProfile(c,it.copy(groupName=groupName.trim(),icon=icon,color=color))}.summary(fa)
         create=false;rename=false
     }){Text(local(fa,"Save","ذخیره"))}},dismissButton={TextButton(onClick={create=false;rename=false}){Text(local(fa,"Cancel","انصراف"))}})
     if(share)AlertDialog(onDismissRequest={share=false},title={Text(local(fa,"Choose source schedule","انتخاب زنگ مرجع"))},text={Column{
         Text(local(fa,"Copies sound, challenges, wake checks and skip allowance; times, days and smart windows stay unchanged.","صدا، چالش‌ها، بررسی بیداری و سهمیه را کپی می‌کند؛ ساعت، روزها و بازه هوشمند تغییر نمی‌کنند."))
         members.forEach{p->TextButton(onClick={
-            members.filterNot{it.id==p.id}.forEach{other->
+            feedback=applyAlarmBatch(members.filterNot{it.id==p.id}){other->
                 val a=p.alarm
-                save(other.copy(alarm=other.alarm.copy(volume=a.volume,rampSeconds=a.rampSeconds,vibrate=a.vibrate,snoozeMinutes=a.snoozeMinutes,timeoutMinutes=a.timeoutMinutes,builtInTone=a.builtInTone),playlistId=p.playlistId,checks=p.checks,skipLimit=p.skipLimit),
+                AlarmEngine.saveProfile(c,other.copy(alarm=other.alarm.copy(volume=a.volume,rampSeconds=a.rampSeconds,vibrate=a.vibrate,snoozeMinutes=a.snoozeMinutes,timeoutMinutes=a.timeoutMinutes,builtInTone=a.builtInTone),playlistId=p.playlistId,checks=p.checks,skipLimit=p.skipLimit),
                     ChallengeStore.config(c,"p_${p.id}"),ChallengeStore.config(c,"check_p_${p.id}"))
-            };share=false
+            }.summary(fa);share=false
         }){Text(alarmTime(p.alarm)+" · "+p.title)}}
     }},confirmButton={TextButton(onClick={share=false}){Text(local(fa,"Cancel","انصراف"))}})
     if(deleteGroup||deleting!=null)AlertDialog(onDismissRequest={deleteGroup=false;deleting=null},title={Text(local(fa,"Confirm deletion","تأیید حذف"))},text={Text(if(deleteGroup)first?.groupName.orEmpty()else deleting?.title.orEmpty())},

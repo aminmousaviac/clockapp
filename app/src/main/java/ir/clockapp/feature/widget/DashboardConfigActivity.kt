@@ -143,7 +143,7 @@ class DashboardConfigActivity:ComponentActivity(){
         var page by remember{mutableStateOf<PlannerPage<PlannerList>?>(null)}
         var failed by remember{mutableStateOf(false)}
         LaunchedEffect(offset){try{page=PlannerRepository.listPage(c,offset);failed=false}catch(e:CancellationException){throw e}catch(_:Exception){failed=true}}
-        DisclosureSection(local(fa,"Filter by list","فیلتر فهرست")){
+        ir.clockapp.core.designsystem.DetailPage(local(fa,"Filter by list","فیلتر فهرست")){
             GoalChoice(local(fa,"All lists","همه فهرست‌ها"),"",o.listId==null,{change(o.copy(listId=null))})
             if(failed)Text(local(fa,"Lists unavailable","فهرست‌ها در دسترس نیستند"))
             page?.let{p->
@@ -157,7 +157,7 @@ class DashboardConfigActivity:ComponentActivity(){
         var page by remember{mutableStateOf<PlannerPage<HabitSummary>?>(null)}
         var failed by remember{mutableStateOf(false)}
         LaunchedEffect(offset){try{page=HabitRepository.page(c,AppTime.localDate(),false,offset);failed=false}catch(e:CancellationException){throw e}catch(_:Exception){failed=true}}
-        DisclosureSection(local(fa,"Choose goal","انتخاب هدف")){
+        ir.clockapp.core.designsystem.DetailPage(local(fa,"Choose goal","انتخاب هدف")){
             GoalChoice(local(fa,"Multiple goals","چند هدف"),"",o.habitId==null,{change(o.copy(habitId=null))})
             if(failed)Text(local(fa,"Goals unavailable","اهداف در دسترس نیستند"))
             page?.let{p->

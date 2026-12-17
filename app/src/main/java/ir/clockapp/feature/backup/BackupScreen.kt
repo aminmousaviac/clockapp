@@ -108,10 +108,11 @@ private fun sectionName(fa:Boolean,s:LibrarySection)=when(s){
     TaskPanel(cl(fa,"Create a backup","ساخت پشتیبان"),cl(fa,"Save your Sepideh data in a file you control.","اطلاعات سپیده را در فایلی که خودت انتخاب می‌کنی ذخیره کن.")){
         CheckOption(cl(fa,"Protect with a password","محافظت با رمز عبور"),encrypted,{encrypted=it},!busy)
         Text(if(encrypted)cl(fa,"Recommended. Forgotten passwords cannot be recovered.","پیشنهادی؛ رمز فراموش‌شده قابل بازیابی نیست.")else cl(fa,"Unencrypted file. QR codes and personal records are readable by anyone with the file.","فایل بدون رمز است؛ هر دارنده فایل می‌تواند کدهای QR و سوابق شخصی را بخواند."),style=MaterialTheme.typography.bodySmall,color=if(encrypted)MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
-        DisclosureSection(cl(fa,"Choose what to include","انتخاب اطلاعات پشتیبان"),cl(fa,"Full backup by default","پشتیبان کامل به‌صورت پیش‌فرض"),initiallyOpen=true){
+        SettingsGroup(cl(fa,"Choose what to include","انتخاب اطلاعات پشتیبان"),cl(fa,"Full backup by default","پشتیبان کامل به‌صورت پیش‌فرض")){
             CheckOption(cl(fa,"Alarms, settings and extras","زنگ‌ها، تنظیمات و امکانات تکمیلی"),includeCore,{includeCore=it},!busy)
             CheckOption(cl(fa,"Planner, focus, progress and time tools","برنامه‌ریز، تمرکز، پیشرفت و ابزارهای زمان"),includeLibrary,{includeLibrary=it},!busy)
-            if(includeLibrary)DisclosureSection(cl(fa,"Library sections","بخش‌های کتابخانه"),initiallyOpen=true){
+            if(includeLibrary)SettingsGroup(cl(fa,"Library sections","بخش‌های کتابخانه")){
+                TextButton(enabled=!busy,onClick={exportLibraryNames=LibrarySection.entries.joinToString(","){it.name}}){Text(cl(fa,"Select all sections","انتخاب همه بخش‌ها"))}
                 LibrarySection.entries.forEach{section->CheckOption(sectionName(fa,section),section in exportSections,{on->
                     exportLibraryNames=(if(on)exportSections+section else exportSections-section).joinToString(","){it.name}
                 },!busy)}
@@ -128,12 +129,12 @@ private fun sectionName(fa:Boolean,s:LibrarySection)=when(s){
         Text(cl(fa,"Older Sepideh JSON backups are supported.","پشتیبان‌های JSON نسخه‌های قبلی سپیده نیز پشتیبانی می‌شوند."),style=MaterialTheme.typography.bodySmall)
     }
     if(!ir.clockapp.engine.music.LocalMusic.allowed(c))TextButton(enabled=!busy,onClick={mediaPermission.launch(ir.clockapp.engine.music.LocalMusic.permission())}){Text(cl(fa,"Allow music access for relinking","مجوز موسیقی برای بازیابی آهنگ‌ها"))}
-    DisclosureSection(cl(fa,"What is included?","چه چیزهایی ذخیره می‌شوند؟")){
+    SettingsGroup(cl(fa,"What is included?","چه چیزهایی ذخیره می‌شوند؟")){
         Text(cl(fa,"Settings, alarms, playlists and QR, appearance, widget templates, calendar, tasks, habits, focus history, time tool archives, progress, countdowns and retained wake history.","تنظیمات، زنگ‌ها، پلی‌لیست و QR، ظاهر، الگوی ویجت، تقویم، کارها، عادت‌ها، تاریخچه تمرکز، آرشیو ابزارهای زمان، پیشرفت، شمارش معکوس و تاریخچه موجود بیدارباش."),style=MaterialTheme.typography.bodySmall)
         Text(cl(fa,"Audio files, active alarm/timer/focus sessions and launcher placement are not transferred. Select audio again on the new device; imported alarms and new reminders stay disabled.","فایل صوتی، جلسه فعال زنگ/تایمر/تمرکز و جای ویجت روی لانچر منتقل نمی‌شوند. در گوشی جدید صوت را دوباره انتخاب کن؛ زنگ‌ها و یادآوری‌های تازه واردشده غیرفعال می‌مانند."),style=MaterialTheme.typography.bodySmall)
     }
     if(busy){LinearProgressIndicator(Modifier.fillMaxWidth());Text(cl(fa,"Working… do not close this screen.","در حال انجام عملیات؛ این صفحه را نبند."))}
-    if(message.isNotBlank())Text(message,color=if(isError)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+    if(message.isNotBlank())Text(displayNumbers(message,fa),color=if(isError)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
     passwordMode?.let{mode->
         key(mode){
             BackupPasswordDialog(fa,mode=="export",onCancel={passwordMode=null;clearBytes()},onSubmit={password->
@@ -157,17 +158,20 @@ private fun sectionName(fa:Boolean,s:LibrarySection)=when(s){
         val old=d.core
         val counts=d.library?.let(RoomTransfer::counts).orEmpty()
         val selected=core||appearance||behavior||prayer||calendar||timeTools||extras||history||librarySections.isNotEmpty()
-        AlertDialog(onDismissRequest={preview=null},title={Text(cl(fa,"Review and restore","بررسی و بازیابی"))},text={
-            Column(Modifier.heightIn(max=440.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        var confirm by remember{mutableStateOf(false)}
+        FullPage(cl(fa,"Review and restore","بررسی و بازیابی"),fa,{preview=null}){
+            ScrollActionPage(Modifier.weight(1f),actions={
+                FormActions(cl(fa,"Review selection","بازبینی انتخاب"),{confirm=true},cl(fa,"Cancel","انصراف"),{preview=null},enabled=selected,busy=busy)
+            }){
                 Text(cl(fa,"Existing library records are kept. Identical records are skipped; conflicting IDs stop the selected library import. Imported alarms stay disabled.","سوابق فعلی حفظ می‌شوند. داده‌های یکسان دوباره وارد نمی‌شوند؛ شناسه‌های متعارض بازیابی کتابخانه را متوقف می‌کنند. زنگ‌های واردشده غیرفعال می‌مانند."),style=MaterialTheme.typography.bodySmall)
-                if(isError&&message.isNotBlank())Text(message,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
+                if(isError&&message.isNotBlank())Text(displayNumbers(message,fa),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
                 if(old!=null){
                     CheckOption(cl(fa,"Alarms, music and challenges","زنگ‌ها، موسیقی و چالش‌ها"),core,{core=it},
                         detail="${old.alarms.size} "+cl(fa,"alarms","زنگ")+" · ${old.profiles.size} "+cl(fa,"profiles","پروفایل")+" · ${old.playlists.size} "+cl(fa,"playlists","پلی‌لیست")+" · ${old.qr.size} QR")
                     if(old.plannerEvents.isNotEmpty())CheckOption(cl(fa,"Personal events","رویدادهای شخصی"),calendar,{calendar=it},detail=old.plannerEvents.size.toString())
                     if(old.timerPresets.isNotEmpty()||old.stopwatchRecords.isNotEmpty())CheckOption(sectionName(fa,LibrarySection.TIME_TOOLS),timeTools,{timeTools=it})
                     CheckOption(cl(fa,"Appearance, themes and world clocks","ظاهر، پوسته و ساعت جهانی"),appearance,{appearance=it},detail=cl(fa,"Updates selected settings","تنظیمات منتخب را تغییر می‌دهد"))
-                    DisclosureSection(cl(fa,"Other settings","سایر تنظیمات"),cl(fa,"Optional; keep existing settings by default","اختیاری؛ پیش‌فرض حفظ تنظیمات فعلی"),initiallyOpen=true){
+                    SettingsGroup(cl(fa,"Other settings","سایر تنظیمات"),cl(fa,"Optional; keep existing settings by default","اختیاری؛ پیش‌فرض حفظ تنظیمات فعلی")){
                         if(old.alarmBehavior!=null)CheckOption(cl(fa,"Alarm behavior","رفتار زنگ"),behavior,{behavior=it})
                         if(old.prayer!=null||old.prayerNotices!=null)CheckOption(cl(fa,"Prayer city and calculation","شهر و محاسبه اوقات شرعی"),prayer,{prayer=it;if(!it)notices=false})
                         if(prayer)Text(cl(fa,"Changing prayer city recalculates existing reminders.","تغییر شهر، زمان یادآوری‌های فعلی را دوباره محاسبه می‌کند."),style=MaterialTheme.typography.bodySmall)
@@ -187,7 +191,12 @@ private fun sectionName(fa:Boolean,s:LibrarySection)=when(s){
                 }
                 Text(cl(fa,"QR targets need reactivation; local audio must be relinked. If a legacy restore was interrupted, do not repeat it blindly.","QR نیازمند فعال‌سازی مجدد و صوت محلی نیازمند اتصال دوباره است. اگر بازیابی قدیمی نیمه‌کاره ماند، بی‌بررسی آن را تکرار نکن."),style=MaterialTheme.typography.bodySmall)
             }
-        },confirmButton={TextButton(enabled=selected,onClick={
+        }
+        if(confirm)AlertDialog(onDismissRequest={confirm=false},
+            title={Text(cl(fa,"Restore selected sections?","بخش‌های انتخاب‌شده بازیابی شوند؟"))},
+            text={Text(cl(fa,"Changes can remain if a later section fails. Imported alarms stay disabled.","اگر بخشی ناموفق باشد، تغییرات قبلی ممکن است باقی بماند. زنگ‌های واردشده غیرفعال می‌مانند."))},
+            confirmButton={TextButton(enabled=selected&&!busy,onClick={
+            confirm=false
             preview=null;busy=true;message=""
             scope.launch{
                 val results=mutableListOf<String>();var failed=false
@@ -221,7 +230,7 @@ private fun sectionName(fa:Boolean,s:LibrarySection)=when(s){
                 catch(_:Exception){error("Restore interrupted. Review existing data; some completed sections may remain.","بازیابی متوقف شد. داده‌های فعلی را بررسی کن؛ ممکن است بعضی بخش‌ها قبلاً وارد شده باشند.");if(results.isNotEmpty())message+="\n"+results.joinToString("\n")}
                 finally{busy=false}
             }
-        }){Text(cl(fa,"Restore selected","بازیابی انتخابی"))}},dismissButton={TextButton(onClick={preview=null}){Text(cl(fa,"Cancel","انصراف"))}})
+        }){Text(cl(fa,"Restore selected","بازیابی انتخابی"))}},dismissButton={TextButton(onClick={confirm=false}){Text(cl(fa,"Cancel","انصراف"))}})
     }
 }
 @Composable private fun BackupPasswordDialog(fa:Boolean,creating:Boolean,onCancel:()->Unit,onSubmit:(CharArray)->Unit){

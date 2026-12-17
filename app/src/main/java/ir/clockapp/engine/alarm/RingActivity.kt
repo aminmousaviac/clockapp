@@ -184,11 +184,11 @@ class RingActivity : ComponentActivity() {
                                                 }else{
                                                     if((!spec.test||spec.checkIndex>0)&&spec.timerDurationMs==0L){
                                                         RingConfirmAction(fa,o,prompting,cfg.enabled,::request)
-                                                        if(!prompting&&p!=null&&spec.checkIndex<p.checks.count)Text(local(fa,"Next check ${p.checks.delayMinutes} min after confirmation","بررسی بعدی ${p.checks.delayMinutes} دقیقه پس از تأیید"),style=MaterialTheme.typography.bodySmall)
+                                                        if(!prompting&&p!=null&&spec.checkIndex<p.checks.count)Text(ir.clockapp.core.designsystem.displayNumbers(local(fa,"Next check ${p.checks.delayMinutes} min after confirmation","بررسی بعدی ${p.checks.delayMinutes} دقیقه پس از تأیید"),fa),style=MaterialTheme.typography.bodySmall)
                                                     }
                                                     RingSkipActions(o,
-                                                        if(!prompting&&AlarmEngine.canSkip(this@RingActivity,spec,current,true))local(fa,"Snooze · ${spec.snoozeMinutes} min","تعویق · ${spec.snoozeMinutes} دقیقه")else null,
-                                                        if(!prompting&&AlarmEngine.canSkip(this@RingActivity,spec,current))local(fa,"Skip this ring · ${AlarmEngine.remainingSkips(this@RingActivity,spec,current)} left","قطع همین نوبت · ${AlarmEngine.remainingSkips(this@RingActivity,spec,current)} فرصت")else null,
+                                                        if(!prompting&&AlarmEngine.canSkip(this@RingActivity,spec,current,true))ir.clockapp.core.designsystem.displayNumbers(local(fa,"Snooze · ${spec.snoozeMinutes} min","تعویق · ${spec.snoozeMinutes} دقیقه"),fa)else null,
+                                                        if(!prompting&&AlarmEngine.canSkip(this@RingActivity,spec,current))ir.clockapp.core.designsystem.displayNumbers(local(fa,"Skip this ring · ${AlarmEngine.remainingSkips(this@RingActivity,spec,current)} left","قطع همین نوبت · ${AlarmEngine.remainingSkips(this@RingActivity,spec,current)} فرصت"),fa)else null,
                                                         {command(current,RingService.SNOOZE)},{command(current,RingService.DISMISS)})
                                                     if(!prompting&&((spec.test&&spec.checkIndex==0)||spec.timerDurationMs>0))RingPrimary(o,local(fa,"Stop","قطع زنگ"),{command(current,RingService.DISMISS)})
                                                 }
@@ -203,7 +203,7 @@ class RingActivity : ComponentActivity() {
                                     AlertDialog(onDismissRequest={emergency=false},title={Text(local(fa,"Emergency stop without challenge","توقف اضطراری بدون چالش"))},
                                         text={Text(local(fa,"Stops only the current alarm. It does not confirm wakefulness; future alarms remain scheduled. Use only if you cannot complete the challenge.","فقط زنگ فعلی قطع می‌شود؛ بیداری تأیید نمی‌شود و زنگ‌های بعدی باقی می‌مانند. اگر انجام چالش ممکن نیست از این گزینه استفاده کن."))},
                                         confirmButton={TextButton(enabled=WakePromptPolicy.emergencyReady(confirmAt,elapsed),onClick={emergency=false;complete(RingService.EMERGENCY)}){
-                                            Text(if(wait>0)local(fa,"Wait ${(wait+999)/1000}s","${(wait+999)/1000} ثانیه صبر کن")else local(fa,"Emergency stop","توقف اضطراری"),color=MaterialTheme.colorScheme.error)
+                                            Text(if(wait>0)ir.clockapp.core.designsystem.displayNumbers(local(fa,"Wait ${(wait+999)/1000}s","${(wait+999)/1000} ثانیه صبر کن"),fa)else local(fa,"Emergency stop","توقف اضطراری"),color=MaterialTheme.colorScheme.error)
                                         }},dismissButton={TextButton(onClick={emergency=false}){Text(local(fa,"Cancel","انصراف"))}})
                                 }
                             }

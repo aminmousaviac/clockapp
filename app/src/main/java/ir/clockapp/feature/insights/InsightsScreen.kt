@@ -106,7 +106,7 @@ private data class WakeReportSnapshot(val history:RecordedHistory,val since:Long
             group.forEach{d->FilterChip(period==d,{period=d},label={Text(if(d==0)cl(fa,"All","همه")else cl(fa,"$d days","$d روز"))},modifier=Modifier.weight(1f))}
         }
     }
-    DisclosureSection(cl(fa,"Filter & export","فیلتر و خروجی"),profile?.let{names[it]?:cl(fa,"Selected alarm","زنگ انتخاب‌شده")}?:cl(fa,"All alarms","همه زنگ‌ها")){
+    ir.clockapp.core.designsystem.DetailPage(cl(fa,"Filter & export","فیلتر و خروجی"),profile?.let{names[it]?:cl(fa,"Selected alarm","زنگ انتخاب‌شده")}?:cl(fa,"All alarms","همه زنگ‌ها")){
         ChoiceMenu(profile,listOf<String?>(null)+names.keys.toList(),{it?.let{names[it]?:it}?:cl(fa,"All profiles and alarms","همه پروفایل‌ها و زنگ‌ها")}){profile=it}
         Row{TextButton(onClick={refresh++}){Text(cl(fa,"Refresh","تازه‌سازی"))};TextButton(enabled=snapshot!=null&&pendingCsv==null,onClick={pendingCsv=snapshot;export.launch("Sepideh-history.csv")}){Text(cl(fa,"Export CSV","خروجی CSV"))}}
     }
@@ -130,7 +130,7 @@ private data class WakeReportSnapshot(val history:RecordedHistory,val since:Long
         }
         MetricPair(cl(fa,"Within ±5 minutes","در فاصله ±۵ دقیقه"),if(r.knownTargets==0)"—"else "${r.withinFive}/${r.knownTargets}",
             cl(fa,"Mean wake time","میانگین زمان تأیید"),r.averageClockMinute?.let{String.format(Locale.ROOT,"%02d:%02d",it/60,it%60)}?:"—")
-        DisclosureSection(cl(fa,"More statistics","جزئیات آماری")){
+        ir.clockapp.core.designsystem.SettingsGroup(cl(fa,"More statistics","جزئیات آماری")){
         MetricPair(cl(fa,"Mean delay (min)","میانگین فاصله (دقیقه)"),r.averageDelay?.let{String.format(Locale.ROOT,"%+.1f",it)}?:"—",
             cl(fa,"Median delay (min)","میانه فاصله (دقیقه)"),r.medianDelay?.let{String.format(Locale.ROOT,"%+.1f",it)}?:"—")
         MetricPair(cl(fa,"Rang","زنگ‌های پخش‌شده"),r.fired.toString(),cl(fa,"Snoozed / skipped","تعویق / قطع همین زنگ"),"${r.snoozed} / ${r.skipped}")

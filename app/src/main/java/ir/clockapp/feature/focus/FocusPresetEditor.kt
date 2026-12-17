@@ -70,18 +70,25 @@ internal fun presetSummary(p:FocusPreset,fa:Boolean)=if(p.kind==FocusKind.FLOW)l
         return p.copy(title=title.trim(),flowBreakMs=reminder)
     }
     val valid=runCatching{draft()}.isSuccess
-    ChallengeFullPage(local(fa,"Focus preset","الگوی تمرکز"),fa,{if(!busy)onClose()}){
+    var exiting by rememberSaveable{mutableStateOf(false)}
+    val dirty=p!=initial || title!=(if(initial.id.startsWith("builtin-"))presetLabel(initial,fa) else initial.title) || flowReminder!=initial.flowBreakMs?.div(60_000)?.toString().orEmpty()
+    fun close(){if(!busy){if(dirty)exiting=true else onClose()}}
+    fun savePreset(){
+        if(busy || !(valid))return
+
+        busy=true;scope.launch{
+            try{
+                val d=draft().let{if(it.id.startsWith("builtin-"))it.copy(id=UUID.randomUUID().toString())else it}
+                FocusRepository.savePreset(c,d);onUse(d)
+            }catch(e:CancellationException){throw e}catch(_:Exception){error=local(fa,"Preset could not be saved.","ذخیره الگو ناموفق بود.")}finally{busy=false}
+        }
+    }
+    if(exiting)ir.clockapp.core.designsystem.DraftExit(fa,valid&&!busy,{exiting=false;savePreset()},{exiting=false;onClose()},{exiting=false})
+    ChallengeFullPage(local(fa,"Focus preset","الگوی تمرکز"),fa,::close){
         ScrollActionPage(Modifier.weight(1f),actions={
             if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
-            FormActions(local(fa,"Use this pattern","استفاده از الگو"),{if(valid)onUse(draft())},local(fa,"Cancel","انصراف"),onClose,enabled=valid,busy=busy)
-            Button(enabled=valid&&!busy,onClick={
-                busy=true;scope.launch{
-                    try{
-                        val d=draft().let{if(it.id.startsWith("builtin-"))it.copy(id=UUID.randomUUID().toString())else it}
-                        FocusRepository.savePreset(c,d);onUse(d)
-                    }catch(e:CancellationException){throw e}catch(_:Exception){error=local(fa,"Preset could not be saved.","ذخیره الگو ناموفق بود.")}finally{busy=false}
-                }
-            },modifier=Modifier.fillMaxWidth()){Text(local(fa,"Save preset","ذخیره الگو"))}
+            FormActions(local(fa,"Use this pattern","استفاده از الگو"),{if(valid)onUse(draft())},local(fa,"Cancel","انصراف"),::close,enabled=valid,busy=busy)
+            Button(enabled=valid&&!busy,onClick=::savePreset,modifier=Modifier.fillMaxWidth()){Text(local(fa,"Save preset","ذخیره الگو"))}
         }){
             OutlinedTextField(title,{title=it.take(150)},label={Text(local(fa,"Name","نام الگو"))},singleLine=true,modifier=Modifier.fillMaxWidth())
             Text(focusKind(p.kind,fa),style=MaterialTheme.typography.titleMedium)
@@ -89,7 +96,7 @@ internal fun presetSummary(p:FocusPreset,fa:Boolean)=if(p.kind==FocusKind.FLOW)l
                 OutlinedTextField(flowReminder,{flowReminder=numeric(it)},label={Text(local(fa,"Optional break reminder (minutes)","یادآوری اختیاری استراحت (دقیقه)"))},
                     supportingText={Text(local(fa,"Leave empty for no reminder.","برای غیرفعال‌بودن خالی بگذار."))},singleLine=true,modifier=Modifier.fillMaxWidth())
             }else{
-                if(p.kind==FocusKind.POMODORO)DisclosureSection(local(fa,"Build Pomodoro cycle","ساخت چرخه پومودورو"),initiallyOpen=true){
+                if(p.kind==FocusKind.POMODORO)ir.clockapp.core.designsystem.DetailPage(local(fa,"Build Pomodoro cycle","ساخت چرخه پومودورو")){
                     MinuteField(fa,work,{work=it},local(fa,"Focus minutes","دقیقه تمرکز"))
                     MinuteField(fa,short,{short=it},local(fa,"Short break minutes","دقیقه استراحت کوتاه"))
                     MinuteField(fa,long,{long=it},local(fa,"Long break minutes","دقیقه استراحت بلند"))
@@ -118,7 +125,7 @@ internal fun presetSummary(p:FocusPreset,fa:Boolean)=if(p.kind==FocusKind.FLOW)l
                     }
                 }}
                 OutlinedButton(enabled=p.phases.size<120,onClick={phaseEdit=-1},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Add phase","افزودن مرحله"))}
-                DisclosureSection(local(fa,"Repeat this pattern","تکرار این الگو")){
+                ir.clockapp.core.designsystem.DetailPage(local(fa,"Repeat this pattern","تکرار این الگو")){
                     MinuteField(fa,repeatPattern,{repeatPattern=it},local(fa,"Number of repeats","تعداد دور"))
                     OutlinedButton(onClick={attempt{
                         update(FocusPresets.custom(p.id,p.title,p.phases,repeatPattern.toInt(),p.autoAdvance).copy(alarmPolicy=p.alarmPolicy,sound=p.sound))
@@ -128,7 +135,7 @@ internal fun presetSummary(p:FocusPreset,fa:Boolean)=if(p.kind==FocusKind.FLOW)l
                 CheckOption(local(fa,"Automatically advance phases","انتقال خودکار مراحل"),p.autoAdvance,{update(p.copy(autoAdvance=it))},
                     detail=local(fa,"Otherwise wait for you before starting the next phase.","در حالت عادی برای شروع مرحله بعد منتظر انتخاب شما می‌ماند."))
             }
-            DisclosureSection(local(fa,"Alarm and sound","زنگ و صدا")){
+            ir.clockapp.core.designsystem.DetailPage(local(fa,"Alarm and sound","زنگ و صدا")){
                 CheckOption(local(fa,"Pause for alarms","مکث هنگام زنگ"),p.alarmPolicy==AlarmPolicy.PAUSE,{update(p.copy(alarmPolicy=if(it)AlarmPolicy.PAUSE else AlarmPolicy.CONTINUE))},
                     detail=local(fa,"Wake alarms always have audio priority.","صدای زنگ بیدارباش همیشه اولویت دارد."))
                 OutlinedButton(onClick={chooseAudio.launch(arrayOf("audio/*"))},modifier=Modifier.fillMaxWidth()){

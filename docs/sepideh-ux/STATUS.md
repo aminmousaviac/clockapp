@@ -49,3 +49,7 @@ Parallel branch sepideh/v2.1.0-next from 6ae3364: I3 ICS preview readability and
 Parallel checkpoint: I4 goals/medals tabs, installed widget selection and preview, gallery size labels; I5 guide route and backup copy correction, backup scope visibility and progress preferences. No tests requested until final integration. All remain open; reports, deeper widget and settings interactions, and preservation review outstanding.
 
 I1 follow-up: alarm list now prioritizes next alarm and saved alarms, explicit no-upcoming state, direct tools and dedicated forecast/management entry, localized alarm row status and times, bulk selection count/clear, conflict truncation disclosure. Existing engine calls preserved. I1 remains pending full acceptance and shared navigation/accessibility audit; no tests run per owner request.
+
+## تحویل محلی پس از 07ecbc8
+
+وضعیت هر مرحله در [گزارش اجرا](../../IMPLEMENTATION_REPORT.md)، [ماتریس](../../FEATURE_COVERAGE_MATRIX.md)، [آزمون‌ها](../../TEST_REPORT.md) و [تحویل ادغام](../../INTEGRATION_HANDOFF.md) آمده است. پذیرش فیزیکی و مجوز انتشار بازند.

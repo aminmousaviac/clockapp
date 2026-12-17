@@ -110,9 +110,9 @@ private fun description(d:MissionDefinition,fa:Boolean)=when(d.metric){
             }
         }else{
             ScrollableTabRow(selectedTabIndex=section){
-                listOf(local(fa,"Goals","هدف‌ها"),local(fa,"Medals & records","مدال‌ها و رکوردها")).forEachIndexed{i,title->Tab(selected=section==i,onClick={section=i},text={Text(title)})}
+                listOf(local(fa,"My path","مسیر من"),local(fa,"Medals","مدال‌ها"),local(fa,"Missions","مأموریت‌ها"),local(fa,"Records","رکوردها")).forEachIndexed{i,title->Tab(selected=section==i,onClick={section=i},text={Text(title)})}
             }
-            if(section==1){AchievementsPanel(fa)}else{
+            if(section!=2){AchievementsPanel(fa,section){section=it}}else{
             SectionHeading(local(fa,"Your missions","هدف‌های من"))
             val active=b.current.filter{it.state!=MissionState.DECLINED}
             if(active.isEmpty())Text(local(fa,"No active missions. Select a category below to begin.","مأموریت فعالی نیست؛ برای شروع یکی از دسته‌های زیر را انتخاب کن."))

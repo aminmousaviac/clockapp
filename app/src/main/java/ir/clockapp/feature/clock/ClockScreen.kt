@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.List
 import ir.clockapp.core.designsystem.DestinationCard
-import ir.clockapp.core.designsystem.DisclosureSection
 import ir.clockapp.core.designsystem.ActionPair
 import ir.clockapp.core.designsystem.SettingsGroup
 import androidx.compose.runtime.*
@@ -148,7 +147,7 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     var shown by remember{mutableStateOf(value)}
     val p=remember{Animatable(1f)}
     LaunchedEffect(value,o.animationMs,o.face){
-        if(value!=shown){old=shown;shown=value;if(o.animationMs==0||o.face==ClockFaceStyle.CLEAN)p.snapTo(1f)else{p.snapTo(0f);p.animateTo(1f,tween(o.animationMs))}}
+        if(value!=shown){old=shown;shown=value;if(!android.animation.ValueAnimator.areAnimatorsEnabled()||o.animationMs==0||o.face==ClockFaceStyle.CLEAN)p.snapTo(1f)else{p.snapTo(0f);p.animateTo(1f,tween(o.animationMs))}}
     }
     val progress=p.value
     BoxWithConstraints(modifier.aspectRatio(1.15f).clip(RoundedCornerShape(o.corner.dp)).background(Color(o.panel)).semantics{contentDescription=value},
@@ -189,7 +188,7 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     }
 }
 @Composable fun ClockControls(fa:Boolean,o:ClockOptions,change:(ClockOptions)->Unit,widget:Boolean=false){
-    DisclosureSection(cl(fa,"Date & time","تاریخ و زمان"),(if(o.twelve)"12"else"24")+cl(fa,"-hour format"," ساعته")+(if(o.seconds)cl(fa," · seconds"," · ثانیه")else "")){
+    ir.clockapp.core.designsystem.DetailPage(cl(fa,"Date & time","تاریخ و زمان"),(if(o.twelve)"12"else"24")+cl(fa,"-hour format"," ساعته")+(if(o.seconds)cl(fa," · seconds"," · ثانیه")else "")){
     Text(cl(fa,"Calendar","تقویم"),style=MaterialTheme.typography.titleMedium)
     ChoiceMenu(o.calendar,CalendarMode.entries,{when(it){CalendarMode.PERSIAN->cl(fa,"Solar Hijri","هجری شمسی");CalendarMode.GREGORIAN->cl(fa,"Gregorian","میلادی");CalendarMode.BOTH->cl(fa,"Both","هر دو")}}){change(o.copy(calendar=it))}
     ChoiceMenu(o.dateStyle,DateStyle.entries,{if(it==DateStyle.FULL)cl(fa,"Full date","تاریخ کامل")else cl(fa,"Short date","تاریخ کوتاه")}){change(o.copy(dateStyle=it))}
@@ -201,7 +200,7 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     ToggleClock(cl(fa,"Show date","نمایش تاریخ"),o.date){change(o.copy(date=it))}
     ToggleClock(cl(fa,"Show next alarm","نمایش زنگ بعدی"),o.nextAlarm){change(o.copy(nextAlarm=it))}
     }
-    DisclosureSection(cl(fa,"Clock face","نوع ساعت"),when(o.face){ClockFaceStyle.FLIP->cl(fa,"Split-flap","ورقه‌ای");ClockFaceStyle.CLEAN->cl(fa,"Digital","دیجیتال");ClockFaceStyle.ANALOG->cl(fa,"Analog","عقربه‌ای")},initiallyOpen=true){
+    ir.clockapp.core.designsystem.DetailPage(cl(fa,"Clock face","نوع ساعت"),when(o.face){ClockFaceStyle.FLIP->cl(fa,"Split-flap","ورقه‌ای");ClockFaceStyle.CLEAN->cl(fa,"Digital","دیجیتال");ClockFaceStyle.ANALOG->cl(fa,"Analog","عقربه‌ای")}){
     val faces=if(widget)listOf(ClockFaceStyle.CLEAN,ClockFaceStyle.ANALOG)else ClockFaceStyle.entries
     val current=if(widget&&o.face==ClockFaceStyle.FLIP)ClockFaceStyle.CLEAN else o.face
     Text(cl(fa,"Clock type","نوع ساعت"),style=MaterialTheme.typography.titleMedium)
@@ -212,7 +211,7 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
         if(widget&&android.os.Build.VERSION.SDK_INT<31)Text(cl(fa,"Older Android versions use the default analog dial without seconds.","در اندروید قدیمی، صفحه عقربه‌ای پیش‌فرض و بدون ثانیه‌شمار نمایش داده می‌شود."),style=MaterialTheme.typography.bodySmall)
     }
     }
-    DisclosureSection(cl(fa,"Colors","رنگ‌ها"),cl(fa,"Palettes and custom colors","پالت و رنگ دلخواه")){
+    ir.clockapp.core.designsystem.DetailPage(cl(fa,"Colors","رنگ‌ها"),cl(fa,"Palettes and custom colors","پالت و رنگ دلخواه")){
     fun applyPalette(p:PaletteColors){change(o.copy(background=p.background.toInt(),panel=p.custom().blendedSurface.toInt(),foreground=p.text().toInt()))}
     SharedPaletteGrid(fa,PaletteCatalog.all,active={p->o.background==p.colors.background.toInt()&&o.panel==p.colors.surface.toInt()&&ClockColors.safe(o.foreground,o.panel)==ClockColors.safe(p.colors.text().toInt(),o.panel)}){applyPalette(it.colors)}
     SharedPaletteLibrary(fa,PaletteColors(PaletteCatalog.opaque(o.background),PaletteCatalog.opaque(o.panel),PaletteCatalog.opaque(o.foreground),PaletteCatalog.opaque(o.foreground)),::applyPalette)
@@ -220,7 +219,7 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     SharedColorField(fa,cl(fa,"Panel color","رنگ صفحه"),PaletteCatalog.opaque(o.panel),PaletteCatalog.opaque(o.panel),{it?.let{change(o.copy(panel=it.toInt()))}})
     SharedColorField(fa,cl(fa,"Background color","رنگ پس‌زمینه"),PaletteCatalog.opaque(o.background),PaletteCatalog.opaque(o.background),{it?.let{change(o.copy(background=it.toInt()))}})
     }
-    DisclosureSection(cl(fa,"Size & animation","اندازه و حرکت"),cl(fa,"Spacing, corners and transparency","فاصله، گوشه‌ها و شفافیت")){
+    ir.clockapp.core.designsystem.DetailPage(cl(fa,"Size & animation","اندازه و حرکت"),cl(fa,"Spacing, corners and transparency","فاصله، گوشه‌ها و شفافیت")){
     Text(cl(fa,"Background opacity: ","شفافیت پس‌زمینه: ")+o.opacity+"%")
     Slider(o.opacity.toFloat(),{change(o.copy(opacity=it.roundToInt()))},valueRange=0f..100f)
     Text(cl(fa,"Tile gap: ","فاصله پنل‌ها: ")+o.gap)

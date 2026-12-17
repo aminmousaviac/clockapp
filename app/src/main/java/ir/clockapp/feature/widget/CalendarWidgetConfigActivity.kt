@@ -59,7 +59,7 @@ class CalendarWidgetConfigActivity:ComponentActivity(){
                             WidgetGalleryButton(fa,calendar=o){t->t.calendar?.let{o=it}}
                             WidgetPreviewSizes(fa,id){w,h,m->CalendarWidgetPreview(o,fa,w,h,m)}
                             WidgetProfileControls(fa,id,calendar=o){t->t.calendar?.let{o=it}}
-                            DisclosureSection(local(fa,"Layout & information","چیدمان و اطلاعات"),initiallyOpen=true){
+                            ir.clockapp.core.designsystem.DetailPage(local(fa,"Layout & information","چیدمان و اطلاعات")){
                             WidgetDesignControls(fa,o.design,o.showSettings,{o=o.copy(design=it)},{o=o.copy(showSettings=it)})
                             ChoiceMenu(o.layout,CalendarWidgetLayout.entries,{when(it){CalendarWidgetLayout.AUTO->local(fa,"Automatic (fits widget size)","خودکار (متناسب با اندازه)");CalendarWidgetLayout.WEEK->local(fa,"Week grid","تقویم هفته");CalendarWidgetLayout.DATE->local(fa,"Date & occasions","تاریخ و مناسبت");CalendarWidgetLayout.MONTH->local(fa,"Month grid","تقویم ماه");CalendarWidgetLayout.AGENDA->local(fa,"Upcoming events","برنامه‌های پیش رو")}}){o=o.copy(layout=it)}
                             ChoiceMenu(o.language,WidgetLanguage.entries,{when(it){WidgetLanguage.FOLLOW_APP->local(fa,"Follow app","تابع برنامه");WidgetLanguage.PERSIAN->"فارسی";WidgetLanguage.ENGLISH->"English"}}){o=o.copy(language=it)}
@@ -71,7 +71,7 @@ class CalendarWidgetConfigActivity:ComponentActivity(){
                             CalendarToggle(local(fa,"Show private event titles on home screen","نمایش عنوان رویدادهای شخصی روی صفحه اصلی"),o.showPersonal){o=o.copy(showPersonal=it)}
                             Text(local(fa,"Personal titles are private by default. Tap a date to open it. Use the arrows to browse, or Today to reset. Small widgets use a compact view.","عنوان رویدادهای شخصی پیش‌فرض پنهان است. لمس روز، تقویم همان تاریخ را باز می‌کند. با فلش‌ها جابه‌جا شو و با «امروز» برگرد. در ابعاد کوچک نمای فشرده نمایش داده می‌شود."),style=MaterialTheme.typography.bodySmall)
                             }
-                            DisclosureSection(local(fa,"Colors & appearance","رنگ و ظاهر")){
+                            ir.clockapp.core.designsystem.DetailPage(local(fa,"Colors & appearance","رنگ و ظاهر")){
                             fun palette(p:PaletteColors){o=o.copy(background=p.background.toInt(),foreground=p.text().toInt(),accent=p.accent.toInt())}
                             SharedPaletteGrid(fa,PaletteCatalog.all){palette(it.colors)}
                             SharedPaletteLibrary(fa,PaletteColors(PaletteCatalog.opaque(o.background),PaletteCatalog.opaque(o.background),PaletteCatalog.opaque(o.accent),PaletteCatalog.opaque(o.foreground)),::palette)

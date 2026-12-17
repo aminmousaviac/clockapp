@@ -67,9 +67,19 @@ class WidgetManagerActivity:ComponentActivity(){
                             val m=AppWidgetManager.getInstance(c)
                             val provider=when(kind){0->FlipWidgetProvider::class.java;1->PrayerWidgetProvider::class.java;2->CalendarWidgetProvider::class.java;else->DashboardWidgetProvider::class.java}
                             val ids=when(kind){0->clocks;1->prayers;2->calendars;else->dashboards}
+                            var pendingKind by rememberSaveable{mutableIntStateOf(-1)}
+                            var previousIds by rememberSaveable{mutableStateOf(intArrayOf())}
+                            androidx.compose.runtime.LaunchedEffect(revision,kind,ids){
+                                if(kind==pendingKind && ids.any{it !in previousIds}){
+                                    pendingKind=-1
+                                    status=local(fa,"New widget detected","ویجت جدید شناسایی شد")
+                                }
+                            }
+                            if(kind==pendingKind)Text(local(fa,"Installation has not been confirmed yet.","نصب هنوز تأیید نشده است."))
                             if(m.isRequestPinAppWidgetSupported){
                                 Button(onClick={
                                     val accepted=runCatching{m.requestPinAppWidget(ComponentName(c,provider),null,null)}.getOrDefault(false)
+                                    if(accepted){pendingKind=kind;previousIds=ids.toIntArray()}
                                     status=if(accepted)local(fa,"Confirm the widget in your launcher, then refresh.","افزودن ویجت را در صفحه اصلی تأیید کن، سپس فهرست را تازه‌سازی کن.")else local(fa,"The launcher did not accept the request.","لانچر درخواست را نپذیرفت.")
                                 },modifier=Modifier.fillMaxWidth()){Text(local(fa,"+ Add widget","+ افزودن ویجت"))}
                             }else Text(local(fa,"Long-press home screen → Widgets → Sepideh.","برای افزودن، صفحه اصلی گوشی را نگه دار و از بخش ویجت‌ها سپیده را انتخاب کن."))

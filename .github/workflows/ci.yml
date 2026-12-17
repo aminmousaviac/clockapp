@@ -1,7 +1,7 @@
 name: Android CI
 on:
   push:
-    branches: ['redesign/v1.1.0', 'sepideh/v1.1.1', 'sepideh/v1.1.2', 'sepideh/v1.2.0', 'sepideh/v1.2.1', 'sepideh/v1.4.0', 'sepideh/v2.0.0', 'sepideh/v2.0.0-a03-time', 'sepideh/v2.0.0-a05-data', 'sepideh/v2.0.0-b01-design', 'sepideh/v2.0.0-b02-today', 'sepideh/v2.0.0-b03-alarms', 'sepideh/v2.0.0-b04-modules', 'sepideh/v2.0.0-b05-tour', 'sepideh/v2.0.0-c01-planner', 'sepideh/v2.0.0-c02-schedule', 'sepideh/v2.0.0-c03-planner-ui', 'sepideh/v2.0.0-c04-habits', 'sepideh/v2.0.0-c05-search-ics', 'sepideh/v2.0.0-f01-focus-engine', 'sepideh/v2.0.0-f02-focus-studio', 'sepideh/v2.0.0-w01-widget-design', 'sepideh/v2.0.0-w02-widget-actions', 'sepideh/v2.0.0-d01-activity-ledger', 'sepideh/v2.0.0-d02-missions', 'sepideh/v2.0.0-d03-achievements', 'sepideh/v2.0.0-d04-analytics', 'sepideh/v2.0.0-e01-extras', 'sepideh/v2.0.0-e02-backup', 'sepideh/v2.0.0-e03-integration', 'sepideh/v2.0.0-q01-q02', 'sepideh/v2.1.0']
+    branches: ['redesign/v1.1.0', 'sepideh/v1.1.1', 'sepideh/v1.1.2', 'sepideh/v1.2.0', 'sepideh/v1.2.1', 'sepideh/v1.4.0', 'sepideh/v2.0.0', 'sepideh/v2.0.0-a03-time', 'sepideh/v2.0.0-a05-data', 'sepideh/v2.0.0-b01-design', 'sepideh/v2.0.0-b02-today', 'sepideh/v2.0.0-b03-alarms', 'sepideh/v2.0.0-b04-modules', 'sepideh/v2.0.0-b05-tour', 'sepideh/v2.0.0-c01-planner', 'sepideh/v2.0.0-c02-schedule', 'sepideh/v2.0.0-c03-planner-ui', 'sepideh/v2.0.0-c04-habits', 'sepideh/v2.0.0-c05-search-ics', 'sepideh/v2.0.0-f01-focus-engine', 'sepideh/v2.0.0-f02-focus-studio', 'sepideh/v2.0.0-w01-widget-design', 'sepideh/v2.0.0-w02-widget-actions', 'sepideh/v2.0.0-d01-activity-ledger', 'sepideh/v2.0.0-d02-missions', 'sepideh/v2.0.0-d03-achievements', 'sepideh/v2.0.0-d04-analytics', 'sepideh/v2.0.0-e01-extras', 'sepideh/v2.0.0-e02-backup', 'sepideh/v2.0.0-e03-integration', 'sepideh/v2.0.0-q01-q02', 'sepideh/v2.1.0', 'sepideh/v2.1.0-next']
   workflow_dispatch:
 permissions:
   contents: read
@@ -41,7 +41,7 @@ jobs:
               (( CODE > 23 ))
             fi
           fi
-          if [[ "$GITHUB_REF_NAME" == "sepideh/v2.1.0" ]]; then
+          if [[ "$GITHUB_REF_NAME" == "sepideh/v2.1.0" || "$GITHUB_REF_NAME" == "sepideh/v2.1.0-next" ]]; then
             if [[ "$VERSION" == "2.0.0" ]]; then
               [[ "$CODE" == "24" ]]
             else
@@ -128,7 +128,7 @@ jobs:
           if-no-files-found: error
 
   device-regression:
-    if: github.ref_name == 'sepideh/v2.0.0-q01-q02' || github.ref_name == 'sepideh/v2.1.0'
+    if: github.ref_name == 'sepideh/v2.0.0-q01-q02' || github.ref_name == 'sepideh/v2.1.0' || github.ref_name == 'sepideh/v2.1.0-next'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

@@ -55,29 +55,7 @@ internal fun qrModeHint(m:QrMode,fa:Boolean)=when(m){
     QrMode.COUNT->ct(fa,"Scan the chosen number of different selected codes, in any order.","تعداد تعیین‌شده از کدهای متفاوت منتخب را با هر ترتیبی اسکن کن.")
 }
 internal fun difficultyTitle(level:Int,fa:Boolean)=when(level){1->ct(fa,"Easy","آسان");2->ct(fa,"Medium","متوسط");3->ct(fa,"Hard","سخت");else->ct(fa,"Very hard","خیلی سخت")}
-@Composable internal fun ChallengeFullPage(title:String,fa:Boolean,onBack:()->Unit,showHeader:Boolean=true,content:@Composable ColumnScope.()->Unit){
-    Dialog(onDismissRequest=onBack,properties=DialogProperties(usePlatformDefaultWidth=false,dismissOnClickOutside=false,decorFitsSystemWindows=false)){
-        val window=(LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect{window?.let{w->
-            WindowCompat.setDecorFitsSystemWindows(w,false)
-            w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        }}
-        CompositionLocalProvider(LocalLayoutDirection provides if(fa)LayoutDirection.Rtl else LayoutDirection.Ltr){
-        Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
-            Box(Modifier.fillMaxSize().sepidehSafeContent(dialog=true),contentAlignment=Alignment.TopCenter){
-            val width=if(showHeader)Modifier.widthIn(max=ClockSpacing.contentMax)else Modifier
-            Column(width.fillMaxWidth().fillMaxHeight().padding(start=16.dp,end=16.dp,top=8.dp,bottom=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                if(showHeader)Row(verticalAlignment=Alignment.CenterVertically){
-                    TextButton(onClick=onBack,modifier=Modifier.heightIn(min=48.dp)){Text(ct(fa,"Back","بازگشت"))}
-                    Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
-                }
-                content()
-            }
-            }
-        }
-        }
-    }
-}
+@Composable internal fun ChallengeFullPage(title:String,fa:Boolean,onBack:()->Unit,showHeader:Boolean=true,content:@Composable ColumnScope.()->Unit)=ir.clockapp.core.designsystem.FullPage(title,fa,onBack,showHeader,content)
 @Composable internal fun ChallengeSummary(fa:Boolean,config:ChallengeConfig){
     if(!config.enabled){Text(ct(fa,"No challenge required","بدون چالش"),style=MaterialTheme.typography.bodyMedium);return}
     val c=ChallengeEditing.normalized(config)

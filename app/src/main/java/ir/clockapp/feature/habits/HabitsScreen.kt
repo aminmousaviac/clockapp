@@ -139,18 +139,25 @@ internal fun amount(v:Long,u:HabitUnit,fa:Boolean):String {
     var busy by remember{mutableStateOf(false)}
     var error by rememberSaveable{mutableStateOf("")}
     val value=runCatching{initial.copy(title=title.trim(),unit=HabitUnit.valueOf(unit),
-        target=Math.multiplyExact(requireNotNull(target.toIntOrNull()),if(unit==HabitUnit.TIME.name)60 else 1),
+        target=habitTarget(initial,HabitUnit.valueOf(unit),target),
         period=GoalPeriod.valueOf(period),weekdays=days,solarMonth=solar,start=LocalDate.parse(start))}.getOrNull()
-    ChallengeFullPage(local(fa,"Habit or goal","عادت یا هدف"),fa,{if(!busy)onClose()}){
+    var exiting by rememberSaveable{mutableStateOf(false)}
+    val dirty=value!=initial
+    fun close(){if(!busy){if(dirty)exiting=true else onClose()}}
+    fun saveHabit(){
+        if(busy || !(value!=null))return
+
+        value?.let{h->busy=true;error="";scope.launch{
+            try{HabitRepository.save(c,h);onSaved()}
+            catch(e:CancellationException){throw e}catch(_:Exception){error=local(fa,"Could not save goal. Check the fields.","ذخیره هدف ناموفق بود؛ فیلدها را بررسی کن.")}
+            finally{busy=false}
+        }}
+    }
+    if(exiting)ir.clockapp.core.designsystem.DraftExit(fa,value!=null&&!busy,{exiting=false;saveHabit()},{exiting=false;onClose()},{exiting=false})
+    ChallengeFullPage(local(fa,"Habit or goal","عادت یا هدف"),fa,::close){
         ScrollActionPage(Modifier.weight(1f),actions={
             if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
-            FormActions(local(fa,"Save","ذخیره"),{
-                value?.let{h->busy=true;error="";scope.launch{
-                    try{HabitRepository.save(c,h);onSaved()}
-                    catch(e:CancellationException){throw e}catch(_:Exception){error=local(fa,"Could not save goal. Check the fields.","ذخیره هدف ناموفق بود؛ فیلدها را بررسی کن.")}
-                    finally{busy=false}
-                }}
-            },local(fa,"Cancel","انصراف"),onClose,enabled=value!=null,busy=busy)
+            FormActions(local(fa,"Save","ذخیره"),::saveHabit,local(fa,"Cancel","انصراف"),::close,enabled=value!=null,busy=busy)
         }){
             OutlinedTextField(title,{title=it.take(150)},label={Text(local(fa,"What do you want to practice?","چه عادتی می‌خواهی داشته باشی؟"))},singleLine=true,modifier=Modifier.fillMaxWidth())
             if(isNew){
@@ -162,7 +169,7 @@ internal fun amount(v:Long,u:HabitUnit,fa:Boolean):String {
             },singleLine=true,modifier=Modifier.fillMaxWidth())
             ChoiceMenu(GoalPeriod.valueOf(period),GoalPeriod.entries,{periodTitle(it,fa)}){period=it.name}
             Text(local(fa,"Weekly goals use Saturday to Friday. The target is a total for the chosen period.","هفته از شنبه تا جمعه است؛ هدف، مجموع دوره انتخابی است."),style=MaterialTheme.typography.bodySmall)
-            DisclosureSection(local(fa,"Schedule","روزهای برنامه"),if(days==127)local(fa,"Every day","هر روز")else local(fa,"Selected days","روزهای انتخابی")){
+            ir.clockapp.core.designsystem.DetailPage(local(fa,"Schedule","روزهای برنامه"),if(days==127)local(fa,"Every day","هر روز")else local(fa,"Selected days","روزهای انتخابی")){
                 listOf(java.time.DayOfWeek.SATURDAY,java.time.DayOfWeek.SUNDAY,java.time.DayOfWeek.MONDAY,java.time.DayOfWeek.TUESDAY,java.time.DayOfWeek.WEDNESDAY,java.time.DayOfWeek.THURSDAY,java.time.DayOfWeek.FRIDAY).forEach{d->
                     val bit=1 shl(d.value-1)
                     CheckOption(d.getDisplayName(java.time.format.TextStyle.FULL,if(fa)java.util.Locale.forLanguageTag("fa")else java.util.Locale.ENGLISH),days and bit!=0,{on->days=if(on)days or bit else days and bit.inv()})
@@ -174,4 +181,11 @@ internal fun amount(v:Long,u:HabitUnit,fa:Boolean):String {
         }
     }
     if(pick)PlannerDatePicker(fa,LocalDate.parse(start),fa,{pick=false}){start=it.toString();pick=false}
+}
+
+internal fun habitTarget(initial:Habit,unit:HabitUnit,raw:String):Int{
+    val entered=requireNotNull(raw.toIntOrNull())
+    if(unit!=HabitUnit.TIME)return entered
+    if(initial.unit==unit && initial.target/60==entered)return initial.target
+    return Math.multiplyExact(entered,60)
 }

@@ -174,7 +174,7 @@ private fun timeText(p:PrayerTime,date:LocalDate,zone:ZoneId,fa:Boolean):String{
                 Row(verticalAlignment=Alignment.CenterVertically){Text(local(fa,"Ramadan Isha interval (120 min)","فاصله عشا در رمضان (۱۲۰ دقیقه)"),Modifier.weight(1f));Switch(s.makkahRamadan,{s=s.copy(makkahRamadan=it)})}
                 Text(local(fa,"Set manually for Ramadan; otherwise 90 min.","برای رمضان دستی فعال کن؛ در غیر این صورت ۹۰ دقیقه."),style=MaterialTheme.typography.bodySmall)
             }
-            DisclosureSection(local(fa,"Advanced calculation","جزئیات محاسبه"),local(fa,"Asr, high latitudes and imsak","عصر، عرض‌های بالا و امساک")){
+            ir.clockapp.core.designsystem.DetailPage(local(fa,"Advanced calculation","جزئیات محاسبه"),local(fa,"Asr, high latitudes and imsak","عصر، عرض‌های بالا و امساک")){
             Text(local(fa,"Asr shadow rule","قاعده سایه عصر"))
             ChoiceMenu(s.asr,AsrRule.entries.toList(),{if(it==AsrRule.STANDARD)local(fa,"Standard (1×)","معمول (۱ برابر)")else local(fa,"Hanafi (2×)","حنفی (۲ برابر)")}){s=s.copy(asr=it)}
             Text(local(fa,"High latitude twilight","فجر و شفق در عرض بالا"))
@@ -190,7 +190,7 @@ private fun timeText(p:PrayerTime,date:LocalDate,zone:ZoneId,fa:Boolean):String{
             Text(local(fa,"Imsak: ${s.imsakMinutes} min before Fajr","امساک: ${s.imsakMinutes} دقیقه پیش از فجر"))
             Slider(s.imsakMinutes.toFloat(),{s=s.copy(imsakMinutes=it.toInt())},valueRange=0f..30f)
             }
-            DisclosureSection(local(fa,"Minute offsets","اصلاح دقیقه‌ای"),local(fa,"${s.offsets.count{it.value!=0}} adjusted","${s.offsets.count{it.value!=0}} وقت اصلاح‌شده")){
+            ir.clockapp.core.designsystem.DetailPage(local(fa,"Minute offsets","اصلاح دقیقه‌ای"),local(fa,"${s.offsets.count{it.value!=0}} adjusted","${s.offsets.count{it.value!=0}} وقت اصلاح‌شده")){
             PrayerEvent.entries.forEach{e->
                 val n=s.offsets[e]?:0
                 Row(verticalAlignment=Alignment.CenterVertically){

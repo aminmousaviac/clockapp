@@ -98,7 +98,7 @@ class PrayerWidgetConfigActivity:ComponentActivity(){
     val c=LocalContext.current
     val base=remember{PrayerStore.read(c)}
     var cityPicker by rememberSaveable{mutableStateOf(false)}
-    DisclosureSection(local(fa,"City & calculation","شهر و محاسبه"),o.settings(base).place.title(fa)){
+    ir.clockapp.core.designsystem.DetailPage(local(fa,"City & calculation","شهر و محاسبه"),o.settings(base).place.title(fa)){
     CheckOption(local(fa,"Independent calculation","محاسبات کاملاً مستقل"),o.independent!=null,{on->change(if(on)o.copy(independent=o.settings(base)) else o.copy(independent=null,place=null,method=null))},detail=local(fa,"Independent settings affect only this widget. Turning off follows app calculation.","تنظیمات مستقل فقط همین ویجت را تغییر می‌دهد؛ با خاموش‌کردن، محاسبات تابع برنامه است."))
     if(o.independent!=null){IndependentPrayerControls(fa,o.independent){change(o.copy(independent=it))}}else{
     OutlinedButton(onClick={cityPicker=true},modifier=Modifier.fillMaxWidth()){
@@ -124,7 +124,7 @@ class PrayerWidgetConfigActivity:ComponentActivity(){
     }
     }
     }
-    DisclosureSection(local(fa,"Layout & information","چیدمان و اطلاعات"),initiallyOpen=true){
+    ir.clockapp.core.designsystem.DetailPage(local(fa,"Layout & information","چیدمان و اطلاعات")){
     WidgetDesignControls(fa,o.design,o.showSettings,{change(o.copy(design=it))},{change(o.copy(showSettings=it))})
     ChoiceMenu(o.layout,PrayerWidgetLayout.entries,{when(it){
         PrayerWidgetLayout.COMBINED->local(fa,"Next time and daily list","وقت بعدی و فهرست روز")
@@ -150,7 +150,7 @@ class PrayerWidgetConfigActivity:ComponentActivity(){
     }}
     Text(local(fa,"Small widgets may hide optional lines; +N indicates more selected events. * means estimated time. Studio countdown requires exact alarm access and can still be delayed. Live clock/countdown digits follow Android's locale.","ویجت کوچک ممکن است خطوط اختیاری را پنهان کند؛ +N تعداد اوقات بیشتر است. * یعنی تخمینی. شمارش معکوس استودیو نیازمند دسترسی زنگ دقیق است و ممکن است تأخیر داشته باشد. اعداد زنده تابع زبان اندروید است."),style=MaterialTheme.typography.bodySmall)
     }
-    DisclosureSection(local(fa,"Colors & appearance","رنگ و ظاهر")){
+    ir.clockapp.core.designsystem.DetailPage(local(fa,"Colors & appearance","رنگ و ظاهر")){
     fun palette(p:PaletteColors){change(o.copy(background=p.background.toInt(),foreground=p.text().toInt(),accent=p.accent.toInt()))}
     SharedPaletteGrid(fa,PaletteCatalog.all){palette(it.colors)}
     SharedPaletteLibrary(fa,PaletteColors(PaletteCatalog.opaque(o.background),PaletteCatalog.opaque(o.background),PaletteCatalog.opaque(o.accent),PaletteCatalog.opaque(o.foreground)),::palette)

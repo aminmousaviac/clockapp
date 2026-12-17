@@ -116,7 +116,7 @@ private fun bulkTitle(s:BulkTaskAction,fa:Boolean)=when(s){
                 Tab(eventsMode,{eventsMode=true;selecting=false;reset()},text={Text(local(fa,"Events","رویدادها"))})
             }
             OutlinedTextField(query,{query=it.take(150);reset()},label={Text(local(fa,"Search titles and notes","جست‌وجوی عنوان و توضیحات"))},singleLine=true,modifier=Modifier.fillMaxWidth())
-            DisclosureSection(local(fa,"Filters & sort","فیلتر و مرتب‌سازی")){
+            ir.clockapp.core.designsystem.DetailPage(local(fa,"Filters & sort","فیلتر و مرتب‌سازی")){
                 if(!eventsMode){
                     ChoiceMenu(SearchScope.valueOf(searchScope),SearchScope.entries,{scopeTitle(it,fa)}){searchScope=it.name;reset()}
                     ChoiceMenu(PlannerSort.valueOf(sort),PlannerSort.entries,{sortTitle(it,fa)}){sort=it.name;reset()}

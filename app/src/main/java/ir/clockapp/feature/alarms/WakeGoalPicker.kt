@@ -16,7 +16,7 @@ import ir.clockapp.engine.smartwake.*
         GoalChoice(local(fa,"One alarm","یک زنگ معمولی"),local(fa,"One ring at your selected time","یک نوبت در ساعت انتخاب‌شده"),goal==WakeGoal.SINGLE,{onGoal(WakeGoal.SINGLE)})
         GoalChoice(local(fa,"Wake by this time","تا این ساعت بیدارم کن"),local(fa,"Several opportunities before and at the target, none after it","چند فرصت پیش از هدف و در خود ساعت هدف؛ بدون زنگ بعد از آن"),goal==WakeGoal.BY_TARGET,{onGoal(WakeGoal.BY_TARGET)})
         GoalChoice(local(fa,"Around this time","اطراف این ساعت بیدارم کن"),local(fa,"Opportunities before and after the target","چند فرصت قبل و بعد از ساعت هدف"),goal==WakeGoal.AROUND_TARGET,{onGoal(WakeGoal.AROUND_TARGET)})
-        if(goal==WakeGoal.CUSTOM)Text(local(fa,"Custom window retained from your settings.","بازه اختصاصی فعلی حفظ شده است."),style=MaterialTheme.typography.bodyMedium)
+        GoalChoice(local(fa,"Custom timing","زمان‌بندی دلخواه"),local(fa,"Choose the window, count and spacing","بازه، تعداد و فاصله زنگ‌ها را تنظیم کن"),goal==WakeGoal.CUSTOM,{onGoal(WakeGoal.CUSTOM)})
     }
 }
 @Composable internal fun WakePresetPicker(fa:Boolean,goal:WakeGoal,current:WakeWindow?,onPreset:(WakePreset)->Unit){
@@ -47,13 +47,16 @@ import ir.clockapp.engine.smartwake.*
             !enabled->Text(local(fa,"Saved disabled; no alarm is planned.","زنگ غیرفعال ذخیره می‌شود؛ نوبتی برنامه‌ریزی نشده است."))
             preview==null->Text(local(fa,"No future session found in the scheduling search. Review date, pause, exceptions or prayer availability.","جلسه آینده‌ای در محدوده جست‌وجوی زمان‌بندی پیدا نشد؛ تاریخ، توقف، استثناها یا دسترسی به وقت شرعی را بررسی کن."),color=MaterialTheme.colorScheme.error)
             else->{
-                Text(local(fa,"Target: ","هدف: ")+displayAt(preview.center,fa),style=MaterialTheme.typography.titleMedium)
-                Text(local(fa,"First: ","اولین: ")+displayAt(preview.slots.first().at,fa))
-                Text(local(fa,"Last: ","آخرین: ")+displayAt(preview.slots.last().at,fa))
-                Text(local(fa,"${preview.slots.size} upcoming rings · target date ${preview.date}","${preview.slots.size} نوبت آینده · تاریخ هدف ${preview.date}"))
-                if(preview.elapsedCount>0)Text(local(fa,"${preview.elapsedCount} slots have already passed and are not included.","${preview.elapsedCount} نوبت گذشته‌اند و در برنامه آینده نیستند."),style=MaterialTheme.typography.bodySmall)
-                if(hide)Text(local(fa,"Secondary times are hidden in normal views.","زمان‌های فرعی در نماهای عادی پنهان‌اند."),style=MaterialTheme.typography.bodySmall)
-                else DisclosureSection(local(fa,"All planned times","همه زمان‌های پیشنهادی"),initiallyOpen=true){
+                val slots=preview.slots
+                Text(local(fa,"Wake-up target · ","ساعت هدف بیداری · ")+displayAt(preview.center,fa),style=MaterialTheme.typography.titleMedium)
+                if(!hide && (slots.size>1 || slots.first().at!=preview.center)){
+                    Text(local(fa,"First ring · ","اولین زنگ · ")+displayAt(slots.first().at,fa))
+                    if(slots.size>1)Text(local(fa,"Last ring · ","آخرین زنگ · ")+displayAt(slots.last().at,fa))
+                }
+                if(slots.size>1)Text(alarmDigits(local(fa,"${slots.size} upcoming rings","${slots.size} نوبت آینده"),fa))
+                if(preview.elapsedCount>0)Text(alarmDigits(local(fa,"Past rings excluded · ${preview.elapsedCount}","نوبت‌های گذشته و حذف‌شده از پیش‌نمایش · ${preview.elapsedCount}"),fa))
+                if(hide)Text(local(fa,"Secondary times are hidden.","زمان نوبت‌های فرعی پنهان است."),style=MaterialTheme.typography.bodySmall)
+                else if(slots.size>1)DetailPage(local(fa,"All planned times","همه زمان‌های پیشنهادی")){
                     preview.slots.forEachIndexed{index,slot->
                         Row(Modifier.fillMaxWidth().padding(vertical=4.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
                             Text(ClockFormat.digits((index+1).toString(),if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)

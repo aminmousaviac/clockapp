@@ -109,7 +109,7 @@ import java.util.Locale
         val hasData=listOf(a,b).any{(it.wake?.knownTargets?:0)>0||(it.wake?.observedSessions?:0)>0||(it.wake?.legacyConfirmed?:0)>0||
             (it.tasks?.completed?:0)>0||(it.focus?.sessions?:0)>0||(it.habits?.habitDays?:0)>0}
         if(!hasData)Text(local(fa,"No retained activity for these periods yet. Try a longer period or inspect detailed history.","هنوز فعالیتی در این بازه‌ها ثبت نشده است؛ بازه بلندتر یا تاریخچه تخصصی را بررسی کن."))
-        DisclosureSection(local(fa,"Activity trend","روند فعالیت")){
+        SettingsGroup(local(fa,"Activity trend","روند فعالیت")){
             if(r.trend==null)Text(local(fa,"Trend unavailable","روند در دسترس نیست"))
             else{
                 val peak=r.trend.maxOfOrNull{it.focusMs}?.coerceAtLeast(1L)?:1L
@@ -121,7 +121,7 @@ import java.util.Locale
                 Text(local(fa,"Bars show relative focus time within this period; final bucket can be shorter.","نوارها زمان نسبی تمرکز در همین دوره را نشان می‌دهند؛ آخرین بخش ممکن است کوتاه‌تر باشد."),style=MaterialTheme.typography.bodySmall)
             }
         }
-        DisclosureSection(local(fa,"Search recorded activity","جست‌وجوی فعالیت‌های ثبت‌شده")){
+        ir.clockapp.core.designsystem.DetailPage(local(fa,"Search recorded activity","جست‌وجوی فعالیت‌های ثبت‌شده")){
             ReportDetailsPanel(fa,a.window)
         }
         if(r.truncatedWake)Text(local(fa,"Wake history has reached the retained-source limit; comparisons may omit older events.","تاریخچه بیدارباش به سقف نگهداری رسیده است؛ مقایسه ممکن است رویدادهای قدیمی را پوشش ندهد."),style=MaterialTheme.typography.bodySmall)

@@ -1,6 +1,6 @@
 package ir.clockapp.feature.tools
 
-import android.app.DatePickerDialog
+import ir.clockapp.feature.calendar.PlannerDatePicker
 import android.app.TimePickerDialog
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -32,9 +32,13 @@ import java.util.Locale
     var minute by rememberSaveable{mutableIntStateOf(0)}
     var remove by rememberSaveable{mutableStateOf<String?>(null)}
     var error by rememberSaveable{mutableStateOf(false)}
+    var originalTitle by rememberSaveable{mutableStateOf("")}
+    var originalDay by rememberSaveable{mutableStateOf("")}
+    var originalMinute by rememberSaveable{mutableIntStateOf(0)}
     fun open(item:EventCountdown?){
         editId=item?.id;title=item?.title.orEmpty();day=(item?.date?:instant.atZone(zone).toLocalDate().plusDays(1)).toString()
         minute=item?.minute?:0;error=false;editing=true
+        originalTitle=title;originalDay=day;originalMinute=minute
     }
     if(compact&&items?.isEmpty()==true)return
     SettingsGroup(local(fa,"Event countdowns","شمارش معکوس رویدادها")){
@@ -66,24 +70,39 @@ import java.util.Locale
     }
     if(editing&&items!=null){
         val date=LocalDate.parse(day)
-        AlertDialog(onDismissRequest={editing=false},title={Text(local(fa,"Event countdown","شمارش معکوس رویداد"))},text={
-            Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-                OutlinedTextField(title,{title=it.take(100)},singleLine=true,label={Text(local(fa,"Title","عنوان"))},modifier=Modifier.fillMaxWidth())
-                OutlinedButton(onClick={DatePickerDialog(c,{_,y,m,d->day=LocalDate.of(y,m+1,d).toString()},date.year,date.monthValue-1,date.dayOfMonth).show()},modifier=Modifier.fillMaxWidth()){
-                    Text(dateLabel(date,fa)+" · "+local(fa,"Gregorian picker","انتخاب تاریخ میلادی"))
-                }
-                OutlinedButton(onClick={TimePickerDialog(c,{_,h,m->minute=h*60+m},minute/60,minute%60,true).show()},modifier=Modifier.fillMaxWidth()){Text(timeLabel(minute))}
-                if(error)Text(local(fa,"Invalid date or unable to save.","تاریخ نامعتبر یا ذخیره ناموفق."),color=MaterialTheme.colorScheme.error)
-            }
-        },confirmButton={TextButton(enabled=title.isNotBlank(),onClick={
+        var picking by rememberSaveable{mutableStateOf(false)}
+        var exiting by rememberSaveable{mutableStateOf(false)}
+        var stale by rememberSaveable{mutableStateOf(false)}
+        val dirty=title!=originalTitle || day!=originalDay || minute!=originalMinute
+        val valid=title.isNotBlank() && date.year in 1900..2200 && !stale
+        fun close(){if(dirty)exiting=true else editing=false}
+        fun save(){
+            if(!valid || !editing)return
             error=runCatching{
                 val item=editId?.let{EventCountdown(it,title.trim(),date,minute)}?:EventCountdown.create(title,date,minute)
-                val current=ExtraTimeStore.countdowns(c)
-                require(editId==null||current.any{it.id==editId})
-                ExtraTimeStore.saveCountdowns(c,current.filterNot{it.id==item.id}+item)
+                synchronized(ExtraTimeStore){
+                    val current=ExtraTimeStore.countdowns(c)
+                    if(!current.matchesCountdownDraft(editId,originalTitle,originalDay,originalMinute)){
+                        stale=true
+                    }else ExtraTimeStore.saveCountdowns(c,current.filterNot{it.id==item.id}+item)
+                }
             }.isFailure
-            if(!error){editing=false;reload++}
-        }){Text(local(fa,"Save","ذخیره"))}},dismissButton={TextButton(onClick={editing=false}){Text(local(fa,"Cancel","انصراف"))}})
+            if(!error&&!stale){editing=false;reload++}
+        }
+        FullPage(local(fa,"Event countdown","شمارش معکوس رویداد"),fa,::close){
+            ScrollActionPage(Modifier.weight(1f),actions={
+                FormActions(local(fa,"Save","ذخیره"),::save,local(fa,"Cancel","انصراف"),::close,enabled=valid,busy=false)
+            }){
+                if(stale)Text(local(fa,"This countdown changed elsewhere. Reopen it to edit.","این شمارش تغییر کرده است. دوباره آن را باز کن."),color=MaterialTheme.colorScheme.error)
+                OutlinedTextField(title,{title=it.take(100)},singleLine=true,label={Text(local(fa,"Title","عنوان"))},modifier=Modifier.fillMaxWidth())
+                OutlinedButton(onClick={picking=true},modifier=Modifier.fillMaxWidth()){Text(dateLabel(date,fa))}
+                Text(local(fa,"This countdown does not create an alarm.","این شمارش معکوس زنگی ایجاد نمی‌کند."))
+                OutlinedButton(onClick={TimePickerDialog(c,{_,h,m->minute=h*60+m},minute/60,minute%60,true).show()},modifier=Modifier.fillMaxWidth()){Text(displayNumbers(timeLabel(minute),fa))}
+                if(error)Text(local(fa,"Unable to save.","ذخیره ناموفق بود."),color=MaterialTheme.colorScheme.error)
+            }
+            if(exiting)DraftExit(fa,valid,{exiting=false;save()},{editing=false;reload++},{exiting=false})
+        }
+        if(picking)PlannerDatePicker(fa,date,fa,{picking=false}){day=it.toString();picking=false}
     }
     remove?.let{id->AlertDialog(onDismissRequest={remove=null},title={Text(local(fa,"Delete this countdown?","این شمارش حذف شود؟"))},
         confirmButton={TextButton(onClick={error=runCatching{ExtraTimeStore.saveCountdowns(c,ExtraTimeStore.countdowns(c).filterNot{it.id==id})}.isFailure;remove=null;reload++}){Text(local(fa,"Delete","حذف"))}},
@@ -97,11 +116,11 @@ import java.util.Locale
     var enabled by rememberSaveable(saved){mutableStateOf(saved?.enabled?:false)}
     var minute by rememberSaveable(saved){mutableIntStateOf(saved?.minute?:1350)}
     var error by rememberSaveable{mutableStateOf(false)}
-    DisclosureSection(local(fa,"Bedtime reminder","یادآوری زمان خواب"),if(saved?.enabled==true)timeLabel(saved.minute)else local(fa,"Off","خاموش")){
+    SettingsGroup(local(fa,"Bedtime reminder","یادآوری زمان خواب"),if(saved?.enabled==true)timeLabel(saved.minute)else local(fa,"Off","خاموش")){
         if(saved==null){Text(local(fa,"Cannot read bedtime settings.","خواندن تنظیمات خواب ناموفق بود."));TextButton(onClick={reload++}){Text(local(fa,"Retry","تلاش مجدد"))}}
         else{
             CheckOption(local(fa,"Daily gentle reminder","یادآوری آرام روزانه"),enabled,{enabled=it})
-            OutlinedButton(enabled=enabled,onClick={TimePickerDialog(c,{_,h,m->minute=h*60+m},minute/60,minute%60,true).show()},modifier=Modifier.fillMaxWidth()){Text(timeLabel(minute))}
+            OutlinedButton(enabled=enabled,onClick={TimePickerDialog(c,{_,h,m->minute=h*60+m},minute/60,minute%60,true).show()},modifier=Modifier.fillMaxWidth()){Text(displayNumbers(timeLabel(minute),fa))}
             Text(local(fa,"Silent notification, not an alarm. Android may delay or suppress it. No sleep tracking or medical advice.","اعلان بی‌صدا، نه زنگ. اندروید ممکن است آن را به تأخیر بیندازد یا نمایش ندهد. بدون پایش خواب یا توصیه پزشکی."),style=MaterialTheme.typography.bodySmall)
             if(!PrayerReminderScheduler.canNotify(c))Text(local(fa,"Notifications are disabled in Android.","اعلان‌ها در اندروید غیرفعال‌اند."),color=MaterialTheme.colorScheme.error)
             Button(onClick={error=runCatching{ExtraTimeStore.saveBedtime(c,BedtimeConfig(enabled,minute));BedtimeScheduler.reschedule(c)}.isFailure;reload++},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Save reminder","ذخیره یادآوری"))}
@@ -111,3 +130,6 @@ import java.util.Locale
 }
 private fun timeLabel(minute:Int)=String.format(Locale.ROOT,"%02d:%02d",minute/60,minute%60)
 private fun dateLabel(date:LocalDate,fa:Boolean)=ClockFormat.date(date,if(fa)CalendarMode.PERSIAN else CalendarMode.GREGORIAN,DateStyle.SHORT,if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN,fa)
+
+internal fun List<EventCountdown>.matchesCountdownDraft(id:String?,title:String,day:String,minute:Int):Boolean =
+    id==null || any { it.id==id && it.title==title && it.date.toString()==day && it.minute==minute }

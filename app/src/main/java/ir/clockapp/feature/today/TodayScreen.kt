@@ -89,6 +89,7 @@ private data class TodayData(val events:List<PlannerEvent>?,val tasks:TaskViewPa
             else->{
                 val next=alarm.overview.next
                 if(next!=null){
+                    Text(next.label(fa),style=MaterialTheme.typography.labelLarge)
                     val z=Instant.ofEpochMilli(next.at).atZone(AppTime.localZone(Instant.ofEpochMilli(next.at)))
                     Text(ClockFormat.digits(z.format(DateTimeFormatter.ofPattern("HH:mm",Locale.ROOT)),digits),style=MaterialTheme.typography.displayMedium)
                     Text(ClockFormat.date(z.toLocalDate(),if(fa)CalendarMode.PERSIAN else CalendarMode.GREGORIAN,DateStyle.SHORT,digits,fa))
@@ -112,6 +113,7 @@ private data class TodayData(val events:List<PlannerEvent>?,val tasks:TaskViewPa
     }
     if(prefs?.showFocus!=false)FocusTodayCard(fa){onAction(EntryAction.FOCUS)}
     TodayShortcuts(fa,onRoute,onAction)
+    TextButton(onClick={onRoute(ClockRoute.CHALLENGES)}){Text(local(fa,"Practice a challenge","تمرین چالش"))}
     if(prefs?.showEvents!=false){
         SettingsGroup(local(fa,"Today’s plans","برنامه امروز")){
             val events=data?.events

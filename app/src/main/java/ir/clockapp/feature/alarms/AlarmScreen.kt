@@ -137,13 +137,15 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
             Text(local(fa,"Check exact alarm and lock-screen permissions","بررسی زنگ دقیق و نمایش صفحه قفل"))}
     }
     val now=ir.clockapp.feature.clock.clockNow(false)
-    val next=state.alarms.filter{!it.test&&it.timerDurationMs==0L&&(it.profileId==null||defs.none{p->p.id==it.profileId&&p.window.hideSecondary}||it.offsetMinutes==0||it.checkIndex>0)}
-        .flatMap{a->listOf(a.nextAt,a.snoozeAt).filter{it>now}.map{a to it}}.minByOrNull{it.second}
+    val overview=ir.clockapp.feature.today.TodayPolicy.alarms(state,defs.filter{it.window.hideSecondary}.map{it.id}.toSet(),now)
+    val next=overview.next?.let{it.alarm to it.at}
+    if(overview.earlierHidden)Text(local(fa,"A hidden ring may sound earlier.","ممکن است نوبت پنهان زودتر اجرا شود."))
     if(next!=null){
         val owner=all.firstOrNull{it.id==next.first.profileId||it.legacyAlarmId==next.first.id}
         ElevatedCard(onClick={if(owner!=null){val date=next.first.session?.substringAfterLast('/')?.let{runCatching{LocalDate.parse(it)}.getOrNull()};if(date!=null&&owner.alarm.days!=0&&next.first.checkIndex==0)nextEdit=owner to date else editId=owner.id}},modifier=Modifier.fillMaxWidth()){
             Column(Modifier.padding(20.dp)){
                 Text(local(fa,"Next alarm","زنگ بعدی"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
+                Text(overview.next?.label(fa).orEmpty())
                 Text(displayAt(next.second,fa),style=MaterialTheme.typography.displaySmall)
                 Text(owner?.title.orEmpty())
             }
@@ -151,7 +153,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
     }
     Button(onClick={newId=freshId()},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp).spotlightAnchor(SpotlightStep.SMART)){Text(local(fa,"+ Add alarm","+ افزودن زنگ"))}
     if(feedback.isNotBlank())Text(feedback)
-    if(next==null)StatusNotice(NoticeKind.INFO,local(fa,"No upcoming alarm","زنگ آینده‌ای نیست"),local(fa,"Add or enable an alarm to schedule your next wake-up.","برای بیدارباش بعدی زنگی بساز یا فعال کن."))
+    if(next==null&&!overview.earlierHidden)StatusNotice(NoticeKind.INFO,local(fa,"No upcoming alarm","زنگ آینده‌ای نیست"),local(fa,"Add or enable an alarm to schedule your next wake-up.","برای بیدارباش بعدی زنگی بساز یا فعال کن."))
     if(all.isEmpty())Text(local(fa,"No alarms yet. Add one for a single time or several chances to wake.","هنوز زنگی تنظیم نشده است. یک زنگ معمولی یا چند فرصت بیدارشدن بساز."),color=MaterialTheme.colorScheme.onSurfaceVariant)
     else Text(local(fa,"My alarms","زنگ‌های من"),style=MaterialTheme.typography.titleMedium)
     all.sortedBy{it.alarm.hour*60+it.alarm.minute}.forEach{p->key(p.id){
@@ -378,10 +380,8 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
         else->local(fa,if(isNew)"New alarm"else"Edit alarm",if(isNew)"زنگ جدید"else"ویرایش زنگ")
     }
     ChallengeFullPage(editorTitle,fa,::close){
-    if(discard)AlertDialog(onDismissRequest={discard=false},title={Text(local(fa,"Discard unsaved alarm changes?","تغییرات ذخیره‌نشده زنگ کنار گذاشته شود؟"))},
-        text={Text(local(fa,"Only unsaved alarm changes are discarded. Any music library or alarm appearance changes saved separately remain.","فقط تغییرات ذخیره‌نشده زنگ کنار گذاشته می‌شوند. تغییرات کتابخانه موسیقی یا ظاهر که جداگانه ذخیره شده‌اند باقی می‌مانند."))},
-        confirmButton={TextButton(onClick={discard=false;onCancel()}){Text(local(fa,"Discard","کنار گذاشتن"))}},
-        dismissButton={TextButton(onClick={discard=false}){Text(local(fa,"Keep editing","ادامه ویرایش"))}})
+    if(discard)DraftExit(fa,valid,{discard=false;save()},{discard=false;onCancel()},{discard=false},
+        local(fa,"Separately saved music and appearance changes remain.","تغییرات جداگانهٔ موسیقی و ظاهر حفظ می‌شوند."))
     if(readinessWarning.isNotEmpty())AlertDialog(onDismissRequest={readinessWarning=emptyList()},title={Text(local(fa,"Alarm readiness needs attention","آمادگی زنگ نیاز به بررسی دارد"))},text={
         Column(Modifier.heightIn(max=300.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())){
             readinessWarning.forEach{Text("• "+it)}
@@ -476,7 +476,10 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
                         if(smart)ContextHint("smart-window-v1",fa,local(fa,"Target is not always the final ring","ساعت هدف همیشه آخرین زنگ نیست"),
         local(fa,"Choose by-target if initial rings must end at that time. Snooze and wake checks can still occur later.","اگر می‌خواهی نوبت‌های اولیه تا ساعت هدف تمام شوند، حالت «تا این ساعت» را انتخاب کن. تعویق و بررسی بیداری ممکن است بعدتر باشند."))
                         WakeGoalPicker(fa,goal){chosen->
-        if(chosen!=goal){
+        if(chosen==WakeGoal.CUSTOM){
+            if(!smart)applyWindow(WakeGoals.window(WakeGoal.BY_TARGET).copy(hideSecondary=hide))
+            detail="timing"
+        }else if(chosen!=goal){
             applyWindow(WakeGoals.window(chosen).copy(hideSecondary=hide))
         }
     }

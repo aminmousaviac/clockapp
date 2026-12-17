@@ -18,7 +18,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import ir.clockapp.core.designsystem.ClockTheme
-import ir.clockapp.core.designsystem.DisclosureSection
 import ir.clockapp.core.designsystem.ScrollActionPage
 import ir.clockapp.core.designsystem.sepidehSafeContent
 import ir.clockapp.engine.calendar.*
@@ -61,9 +60,9 @@ class WidgetConfigActivity:ComponentActivity(){
                             WidgetGalleryButton(fa,clock=o){t->t.clock?.let{o=it}}
                             WidgetPreviewSizes(fa,id){w,h,m->WidgetLivePreview(o,w,h,m)}
                             WidgetProfileControls(fa,id,clock=o){t->t.clock?.let{o=it}}
-                            DisclosureSection(cl(fa,"City & time zone","شهر و منطقه زمانی"),WidgetZones.title(WidgetZones.primary(o).id,fa)){WidgetZoneControls(o,fa){o=it}}
+                            ir.clockapp.core.designsystem.DetailPage(cl(fa,"City & time zone","شهر و منطقه زمانی"),WidgetZones.title(WidgetZones.primary(o).id,fa)){WidgetZoneControls(o,fa){o=it}}
                             ClockControls(fa,o,{o=it},widget=true)
-                            DisclosureSection(cl(fa,"Widget layout","چیدمان ویجت")){WidgetDesignControls(fa,o.widgetDesign,o.widgetShowSettings,{o=o.copy(widgetDesign=it)},{o=o.copy(widgetShowSettings=it)});WidgetAppearanceControls(o,fa){o=it}}
+                            ir.clockapp.core.designsystem.DetailPage(cl(fa,"Widget layout","چیدمان ویجت")){WidgetDesignControls(fa,o.widgetDesign,o.widgetShowSettings,{o=o.copy(widgetDesign=it)},{o=o.copy(widgetShowSettings=it)});WidgetAppearanceControls(o,fa){o=it}}
                             if(!WidgetZones.analogAvailable(o,android.os.Build.VERSION.SDK_INT)&&o.face==ClockFaceStyle.ANALOG)
                                 Text(cl(fa,"World analog clocks require Android 12+. This widget will use digital time on this device.","ساعت عقربه‌ای شهرهای جهانی به اندروید ۱۲ یا بالاتر نیاز دارد؛ در این گوشی ساعت دیجیتال نمایش داده می‌شود."),style=MaterialTheme.typography.bodySmall)
                             OutlinedButton(onClick={o=ClockOptions(fa=o.fa)},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Restore defaults","بازنشانی پیش‌فرض"))}

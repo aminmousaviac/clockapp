@@ -1,5 +1,7 @@
 package ir.clockapp.feature.calendar
 
+import androidx.compose.foundation.horizontalScroll
+
 import ir.clockapp.feature.planner.TaskDayPreview
 
 import ir.clockapp.core.time.AppTime
@@ -60,7 +62,10 @@ import kotlinx.coroutines.withContext
     val alarms=alarmLoad.getOrNull()?.second?.alarms.orEmpty().filter{!it.test&&it.timerDurationMs==0L&&it.profileId==null}
     val digits=if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN
     fun select(d:LocalDate){dateRaw=d.coerceIn(PlannerDates.min,PlannerDates.max).toString()}
-    var editing by remember{mutableStateOf<PlannerEvent?>(null)}
+    var editing by rememberSaveable(stateSaver=androidx.compose.runtime.saveable.Saver<PlannerEvent?,String>(
+        save={it?.let{event->PlannerCodec.encode(event).toString()}},
+        restore={PlannerCodec.decode(org.json.JSONObject(it))}
+    )){mutableStateOf<PlannerEvent?>(null)}
     var quickEventId by rememberSaveable{mutableStateOf<String?>(null)}
     var quickEventDate by rememberSaveable{mutableStateOf<String?>(null)}
     LaunchedEffect(openNewEvent,eventLoad?.isSuccess==true){
@@ -74,7 +79,10 @@ import kotlinx.coroutines.withContext
     val quickDraft=remember(quickEventId,quickEventDate,fa){
         quickEventId?.let{id->quickEventDate?.let{raw->PlannerEvent(id,local(fa,"New event","رویداد جدید"),LocalDate.parse(raw))}}
     }
-    var exception by remember{mutableStateOf<Pair<String,LocalDate>?>(null)}
+    var exception by rememberSaveable(stateSaver=androidx.compose.runtime.saveable.Saver<Pair<String,LocalDate>?,List<String>>(
+        save={it?.let{pair->listOf(pair.first,pair.second.toString())}},
+        restore={it[0] to LocalDate.parse(it[1])}
+    )){mutableStateOf<Pair<String,LocalDate>?>(null)}
     var editChoice by remember{mutableStateOf<PlannerOccurrence?>(null)}
     var delete by remember{mutableStateOf<PlannerOccurrence?>(null)}
     var alarmId by rememberSaveable{mutableStateOf<String?>(null)}
@@ -194,7 +202,7 @@ import kotlinx.coroutines.withContext
             if(IranHolidays.occasions(p).isEmpty())Text(local(fa,"No listed occasion","مناسبت ثبت‌شده‌ای نیست"),style=MaterialTheme.typography.bodySmall)
     }
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-        Button(onClick={exception=null;editing=PlannerEvent(UUID.randomUUID().toString(),local(fa,"New event","رویداد جدید"),date)},modifier=Modifier.weight(1f)){Text(local(fa,"Add event","افزودن رویداد"))}
+        Button(onClick={exception=null;quickEventId=UUID.randomUUID().toString();quickEventDate=date.toString()},modifier=Modifier.weight(1f)){Text(local(fa,"Add event","افزودن رویداد"))}
         OutlinedButton(onClick={onPrayer(date)},modifier=Modifier.weight(1f)){Text(local(fa,"Prayer times","اوقات شرعی"))}
     }
     val selectedEvents=PlannerPolicy.day(events,date)
@@ -221,18 +229,18 @@ import kotlinx.coroutines.withContext
     targets.forEach{(p,t)->Text(p.title+" · "+t.toString()+(if(p.window.count>1)local(fa," · smart"," · هوشمند")else ""))}
     alarms.filter{a->a.enabled&&(a.days!=0&&(a.days and (1 shl (date.dayOfWeek.value-1)))!=0||a.days==0&&a.nextAt>0&&Instant.ofEpochMilli(a.nextAt).atZone(AppTime.localZone()).toLocalDate()==date)}.forEach{a->Text(AlarmEngine.label(c,a.id)+" · "+eventTime(a.hour*60+a.minute))}
     OutlinedButton(enabled=date>=today&&alarmLoad.isSuccess,onClick={alarmId=UUID.randomUUID().toString()},modifier=Modifier.fillMaxWidth()){Text(local(fa,"New alarm for this day","زنگ جدید برای این روز"))}
-    DisclosureSection(local(fa,"Calendar options","گزینه‌های تقویم")){
+    SettingsGroup(local(fa,"Calendar options","گزینه‌های تقویم")){
     OutlinedButton(onClick={openWidgetManager(c,fa,kind=2)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"My widgets","ویجت‌های من"))}
     Text(local(fa,"Annual holiday data 1400–1406; selected fixed occasions. Historical calendars may differ from later announcements. Hijri conversion is estimated.","داده تعطیلات سالانه ۱۴۰۰ تا ۱۴۰۶ و مناسبت‌های ثابت منتخب؛ تقویم تاریخی ممکن است با اعلام‌های بعدی متفاوت باشد. تاریخ قمری تقریبی است."),style=MaterialTheme.typography.bodySmall)
     }
     if(status.isNotBlank())Text(status)
     if(pick)PlannerDatePicker(fa,date,solar,{pick=false}){select(it);pick=false}
     editChoice?.let{o->AlertDialog(onDismissRequest={editChoice=null},title={Text(local(fa,"Edit repeating event","ویرایش رویداد تکرارشونده"))},text={Text(o.event.title)},confirmButton={TextButton(onClick={
-        exception=o.event.id to o.date;editing=o.event.copy(id=UUID.randomUUID().toString(),date=o.date,repeat=EventRepeat.NONE,until=null,exceptions=emptySet());editChoice=null
+        exception=o.event.id to o.date;editing=o.event.copy(id=UUID.randomUUID().toString(),date=o.date,repeat=EventRepeat.NONE,until=null,exceptions=emptySet(),interval=1,weekdaysMask=0,nthWeekday=null);editChoice=null
     }){Text(local(fa,"Only this occurrence","فقط این رخداد"))}},dismissButton={TextButton(onClick={exception=null;editing=o.event;editChoice=null}){Text(local(fa,"Entire series","کل سری"))}})}
-    (editing?:quickDraft)?.let{e->key(e.id){PlannerEditor(fa,e,solar,{if(!busy){editing=null;exception=null;quickEventId=null;quickEventDate=null}},busy=busy,saveStatus=status){value->
+    (editing?:quickDraft)?.let{e->key(e.id){PlannerEditor(fa,e,solar,{if(!busy){editing=null;exception=null;quickEventId=null;quickEventDate=null}},busy=busy,saveStatus=status,isNew=editing==null,occurrenceOnly=exception!=null){value->
         val x=exception
-        changed({if(x==null)PlannerStore.save(c,value)else PlannerStore.exception(c,x.first,x.second,value.copy(repeat=EventRepeat.NONE,until=null,exceptions=emptySet()))}){
+        changed({if(x==null)PlannerStore.save(c,value)else PlannerStore.exception(c,x.first,x.second,value.copy(repeat=EventRepeat.NONE,until=null,exceptions=emptySet(),interval=1,weekdaysMask=0,nthWeekday=null))}){
             editing=null;exception=null;quickEventId=null;quickEventDate=null
         }
     }}}
@@ -246,7 +254,15 @@ import kotlinx.coroutines.withContext
 @Composable private fun CalendarGrid(fa:Boolean,date:LocalDate,solar:Boolean,events:List<PlannerEvent>,today:LocalDate,select:(LocalDate)->Unit){
     val digits=if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN
     OutlinedCard(Modifier.fillMaxWidth()){
-        Column(Modifier.padding(5.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(5.dp)){
+            val gridWidth=maxOf(maxWidth, (336*androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)+12).dp)
+            CalendarCells(fa,date,solar,events,today,select,digits,gridWidth)
+        }
+    }
+}
+@Composable private fun CalendarCells(fa:Boolean,date:LocalDate,solar:Boolean,events:List<PlannerEvent>,today:LocalDate,select:(LocalDate)->Unit,digits:ClockDigits,gridWidth:androidx.compose.ui.unit.Dp){
+    Box(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState())){
+        Column(Modifier.width(gridWidth),verticalArrangement=Arrangement.spacedBy(3.dp)){
             Row(Modifier.fillMaxWidth()){(if(fa)listOf("ش","ی","د","س","چ","پ","ج")else listOf("Sa","Su","Mo","Tu","We","Th","Fr")).forEach{n->Box(Modifier.weight(1f),contentAlignment=Alignment.Center){Text(n,style=MaterialTheme.typography.labelMedium)}}}
             PlannerDates.grid(date,solar).chunked(7).forEach{week->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(2.dp)){
                 week.forEach{d->if(d==null)Spacer(Modifier.weight(1f).height(48.dp))else{

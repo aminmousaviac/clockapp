@@ -37,6 +37,8 @@ import java.util.UUID
     SectionHeading(local(fa,"Themes","پوسته‌ها"))
     val system=ClockPalettes.resolve(AppTheme.SYSTEM,isSystemInDarkTheme())
     val active=ClockPalettes.resolve(current,isSystemInDarkTheme()).theme
+    ThemeCard(Dawn.palette(Dawn.light),local(fa,"Quiet Dawn · Light","سپیده آرام · روشن"),custom==Dawn.light,Modifier.fillMaxWidth()){onCustom(Dawn.light)}
+    ThemeCard(Dawn.palette(Dawn.night),local(fa,"Quiet Dawn · Dark","سپیده آرام · تیره"),custom==Dawn.night,Modifier.fillMaxWidth()){onCustom(Dawn.night)}
     ThemeCard(system,local(fa,"Follow system","هماهنگ با سیستم"),custom==null&&current==AppTheme.SYSTEM,Modifier.fillMaxWidth()){onTheme(AppTheme.SYSTEM)}
     DisclosureSection(local(fa,"Choose a ready theme","انتخاب پوسته آماده"),if(custom!=null)local(fa,"Custom theme","پوسته اختصاصی")else if(current==AppTheme.SYSTEM)local(fa,"Follow system","تابع سیستم")else ClockPalettes.choices.firstOrNull{it.theme==active}?.let{if(fa)it.faTitle else it.title}.orEmpty()){
     BoxWithConstraints(Modifier.fillMaxWidth()){
@@ -71,7 +73,7 @@ import java.util.UUID
         saved.forEach{p->key(p.id){
             var menu by remember{mutableStateOf(false)}
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                ThemeCard(p.palette.resolve(),p.name,custom==p.palette,Modifier.weight(1f)){onCustom(p.palette)}
+                ThemeCard(Dawn.palette(p.palette),p.name,custom==p.palette,Modifier.weight(1f)){onCustom(p.palette)}
                 Box{
                     IconButton(onClick={menu=true}){Icon(Icons.Default.MoreVert,contentDescription=local(fa,"Theme actions","گزینه‌های پوسته"))}
                     DropdownMenu(menu,{menu=false}){

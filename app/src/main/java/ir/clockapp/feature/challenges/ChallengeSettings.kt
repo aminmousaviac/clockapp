@@ -68,7 +68,7 @@ import kotlin.random.Random
             }){
                 Text(ct(fa,"Choose your wake-up tasks and adjust each one here.","چالش‌ها را انتخاب کن و سختی و تعداد آن‌ها را همین‌جا تنظیم کن."),style=MaterialTheme.typography.bodyMedium)
                 if(!requireEnabled)GoalChoice(ct(fa,"No challenge","بدون چالش"),ct(fa,"No task required","بدون شرط انجام چالش"),!cfg.enabled,{cfg=cfg.copy(kinds=emptyList())})
-                DisclosureSection(ct(fa,"Combine or randomize tasks","ترکیب یا انتخاب تصادفی چالش‌ها"),modeTitle(cfg.mode,fa),initiallyOpen=true){
+                ir.clockapp.core.designsystem.SettingsGroup(ct(fa,"Combine or randomize tasks","ترکیب یا انتخاب تصادفی چالش‌ها"),modeTitle(cfg.mode,fa)){
                     Column(Modifier.selectableGroup(),verticalArrangement=Arrangement.spacedBy(4.dp)){
                         ChallengeMode.entries.forEach{mode->
                             val detail=when(mode){
@@ -90,8 +90,8 @@ import kotlin.random.Random
                         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                             CheckOption(kindName(k,fa),selected,{cfg=cfg.copy(kinds=ChallengeEditing.toggle(cfg.kinds,k,cfg.mode))},detail=kindHint(k,fa))
                             if(selected){
-                                if(k!=ChallengeKind.QR)DisclosureSection(ct(fa,"Task details","جزئیات انجام چالش"),
-                                    if(k==ChallengeKind.STEPS)ct(fa,"${cfg.steps} steps","${cfg.steps} قدم")else difficultyTitle(cfg.difficultyFor(k),fa),initiallyOpen=true){
+                                if(k!=ChallengeKind.QR)ir.clockapp.core.designsystem.DetailPage(ct(fa,"Task details","جزئیات انجام چالش"),
+                                    if(k==ChallengeKind.STEPS)ct(fa,"${cfg.steps} steps","${cfg.steps} قدم")else difficultyTitle(cfg.difficultyFor(k),fa)){
                                 if(k in listOf(ChallengeKind.MATH,ChallengeKind.MEMORY,ChallengeKind.PUZZLE,ChallengeKind.TYPING)){
                                     Text(ct(fa,"Difficulty","سطح دشواری"),style=MaterialTheme.typography.labelLarge)
                                     (1..4).chunked(2).forEach{levels->
@@ -169,9 +169,8 @@ import kotlin.random.Random
             }
         }
     }
-    if(discard)AlertDialog(onDismissRequest={discard=false},title={Text(ct(fa,"Discard challenge changes?","تغییرات چالش لغو شوند؟"))},
-        text={Text(ct(fa,"Created QR codes remain in your code library.","کدهای QR ساخته‌شده در کتابخانه باقی می‌مانند."))},
-        confirmButton={TextButton(onClick={discard=false;onClose()}){Text(ct(fa,"Discard","لغو تغییرات"))}},dismissButton={TextButton(onClick={discard=false}){Text(ct(fa,"Keep editing","ادامه ویرایش"))}})
+    if(discard)ir.clockapp.core.designsystem.DraftExit(fa,valid,{discard=false;onSave(ChallengeEditing.normalized(cfg))},{discard=false;onClose()},{discard=false},
+        ct(fa,"Created QR codes remain in your code library.","کدهای QR ساخته‌شده در کتابخانه باقی می‌مانند."))
 }
 @Composable private fun Stepper(label:String,value:Int,min:Int,max:Int,step:Int=1,change:(Int)->Unit){
     val fa=LocalLayoutDirection.current==LayoutDirection.Rtl

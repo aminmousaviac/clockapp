@@ -151,7 +151,7 @@ import java.util.UUID
                     mutate{muted=false;FocusRepository.start(c,preset,title.trim().ifBlank{presetLabel(preset,fa)},link);recent=null}
                 },modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Start focus","شروع تمرکز"))}
                 if(alarmActive)Text(local(fa,"Finish the active alarm first.","ابتدا زنگ فعال را پایان بده."),color=MaterialTheme.colorScheme.error)
-                DisclosureSection(local(fa,"Link to plans (optional)","اتصال به برنامه‌ها (اختیاری)")){
+                ir.clockapp.core.designsystem.DetailPage(local(fa,"Link to plans (optional)","اتصال به برنامه‌ها (اختیاری)")){
                     FocusLinkFields(fa,link,{value->taskId=value.taskId;projectId=value.projectId;habitId=value.habitId;tags=ArrayList(value.tags)})
                 }
                 recent?.let{s->OutlinedCard(Modifier.fillMaxWidth()){
