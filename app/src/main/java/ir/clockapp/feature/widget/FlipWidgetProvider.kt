@@ -76,7 +76,20 @@ class FlipWidgetProvider:AppWidgetProvider(){
             val scale=min(1f,256f/maxOf(w,h,1f))
             val bw=(w*scale).roundToInt().coerceAtLeast(1);val bh=(h*scale).roundToInt().coerceAtLeast(1)
             return Bitmap.createBitmap(bw,bh,Bitmap.Config.ARGB_8888).also{b->
-                Canvas(b).drawRoundRect(RectF(0f,0f,bw.toFloat(),bh.toFloat()),radius*scale,radius*scale,Paint(Paint.ANTI_ALIAS_FLAG).apply{this.color=color})
+                val canvas=Canvas(b);val r=radius*scale
+                val paint=Paint(Paint.ANTI_ALIAS_FLAG)
+                // See-through panels stay plain; solid ones get the neobrutalist edge and hard shadow.
+                if((color ushr 24)<128){paint.color=color;canvas.drawRoundRect(RectF(0f,0f,bw.toFloat(),bh.toFloat()),r,r,paint)}
+                else{
+                    val light=((color shr 16 and 255)*299+(color shr 8 and 255)*587+(color and 255)*114)/1000>110
+                    val ink=if(light)0xFF111111.toInt()else 0xFFFFF8E7.toInt()
+                    val stroke=2.5f*scale;val drop=if(minOf(w,h)>48f)3f*scale else 0f
+                    val box=RectF(0f,0f,bw-drop,bh-drop)
+                    paint.color=ink;canvas.drawRoundRect(RectF(drop,drop,bw.toFloat(),bh.toFloat()),r,r,paint)
+                    paint.color=color;canvas.drawRoundRect(box,r,r,paint)
+                    paint.style=Paint.Style.STROKE;paint.strokeWidth=stroke;paint.color=ink
+                    box.inset(stroke/2,stroke/2);canvas.drawRoundRect(box,r,r,paint)
+                }
             }
         }
         fun update(c:Context,id:Int){

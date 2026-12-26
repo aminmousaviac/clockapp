@@ -95,6 +95,7 @@ jobs:
           KEYSTORE_B64: ${{ secrets.SEPIDEH_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.SEPIDEH_STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.SEPIDEH_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SEPIDEH_KEY_ALIAS || 'sepideh' }}
         run: |
           set -euo pipefail
           if [[ -z "$KEYSTORE_B64" || -z "$STORE_PASSWORD" || -z "$KEY_PASSWORD" ]]; then
@@ -107,7 +108,7 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEY"
           unset KEYSTORE_B64
           mkdir -p signed
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$KEY" --ks-key-alias sepideh \
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$KEY" --ks-key-alias "$KEY_ALIAS" \
             --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD \
             --out "signed/Sepideh-$VERSION.apk" unsigned/Sepideh-unsigned.apk
       - name: Verify permanent certificate and signed APK

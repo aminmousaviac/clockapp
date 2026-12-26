@@ -1,5 +1,6 @@
 package ir.clockapp.feature.insights
 
+import ir.clockapp.engine.insights.DetailPage
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*

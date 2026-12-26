@@ -384,7 +384,7 @@ class MainActivity : ComponentActivity() {
                                         LanguageOptions(fa){scope.launch{store.language(it)}}
                                         Permissions(fa,health,requestNotification,initialSetup=true)
                                         if(setupError)Text(local(fa,"Could not save setup. Try again.","ذخیره تنظیمات اولیه ناموفق بود؛ دوباره تلاش کن."),color=MaterialTheme.colorScheme.error)
-                                        Button(enabled=!setupSaving,onClick={
+                                        NeoButton(enabled=!setupSaving,onClick={
                                             setupSaving=true;setupError=false
                                             scope.launch{
                                                 try{store.finishSetup();go(ClockRoute.ALARMS)}
@@ -489,17 +489,17 @@ class MainActivity : ComponentActivity() {
         HorizontalDivider()
         PermissionRow(fa,local(fa,"Battery exemption (optional)","معافیت باتری (اختیاری)"),health.batteryUnrestricted){openSetting(AlarmHealthCheck.batteryIntent())}
         Text(local(fa,"Samsung: review Battery > Background usage limits and remove Sepideh from Deep sleeping apps.","سامسونگ: در تنظیمات باتری، سپیده را از فهرست خواب عمیق خارج کن."),style=MaterialTheme.typography.bodyMedium)
-        OutlinedButton(onClick={refreshHealth()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"Recheck","بررسی دوباره"))}
+        NeoOutlinedButton(onClick={refreshHealth()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"Recheck","بررسی دوباره"))}
         if(getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_ALARM)==0)
             Text(local(fa,"Device alarm volume is zero.","حجم صدای زنگ گوشی صفر است."),color=MaterialTheme.colorScheme.error)
         var message by rememberSaveable{mutableStateOf("")}
-        Button(enabled=health.exact,onClick={
+        NeoButton(enabled=health.exact,onClick={
             message=if(runCatching{AlarmEngine.test(this)}.getOrDefault(false))
                 local(fa,"Test alarm scheduled in 15 seconds. You can lock your phone.","زنگ آزمایشی برای ۱۵ ثانیه دیگر تنظیم شد؛ می‌توانی گوشی را قفل کنی.")
             else local(fa,"Could not schedule test alarm.","تنظیم زنگ آزمایشی ناموفق بود.")
         },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"Test alarm (15 s)","زنگ آزمایشی (۱۵ ثانیه)"))}
         ir.clockapp.core.designsystem.DisclosureSection(local(fa,"Advanced tests","آزمون‌های بیشتر")){
-        OutlinedButton(enabled=health.exact,onClick={
+        NeoOutlinedButton(enabled=health.exact,onClick={
             message=if(runCatching{AlarmEngine.test(this@MainActivity,true)}.getOrDefault(false))
                 local(fa,"Wake check in 15 seconds; 30 seconds to respond. Lock your phone to test.","بررسی بیداری ۱۵ ثانیه دیگر؛ ۳۰ ثانیه مهلت پاسخ. برای آزمون گوشی را قفل کن.")
             else local(fa,"Could not schedule wake-check test.","تنظیم آزمون بررسی بیداری ناموفق بود.")
