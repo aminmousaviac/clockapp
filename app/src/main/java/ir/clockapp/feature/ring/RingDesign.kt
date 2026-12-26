@@ -32,6 +32,9 @@ import androidx.compose.ui.unit.sp
 import ir.clockapp.engine.ring.*
 import ir.clockapp.core.designsystem.ClockTheme
 import ir.clockapp.core.designsystem.local
+import ir.clockapp.core.designsystem.Neo
+import ir.clockapp.core.designsystem.neoShadow
+import androidx.compose.foundation.BorderStroke
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.*
@@ -108,16 +111,21 @@ import java.util.Locale
     }
 }
 @Composable fun RingPrimary(o:RingAppearance,label:String,action:()->Unit,enabled:Boolean=true){
-    Button(onClick=action,enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=o.buttonSize.dp),
+    val line=Color(o.inkOn(o.bg))
+    Button(onClick=action,enabled=enabled,modifier=Modifier.fillMaxWidth().neoShadow(line,radius=ringRadius(o)).heightIn(min=o.buttonSize.dp),
+        border=BorderStroke(Neo.border,line),
         shape=ringButtonShape(o),
         colors=ButtonDefaults.buttonColors(containerColor=Color(o.accent),contentColor=Color(o.inkOn(o.accent,0xFF102030)))){
         Text(label,style=MaterialTheme.typography.titleMedium.copy(fontSize=o.buttonTextSize.sp),textAlign=TextAlign.Center)
     }
 }
-fun ringButtonShape(o:RingAppearance)=RoundedCornerShape(if(o.rounded)28.dp else 8.dp)
+private fun ringRadius(o:RingAppearance)=if(o.rounded)28.dp else 8.dp
+fun ringButtonShape(o:RingAppearance)=RoundedCornerShape(ringRadius(o))
 @Composable fun RingSecondary(o:RingAppearance,label:String,action:()->Unit,modifier:Modifier=Modifier){
-    OutlinedButton(onClick=action,modifier=modifier.heightIn(min=maxOf(52,o.buttonSize-8).dp),shape=ringButtonShape(o),
-        colors=ButtonDefaults.outlinedButtonColors(contentColor=Color(o.inkOn(o.bg,o.accent)))){Text(label,textAlign=TextAlign.Center,fontSize=o.buttonTextSize.sp)}
+    val line=Color(o.inkOn(o.bg))
+    OutlinedButton(onClick=action,modifier=modifier.neoShadow(line,radius=ringRadius(o)).heightIn(min=maxOf(52,o.buttonSize-8).dp),shape=ringButtonShape(o),
+        border=BorderStroke(Neo.border,line),
+        colors=ButtonDefaults.outlinedButtonColors(containerColor=Color(o.palette.surface),contentColor=Color(o.inkOn(o.palette.surface)))){Text(label,textAlign=TextAlign.Center,fontSize=o.buttonTextSize.sp)}
 }
 /** Shared real/preview layout; actions are supplied only by the caller. */
 @Composable fun RingScreenLayout(o:RingAppearance,time:String,date:String?,title:String,subtitle:String?,challenge:Boolean,modifier:Modifier=Modifier,dialog:Boolean=false,message:String?=null,content:@Composable ColumnScope.()->Unit){

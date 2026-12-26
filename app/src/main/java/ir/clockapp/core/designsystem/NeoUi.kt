@@ -27,8 +27,8 @@ object Neo {
     val blue=Color(0xFF93C9FF)
 }
 
-fun Modifier.neoShadow(color:Color,offset:Dp=Neo.shadow):Modifier=drawBehind{
-    drawRoundRect(color,topLeft=Offset(offset.toPx(),offset.toPx()),size=size,cornerRadius=CornerRadius(Neo.radius.toPx()))
+fun Modifier.neoShadow(color:Color,offset:Dp=Neo.shadow,radius:Dp=Neo.radius):Modifier=drawBehind{
+    drawRoundRect(color,topLeft=Offset(offset.toPx(),offset.toPx()),size=size,cornerRadius=CornerRadius(radius.toPx()))
 }
 
 @Composable fun NeoCard(modifier:Modifier=Modifier,color:Color=MaterialTheme.colorScheme.surface,

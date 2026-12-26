@@ -142,8 +142,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
     if(overview.earlierHidden)Text(local(fa,"A hidden ring may sound earlier.","ممکن است نوبت پنهان زودتر اجرا شود."))
     if(next!=null){
         val owner=all.firstOrNull{it.id==next.first.profileId||it.legacyAlarmId==next.first.id}
-        ElevatedCard(colors=CardDefaults.elevatedCardColors(containerColor=MaterialTheme.colorScheme.surface,
-            contentColor=MaterialTheme.colorScheme.onSurface),onClick={if(owner!=null){val date=next.first.session?.substringAfterLast('/')?.let{runCatching{LocalDate.parse(it)}.getOrNull()};if(date!=null&&owner.alarm.days!=0&&next.first.checkIndex==0)nextEdit=owner to date else editId=owner.id}},modifier=Modifier.fillMaxWidth()){
+        NeoCard(Modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.secondaryContainer,onClick={if(owner!=null){val date=next.first.session?.substringAfterLast('/')?.let{runCatching{LocalDate.parse(it)}.getOrNull()};if(date!=null&&owner.alarm.days!=0&&next.first.checkIndex==0)nextEdit=owner to date else editId=owner.id}}){
             Column(Modifier.padding(20.dp)){
                 Text(local(fa,"Next alarm","زنگ بعدی"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
                 Text(overview.next?.label(fa).orEmpty(),color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -152,7 +151,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
             }
         }
     }
-    Button(onClick={newId=freshId()},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp).spotlightAnchor(SpotlightStep.SMART)){Text(local(fa,"+ Add alarm","+ افزودن زنگ"))}
+    NeoButton(onClick={newId=freshId()},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp).spotlightAnchor(SpotlightStep.SMART)){Text(local(fa,"+ Add alarm","+ افزودن زنگ"))}
     if(feedback.isNotBlank())Text(feedback)
     if(next==null&&!overview.earlierHidden)StatusNotice(NoticeKind.INFO,local(fa,"No upcoming alarm","زنگ آینده‌ای نیست"),local(fa,"Add or enable an alarm to schedule your next wake-up.","برای بیدارباش بعدی زنگی بساز یا فعال کن."))
     if(all.isEmpty())Text(local(fa,"No alarms yet. Add one for a single time or several chances to wake.","هنوز زنگی تنظیم نشده است. یک زنگ معمولی یا چند فرصت بیدارشدن بساز."),color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -184,12 +183,13 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
             }
         }
     }}
-    SectionHeading(local(fa,"Alarm tools","ابزارهای زنگ"))
+    DisclosureSection(local(fa,"Alarm tools","ابزارهای زنگ"),local(fa,"Profiles, forecast, bulk edit, health","پروفایل، برنامه آینده، ویرایش گروهی، سلامت")){
     DestinationCard(local(fa,"Profiles","پروفایل‌ها"),local(fa,"Group alarm schedules","گروه‌بندی برنامه‌های زنگ"),Icons.Default.Settings,onClick=onProfiles)
     if(onChallenges!=null)DestinationCard(local(fa,"Wake-up challenges","چالش‌های بیدارباش"),local(fa,"Practice and manage QR codes","تمرین و مدیریت کدهای QR"),Icons.Default.Settings,onClick=onChallenges)
     DestinationCard(local(fa,"Upcoming schedule & conflicts","برنامه آینده و تداخل"),local(fa,"Review the next 7, 14 or 30 days","بررسی ۷، ۱۴ یا ۳۰ روز آینده"),Icons.Default.DateRange){forecast=true}
     DestinationCard(local(fa,"Manage several alarms","مدیریت گروهی زنگ‌ها"),local(fa,"Enable, pause or shift selected alarms","فعال‌سازی، توقف یا جابه‌جایی زنگ‌های انتخابی"),Icons.Default.Settings){management=true}
     DestinationCard(local(fa,"Alarm health","سلامت زنگ"),local(fa,"Permissions and test alarm","مجوزها و زنگ آزمایشی"),Icons.Default.Info,onClick=onPermissions)
+    }
     countdownId?.let{id->WakeCountdownNotice(fa,id,onDismiss={countdownId=null},onEdit={countdownId=null;editId=id})}
     nextEdit?.let{(p,date)->AlertDialog(onDismissRequest={nextEdit=null},title={Text(local(fa,"Edit next alarm","ویرایش زنگ بعدی"))},text={Text(date.toString())},
         confirmButton={TextButton(onClick={
@@ -212,7 +212,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
 @Composable internal fun AlarmDefinitionCard(fa:Boolean,p:WakeProfile,enabled:Boolean,onEdit:()->Unit,onToggle:(Boolean)->Unit,onDelete:()->Unit,
     extraActions:@Composable (() -> Unit)->Unit={}){
     var menu by rememberSaveable(p.id){mutableStateOf(false)}
-    Surface(onClick=onEdit,modifier=Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.medium,color=MaterialTheme.colorScheme.surface,contentColor=MaterialTheme.colorScheme.onSurface){
+    NeoCard(Modifier.fillMaxWidth(),color=if(enabled)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,onClick=onEdit){
         Column(Modifier.padding(ClockSpacing.medium),verticalArrangement=Arrangement.spacedBy(4.dp)){
             Row(verticalAlignment=Alignment.CenterVertically){
                 Column(Modifier.weight(1f)){
@@ -381,6 +381,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
         "readiness"->local(fa,"Alarm readiness","آمادگی زنگ")
         else->local(fa,if(isNew)"New alarm"else"Edit alarm",if(isNew)"زنگ جدید"else"ویرایش زنگ")
     }
+    var advanced by rememberSaveable{mutableStateOf(false)}
     ChallengeFullPage(editorTitle,fa,::close){
     if(discard)DraftExit(fa,valid,{discard=false;save()},{discard=false;onCancel()},{discard=false},
         local(fa,"Separately saved music and appearance changes remain.","تغییرات جداگانهٔ موسیقی و ظاهر حفظ می‌شوند."))
@@ -400,7 +401,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
         if(saveError.isNotBlank())Text(saveError,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
         if(reviewError)Text(local(fa,"The upcoming schedule changed. Review the refreshed preview and save again.","زمان‌بندی آینده تغییر کرد؛ پیش‌نمایش تازه را بررسی و دوباره ذخیره کن."),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
         if(!valid)Text(if(plan==null)local(fa,"Adjust the smart wake-up window.","بازه یا تعداد زنگ‌های هوشمند را اصلاح کن.")else local(fa,"Choose a future date and time or save disabled.","تاریخ و ساعت آینده انتخاب کن یا زنگ را غیرفعال ذخیره کن."),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
-        Button(enabled=valid,onClick={save()},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){Text(local(fa,"Save alarm","ذخیره زنگ"))}
+        NeoButton(enabled=valid,onClick={save()},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){Text(local(fa,"Save alarm","ذخیره زنگ"))}
     }){
     TaskPanel(if(days!=0&&prayer!=null)local(fa,"Time relative to prayer","زمان وابسته به اوقات شرعی")else local(fa,"When do you want to wake up?","چه ساعتی می‌خواهی بیدار شوی؟")){
         OutlinedButton(enabled=days==0||prayer==null,onClick={TimePickerDialog(c,{_,h,m->hour=h;minute=m},hour,minute,true).show()},modifier=Modifier.fillMaxWidth().heightIn(min=80.dp)){
@@ -408,16 +409,11 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
                 style=if(days!=0&&prayer!=null)MaterialTheme.typography.titleLarge else MaterialTheme.typography.displayLarge)
         }
         Text(if(selectedFixedDate!=null)selectedFixedDate.toString()else repeatLabel(days,fa),style=MaterialTheme.typography.bodyMedium)
+        if(selectedFixedDate==null)DayChips(fa,days){days=it}
     }
 
-    DestinationCard(local(fa,"Repeat","تکرار"),selectedFixedDate?.toString()?:repeatLabel(days,fa),Icons.Default.DateRange){detail="repeat"}
-    val goalLabel=when(goal){
-        WakeGoal.SINGLE->local(fa,"Single alarm","زنگ معمولی")
-        WakeGoal.BY_TARGET->local(fa,"Wake me by this time","تا این ساعت بیدارم کن")
-        WakeGoal.AROUND_TARGET->local(fa,"Wake me around this time","نزدیک این ساعت بیدارم کن")
-        WakeGoal.CUSTOM->local(fa,"Custom schedule","زمان‌بندی دلخواه")
-    }
-    DestinationCard(local(fa,"Wake-up mode","حالت بیدارباش"),goalLabel,Icons.Default.Notifications){detail="goal"}
+    DestinationCard(local(fa,"Date & repeat","تاریخ و تکرار"),selectedFixedDate?.toString()?:repeatLabel(days,fa),Icons.Default.DateRange){detail="repeat"}
+    OutlinedTextField(name,{name=it.take(100)},label={Text(local(fa,"Alarm name (optional)","نام زنگ (اختیاری)"))},singleLine=true,modifier=Modifier.fillMaxWidth())
     if(days==0&&(prayer!=null||holiday.behavior!=HolidayBehavior.NORMAL))Text(local(fa,"One-time alarms do not use prayer or holiday rules. Saving will remove these repeating rules.","زنگ یک‌بار از قواعد اوقات شرعی یا تعطیلات استفاده نمی‌کند؛ با ذخیره، این قواعد تکرار حذف می‌شوند."),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
 
     DestinationCard(local(fa,"Wake-up challenge","چالش بیدارباش"),if(challenge.enabled)local(fa,"On · configure challenge","فعال · تنظیم چالش")else local(fa,"Off · choose a challenge","خاموش · انتخاب چالش"),Icons.Default.Settings){detail="challenge"}
@@ -426,16 +422,23 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
 
     AlarmSoundCard(fa,initial.id,playlist,builtIn,lists){id,internal->playlist=id;builtIn=internal}
 
-    OutlinedTextField(name,{name=it.take(100)},label={Text(local(fa,"Alarm name (optional)","نام زنگ (اختیاری)"))},singleLine=true,modifier=Modifier.fillMaxWidth())
-    HorizontalDivider()
+    DestinationCard(local(fa,"Sound & snooze","صدا و تعویق"),ClockFormat.digits(local(fa,"$volume% volume · $snooze min snooze","صدا $volume٪ · تعویق $snooze دقیقه"),if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN),Icons.Default.Settings){detail="sound"}
     WakeDraftPreview(fa,preview,enabled,valid,hide,if(smart&&(vary||window?.minGap!=window?.maxGap)){{seed=Random.nextInt()}}else null)
 
-    SectionHeading(local(fa,"Alarm settings","تنظیمات اختصاصی"))
-    DestinationCard(local(fa,"Sound & snooze","صدا و تعویق"),ClockFormat.digits(local(fa,"$volume% volume · $snooze min snooze","صدا $volume٪ · تعویق $snooze دقیقه"),if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN),Icons.Default.Settings){detail="sound"}
+    val goalLabel=when(goal){
+        WakeGoal.SINGLE->local(fa,"Single alarm","زنگ معمولی")
+        WakeGoal.BY_TARGET->local(fa,"Wake me by this time","تا این ساعت بیدارم کن")
+        WakeGoal.AROUND_TARGET->local(fa,"Wake me around this time","نزدیک این ساعت بیدارم کن")
+        WakeGoal.CUSTOM->local(fa,"Custom schedule","زمان‌بندی دلخواه")
+    }
+    DisclosureHeader(local(fa,"Advanced","پیشرفته"),goalLabel+if(checksOn)local(fa," · wake check on"," · بررسی بیداری روشن")else "",advanced){advanced=!advanced}
+    if(advanced){
+    DestinationCard(local(fa,"Wake-up mode","حالت بیدارباش"),goalLabel,Icons.Default.Notifications){detail="goal"}
     DestinationCard(local(fa,"Wake-up check","بررسی بیداری"),if(checksOn)local(fa,"$checks checks","$checks بررسی")else local(fa,"Off","خاموش"),Icons.Default.Info){detail="checks"}
     DestinationCard(local(fa,"Schedule & profile","برنامه و پروفایل"),if(days!=0&&prayer!=null)PrayerLabels.name(prayer.event,fa)else if(enabled)local(fa,"Enabled","فعال")else local(fa,"Disabled","غیرفعال"),Icons.Default.DateRange){detail="schedule"}
     DestinationCard(local(fa,"Appearance & greeting","ظاهر و خوشامدگویی"),greeting?.let{local(fa,"Individual greeting","متن اختصاصی")}?:local(fa,"Inherited appearance","ظاهر پیش‌فرض"),Icons.Default.Settings){detail="appearance"}
     DestinationCard(local(fa,"Alarm readiness","آمادگی زنگ"),local(fa,"Permissions and audio","مجوزها و صدا"),Icons.Default.Info){detail="readiness"}
+    }
     }
     }else{
         key(detail){
@@ -451,24 +454,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
         OutlinedButton(enabled=fixedDate==null,onClick={datePick(c,selectedFixedDate){dateChoice=it.toString();days=0}}){Text(local(fa,"One-time date: ","تاریخ یک‌بار: ")+selectedFixedDate)}
         if(fixedDate==null)TextButton(onClick={dateChoice=null;days=0}){Text(local(fa,"Use next occurrence instead","استفاده از نزدیک‌ترین نوبت"))}
     }else{
-    val dayNames=ir.clockapp.engine.calendar.WeekdayOrder.ordered(fa)
-    // Row follows the layout direction: Saturday is rightmost in Persian.
-    BoxWithConstraints(Modifier.fillMaxWidth()){
-        val fontScale=androidx.compose.ui.platform.LocalDensity.current.fontScale
-        val columns=if(maxWidth>=380.dp&&fontScale<=1.2f)7 else if(maxWidth<250.dp||fontScale>1.6f)3 else 4
-        Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
-            dayNames.chunked(columns).forEach{row->
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                    row.forEach{d->
-                        val chosen=days and (1 shl d.bit)!=0
-                        FilterChip(chosen,{days=days xor (1 shl d.bit)},label={Text(d.short)},
-                            modifier=Modifier.weight(1f).heightIn(min=48.dp).semantics{contentDescription=d.full})
-                    }
-                    repeat(columns-row.size){Spacer(Modifier.weight(1f))}
-                }
-            }
-        }
-    }
+    DayChips(fa,days){days=it}
     Row{TextButton(onClick={days=0}){Text(local(fa,"Once","یک‌بار"))};TextButton(onClick={days=127}){Text(local(fa,"Every day","همه روزها"))}}
     TextButton(onClick={datePick(c,AppTime.localDate().plusDays(1)){dateChoice=it.toString();days=0}}){Text(local(fa,"Choose date","انتخاب تاریخ"))}
     }
@@ -585,6 +571,25 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
         }},confirmButton={TextButton(onClick={setExceptions(exceptions.filterNot{it.date==d}+WakeOverride(d,skip,if(skip)null else h,if(skip)null else m));exceptionDate=null}){Text(local(fa,"Save","ذخیره"))}},
         dismissButton={TextButton(onClick={exceptionDate=null}){Text(local(fa,"Cancel","انصراف"))}})
     }
+    }
+}
+@Composable private fun DayChips(fa:Boolean,days:Int,onChange:(Int)->Unit){
+    val dayNames=ir.clockapp.engine.calendar.WeekdayOrder.ordered(fa)
+    BoxWithConstraints(Modifier.fillMaxWidth()){
+        val fontScale=androidx.compose.ui.platform.LocalDensity.current.fontScale
+        val columns=if(maxWidth>=300.dp&&fontScale<=1.2f)7 else if(maxWidth<250.dp||fontScale>1.6f)3 else 4
+        Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
+            dayNames.chunked(columns).forEach{row->
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                    row.forEach{d->
+                        val chosen=days and (1 shl d.bit)!=0
+                        FilterChip(chosen,{onChange(days xor (1 shl d.bit))},label={Text(d.short)},
+                            modifier=Modifier.weight(1f).heightIn(min=48.dp).semantics{contentDescription=d.full})
+                    }
+                    repeat(columns-row.size){Spacer(Modifier.weight(1f))}
+                }
+            }
+        }
     }
 }
 private fun datePick(c:android.content.Context,d:LocalDate,cb:(LocalDate)->Unit){DatePickerDialog(c,{_,y,m,day->cb(LocalDate.of(y,m+1,day))},d.year,d.monthValue-1,d.dayOfMonth).show()}
