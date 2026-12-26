@@ -77,7 +77,7 @@ import kotlinx.coroutines.delay
     NeoOutlinedButton(onClick={
         if(player!=null){stop()}else{
             error=false
-            if(AlarmEngine.state(c).active.isNotEmpty()){error=true;return@OutlinedButton}
+            if(AlarmEngine.state(c).active.isNotEmpty()){error=true;return@NeoOutlinedButton}
             runCatching{
                 val clip=rule.resolve(track.durationMs)
                 MusicPreviewGate.register(stopper)
