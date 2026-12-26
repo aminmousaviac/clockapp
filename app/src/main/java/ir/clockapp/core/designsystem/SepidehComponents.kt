@@ -30,8 +30,7 @@ enum class NoticeKind { INFO, SUCCESS, ATTENTION, ERROR }
 
 /** One focal panel per task, not a card around every field. */
 @Composable fun TaskPanel(title:String,summary:String?=null,content:@Composable ColumnScope.()->Unit){
-    Surface(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.large,
-        color=MaterialTheme.colorScheme.surface,contentColor=MaterialTheme.colorScheme.onSurface){
+    NeoCard(Modifier.fillMaxWidth()){
         Column(Modifier.padding(ClockSpacing.medium),verticalArrangement=Arrangement.spacedBy(ClockSpacing.section)){
             Text(title,Modifier.semantics{heading()},style=MaterialTheme.typography.titleLarge)
             if(!summary.isNullOrBlank())Text(summary,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -51,7 +50,7 @@ enum class NoticeKind { INFO, SUCCESS, ATTENTION, ERROR }
     }
     fun Color.argb()=toArgb().toLong() and 0xffffffffL
     val ink=Color(SemanticInk.readable(preferred.argb(),scheme.surface.argb(),scheme.onSurface.argb()))
-    OutlinedCard(Modifier.fillMaxWidth().semantics{if(kind==NoticeKind.ERROR||kind==NoticeKind.ATTENTION)liveRegion=LiveRegionMode.Polite},colors=CardDefaults.outlinedCardColors(containerColor=scheme.surface)){
+    NeoCard(Modifier.fillMaxWidth().semantics{if(kind==NoticeKind.ERROR||kind==NoticeKind.ATTENTION)liveRegion=LiveRegionMode.Polite}){
         Column(Modifier.padding(ClockSpacing.section),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Text(title,style=MaterialTheme.typography.titleMedium,color=ink)
             Text(message,style=MaterialTheme.typography.bodyMedium)
@@ -62,10 +61,10 @@ enum class NoticeKind { INFO, SUCCESS, ATTENTION, ERROR }
 
 /** Full-row accessible selection. The radio indicator is not a second click target. */
 @Composable fun GoalChoice(title:String,detail:String,selected:Boolean,onSelect:()->Unit,enabled:Boolean=true){
-    Surface(Modifier.fillMaxWidth(),shape=MaterialTheme.shapes.medium,
+    val line=MaterialTheme.colorScheme.outline
+    Surface(Modifier.fillMaxWidth().then(if(selected)Modifier.neoShadow(line)else Modifier),shape=Neo.shape,
         color=if(selected)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-        border=if(selected)androidx.compose.foundation.BorderStroke(2.dp,MaterialTheme.colorScheme.primary)else
-            androidx.compose.foundation.BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant)){
+        border=androidx.compose.foundation.BorderStroke(if(selected)Neo.border else 1.5.dp,line)){
         Row(Modifier.fillMaxWidth().selectable(selected=selected,enabled=enabled,role=Role.RadioButton,onClick=onSelect)
             .heightIn(min=ClockSpacing.row).padding(ClockSpacing.section),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(ClockSpacing.small)){
@@ -83,13 +82,13 @@ enum class NoticeKind { INFO, SUCCESS, ATTENTION, ERROR }
     BoxWithConstraints(Modifier.fillMaxWidth()){
         if(SepidehLayoutPolicy.stackActions(maxWidth.value,LocalDensity.current.fontScale)){
             Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-                Button(onPrimary,Modifier.fillMaxWidth().heightIn(min=ClockSpacing.touch),enabled=enabled&&!busy){Text(primary)}
-                OutlinedButton(onSecondary,Modifier.fillMaxWidth().heightIn(min=ClockSpacing.touch),enabled=!busy){Text(secondary)}
+                NeoButton(onPrimary,Modifier.fillMaxWidth().heightIn(min=ClockSpacing.touch),enabled=enabled&&!busy){Text(primary)}
+                NeoButton(primary=false,onClick=onSecondary,modifier=Modifier.fillMaxWidth().heightIn(min=ClockSpacing.touch),enabled=!busy){Text(secondary)}
             }
         }else{
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                Button(onPrimary,Modifier.weight(1f).heightIn(min=ClockSpacing.touch),enabled=enabled&&!busy){Text(primary)}
-                OutlinedButton(onSecondary,Modifier.weight(1f).heightIn(min=ClockSpacing.touch),enabled=!busy){Text(secondary)}
+                NeoButton(onPrimary,Modifier.weight(1f).heightIn(min=ClockSpacing.touch),enabled=enabled&&!busy){Text(primary)}
+                NeoButton(primary=false,onClick=onSecondary,modifier=Modifier.weight(1f).heightIn(min=ClockSpacing.touch),enabled=!busy){Text(secondary)}
             }
         }
     }
@@ -114,12 +113,12 @@ enum class NoticeKind { INFO, SUCCESS, ATTENTION, ERROR }
     BoxWithConstraints(Modifier.fillMaxWidth()){
         if(SepidehLayoutPolicy.stackActions(maxWidth.value,LocalDensity.current.fontScale)){
             Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
-                Button(onFirst,Modifier.fillMaxWidth().heightIn(min=ClockSpacing.touch),enabled=firstEnabled){Text(first)}
-                OutlinedButton(onSecond,Modifier.fillMaxWidth().heightIn(min=ClockSpacing.touch),enabled=secondEnabled){Text(second)}
+                NeoButton(onFirst,Modifier.fillMaxWidth().heightIn(min=ClockSpacing.touch),enabled=firstEnabled){Text(first)}
+                NeoButton(primary=false,onClick=onSecond,modifier=Modifier.fillMaxWidth().heightIn(min=ClockSpacing.touch),enabled=secondEnabled){Text(second)}
             }
         }else Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            Button(onFirst,Modifier.weight(1f).heightIn(min=ClockSpacing.touch),enabled=firstEnabled){Text(first)}
-            OutlinedButton(onSecond,Modifier.weight(1f).heightIn(min=ClockSpacing.touch),enabled=secondEnabled){Text(second)}
+            NeoButton(onFirst,Modifier.weight(1f).heightIn(min=ClockSpacing.touch),enabled=firstEnabled){Text(first)}
+            NeoButton(primary=false,onClick=onSecond,modifier=Modifier.weight(1f).heightIn(min=ClockSpacing.touch),enabled=secondEnabled){Text(second)}
         }
     }
 }

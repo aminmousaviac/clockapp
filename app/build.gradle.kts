@@ -37,8 +37,8 @@ android {
         applicationId = "ir.clockapp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 25
-        versionName = "2.1.0"
+        versionCode = 26
+        versionName = "3.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; buildConfig = true }
@@ -51,6 +51,8 @@ android {
         }
     }
     buildTypes {
+        // Test builds install next to the real app and never touch its data.
+        getByName("debug") { applicationIdSuffix = ".neo" }
         getByName("release") {
             isDebuggable = false
             if (releaseSigningReady) signingConfig = signingConfigs.getByName("sepidehRelease")

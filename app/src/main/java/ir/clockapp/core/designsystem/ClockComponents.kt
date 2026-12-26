@@ -42,8 +42,7 @@ fun local(fa:Boolean,en:String,ps:String)=if(fa)ps else en
 /** Existing destination API, now a quiet list row instead of a separate card for every link. */
 @Composable fun DestinationCard(title:String,subtitle:String,icon:ImageVector,onClick:()->Unit){
     val rtl=LocalLayoutDirection.current==LayoutDirection.Rtl
-    Surface(onClick=onClick,modifier=Modifier.fillMaxWidth().heightIn(min=ClockSpacing.row),
-        color=MaterialTheme.colorScheme.background,shape=MaterialTheme.shapes.small){
+    NeoCard(Modifier.fillMaxWidth().heightIn(min=ClockSpacing.row),onClick=onClick){
         Row(Modifier.fillMaxWidth().padding(horizontal=ClockSpacing.small,vertical=ClockSpacing.small),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
             Icon(icon,contentDescription=null,tint=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.size(24.dp))
@@ -77,11 +76,11 @@ fun local(fa:Boolean,en:String,ps:String)=if(fa)ps else en
 /** Shared controlled header for both independent and mutually exclusive disclosure sections. */
 @Composable fun DisclosureHeader(title:String,summary:String,expanded:Boolean,onClick:()->Unit){
     val fa=LocalLayoutDirection.current==LayoutDirection.Rtl
-    Surface(onClick=onClick,modifier=Modifier.fillMaxWidth().heightIn(min=56.dp).semantics{
+    NeoCard(onClick=onClick,modifier=Modifier.fillMaxWidth().heightIn(min=56.dp).semantics{
         role=Role.Button
         stateDescription=if(expanded)local(fa,"Expanded","باز")else local(fa,"Collapsed","بسته")
-    },color=MaterialTheme.colorScheme.background){
-        Row(Modifier.padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+    }){
+        Row(Modifier.padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             Column(Modifier.weight(1f)){
                 Text(title,style=MaterialTheme.typography.titleMedium)
                 if(summary.isNotBlank())Text(summary,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)

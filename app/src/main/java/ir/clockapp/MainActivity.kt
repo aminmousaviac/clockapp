@@ -344,6 +344,9 @@ class MainActivity : ComponentActivity() {
                                     }
                                     if(setup||route==ClockRoute.ALARMS||route==ClockRoute.TODAY)Image(painterResource(R.drawable.sepideh_logo),contentDescription=null,modifier=Modifier.size(32.dp).clip(MaterialTheme.shapes.small))
                                     Text(if(setup)"سپیده | Sepideh" else routeTitle(route,fa),style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f).spotlightAnchor().semantics{heading()})
+                                    if(!setup&&route.isRoot)IconButton(onClick={go(ClockRoute.SETTINGS,contextual=true)}){
+                                        Icon(Icons.Default.Settings,contentDescription=local(fa,"Settings","تنظیمات"))
+                                    }
                                     if(!setup&&route.isRoot)IconButton(onClick={searchOpen=true}){
                                         Icon(Icons.Default.Search,contentDescription=local(fa,"Find a feature","جست‌وجوی امکانات"))
                                     }
@@ -352,18 +355,21 @@ class MainActivity : ComponentActivity() {
                         },
                         bottomBar={
 
-                            if(!setup&&!musicEditing&&route.isRoot)NavigationBar(containerColor=MaterialTheme.colorScheme.surface,windowInsets=safeEdges.only(WindowInsetsSides.Bottom+WindowInsetsSides.Horizontal)){
+                            if(!setup&&!musicEditing&&route.isRoot)Column{
+                                HorizontalDivider(thickness=3.dp,color=MaterialTheme.colorScheme.outline)
+                                NavigationBar(containerColor=MaterialTheme.colorScheme.surface,windowInsets=safeEdges.only(WindowInsetsSides.Bottom+WindowInsetsSides.Horizontal)){
                                 ClockRoute.tabs.forEach{tab->
                                     NavigationBarItem(selected=route.tab==tab,onClick={go(tab,reset=true)},
                                         icon={
-                                            if(tab==ClockRoute.CLOCK)Icon(painterResource(R.drawable.ic_nav_clock),contentDescription=null)
-                                            else Icon(when(tab){ClockRoute.TODAY->Icons.Default.Home;ClockRoute.ALARMS->Icons.Default.Notifications;ClockRoute.CALENDAR->Icons.Default.DateRange;else->Icons.Default.MoreVert},contentDescription=null)
+                                            if(tab==ClockRoute.MORE)Icon(painterResource(R.drawable.ic_nav_clock),contentDescription=null)
+                                            else Icon(when(tab){ClockRoute.TODAY->Icons.Default.Home;ClockRoute.ALARMS->Icons.Default.Notifications;ClockRoute.CALENDAR->Icons.Default.DateRange;else->Icons.Default.Build},contentDescription=null)
                                         },
                                         label={Text(routeTitle(tab,fa),maxLines=1)},
                                         colors=NavigationBarItemDefaults.colors(selectedIconColor=MaterialTheme.colorScheme.onPrimary,indicatorColor=MaterialTheme.colorScheme.primary,
                                             selectedTextColor=MaterialTheme.colorScheme.primary,unselectedIconColor=MaterialTheme.colorScheme.onSurfaceVariant,
                                             unselectedTextColor=MaterialTheme.colorScheme.onSurfaceVariant))
                                 }
+                            }
                             }
                         }
                     ){padding->
@@ -418,8 +424,10 @@ class MainActivity : ComponentActivity() {
                                             onPrayer={prayerDate=null;go(ClockRoute.PRAYER)},
                                             onBedtime={go(ClockRoute.TIME_TOOLS,contextual=true);pendingAction="BEDTIME"},
                                             onMusic={go(ClockRoute.MUSIC)},onChallenges={go(ClockRoute.CHALLENGES,contextual=true)},
-                                            onWidgets={openAction(EntryAction.WIDGETS)},onSettings={go(ClockRoute.SETTINGS)},
-                                            onBackup={go(ClockRoute.BACKUP,contextual=true)},onGuide={startGuide()})
+                                            onWidgets={openAction(EntryAction.WIDGETS)},
+                                            onClock={go(ClockRoute.CLOCK,contextual=true)},onWorld={openAction(EntryAction.WORLD_CLOCK)},
+                                            onTimer={openAction(EntryAction.TIMER)},onStopwatch={openAction(EntryAction.STOPWATCH)},
+                                            onCountdown={openAction(EntryAction.COUNTDOWNS)},onFocus={openAction(EntryAction.FOCUS)})
                                         ClockRoute.CHALLENGES->ChallengeTools(fa)
                                         ClockRoute.INSIGHTS->InsightsScreen(fa)
                                         ClockRoute.MISSIONS->MissionsScreen(fa)
@@ -507,7 +515,7 @@ private fun routeTitle(r:ClockRoute,fa:Boolean)=when(r){
     ClockRoute.ALARMS->local(fa,"Alarms","زنگ‌ها")
     ClockRoute.CLOCK->local(fa,"Clock","ساعت")
     ClockRoute.MUSIC->local(fa,"Music","موسیقی")
-    ClockRoute.MORE->local(fa,"More","بیشتر")
+    ClockRoute.MORE->local(fa,"Tools","ابزارها")
     ClockRoute.PROFILES->local(fa,"Profiles","پروفایل‌ها")
     ClockRoute.TIME_TOOLS->local(fa,"Time tools","ابزارهای زمان")
     ClockRoute.FOCUS->local(fa,"Focus studio","مرکز تمرکز")

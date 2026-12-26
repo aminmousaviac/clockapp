@@ -21,7 +21,7 @@ class HomeNavigationTest {
         assertEquals(ClockRoute.MORE,HomeNavigation.back(ClockRoute.PRAYER,null,null,p))
         assertEquals(ClockRoute.CALENDAR,HomeNavigation.back(ClockRoute.PRAYER,ClockRoute.CALENDAR,null,p))
         assertEquals(ClockRoute.ALARMS,HomeNavigation.back(ClockRoute.PERMISSIONS,null,ClockRoute.ALARMS,p))
-        assertEquals(ClockRoute.TODAY,HomeNavigation.back(ClockRoute.CLOCK,null,null,p))
+        assertEquals(ClockRoute.MORE,HomeNavigation.back(ClockRoute.CLOCK,null,null,p))
         assertNull(HomeNavigation.back(ClockRoute.TODAY,null,null,p))
     }
     @Test fun externalPriorityAndHabits(){
