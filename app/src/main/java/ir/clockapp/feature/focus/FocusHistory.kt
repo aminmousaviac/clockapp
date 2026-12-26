@@ -69,7 +69,7 @@ private fun finishedDay(s:FocusSession)=Instant.ofEpochMilli(requireNotNull(s.fi
             }
         }}
         if(p.total>50)ActionPair(local(fa,"Next","بعد"),{offset=p.offset+50},local(fa,"Previous","قبل"),{offset=(p.offset-50).coerceAtLeast(0)},(p.offset+p.items.size<p.total),p.offset>0)
-        OutlinedButton(enabled=!busy&&p.total in 1..10_000,onClick={write.launch("sepideh-focus.csv")},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Export history CSV","خروجی CSV تاریخچه"))}
+        NeoOutlinedButton(enabled=!busy&&p.total in 1..10_000,onClick={write.launch("sepideh-focus.csv")},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Export history CSV","خروجی CSV تاریخچه"))}
         if(p.total>10_000)Text(local(fa,"CSV export is limited to 10,000 sessions.","خروجی CSV حداکثر ۱۰ هزار جلسه را پشتیبانی می‌کند."),style=MaterialTheme.typography.bodySmall)
     }
     if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -125,7 +125,7 @@ private fun finishedDay(s:FocusSession)=Instant.ofEpochMilli(requireNotNull(s.fi
                     Text(local(fa,"Linked task: ","کار مرتبط: ")+d.task.title)
                     d.task.estimateMinutes?.let{Text(local(fa,"Estimated: ","تخمین: ")+it+local(fa," min"," دقیقه"))}
                     if(d.recurrence.repeat==EventRepeat.NONE&&d.task.archivedAt==null&&d.task.status in setOf(TaskStatus.OPEN,TaskStatus.IN_PROGRESS)){
-                        OutlinedButton(enabled=!busy,onClick={confirmTask=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Mark linked task done","تکمیل کار مرتبط"))}
+                        NeoOutlinedButton(enabled=!busy,onClick={confirmTask=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Mark linked task done","تکمیل کار مرتبط"))}
                     }else if(d.recurrence.repeat!=EventRepeat.NONE)Text(local(fa,"Complete the individual occurrence in Plans.","رخداد مربوطه را در برنامه‌ها تکمیل کن."),style=MaterialTheme.typography.bodySmall)
                 }
                 if(row.link.tags.isNotEmpty())Text(row.link.tags.sorted().joinToString(" · "))

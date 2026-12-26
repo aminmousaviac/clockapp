@@ -32,10 +32,10 @@ import kotlinx.coroutines.delay
         habitName=link.habitId?.let{runCatching{HabitRepository.get(c,it,AppTime.localDate())?.habit?.title}.getOrNull()}
     }
     fun name(id:String?,title:String?)=title?:if(id==null)local(fa,"None","هیچ‌کدام")else local(fa,"Unavailable","در دسترس نیست")
-    OutlinedButton(onClick={picker="TASK"},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Task: ","کار: ")+name(link.taskId,taskName))}
-    OutlinedButton(onClick={picker="PROJECT"},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Project or list: ","پروژه یا فهرست: ")+name(link.projectId,projectName))}
+    NeoOutlinedButton(onClick={picker="TASK"},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Task: ","کار: ")+name(link.taskId,taskName))}
+    NeoOutlinedButton(onClick={picker="PROJECT"},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Project or list: ","پروژه یا فهرست: ")+name(link.projectId,projectName))}
     if(allowHabit){
-        OutlinedButton(onClick={picker="HABIT"},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Goal: ","هدف: ")+name(link.habitId,habitName))}
+        NeoOutlinedButton(onClick={picker="HABIT"},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Goal: ","هدف: ")+name(link.habitId,habitName))}
         Text(local(fa,"A linked time goal receives recorded focus seconds; a count goal receives one completed session. Credit goes to the finish day if eligible.","هدف زمانی، ثانیه‌های تمرکز ثبت‌شده و هدف تعدادی، یک جلسه کامل دریافت می‌کند؛ ثبت در روز پایان و در صورت واجد شرایط بودن انجام می‌شود."),style=MaterialTheme.typography.bodySmall)
     }
     var tags by rememberSaveable{mutableStateOf(link.tags.sorted().joinToString(", "))}
@@ -73,7 +73,7 @@ import kotlinx.coroutines.delay
             else if(page==null)LinearProgressIndicator(Modifier.fillMaxWidth())
             page?.let{p->
                 if(p.items.isEmpty())Text(local(fa,"No matching tasks","کاری یافت نشد"))
-                p.items.forEach{t->OutlinedButton(onClick={onChoose(t)},modifier=Modifier.fillMaxWidth()){Text(t.title)}}
+                p.items.forEach{t->NeoOutlinedButton(onClick={onChoose(t)},modifier=Modifier.fillMaxWidth()){Text(t.title)}}
                 if(p.total>50)ActionPair(local(fa,"Next","بعد"),{offset=p.offset+50},local(fa,"Previous","قبل"),{offset=(p.offset-50).coerceAtLeast(0)},p.hasMore,p.offset>0)
             }
         }
@@ -98,7 +98,7 @@ import kotlinx.coroutines.delay
             page?.let{p->
                 val active=p.items.filter{!it.habit.paused}
                 if(active.isEmpty())Text(local(fa,"No active goals here","هدف فعالی در این صفحه نیست"))
-                active.forEach{h->OutlinedButton(onClick={onChoose(h.habit.id)},modifier=Modifier.fillMaxWidth()){
+                active.forEach{h->NeoOutlinedButton(onClick={onChoose(h.habit.id)},modifier=Modifier.fillMaxWidth()){
                     Text(h.habit.title+" · "+if(h.habit.unit==HabitUnit.TIME)local(fa,"Time","زمانی")else local(fa,"Count","تعدادی"))
                 }}
                 if(p.total>50)ActionPair(local(fa,"Next","بعد"),{offset=p.offset+50},local(fa,"Previous","قبل"),{offset=(p.offset-50).coerceAtLeast(0)},p.hasMore,p.offset>0)

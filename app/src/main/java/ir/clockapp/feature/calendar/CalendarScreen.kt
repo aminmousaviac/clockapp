@@ -146,7 +146,7 @@ import kotlinx.coroutines.withContext
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
         TextButton(onClick={select(shift(-1))},
             modifier=Modifier.heightIn(min=48.dp).semantics{contentDescription=local(fa,"Previous period","بازه قبل")}){Text(if(fa)"›"else"‹")}
-        OutlinedButton(onClick={pick=true},modifier=Modifier.weight(1f)){Text((if(mode==3||mode==4)ClockFormat.date(date,if(solar)CalendarMode.PERSIAN else CalendarMode.GREGORIAN,DateStyle.SHORT,digits,fa)else monthTitle(date,solar,fa))+" ▾")}
+        NeoOutlinedButton(onClick={pick=true},modifier=Modifier.weight(1f)){Text((if(mode==3||mode==4)ClockFormat.date(date,if(solar)CalendarMode.PERSIAN else CalendarMode.GREGORIAN,DateStyle.SHORT,digits,fa)else monthTitle(date,solar,fa))+" ▾")}
         TextButton(onClick={select(shift(1))},
             modifier=Modifier.heightIn(min=48.dp).semantics{contentDescription=local(fa,"Next period","بازه بعد")}){Text(if(fa)"‹"else"›")}
     }
@@ -202,14 +202,14 @@ import kotlinx.coroutines.withContext
             if(IranHolidays.occasions(p).isEmpty())Text(local(fa,"No listed occasion","مناسبت ثبت‌شده‌ای نیست"),style=MaterialTheme.typography.bodySmall)
     }
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-        Button(onClick={exception=null;quickEventId=UUID.randomUUID().toString();quickEventDate=date.toString()},modifier=Modifier.weight(1f)){Text(local(fa,"Add event","افزودن رویداد"))}
-        OutlinedButton(onClick={onPrayer(date)},modifier=Modifier.weight(1f)){Text(local(fa,"Prayer times","اوقات شرعی"))}
+        NeoButton(onClick={exception=null;quickEventId=UUID.randomUUID().toString();quickEventDate=date.toString()},modifier=Modifier.weight(1f)){Text(local(fa,"Add event","افزودن رویداد"))}
+        NeoOutlinedButton(onClick={onPrayer(date)},modifier=Modifier.weight(1f)){Text(local(fa,"Prayer times","اوقات شرعی"))}
     }
     val selectedEvents=PlannerPolicy.day(events,date)
     SectionHeading(local(fa,"Personal events","رویدادهای شخصی"))
     if(selectedEvents.isEmpty())Text(local(fa,"No events on this day.","رویدادی برای این روز ثبت نشده است."),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     selectedEvents.forEach{e->
-        OutlinedCard(Modifier.fillMaxWidth()){
+        NeoPanel(Modifier.fillMaxWidth()){
             Column(Modifier.padding(10.dp)){
                 Text("● "+e.title,color=Color(ClockColors.safe(e.color,MaterialTheme.colorScheme.surface.toArgb())),style=MaterialTheme.typography.titleMedium)
                 Text(eventCategory(e.category,fa)+" · "+(e.startMinute?.let(::eventTime)?:local(fa,"All day","تمام روز"))+(e.endMinute?.let{" – "+eventTime(it)}?:""))
@@ -228,9 +228,9 @@ import kotlinx.coroutines.withContext
         if(t!=null&&t.atZone(zone).toLocalDate()==date&&!WakeStore.closed(c,p.session(d)))p to t.atZone(zone).toLocalTime() else null}}
     targets.forEach{(p,t)->Text(p.title+" · "+t.toString()+(if(p.window.count>1)local(fa," · smart"," · هوشمند")else ""))}
     alarms.filter{a->a.enabled&&(a.days!=0&&(a.days and (1 shl (date.dayOfWeek.value-1)))!=0||a.days==0&&a.nextAt>0&&Instant.ofEpochMilli(a.nextAt).atZone(AppTime.localZone()).toLocalDate()==date)}.forEach{a->Text(AlarmEngine.label(c,a.id)+" · "+eventTime(a.hour*60+a.minute))}
-    OutlinedButton(enabled=date>=today&&alarmLoad.isSuccess,onClick={alarmId=UUID.randomUUID().toString()},modifier=Modifier.fillMaxWidth()){Text(local(fa,"New alarm for this day","زنگ جدید برای این روز"))}
+    NeoOutlinedButton(enabled=date>=today&&alarmLoad.isSuccess,onClick={alarmId=UUID.randomUUID().toString()},modifier=Modifier.fillMaxWidth()){Text(local(fa,"New alarm for this day","زنگ جدید برای این روز"))}
     SettingsGroup(local(fa,"Calendar options","گزینه‌های تقویم")){
-    OutlinedButton(onClick={openWidgetManager(c,fa,kind=2)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"My widgets","ویجت‌های من"))}
+    NeoOutlinedButton(onClick={openWidgetManager(c,fa,kind=2)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"My widgets","ویجت‌های من"))}
     Text(local(fa,"Annual holiday data 1400–1406; selected fixed occasions. Historical calendars may differ from later announcements. Hijri conversion is estimated.","داده تعطیلات سالانه ۱۴۰۰ تا ۱۴۰۶ و مناسبت‌های ثابت منتخب؛ تقویم تاریخی ممکن است با اعلام‌های بعدی متفاوت باشد. تاریخ قمری تقریبی است."),style=MaterialTheme.typography.bodySmall)
     }
     if(status.isNotBlank())Text(status)
@@ -253,7 +253,7 @@ import kotlinx.coroutines.withContext
 }
 @Composable private fun CalendarGrid(fa:Boolean,date:LocalDate,solar:Boolean,events:List<PlannerEvent>,today:LocalDate,select:(LocalDate)->Unit){
     val digits=if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN
-    OutlinedCard(Modifier.fillMaxWidth()){
+    NeoPanel(Modifier.fillMaxWidth()){
         BoxWithConstraints(Modifier.fillMaxWidth().padding(5.dp)){
             val gridWidth=maxOf(maxWidth, (336*androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)+12).dp)
             CalendarCells(fa,date,solar,events,today,select,digits,gridWidth)

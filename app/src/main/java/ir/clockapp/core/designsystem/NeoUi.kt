@@ -1,12 +1,16 @@
 package ir.clockapp.core.designsystem
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -49,4 +53,29 @@ fun Modifier.neoShadow(color:Color,offset:Dp=Neo.shadow,radius:Dp=Neo.radius):Mo
         colors=ButtonDefaults.buttonColors(containerColor=if(primary)c.primary else c.surface,
             contentColor=if(primary)c.onPrimary else c.onSurface),
         content=content)
+}
+
+@Composable fun NeoOutlinedButton(onClick:()->Unit,modifier:Modifier=Modifier,enabled:Boolean=true,content:@Composable RowScope.()->Unit){
+    NeoButton(onClick=onClick,modifier=modifier,enabled=enabled,primary=false,content=content)
+}
+
+@Composable fun NeoPanel(modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit){
+    NeoCard(modifier){Column(content=content)}
+}
+
+@Composable fun NeoTabs(labels:List<String>,selected:Int,modifier:Modifier=Modifier,onSelect:(Int)->Unit){
+    val c=MaterialTheme.colorScheme
+    Row(modifier.fillMaxWidth().selectableGroup(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        labels.forEachIndexed{index,label->
+            val on=index==selected
+            Surface(modifier=Modifier.weight(1f).heightIn(min=48.dp).then(if(on)Modifier.neoShadow(c.outline,3.dp)else Modifier)
+                .selectable(selected=on,role=Role.Tab,onClick={onSelect(index)}),
+                shape=Neo.shape,color=if(on)c.primary else c.surface,contentColor=if(on)c.onPrimary else c.onSurface,
+                border=BorderStroke(if(on)Neo.border else 1.5.dp,c.outline)){
+                Box(Modifier.padding(horizontal=4.dp,vertical=10.dp),contentAlignment=Alignment.Center){
+                    Text(label,style=MaterialTheme.typography.labelLarge,textAlign=TextAlign.Center)
+                }
+            }
+        }
+    }
 }

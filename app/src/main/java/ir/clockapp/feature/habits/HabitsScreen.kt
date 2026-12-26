@@ -83,7 +83,7 @@ internal fun amount(v:Long,u:HabitUnit,fa:Boolean):String {
         if(busy)return;busy=true;error=""
         scope.launch{try{block()}catch(e:CancellationException){throw e}catch(_:Exception){error=local(fa,"Could not save progress.","ثبت پیشرفت ناموفق بود.")}finally{busy=false}}
     }
-    Button(onClick={isNew=true;editId=UUID.randomUUID().toString()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),enabled=!busy){
+    NeoButton(onClick={isNew=true;editId=UUID.randomUUID().toString()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),enabled=!busy){
         Text(local(fa,"New habit or goal","عادت یا هدف جدید"))
     }
     SettingsGroup(local(fa,"Habits & goals","عادت‌ها و اهداف"),local(fa,"Choose your own rhythm. Rest is part of the plan.","ریتم خودت را انتخاب کن؛ استراحت هم بخشی از برنامه است.")){
@@ -95,7 +95,7 @@ internal fun amount(v:Long,u:HabitUnit,fa:Boolean):String {
             if(p.items.isEmpty())StatusNotice(NoticeKind.INFO,local(fa,"No habits here yet.","هنوز عادتی در این بخش نیست."),if(archive)local(fa,"Archived habits appear here.","عادت‌های بایگانی‌شده اینجا نمایش داده می‌شوند.")else local(fa,"Create a small daily or weekly goal to get started.","با یک هدف کوچک روزانه یا هفتگی شروع کن."))
             p.items.forEach{item->key(item.habit.id){
                 val h=item.habit
-                OutlinedCard(Modifier.fillMaxWidth()){
+                NeoPanel(Modifier.fillMaxWidth()){
                     Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                         Text(h.title,style=MaterialTheme.typography.titleMedium)
                         ProgressBlock(fa,item)
@@ -174,7 +174,7 @@ internal fun amount(v:Long,u:HabitUnit,fa:Boolean):String {
                     val bit=1 shl(d.value-1)
                     CheckOption(d.getDisplayName(java.time.format.TextStyle.FULL,if(fa)java.util.Locale.forLanguageTag("fa")else java.util.Locale.ENGLISH),days and bit!=0,{on->days=if(on)days or bit else days and bit.inv()})
                 }
-                OutlinedButton(onClick={pick=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Start: ","شروع: ")+plannerDate(LocalDate.parse(start),fa))}
+                NeoOutlinedButton(onClick={pick=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Start: ","شروع: ")+plannerDate(LocalDate.parse(start),fa))}
                 if(period==GoalPeriod.MONTH.name)CheckOption(local(fa,"Use Solar Hijri months","ماه‌های شمسی"),solar,{solar=it})
                 Text(local(fa,"Changing the schedule or target changes the displayed progress calculation, not your original entries.","تغییر برنامه یا هدف، محاسبه پیشرفت را تغییر می‌دهد؛ ثبت‌های اصلی باقی می‌مانند."),style=MaterialTheme.typography.bodySmall)
             }

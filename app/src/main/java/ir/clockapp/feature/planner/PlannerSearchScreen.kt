@@ -121,11 +121,11 @@ private fun bulkTitle(s:BulkTaskAction,fa:Boolean)=when(s){
                     ChoiceMenu(SearchScope.valueOf(searchScope),SearchScope.entries,{scopeTitle(it,fa)}){searchScope=it.name;reset()}
                     ChoiceMenu(PlannerSort.valueOf(sort),PlannerSort.entries,{sortTitle(it,fa)}){sort=it.name;reset()}
                     ChoiceMenu(priority,listOf("")+TaskPriority.entries.map{it.name},{if(it.isEmpty())local(fa,"Any priority","همه اولویت‌ها")else taskPriority(TaskPriority.valueOf(it),fa)}){priority=it;reset()}
-                    OutlinedButton(onClick={listPicker=true},modifier=Modifier.fillMaxWidth()){Text(listTitle?:local(fa,"All lists","همه فهرست‌ها"))}
+                    NeoOutlinedButton(onClick={listPicker=true},modifier=Modifier.fillMaxWidth()){Text(listTitle?:local(fa,"All lists","همه فهرست‌ها"))}
                     Text(local(fa,"Search also covers checklist titles, tags and list names. Dates refer to original task deadlines, not expanded occurrences.","جست‌وجو شامل عنوان زیرکارها، برچسب‌ها و نام فهرست نیز هست. تاریخ‌ها بر اساس مهلت اولیه کارند، نه رخدادهای تکرارشونده."),style=MaterialTheme.typography.bodySmall)
                 }else Text(local(fa,"Event date filters match any occurrence in the selected range.","فیلتر تاریخ رویداد، رخدادهای منطبق با بازه را پیدا می‌کند."),style=MaterialTheme.typography.bodySmall)
-                OutlinedButton(onClick={datePicker=1},modifier=Modifier.fillMaxWidth()){Text(local(fa,"From: ","از: ")+(from?.let{plannerDate(it,fa)}?:local(fa,"Any date","بدون محدودیت")))}
-                OutlinedButton(onClick={datePicker=2},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Through: ","تا: ")+(through?.let{plannerDate(it,fa)}?:local(fa,"Any date","بدون محدودیت")))}
+                NeoOutlinedButton(onClick={datePicker=1},modifier=Modifier.fillMaxWidth()){Text(local(fa,"From: ","از: ")+(from?.let{plannerDate(it,fa)}?:local(fa,"Any date","بدون محدودیت")))}
+                NeoOutlinedButton(onClick={datePicker=2},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Through: ","تا: ")+(through?.let{plannerDate(it,fa)}?:local(fa,"Any date","بدون محدودیت")))}
                 TextButton(onClick={fromRaw=null;throughRaw=null;priority="";listId=null;sort=PlannerSort.DUE.name;searchScope=SearchScope.ACTIVE.name;reset()}){Text(local(fa,"Reset filters","پاک‌کردن فیلترها"))}
             }
             if(!valid)Text(local(fa,"End date must be on or after start.","تاریخ پایان نباید قبل از شروع باشد."),color=MaterialTheme.colorScheme.error)

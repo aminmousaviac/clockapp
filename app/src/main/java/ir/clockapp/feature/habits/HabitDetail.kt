@@ -77,7 +77,7 @@ import java.time.LocalDate
             summary?.let{s->
                 val h=s.habit
                 Text(h.title,style=MaterialTheme.typography.headlineSmall)
-                OutlinedButton(onClick={pick=true},modifier=Modifier.fillMaxWidth()){Text(plannerDate(date,fa)+" · "+local(fa,"Change day","تغییر روز"))}
+                NeoOutlinedButton(onClick={pick=true},modifier=Modifier.fillMaxWidth()){Text(plannerDate(date,fa)+" · "+local(fa,"Change day","تغییر روز"))}
                 ProgressBlock(fa,s)
                 previous?.let{p->Text(local(fa,"Previous period: ","دوره قبل: ")+amount(p.progress.recorded,h.unit,fa)+" / "+amount(p.progress.target,h.unit,fa))}
                 SectionHeading(local(fa,"Selected day","روز انتخاب‌شده"))
@@ -163,7 +163,7 @@ import java.time.LocalDate
             page?.let{p->
                 val eligible=p.items.filter{it.habit.unit==HabitUnit.COUNT&&!it.habit.paused}
                 if(eligible.isEmpty())Text(local(fa,"No active count goals on this page.","هدف تعدادی فعال در این صفحه نیست."))
-                eligible.forEach{h->OutlinedButton(enabled=!busy,onClick={
+                eligible.forEach{h->NeoOutlinedButton(enabled=!busy,onClick={
                     busy=true;error="";scope.launch{
                         try{HabitRepository.recordTask(c,h.habit.id,taskId,occurrence);onClose()}
                         catch(e:CancellationException){throw e}catch(_:Exception){error=local(fa,"Not recorded. Check completion, habit schedule and rest day.","ثبت نشد؛ تکمیل کار، برنامه عادت و روز استراحت را بررسی کن.")}

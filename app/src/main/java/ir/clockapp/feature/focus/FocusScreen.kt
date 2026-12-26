@@ -114,12 +114,7 @@ import java.util.UUID
             finally{busy=false}
         }
     }
-    TabRow(tab){
-        Tab(tab==0,{tab=0},text={Text(local(fa,"Focus","تمرکز"))})
-        Tab(tab==1,{tab=1},text={Text(local(fa,"Presets","الگوها"))})
-        Tab(tab==2,{tab=2},text={Text(local(fa,"History","تاریخچه"))})
-        Tab(tab==3,{tab=3},text={Text(local(fa,"Reports","گزارش"))})
-    }
+    NeoTabs(listOf(local(fa,"Focus","تمرکز"),local(fa,"Presets","الگوها"),local(fa,"History","تاریخچه"),local(fa,"Reports","گزارش")),tab){tab=it}
     if(failed)StatusNotice(NoticeKind.ERROR,local(fa,"Focus information unavailable","اطلاعات تمرکز در دسترس نیست"),
         local(fa,"Stored data was not reset.","داده‌های ذخیره‌شده بازنشانی نشده‌اند."),local(fa,"Retry","تلاش مجدد"),{retry++})
     if(!loaded)LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -140,21 +135,21 @@ import java.util.UUID
                 listOf(defaults[0],defaults[2],defaults[4]).forEach{p->
                     GoalChoice(presetLabel(p,fa),presetSummary(p,fa),preset.id==p.id,{raw=FocusCodec.preset(p).toString()})
                 }
-                OutlinedCard(Modifier.fillMaxWidth()){
+                NeoPanel(Modifier.fillMaxWidth()){
                     Column(Modifier.padding(12.dp)){
                         Text(presetLabel(preset,fa),style=MaterialTheme.typography.titleMedium)
                         Text(presetSummary(preset,fa),style=MaterialTheme.typography.bodySmall)
                         ActionPair(local(fa,"Customize","تنظیم الگو"),{editor=raw},local(fa,"All presets","همه الگوها"),{tab=1})
                     }
                 }
-                Button(enabled=!busy&&!alarmActive,onClick={
+                NeoButton(enabled=!busy&&!alarmActive,onClick={
                     mutate{muted=false;FocusRepository.start(c,preset,title.trim().ifBlank{presetLabel(preset,fa)},link);recent=null}
                 },modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Start focus","شروع تمرکز"))}
                 if(alarmActive)Text(local(fa,"Finish the active alarm first.","ابتدا زنگ فعال را پایان بده."),color=MaterialTheme.colorScheme.error)
                 ir.clockapp.core.designsystem.DetailPage(local(fa,"Link to plans (optional)","اتصال به برنامه‌ها (اختیاری)")){
                     FocusLinkFields(fa,link,{value->taskId=value.taskId;projectId=value.projectId;habitId=value.habitId;tags=ArrayList(value.tags)})
                 }
-                recent?.let{s->OutlinedCard(Modifier.fillMaxWidth()){
+                recent?.let{s->NeoPanel(Modifier.fillMaxWidth()){
                     Column(Modifier.padding(12.dp)){
                         Text(local(fa,"Last session","آخرین جلسه"),style=MaterialTheme.typography.titleMedium)
                         Text(s.title+" · "+focusDuration(s.focusMs,fa))
@@ -181,7 +176,7 @@ import java.util.UUID
     detail?.let{id->FocusHistoryDetail(fa,id){detail=null}}
 }
 @Composable private fun ActiveFocusCard(fa:Boolean,s:FocusSession,alarm:Boolean,busy:Boolean,onPrimary:()->Unit,onFinish:()->Unit){
-    OutlinedCard(Modifier.fillMaxWidth()){
+    NeoPanel(Modifier.fillMaxWidth()){
         Column(Modifier.padding(20.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
             Text(s.title,style=MaterialTheme.typography.titleLarge,textAlign=TextAlign.Center)
             Text(phaseTitle(s.current.kind,fa),style=MaterialTheme.typography.titleMedium)
@@ -216,11 +211,11 @@ import java.util.UUID
         failed=false
         try{page=FocusRepository.presets(c,offset)}catch(e:CancellationException){throw e}catch(_:Exception){failed=true}
     }
-    Button(onClick={onEdit(FocusPresets.custom(UUID.randomUUID().toString(),local(fa,"Custom cycle","چرخه اختصاصی"),listOf(FocusPhase(PhaseKind.WORK,25*60_000L))))},modifier=Modifier.fillMaxWidth()){
+    NeoButton(onClick={onEdit(FocusPresets.custom(UUID.randomUUID().toString(),local(fa,"Custom cycle","چرخه اختصاصی"),listOf(FocusPhase(PhaseKind.WORK,25*60_000L))))},modifier=Modifier.fillMaxWidth()){
         Text(local(fa,"New custom pattern","چرخه اختصاصی جدید"))
     }
     SettingsGroup(local(fa,"Ready to use","الگوهای آماده")){
-        FocusPresets.defaults().forEach{p->OutlinedCard(Modifier.fillMaxWidth()){
+        FocusPresets.defaults().forEach{p->NeoPanel(Modifier.fillMaxWidth()){
             Column(Modifier.padding(12.dp)){Text(presetLabel(p,fa));Text(presetSummary(p,fa),style=MaterialTheme.typography.bodySmall)
                 ActionPair(local(fa,"Use","استفاده"),{onUse(p)},local(fa,"Customize","شخصی‌سازی"),{onEdit(p)})
             }
@@ -232,7 +227,7 @@ import java.util.UUID
         page?.let{p->
             if(p.items.isEmpty())Text(local(fa,"No saved patterns yet.","هنوز الگویی ذخیره نشده است."))
             p.items.forEach{item->key(item.id){
-                OutlinedCard(Modifier.fillMaxWidth()){
+                NeoPanel(Modifier.fillMaxWidth()){
                     Column(Modifier.padding(12.dp)){
                         Text(item.title);Text(presetSummary(item,fa),style=MaterialTheme.typography.bodySmall)
                         ActionPair(local(fa,"Use","استفاده"),{onUse(item)},local(fa,"Edit","ویرایش"),{onEdit(item)})

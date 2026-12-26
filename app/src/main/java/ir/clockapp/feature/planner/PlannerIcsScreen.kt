@@ -78,12 +78,12 @@ import java.nio.charset.StandardCharsets
             Text(local(fa,"Exchange events and supported tasks with calendar apps. This is not a full backup.","رویدادها و کارهای قابل تبدیل را با برنامه‌های تقویم مبادله کن. این فایل پشتیبان کامل نیست."))
             SettingsGroup(local(fa,"Import","واردسازی")){
                 Text(local(fa,"Preview first. No alarms or reminders will be activated; existing records are never overwritten.","ابتدا پیش‌نمایش را بررسی کن. هیچ زنگ یا یادآوری فعال نمی‌شود و داده‌های موجود بازنویسی نمی‌شوند."),style=MaterialTheme.typography.bodySmall)
-                Button(enabled=!busy,onClick={read.launch(arrayOf("text/calendar","text/plain","application/octet-stream"))},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Choose ICS file","انتخاب فایل ICS"))}
+                NeoButton(enabled=!busy,onClick={read.launch(arrayOf("text/calendar","text/plain","application/octet-stream"))},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Choose ICS file","انتخاب فایل ICS"))}
             }
             SettingsGroup(local(fa,"Export","خروجی")){
                 CheckOption(local(fa,"Include supported tasks","شامل کارهای قابل تبدیل"),includeTasks,{includeTasks=it})
                 Text(local(fa,"Timed entries use local civil time. Unsupported recurrence, multi-day events and app-specific settings may not be transferable. Review the report before saving.","زمان‌ها به‌صورت ساعت محلی منتقل می‌شوند. برخی تکرارها، رویدادهای چندروزه و تنظیمات اختصاصی قابل انتقال نیستند؛ گزارش را قبل از ذخیره بخوان."),style=MaterialTheme.typography.bodySmall)
-                Button(enabled=!busy,onClick={run{
+                NeoButton(enabled=!busy,onClick={run{
                     incoming=null;outgoing=null;issueOffset=0
                     outgoing=PlannerRepository.exportIcs(c,includeTasks)
                 }},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Prepare export","آماده‌سازی خروجی"))}

@@ -111,12 +111,12 @@ internal fun monthTitle(date:LocalDate,solar:Boolean,fa:Boolean):String{
         }){
             OutlinedTextField(title,{title=it.take(150)},label={Text(local(fa,"Event title","عنوان رویداد"))},singleLine=true,modifier=Modifier.fillMaxWidth())
             ChoiceMenu(EventCategory.valueOf(category),EventCategory.entries,{eventCategory(it,fa)}){category=it.name;if(!occurrenceOnly && (it==EventCategory.BIRTHDAY||it==EventCategory.ANNIVERSARY)){if(repeat!=EventRepeat.YEARLY.name){interval="1";weekdays=0;nth=null};repeat=EventRepeat.YEARLY.name;allDay=true}}
-            OutlinedButton(onClick={pick=1},modifier=Modifier.fillMaxWidth()){Text(format(date))}
+            NeoOutlinedButton(onClick={pick=1},modifier=Modifier.fillMaxWidth()){Text(format(date))}
             Row(verticalAlignment=Alignment.CenterVertically){Text(local(fa,"All day","تمام روز"),Modifier.weight(1f));Switch(allDay,{allDay=it})}
             if(!allDay){
-                OutlinedButton(onClick={chooseTime(start){start=it}},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Start: ","شروع: ")+eventTime(start))}
+                NeoOutlinedButton(onClick={chooseTime(start){start=it}},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Start: ","شروع: ")+eventTime(start))}
                 Row(verticalAlignment=Alignment.CenterVertically){Text(local(fa,"End time","زمان پایان"),Modifier.weight(1f));Switch(endOn,{endOn=it})}
-                if(endOn){OutlinedButton(onClick={chooseTime(end){end=it}},modifier=Modifier.fillMaxWidth()){Text(local(fa,"End: ","پایان: ")+eventTime(end))}
+                if(endOn){NeoOutlinedButton(onClick={chooseTime(end){end=it}},modifier=Modifier.fillMaxWidth()){Text(local(fa,"End: ","پایان: ")+eventTime(end))}
                     if(end<=start)Text(local(fa,"End must be after start on the same day.","پایان باید بعد از شروع در همان روز باشد."),color=MaterialTheme.colorScheme.error)}
             }
             if(occurrenceOnly)Text(local(fa,"Only this occurrence changes. The repeat rule stays with the series.","فقط همین نوبت تغییر می‌کند. الگوی تکرار مجموعه حفظ می‌شود."))
@@ -149,7 +149,7 @@ internal fun monthTitle(date:LocalDate,solar:Boolean,fa:Boolean):String{
                         }}){nth=it.takeUnless{n->n==0}}
                     }
                 }
-                OutlinedButton(onClick={pick=2},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Repeat until: ","تکرار تا: ")+(until?.let(::format)?:local(fa,"No end date","بدون پایان")))}
+                NeoOutlinedButton(onClick={pick=2},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Repeat until: ","تکرار تا: ")+(until?.let(::format)?:local(fa,"No end date","بدون پایان")))}
                 if(until!=null)TextButton(onClick={untilRaw=null}){Text(local(fa,"Remove end date","حذف تاریخ پایان"))}
             }
             }
@@ -159,7 +159,7 @@ internal fun monthTitle(date:LocalDate,solar:Boolean,fa:Boolean):String{
             }
             ir.clockapp.core.designsystem.DetailPage(local(fa,"Reminders","یادآوری‌ها"),if(enabled&&reminders.isNotEmpty())ClockFormat.digits(local(fa,"${reminders.size} active","${reminders.size} فعال"),if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN)else local(fa,"Off","خاموش")){
             Text(local(fa,"Reminders appear as notifications, not wake-up alarms.","یادآوری‌ها به‌صورت اعلان نمایش داده می‌شوند، نه زنگ بیدارباش."),style=MaterialTheme.typography.bodySmall)
-            if(allDay)OutlinedButton(onClick={chooseTime(allDayMinute){allDayMinute=it}},modifier=Modifier.fillMaxWidth()){
+            if(allDay)NeoOutlinedButton(onClick={chooseTime(allDayMinute){allDayMinute=it}},modifier=Modifier.fillMaxWidth()){
                 Text(local(fa,"All-day reminder reference: ","ساعت مبنای یادآوری تمام‌روز: ")+eventTime(allDayMinute))
             }
             Row(verticalAlignment=Alignment.CenterVertically){Text(local(fa,"Enable reminders","فعال‌سازی یادآوری"),Modifier.weight(1f));Switch(enabled,{enabled=it})}
@@ -171,7 +171,7 @@ internal fun monthTitle(date:LocalDate,solar:Boolean,fa:Boolean):String{
             Text(local(fa,"Up to 20 reminders, zero to 10080 minutes before.","تا ۲۰ یادآوری، صفر تا ۱۰٬۰۸۰ دقیقه قبل."),style=MaterialTheme.typography.bodySmall)
             if(enabled&&reminders.isNotEmpty()&&!permission){
                 Text(local(fa,"Notification permission is missing.","مجوز اعلان داده نشده است."),color=MaterialTheme.colorScheme.error)
-                if(Build.VERSION.SDK_INT>=33)OutlinedButton(onClick={request.launch(Manifest.permission.POST_NOTIFICATIONS)}){Text(local(fa,"Allow notifications","اجازه اعلان"))}
+                if(Build.VERSION.SDK_INT>=33)NeoOutlinedButton(onClick={request.launch(Manifest.permission.POST_NOTIFICATIONS)}){Text(local(fa,"Allow notifications","اجازه اعلان"))}
                 TextButton(onClick={runCatching{c.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,c.packageName))}}){Text(local(fa,"Notification settings","تنظیمات اعلان گوشی"))}
                 TextButton(onClick={permission=PrayerReminderScheduler.canNotify(c)}){Text(local(fa,"Recheck","بررسی دوباره"))}
             }

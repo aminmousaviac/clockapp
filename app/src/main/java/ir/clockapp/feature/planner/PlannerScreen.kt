@@ -6,6 +6,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import ir.clockapp.core.designsystem.*
 import ir.clockapp.core.navigation.SpotlightStep
@@ -37,13 +38,13 @@ import java.time.LocalDate
         else if(openNewEvent)tab=1
     }
     val date=LocalDate.parse(rawDate)
-    TabRow(tab,modifier=Modifier.spotlightAnchor(SpotlightStep.CALENDAR)){
-        Tab(tab==0,{tab=0},text={Text(local(fa,"Tasks","کارها"))})
-        Tab(tab==1,{tab=1},text={Text(local(fa,"Calendar","تقویم"))})
-        Tab(tab==2,{tab=2},text={Text(local(fa,"Habits","عادت‌ها"))})
-    }
-    if(onFocus!=null)DestinationCard(local(fa,"Focus","تمرکز"),local(fa,"Start or manage a focus session","شروع یا مدیریت جلسه تمرکز"),androidx.compose.material.icons.Icons.Default.Info,onClick=onFocus)
     var tools by rememberSaveable{mutableStateOf("")}
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+        NeoOutlinedButton(onClick={tools="SEARCH"},modifier=Modifier.weight(1f)){Text(local(fa,"Search","جست‌وجو"))}
+        if(onFocus!=null)NeoButton(onClick=onFocus,modifier=Modifier.weight(1f)){Text(local(fa,"Focus","تمرکز"))}
+    }
+    NeoTabs(listOf(local(fa,"Tasks","کارها"),local(fa,"Calendar","تقویم"),local(fa,"Habits","عادت‌ها")),tab,
+        Modifier.spotlightAnchor(SpotlightStep.CALENDAR)){tab=it}
     LaunchedEffect(requestedSection){
         when(requestedSection){
             "calendar" -> tab=1
@@ -53,8 +54,6 @@ import java.time.LocalDate
         }
         onEntryConsumed()
     }
-    if(tab==1 && onCountdown!=null)TextButton(onClick=onCountdown){Text(local(fa,"Event countdowns","شمارش معکوس رویدادها"))}
-    ActionPair(local(fa,"Search & organize","جست‌وجو و سازمان‌دهی"),{tools="SEARCH"},local(fa,"Calendar files","فایل تقویم"),{tools="ICS"})
     if(tools=="SEARCH")PlannerSearchScreen(fa){tools=""}
     if(tools=="ICS")PlannerIcsScreen(fa){tools=""}
     if(tab==0)holder.SaveableStateProvider("planner-tasks-$viewSerial"){
@@ -67,6 +66,10 @@ import java.time.LocalDate
                 holder.removeState("planner-tasks-$viewSerial")
                 rawDate=d.toString();taskView=TaskView.TODAY.name;viewSerial++;tab=0
             })
+    }
+    if(tab==1){
+        if(onCountdown!=null)NeoOutlinedButton(onClick=onCountdown,modifier=Modifier.fillMaxWidth()){Text(local(fa,"Event countdowns","شمارش معکوس رویدادها"))}
+        NeoOutlinedButton(onClick={tools="ICS"},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Calendar files","فایل تقویم"))}
     }
 }
 @Composable internal fun TaskDayPreview(fa:Boolean,date:LocalDate,onOpen:()->Unit){

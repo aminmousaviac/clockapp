@@ -88,7 +88,7 @@ internal fun presetSummary(p:FocusPreset,fa:Boolean)=if(p.kind==FocusKind.FLOW)l
         ScrollActionPage(Modifier.weight(1f),actions={
             if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
             FormActions(local(fa,"Use this pattern","استفاده از الگو"),{if(valid)onUse(draft())},local(fa,"Cancel","انصراف"),::close,enabled=valid,busy=busy)
-            Button(enabled=valid&&!busy,onClick=::savePreset,modifier=Modifier.fillMaxWidth()){Text(local(fa,"Save preset","ذخیره الگو"))}
+            NeoButton(enabled=valid&&!busy,onClick=::savePreset,modifier=Modifier.fillMaxWidth()){Text(local(fa,"Save preset","ذخیره الگو"))}
         }){
             OutlinedTextField(title,{title=it.take(150)},label={Text(local(fa,"Name","نام الگو"))},singleLine=true,modifier=Modifier.fillMaxWidth())
             Text(focusKind(p.kind,fa),style=MaterialTheme.typography.titleMedium)
@@ -103,14 +103,14 @@ internal fun presetSummary(p:FocusPreset,fa:Boolean)=if(p.kind==FocusKind.FLOW)l
                     MinuteField(fa,rounds,{rounds=it},local(fa,"Rounds","تعداد دور"))
                     MinuteField(fa,longEvery,{longEvery=it},local(fa,"Long break every N rounds","استراحت بلند پس از چند دور"))
                     CheckOption(local(fa,"Include final break","استراحت پایانی"),finalBreak,{finalBreak=it})
-                    OutlinedButton(onClick={attempt{
+                    NeoOutlinedButton(onClick={attempt{
                         update(FocusPresets.pomodoro(p.id,p.title,work.toInt(),short.toInt(),long.toInt(),rounds.toInt(),longEvery.toInt(),p.autoAdvance,finalBreak)
                             .copy(alarmPolicy=p.alarmPolicy,sound=p.sound))
                     }},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Update draft cycle","به‌روزرسانی چرخه پیش‌نویس"))}
                 }
                 Text(presetSummary(p,fa),style=MaterialTheme.typography.bodyMedium)
                 p.phases.forEachIndexed{i,phase->key(i){
-                    OutlinedCard(Modifier.fillMaxWidth()){
+                    NeoPanel(Modifier.fillMaxWidth()){
                         Column(Modifier.padding(8.dp)){
                             Text("${i+1}. "+phaseTitle(phase.kind,fa)+" · "+focusDuration(requireNotNull(phase.durationMs),fa))
                             Row(horizontalArrangement=Arrangement.spacedBy(2.dp)){
@@ -124,10 +124,10 @@ internal fun presetSummary(p:FocusPreset,fa:Boolean)=if(p.kind==FocusKind.FLOW)l
                         }
                     }
                 }}
-                OutlinedButton(enabled=p.phases.size<120,onClick={phaseEdit=-1},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Add phase","افزودن مرحله"))}
+                NeoOutlinedButton(enabled=p.phases.size<120,onClick={phaseEdit=-1},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Add phase","افزودن مرحله"))}
                 ir.clockapp.core.designsystem.DetailPage(local(fa,"Repeat this pattern","تکرار این الگو")){
                     MinuteField(fa,repeatPattern,{repeatPattern=it},local(fa,"Number of repeats","تعداد دور"))
-                    OutlinedButton(onClick={attempt{
+                    NeoOutlinedButton(onClick={attempt{
                         update(FocusPresets.custom(p.id,p.title,p.phases,repeatPattern.toInt(),p.autoAdvance).copy(alarmPolicy=p.alarmPolicy,sound=p.sound))
                         repeatPattern="1"
                     }}){Text(local(fa,"Update draft repeats","به‌روزرسانی تکرار پیش‌نویس"))}
@@ -138,7 +138,7 @@ internal fun presetSummary(p:FocusPreset,fa:Boolean)=if(p.kind==FocusKind.FLOW)l
             ir.clockapp.core.designsystem.DetailPage(local(fa,"Alarm and sound","زنگ و صدا")){
                 CheckOption(local(fa,"Pause for alarms","مکث هنگام زنگ"),p.alarmPolicy==AlarmPolicy.PAUSE,{update(p.copy(alarmPolicy=if(it)AlarmPolicy.PAUSE else AlarmPolicy.CONTINUE))},
                     detail=local(fa,"Wake alarms always have audio priority.","صدای زنگ بیدارباش همیشه اولویت دارد."))
-                OutlinedButton(onClick={chooseAudio.launch(arrayOf("audio/*"))},modifier=Modifier.fillMaxWidth()){
+                NeoOutlinedButton(onClick={chooseAudio.launch(arrayOf("audio/*"))},modifier=Modifier.fillMaxWidth()){
                     Text(if(p.sound.uri==null)local(fa,"Choose local background sound","انتخاب صدای پس‌زمینه محلی")else local(fa,"Replace selected sound","تغییر صدای انتخاب‌شده"))
                 }
                 if(p.sound.uri!=null)TextButton(onClick={update(p.copy(sound=p.sound.copy(uri=null)))}){Text(local(fa,"Remove sound","حذف صدا"))}

@@ -100,11 +100,12 @@ private data class TodayData(val events:List<PlannerEvent>?,val tasks:TaskViewPa
                 if(alarm.overview.activeCount>0)Text(local(fa,"A wake-up session is active.","یک بیدارباش در حال اجراست."),style=MaterialTheme.typography.bodyMedium)
             }
         }
-        Button(onClick={onAction(EntryAction.NEW_ALARM)},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){Text(local(fa,"New alarm","زنگ جدید"))}
+        NeoButton(onClick={onAction(EntryAction.NEW_ALARM)},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){Text(local(fa,"New alarm","زنگ جدید"))}
         TextButton(onClick={onRoute(ClockRoute.ALARMS)}){Text(local(fa,"All alarms","همه زنگ‌ها"))}
     }
     if(!alarmLoading&&alarm==null||data?.let{it.events==null||it.tasks==null||it.habits==null}==true)
         TextButton(onClick={retry++}){Text(local(fa,"Refresh information","به‌روزرسانی اطلاعات"))}
+    TodayShortcuts(fa,onRoute,onAction)
     if(prefs?.showTimers!=false&&overview!=null&&(overview.runningTimers+overview.pausedTimers)>0){
         SettingsGroup(local(fa,"Timers","تایمرها")){
             Text(ClockFormat.digits(local(fa,"${overview.runningTimers} running · ${overview.pausedTimers} paused","${overview.runningTimers} تایمر فعال · ${overview.pausedTimers} تایمر در مکث"),digits))
@@ -112,7 +113,6 @@ private data class TodayData(val events:List<PlannerEvent>?,val tasks:TaskViewPa
         }
     }
     if(prefs?.showFocus!=false)FocusTodayCard(fa){onAction(EntryAction.FOCUS)}
-    TodayShortcuts(fa,onRoute,onAction)
     TextButton(onClick={onRoute(ClockRoute.CHALLENGES)}){Text(local(fa,"Practice a challenge","تمرین چالش"))}
     if(prefs?.showEvents!=false){
         SettingsGroup(local(fa,"Today’s plans","برنامه امروز")){
@@ -177,17 +177,13 @@ private data class TodayData(val events:List<PlannerEvent>?,val tasks:TaskViewPa
                 actions.chunked(columns).forEach{items->
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         items.forEach{(label,action)->
-                            OutlinedButton(onClick={onAction(action)},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(label)}
+                            NeoOutlinedButton(onClick={onAction(action)},modifier=Modifier.weight(1f).heightIn(min=48.dp)){Text(label)}
                         }
                         repeat(columns-items.size){Spacer(Modifier.weight(1f))}
                     }
                 }
             }
         }
-        TextButton(onClick={onAction(EntryAction.STOPWATCH)}){Text(local(fa,"Stopwatch","کرنومتر"))}
-        TextButton(onClick={onAction(EntryAction.COUNTDOWNS)}){Text(local(fa,"Countdowns & bedtime","شمارش معکوس و یادآوری خواب"))}
-        TextButton(onClick={onRoute(ClockRoute.PRAYER)}){Text(local(fa,"Prayer times","اوقات شرعی"))}
-        TextButton(onClick={onAction(EntryAction.WIDGETS)}){Text(local(fa,"Widgets","ویجت‌ها"))}
     }
 }
 
@@ -251,6 +247,6 @@ private data class TodayData(val events:List<PlannerEvent>?,val tasks:TaskViewPa
             Text((if(live.status==FocusStatus.PAUSED)local(fa,"Paused","مکث")else local(fa,"Active session","جلسه فعال"))+" · "+
                 focusDuration(live.current.durationMs?.minus(live.phaseMs)?:live.phaseMs,fa),style=MaterialTheme.typography.bodySmall)
         }
-        Button(onClick=onOpen,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(if(session==null)local(fa,"Start focus","شروع تمرکز")else local(fa,"Open active session","بازکردن جلسه فعال"))}
+        NeoButton(onClick=onOpen,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(if(session==null)local(fa,"Start focus","شروع تمرکز")else local(fa,"Open active session","بازکردن جلسه فعال"))}
     }
 }

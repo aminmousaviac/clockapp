@@ -155,7 +155,7 @@ private fun decodeReminders(raw:String)=JSONArray(raw).let{a->List(a.length()){a
             OutlinedTextField(title,{title=it.take(150)},label={Text(local(fa,"What do you need to do?","چه کاری باید انجام دهی؟"))},
                 singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy)
             Text(local(fa,"Add a title and save, or set a date and other details below.","عنوان را بنویس و ذخیره کن؛ تاریخ و جزئیات اختیاری‌اند."),style=MaterialTheme.typography.bodySmall)
-            OutlinedButton(onClick={pickDate=2},modifier=Modifier.fillMaxWidth(),enabled=!busy){
+            NeoOutlinedButton(onClick={pickDate=2},modifier=Modifier.fillMaxWidth(),enabled=!busy){
                 Text(local(fa,"Due: ","مهلت: ")+(due?.let{plannerDate(it,fa)}?:local(fa,"No date","بدون تاریخ")))
             }
             if(due!=null){
@@ -163,14 +163,14 @@ private fun decodeReminders(raw:String)=JSONArray(raw).let{a->List(a.length()){a
                 TextButton(onClick={dueRaw=null;dueMinute=null}){Text(local(fa,"Remove due date","حذف مهلت"))}
                 if(dueMinute!=null)TextButton(onClick={dueMinute=null}){Text(local(fa,"Remove due time","حذف ساعت مهلت"))}
             }
-            OutlinedButton(onClick={chooseList=true},modifier=Modifier.fillMaxWidth(),enabled=!busy){
+            NeoOutlinedButton(onClick={chooseList=true},modifier=Modifier.fillMaxWidth(),enabled=!busy){
                 Text(local(fa,"List: ","فهرست: ")+(listTitle?:if(listId==null)local(fa,"Inbox","صندوق ورودی")else local(fa,"Selected list","فهرست انتخاب‌شده")))
             }
             ir.clockapp.core.designsystem.DetailPage(local(fa,"Details","جزئیات"),if(notes.isNotBlank())local(fa,"Has notes","دارای یادداشت")else ""){
                 OutlinedTextField(notes,{notes=it.take(2000)},label={Text(local(fa,"Notes","توضیحات"))},minLines=2,modifier=Modifier.fillMaxWidth())
                 Text(local(fa,"Priority","اولویت"));ChoiceMenu(TaskPriority.valueOf(priority),TaskPriority.entries,{taskPriority(it,fa)}){priority=it.name}
                 Text(local(fa,"Status","وضعیت"));ChoiceMenu(TaskStatus.valueOf(state),TaskStatus.entries,{taskStatus(it,fa)}){state=it.name}
-                OutlinedButton(onClick={pickDate=1},modifier=Modifier.fillMaxWidth()){
+                NeoOutlinedButton(onClick={pickDate=1},modifier=Modifier.fillMaxWidth()){
                     Text(local(fa,"Start: ","شروع: ")+(start?.let{plannerDate(it,fa)}?:local(fa,"No date","بدون تاریخ")))
                 }
                 if(start!=null){
@@ -193,7 +193,7 @@ private fun decodeReminders(raw:String)=JSONArray(raw).let{a->List(a.length()){a
                     }
                 }}
                 OutlinedTextField(subTitle,{subTitle=it.take(150)},label={Text(local(fa,"Checklist item","عنوان زیرکار"))},singleLine=true,modifier=Modifier.fillMaxWidth())
-                Button(enabled=subTitle.isNotBlank()&&(editingSub!=null||subtasks.size<PlannerLimits.SUBTASKS),onClick={
+                NeoButton(enabled=subTitle.isNotBlank()&&(editingSub!=null||subtasks.size<PlannerLimits.SUBTASKS),onClick={
                     val id=editingSub
                     subRaw=encodeSubtasks(if(id==null)subtasks+PlannerSubtask(UUID.randomUUID().toString(),subTitle.trim())
                         else subtasks.map{if(it.id==id)it.copy(title=subTitle.trim())else it})
@@ -223,7 +223,7 @@ private fun decodeReminders(raw:String)=JSONArray(raw).let{a->List(a.length()){a
                             else->local(fa,"Matching weekday #$n","روز هفته شماره $n مطابق تاریخ اولیه")
                         }}){nth=it.takeUnless{n->n==0}}
                     }
-                    OutlinedButton(onClick={pickDate=3},modifier=Modifier.fillMaxWidth()){
+                    NeoOutlinedButton(onClick={pickDate=3},modifier=Modifier.fillMaxWidth()){
                         Text(local(fa,"Repeat until: ","تکرار تا: ")+(untilRaw?.let{plannerDate(LocalDate.parse(it),fa)}?:local(fa,"No end date","بدون پایان")))
                     }
                     if(untilRaw!=null)TextButton(onClick={untilRaw=null}){Text(local(fa,"Remove end date","حذف تاریخ پایان"))}
@@ -231,7 +231,7 @@ private fun decodeReminders(raw:String)=JSONArray(raw).let{a->List(a.length()){a
             }
             ir.clockapp.core.designsystem.DetailPage(local(fa,"Reminders","یادآوری‌ها"),ClockFormat.digits(local(fa,"${reminders.count{it.enabled}} enabled","${reminders.count{it.enabled}} فعال"),if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN)){
                 if(start==null&&due==null)Text(local(fa,"Add a start or due date before adding a reminder.","برای افزودن یادآوری ابتدا تاریخ شروع یا مهلت را مشخص کن."))
-                OutlinedButton(onClick={time(allDayMinute){allDayMinute=it}},modifier=Modifier.fillMaxWidth()){
+                NeoOutlinedButton(onClick={time(allDayMinute){allDayMinute=it}},modifier=Modifier.fillMaxWidth()){
                     Text(local(fa,"Date-only reminder time: ","ساعت یادآوری تاریخ بدون ساعت: ")+eventTime(allDayMinute))
                 }
                 reminders.forEach{r->key(r.id){
@@ -242,7 +242,7 @@ private fun decodeReminders(raw:String)=JSONArray(raw).let{a->List(a.length()){a
                     Row{TextButton(onClick={reminderId=r.id}){Text(local(fa,"Edit","ویرایش"))}
                         TextButton(onClick={reminderRaw=encodeReminders(reminders.filterNot{it.id==r.id})}){Text(local(fa,"Remove","حذف"))}}
                 }}
-                Button(enabled=(start!=null||due!=null)&&reminders.size<PlannerLimits.REMINDERS,onClick={reminderId=""},modifier=Modifier.fillMaxWidth()){
+                NeoButton(enabled=(start!=null||due!=null)&&reminders.size<PlannerLimits.REMINDERS,onClick={reminderId=""},modifier=Modifier.fillMaxWidth()){
                     Text(local(fa,"Add reminder","افزودن یادآوری"))
                 }
                 if(reminders.any{it.enabled}){

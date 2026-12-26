@@ -136,13 +136,13 @@ internal fun viewTitle(v:TaskView,fa:Boolean)=when(v){
     SettingsGroup(local(fa,"Tasks","کارها")){
         ChoiceMenu(view,TaskView.entries,{viewTitle(it,fa)},::choose)
         if(view in setOf(TaskView.TODAY,TaskView.WEEK,TaskView.UPCOMING,TaskView.OVERDUE)){
-            OutlinedButton(onClick={pickDate=true},modifier=Modifier.fillMaxWidth()){
+            NeoOutlinedButton(onClick={pickDate=true},modifier=Modifier.fillMaxWidth()){
                 Text(plannerDate(selectedDate,fa)+" · "+local(fa,"Change date","تغییر تاریخ"))
             }
             Text(local(fa,"For repeating tasks, this view shows the first unfinished occurrence that matches the date filter.","از هر کار تکرارشونده، نخستین نوبت انجام‌نشده مطابق فیلتر تاریخ نمایش داده می‌شود."),style=MaterialTheme.typography.bodySmall)
         }
         if(view!=TaskView.INBOX){
-            OutlinedButton(onClick={listPicker=true},modifier=Modifier.fillMaxWidth()){
+            NeoOutlinedButton(onClick={listPicker=true},modifier=Modifier.fillMaxWidth()){
                 Text(local(fa,"List: ","فهرست: ")+(listTitle?:local(fa,"All lists","همه فهرست‌ها")))
             }
             if(listId!=null)TextButton(onClick={listId=null;reset()}){Text(local(fa,"Clear list filter","حذف فیلتر فهرست"))}
@@ -222,7 +222,7 @@ internal fun viewTitle(v:TaskView,fa:Boolean)=when(v){
 @Composable private fun TaskRow(fa:Boolean,row:TaskViewRow,enabled:Boolean,onOpen:()->Unit,onActions:()->Unit,onCheck:()->Unit){
     val t=row.task
     val canCheck=t.archivedAt==null&&(!row.recurring||row.occurrence!=null||t.status in setOf(TaskStatus.COMPLETED,TaskStatus.CANCELLED))
-    OutlinedCard(Modifier.fillMaxWidth()){
+    NeoPanel(Modifier.fillMaxWidth()){
         Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
             Row(verticalAlignment=Alignment.CenterVertically){
                 if(canCheck)Checkbox(t.status==TaskStatus.COMPLETED,onCheckedChange={onCheck()},enabled=enabled)

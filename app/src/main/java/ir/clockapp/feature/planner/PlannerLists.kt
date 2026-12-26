@@ -77,7 +77,7 @@ import java.util.UUID
     }
     ir.clockapp.feature.challenges.ChallengeFullPage(local(fa,"Lists & projects","فهرست‌ها و پروژه‌ها"),fa,{if(!busy)onClose()}){
         ScrollActionPage(Modifier.weight(1f),actions={
-            Button(enabled=!busy,onClick={editing=PlannerList(UUID.randomUUID().toString(),local(fa,"New list","فهرست جدید"));message=""},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+            NeoButton(enabled=!busy,onClick={editing=PlannerList(UUID.randomUUID().toString(),local(fa,"New list","فهرست جدید"));message=""},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
                 Text(local(fa,"New list or project","فهرست یا پروژه جدید"))
             }
             if(message.isNotBlank())Text(message,color=MaterialTheme.colorScheme.error)
@@ -88,7 +88,7 @@ import java.util.UUID
             page?.let{p->
                 if(p.items.isEmpty())StatusNotice(NoticeKind.INFO,local(fa,"No lists or projects yet","هنوز فهرست یا پروژه‌ای نیست"),local(fa,"Create a list to group related tasks.","برای دسته‌بندی کارهای مرتبط یک فهرست بساز."))
                 p.items.forEach{item->key(item.id){
-                    OutlinedCard(Modifier.fillMaxWidth()){
+                    NeoPanel(Modifier.fillMaxWidth()){
                         Column(Modifier.padding(12.dp)){
                             Text(item.title,style=MaterialTheme.typography.titleMedium)
                             Text((if(item.kind==ListKind.PROJECT)local(fa,"Project","پروژه")else local(fa,"List","فهرست"))+
