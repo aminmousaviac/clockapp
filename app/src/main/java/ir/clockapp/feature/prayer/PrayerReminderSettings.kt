@@ -45,7 +45,7 @@ private val noticeSaver=Saver<PrayerNoticeConfig,String>(save={PrayerStore.encod
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
             Text(local(fa,"Optional notifications before and/or at prayer time. Full adhan is optional and uses your local audio file.","اعلان اختیاری قبل و/یا هنگام وقت شرعی. پخش کامل اذان اختیاری است و از فایل صوتی محلی خودت استفاده می‌کند."))
             DisclosureSection(local(fa,"Custom notification sound","صدای دلخواه اعلان")){
-            OutlinedButton(onClick={
+            NeoOutlinedButton(onClick={
                 runCatching{
                     PrayerReminderScheduler.ensureChannels(c,fa)
                     c.startActivity(android.content.Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,c.packageName).putExtra(android.provider.Settings.EXTRA_CHANNEL_ID,PrayerReminderScheduler.CUSTOM_CHANNEL))
@@ -55,7 +55,7 @@ private val noticeSaver=Saver<PrayerNoticeConfig,String>(save={PrayerStore.encod
             }
             DisclosureSection(local(fa,"Full adhan audio","پخش کامل اذان")){
                 Text(local(fa,"Select a local audio file. Full playback is only at selected prayer times, never for early reminders. Normal notification remains as fallback.","فایل صوتی محلی انتخاب کن. پخش کامل فقط در وقت شرعی منتخب است، نه یادآوری زودتر. اعلان عادی به‌عنوان پشتیبان باقی می‌ماند."),style=MaterialTheme.typography.bodySmall)
-                OutlinedButton(onClick={audioPicker.launch(arrayOf("audio/*"))},modifier=Modifier.fillMaxWidth()){
+                NeoOutlinedButton(onClick={audioPicker.launch(arrayOf("audio/*"))},modifier=Modifier.fillMaxWidth()){
                     Text(if(n.adhanUri==null)local(fa,"Choose audio file","انتخاب فایل صوتی")else local(fa,"Change selected audio","تغییر فایل انتخاب‌شده"))
                 }
                 if(n.adhanUri!=null)TextButton(onClick={n=n.copy(adhanUri=null,adhanEvents=emptySet())}){Text(local(fa,"Remove audio selection","حذف انتخاب صوت"))}
@@ -72,8 +72,8 @@ private val noticeSaver=Saver<PrayerNoticeConfig,String>(save={PrayerStore.encod
             }
             if(!permitted){
                 Text(local(fa,"Notifications are disabled. Enable them in Android settings.","اعلان‌ها غیرفعال‌اند؛ در تنظیمات اندروید فعالشان کن."),color=MaterialTheme.colorScheme.error)
-                if(Build.VERSION.SDK_INT>=33)OutlinedButton(onClick={permission.launch(Manifest.permission.POST_NOTIFICATIONS)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Allow notifications","اجازه اعلان"))}
-                OutlinedButton(onClick={runCatching{c.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,c.packageName))}},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Open notification settings","تنظیمات اعلان گوشی"))}
+                if(Build.VERSION.SDK_INT>=33)NeoOutlinedButton(onClick={permission.launch(Manifest.permission.POST_NOTIFICATIONS)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Allow notifications","اجازه اعلان"))}
+                NeoOutlinedButton(onClick={runCatching{c.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,c.packageName))}},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Open notification settings","تنظیمات اعلان گوشی"))}
                 TextButton(onClick={permitted=PrayerReminderScheduler.canNotify(c)}){Text(local(fa,"Recheck","بررسی دوباره"))}
             }
             if(!PrayerReminderScheduler.exact(c))Text(local(fa,"Exact alarm access is unavailable: Android may delay reminders.","مجوز زنگ دقیق موجود نیست؛ اندروید ممکن است اعلان را با تأخیر ارسال کند."),style=MaterialTheme.typography.bodySmall)
@@ -104,7 +104,7 @@ private val noticeSaver=Saver<PrayerNoticeConfig,String>(save={PrayerStore.encod
             }}
             Row(verticalAlignment=Alignment.CenterVertically){Text(local(fa,"Allow estimated-time reminders","یادآوری برای اوقات تخمینی"),Modifier.weight(1f));Switch(n.allowEstimated,{n=n.copy(allowEstimated=it)})}
             Text(local(fa,"Estimated times are excluded by default. Delays over 10 minutes are skipped rather than replayed.","اوقات تخمینی پیش‌فرض مستثنا هستند. اعلان با تأخیر بیش از ۱۰ دقیقه ارسال نمی‌شود."),style=MaterialTheme.typography.bodySmall)
-            OutlinedButton(onClick={n=PrayerNoticeConfig()},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Disable all","خاموش کردن همه"))}
+            NeoOutlinedButton(onClick={n=PrayerNoticeConfig()},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Disable all","خاموش کردن همه"))}
             if(error)Text(local(fa,"Save failed","ذخیره ناموفق"),color=MaterialTheme.colorScheme.error)
         }
         FormActions(local(fa,"Save reminders","ذخیره یادآوری‌ها"),{
@@ -114,5 +114,5 @@ private val noticeSaver=Saver<PrayerNoticeConfig,String>(save={PrayerStore.encod
 }
 @Composable internal fun PrayerWidgetButton(fa:Boolean){
     val c=LocalContext.current
-    OutlinedButton(onClick={ir.clockapp.feature.widget.openWidgetManager(c,fa,kind=1)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"My prayer widgets","ویجت‌های اوقات شرعی من"))}
+    NeoOutlinedButton(onClick={ir.clockapp.feature.widget.openWidgetManager(c,fa,kind=1)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"My prayer widgets","ویجت‌های اوقات شرعی من"))}
 }

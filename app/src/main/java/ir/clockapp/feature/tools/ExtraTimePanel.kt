@@ -50,7 +50,7 @@ import java.util.Locale
             if(ordered.isEmpty())Text(local(fa,"Add a deadline, birthday or important date.","یک موعد، تولد یا تاریخ مهم اضافه کن."))
             (if(compact)ordered.take(1)else ordered).forEach{item->
                 val rem=ExtraTimePolicy.remaining(instant,item.target(zone))
-                OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                NeoPanel(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                     Text(item.title,style=MaterialTheme.typography.titleMedium)
                     Text(if(rem.passed)local(fa,"Date reached","موعد رسیده")else local(fa,"${rem.days} d · ${rem.hours} h · ${rem.minutes} min","${rem.days} روز · ${rem.hours} ساعت · ${rem.minutes} دقیقه"),style=MaterialTheme.typography.headlineSmall)
                     Text(dateLabel(item.date,fa)+" · "+timeLabel(item.minute),style=MaterialTheme.typography.bodySmall)
@@ -62,7 +62,7 @@ import java.util.Locale
             }
             if(compact&&onManage!=null)TextButton(onClick=onManage){Text(local(fa,"Manage countdowns","مدیریت شمارش معکوس‌ها"))}
             if(!compact){
-                Button(onClick={open(null)},enabled=items.size<ExtraTimeStore.MAX_COUNTDOWNS,modifier=Modifier.fillMaxWidth()){Text(local(fa,"Add countdown","شمارش جدید"))}
+                NeoButton(onClick={open(null)},enabled=items.size<ExtraTimeStore.MAX_COUNTDOWNS,modifier=Modifier.fillMaxWidth()){Text(local(fa,"Add countdown","شمارش جدید"))}
                 Text(local(fa,"Saved locally. Countdown follows the app's local civil time; no alarm is created.","محلی ذخیره می‌شود؛ شمارش تابع زمان مدنی برنامه است و زنگی ایجاد نمی‌کند."),style=MaterialTheme.typography.bodySmall)
             }
         }
@@ -95,9 +95,9 @@ import java.util.Locale
             }){
                 if(stale)Text(local(fa,"This countdown changed elsewhere. Reopen it to edit.","این شمارش تغییر کرده است. دوباره آن را باز کن."),color=MaterialTheme.colorScheme.error)
                 OutlinedTextField(title,{title=it.take(100)},singleLine=true,label={Text(local(fa,"Title","عنوان"))},modifier=Modifier.fillMaxWidth())
-                OutlinedButton(onClick={picking=true},modifier=Modifier.fillMaxWidth()){Text(dateLabel(date,fa))}
+                NeoOutlinedButton(onClick={picking=true},modifier=Modifier.fillMaxWidth()){Text(dateLabel(date,fa))}
                 Text(local(fa,"This countdown does not create an alarm.","این شمارش معکوس زنگی ایجاد نمی‌کند."))
-                OutlinedButton(onClick={TimePickerDialog(c,{_,h,m->minute=h*60+m},minute/60,minute%60,true).show()},modifier=Modifier.fillMaxWidth()){Text(displayNumbers(timeLabel(minute),fa))}
+                NeoOutlinedButton(onClick={TimePickerDialog(c,{_,h,m->minute=h*60+m},minute/60,minute%60,true).show()},modifier=Modifier.fillMaxWidth()){Text(displayNumbers(timeLabel(minute),fa))}
                 if(error)Text(local(fa,"Unable to save.","ذخیره ناموفق بود."),color=MaterialTheme.colorScheme.error)
             }
             if(exiting)DraftExit(fa,valid,{exiting=false;save()},{editing=false;reload++},{exiting=false})
@@ -120,10 +120,10 @@ import java.util.Locale
         if(saved==null){Text(local(fa,"Cannot read bedtime settings.","خواندن تنظیمات خواب ناموفق بود."));TextButton(onClick={reload++}){Text(local(fa,"Retry","تلاش مجدد"))}}
         else{
             CheckOption(local(fa,"Daily gentle reminder","یادآوری آرام روزانه"),enabled,{enabled=it})
-            OutlinedButton(enabled=enabled,onClick={TimePickerDialog(c,{_,h,m->minute=h*60+m},minute/60,minute%60,true).show()},modifier=Modifier.fillMaxWidth()){Text(displayNumbers(timeLabel(minute),fa))}
+            NeoOutlinedButton(enabled=enabled,onClick={TimePickerDialog(c,{_,h,m->minute=h*60+m},minute/60,minute%60,true).show()},modifier=Modifier.fillMaxWidth()){Text(displayNumbers(timeLabel(minute),fa))}
             Text(local(fa,"Silent notification, not an alarm. Android may delay or suppress it. No sleep tracking or medical advice.","اعلان بی‌صدا، نه زنگ. اندروید ممکن است آن را به تأخیر بیندازد یا نمایش ندهد. بدون پایش خواب یا توصیه پزشکی."),style=MaterialTheme.typography.bodySmall)
             if(!PrayerReminderScheduler.canNotify(c))Text(local(fa,"Notifications are disabled in Android.","اعلان‌ها در اندروید غیرفعال‌اند."),color=MaterialTheme.colorScheme.error)
-            Button(onClick={error=runCatching{ExtraTimeStore.saveBedtime(c,BedtimeConfig(enabled,minute));BedtimeScheduler.reschedule(c)}.isFailure;reload++},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Save reminder","ذخیره یادآوری"))}
+            NeoButton(onClick={error=runCatching{ExtraTimeStore.saveBedtime(c,BedtimeConfig(enabled,minute));BedtimeScheduler.reschedule(c)}.isFailure;reload++},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Save reminder","ذخیره یادآوری"))}
             if(error)Text(local(fa,"Unable to save or schedule. Check permissions.","ذخیره یا زمان‌بندی ناموفق؛ مجوزها را بررسی کن."),color=MaterialTheme.colorScheme.error)
         }
     }

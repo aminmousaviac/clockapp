@@ -1,5 +1,6 @@
 package ir.clockapp.feature.clock
 
+import ir.clockapp.core.designsystem.*
 import androidx.lifecycle.repeatOnLifecycle
 
 import ir.clockapp.feature.onboarding.spotlightAnchor
@@ -249,12 +250,7 @@ fun nextVisibleAlarm(c:android.content.Context):Long?=runCatching{
     if(settings)ClockCustomization(fa,draft,{draft=it},onClose={settings=false},onSave={
         runCatching{ClockOptionsStore.save(c,draft)}.onSuccess{o=draft;settings=false;saveError=false}.onFailure{saveError=true}
     },error=saveError)
-    HorizontalDivider()
-    SettingsGroup(cl(fa,"Time tools","ابزارهای زمان")){
-        DestinationCard(cl(fa,"Timer & stopwatch","تایمر و کرنومتر"),cl(fa,"Countdown and elapsed time","شمارش معکوس و اندازه‌گیری زمان"),Icons.Default.Notifications,onTimeTools)
-        DestinationCard(cl(fa,"World clock","ساعت جهانی"),cl(fa,"Cities and time conversion","شهرها و تبدیل زمان"),Icons.Default.Place){worlds=true}
-        DestinationCard(cl(fa,"Focus studio","مرکز تمرکز"),cl(fa,"Pomodoro, deep focus and history","پومودورو، تمرکز عمیق و تاریخچه"),Icons.Default.List,onFocus)
-    }
+    NeoOutlinedButton(onClick={worlds=true},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"World clock & time conversion","ساعت جهانی و تبدیل زمان"))}
     Box(Modifier.fillMaxWidth().spotlightAnchor(SpotlightStep.CLOCK_WIDGET)){
         SettingsGroup(cl(fa,"Home screen","صفحه اصلی گوشی")){
             DestinationCard(cl(fa,"My widgets","ویجت‌های من"),cl(fa,"Add or edit widgets","افزودن و ویرایش ویجت‌ها"),Icons.Default.List){ir.clockapp.feature.widget.openWidgetManager(c,fa)}

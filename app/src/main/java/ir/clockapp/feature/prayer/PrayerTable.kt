@@ -1,4 +1,5 @@
 package ir.clockapp.feature.prayer
+import ir.clockapp.core.designsystem.*
 import android.content.Intent
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -53,7 +54,7 @@ import java.util.Locale
             Row{FilterChip(solar,{solar=true},label={Text(local(fa,"Solar Hijri","شمسی"))});FilterChip(!solar,{solar=false},label={Text(local(fa,"Gregorian","میلادی"))})}
             Row(Modifier.fillMaxWidth()){
                 TextButton(onClick={raw=(if(month)PlannerDates.moveMonth(date,-1,solar)else date.minusDays(7)).coerceIn(PlannerDates.min,PlannerDates.max).toString()}){Text("‹")}
-                OutlinedButton(onClick={pick=true},modifier=Modifier.weight(1f)){Text(ClockFormat.date(first,if(solar)CalendarMode.PERSIAN else CalendarMode.GREGORIAN,DateStyle.SHORT,if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN,fa))}
+                NeoOutlinedButton(onClick={pick=true},modifier=Modifier.weight(1f)){Text(ClockFormat.date(first,if(solar)CalendarMode.PERSIAN else CalendarMode.GREGORIAN,DateStyle.SHORT,if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN,fa))}
                 TextButton(onClick={raw=(if(month)PlannerDates.moveMonth(date,1,solar)else date.plusDays(7)).coerceIn(PlannerDates.min,PlannerDates.max).toString()}){Text("›")}
             }
             Row(Modifier.horizontalScroll(rememberScrollState())){PrayerEvent.entries.forEach{e->FilterChip(e in events,{if(e !in events||events.size>1)selected=(if(e in events)events-e else events+e).joinToString(","){it.name}},label={Text(PrayerLabels.name(e,fa))})}}
@@ -65,7 +66,7 @@ import java.util.Locale
                 }}
             }
             Text(local(fa,"* estimated · — unavailable · signed number = day offset. Verify against a trusted official local timetable.","* تخمینی · — ناموجود · عدد علامت‌دار اختلاف روز؛ با تقویم رسمی معتبر محل تطبیق بده."),style=MaterialTheme.typography.bodySmall)
-            OutlinedButton(onClick={share()},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Share timetable","اشتراک جدول"))}
+            NeoOutlinedButton(onClick={share()},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Share timetable","اشتراک جدول"))}
             if(error)Text(local(fa,"Share failed","اشتراک ناموفق"),color=MaterialTheme.colorScheme.error)
         }
     }

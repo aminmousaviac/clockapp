@@ -1,5 +1,6 @@
 package ir.clockapp.feature.clock
 
+import ir.clockapp.core.designsystem.*
 import ir.clockapp.core.time.AppTime
 import ir.clockapp.core.time.IranTimeMode
 
@@ -41,14 +42,14 @@ import java.util.Locale
     ChallengeFullPage(cl(fa,"Time zone converter","تبدیل زمان میان شهرها"),fa,onClose){
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
             SettingsGroup(cl(fa,"From","مبدأ")){
-                OutlinedButton(onClick={picker=1},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(WidgetZones.title(source,fa)+" · "+source)}
+                NeoOutlinedButton(onClick={picker=1},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(WidgetZones.title(source,fa)+" · "+source)}
             }
             SettingsGroup(cl(fa,"To","مقصد")){
-                OutlinedButton(onClick={picker=2},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(WidgetZones.title(dest,fa)+" · "+dest)}
+                NeoOutlinedButton(onClick={picker=2},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(WidgetZones.title(dest,fa)+" · "+dest)}
             }
-            OutlinedButton(onClick={val old=source;source=dest;dest=old;date=result.destination.toLocalDate().toString();hour=result.destination.hour;minute=result.destination.minute;later=result.destination.offset==result.destination.zone.rules.getValidOffsets(result.destination.toLocalDateTime()).lastOrNull()},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Swap while preserving instant","جابه‌جایی مبدأ و مقصد با حفظ لحظه"))}
-            OutlinedButton(onClick={picker=3},modifier=Modifier.fillMaxWidth()){Text(ClockFormat.date(d,options.calendar,DateStyle.SHORT,options.digits,fa))}
-            OutlinedButton(onClick={TimePickerDialog(c,{_,h,m->hour=h;minute=m},hour,minute,true).show()},modifier=Modifier.fillMaxWidth()){Text(String.format(Locale.ROOT,"%02d:%02d",hour,minute))}
+            NeoOutlinedButton(onClick={val old=source;source=dest;dest=old;date=result.destination.toLocalDate().toString();hour=result.destination.hour;minute=result.destination.minute;later=result.destination.offset==result.destination.zone.rules.getValidOffsets(result.destination.toLocalDateTime()).lastOrNull()},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Swap while preserving instant","جابه‌جایی مبدأ و مقصد با حفظ لحظه"))}
+            NeoOutlinedButton(onClick={picker=3},modifier=Modifier.fillMaxWidth()){Text(ClockFormat.date(d,options.calendar,DateStyle.SHORT,options.digits,fa))}
+            NeoOutlinedButton(onClick={TimePickerDialog(c,{_,h,m->hour=h;minute=m},hour,minute,true).show()},modifier=Modifier.fillMaxWidth()){Text(String.format(Locale.ROOT,"%02d:%02d",hour,minute))}
             TextButton(onClick={val z=Instant.now().let{it.atZone(AppTime.namedZone(ZoneId.of(source),it))};date=z.toLocalDate().toString();hour=z.hour;minute=z.minute;later=z.offset==z.zone.rules.getValidOffsets(z.toLocalDateTime()).lastOrNull()}){Text(cl(fa,"Use current time","استفاده از زمان فعلی"))}
             if(result.resolution==ZoneResolution.GAP)Text(cl(fa,"This local time does not exist due to a clock change. It is shifted forward by the gap.","این زمان محلی به دلیل تغییر ساعت وجود ندارد؛ به اندازه فاصله تغییر ساعت به جلو منتقل شده است."),color=MaterialTheme.colorScheme.error)
             if(result.resolution==ZoneResolution.OVERLAP){

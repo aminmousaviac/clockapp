@@ -1,5 +1,6 @@
 package ir.clockapp.feature.clock
 
+import ir.clockapp.core.designsystem.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import ir.clockapp.core.designsystem.ScrollActionPage
@@ -19,7 +20,7 @@ import ir.clockapp.feature.challenges.ChallengeFullPage
         }){
             TaskPanel(cl(fa,"Preview","پیش‌نمایش"),cl(fa,"Changes apply only when you save.","تغییرات فقط با ذخیره اعمال می‌شوند.")){FlipFace(o,showNext=false)}
             ClockControls(fa,o,change)
-            OutlinedButton(onClick={change(ClockOptions(fa=o.fa))},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Restore defaults","بازنشانی پیش‌فرض"))}
+            NeoOutlinedButton(onClick={change(ClockOptions(fa=o.fa))},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Restore defaults","بازنشانی پیش‌فرض"))}
             if(error)Text(cl(fa,"Save failed","ذخیره ناموفق"),color=MaterialTheme.colorScheme.error)
         }
     }

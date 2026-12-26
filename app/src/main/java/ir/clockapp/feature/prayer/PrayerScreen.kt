@@ -72,7 +72,7 @@ private fun timeText(p:PrayerTime,date:LocalDate,zone:ZoneId,fa:Boolean):String{
     val date=selectedPrayerDate(selectedDate,today)
     val day=remember(s,date){PrayerEngine.calculate(date,s)}
     val next=remember(s,now.epochSecond/60){PrayerEngine.next(now,s)}
-    ElevatedCard(Modifier.fillMaxWidth()){
+    NeoPanel(Modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.secondaryContainer){
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                 Column(Modifier.weight(1f)){
@@ -148,7 +148,7 @@ private fun timeText(p:PrayerTime,date:LocalDate,zone:ZoneId,fa:Boolean):String{
             val matches=remember(query){PrayerCities.search(query)}
             Text(local(fa,"${matches.size} matching cities","${matches.size} شهر مطابق جست‌وجو"),style=MaterialTheme.typography.bodySmall)
             matches.take(if(query.isBlank())6 else 15).forEach{p->
-                OutlinedCard(onClick={s=s.copy(place=p);manual=false;lat=p.latitude.toString();lon=p.longitude.toString();zone=p.zone},modifier=Modifier.fillMaxWidth()){
+                NeoCard(onClick={s=s.copy(place=p);manual=false;lat=p.latitude.toString();lon=p.longitude.toString();zone=p.zone},modifier=Modifier.fillMaxWidth()){
                     Row(Modifier.padding(10.dp),verticalAlignment=Alignment.CenterVertically){
                         RadioButton(s.place.id==p.id,null)
                         Column{Text(p.title(fa));Text(p.zone,style=MaterialTheme.typography.bodySmall)}
@@ -163,8 +163,8 @@ private fun timeText(p:PrayerTime,date:LocalDate,zone:ZoneId,fa:Boolean):String{
                 Text(local(fa,"Selected time zone: ","منطقه زمانی: ")+zone)
                 OutlinedTextField(zoneQuery,{zoneQuery=it},label={Text(local(fa,"Search IANA time zone","جست‌وجوی منطقه زمانی"))},singleLine=true,modifier=Modifier.fillMaxWidth())
                 zones.filter{it.contains(zoneQuery,true)}.take(12).forEach{z->TextButton(onClick={zone=z;zoneQuery=z}){Text(z)}}
-                OutlinedButton(onClick={zone=ZoneId.systemDefault().id;zoneQuery=zone},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Use device time zone","منطقه زمانی دستگاه"))}
-                Button(enabled=valid,onClick={s=s.copy(place=PrayerPlace("manual","Custom location","موقعیت دلخواه",a!!,b!!,zone));manual=false},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Apply coordinates","اعمال مختصات"))}
+                NeoOutlinedButton(onClick={zone=ZoneId.systemDefault().id;zoneQuery=zone},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Use device time zone","منطقه زمانی دستگاه"))}
+                NeoButton(enabled=valid,onClick={s=s.copy(place=PrayerPlace("manual","Custom location","موقعیت دلخواه",a!!,b!!,zone));manual=false},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Apply coordinates","اعمال مختصات"))}
             }
             HorizontalDivider()
             Text(local(fa,"Calculation method","روش محاسبه"),style=MaterialTheme.typography.titleMedium)
@@ -200,7 +200,7 @@ private fun timeText(p:PrayerTime,date:LocalDate,zone:ZoneId,fa:Boolean):String{
                     TextButton(enabled=n<60,onClick={s=s.copy(offsets=s.offsets+(e to n+1))},modifier=Modifier.heightIn(min=48.dp).semantics{contentDescription=local(fa,"Increase ${prayerName(e,fa)} offset","افزایش اصلاح ${prayerName(e,fa)}")}){Text("+")}
                 }
             }
-            OutlinedButton(onClick={s=s.copy(offsets=emptyMap())},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Reset offsets","صفر کردن اصلاحات"))}
+            NeoOutlinedButton(onClick={s=s.copy(offsets=emptyMap())},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Reset offsets","صفر کردن اصلاحات"))}
             }
         }
         if(error)Text(local(fa,"Settings could not be saved.","ذخیره تنظیمات ناموفق بود."),color=MaterialTheme.colorScheme.error)

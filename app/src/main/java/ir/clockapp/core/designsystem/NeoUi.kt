@@ -59,8 +59,8 @@ fun Modifier.neoShadow(color:Color,offset:Dp=Neo.shadow,radius:Dp=Neo.radius):Mo
     NeoButton(onClick=onClick,modifier=modifier,enabled=enabled,primary=false,content=content)
 }
 
-@Composable fun NeoPanel(modifier:Modifier=Modifier,content:@Composable ColumnScope.()->Unit){
-    NeoCard(modifier){Column(content=content)}
+@Composable fun NeoPanel(modifier:Modifier=Modifier,color:Color=MaterialTheme.colorScheme.surface,content:@Composable ColumnScope.()->Unit){
+    NeoCard(modifier,color=color){Column(content=content)}
 }
 
 @Composable fun NeoTabs(labels:List<String>,selected:Int,modifier:Modifier=Modifier,onSelect:(Int)->Unit){

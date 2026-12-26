@@ -1,4 +1,5 @@
 package ir.clockapp.feature.tools
+import ir.clockapp.core.designsystem.*
 import android.content.Intent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -54,12 +55,12 @@ import java.util.UUID
         val splits=state.laps.mapIndexed{i,t->t-state.laps.getOrElse(i-1){0}}
         Text(cl(fa,"Mean lap: ","میانگین دور: ")+TimerMath.format(splits.average().toLong(),true))
     }
-    OutlinedButton(enabled=!state.running&&total>0&&!busy&&!error&&page!=null&&page!!.total<TimeToolCodec.RECORD_LIMIT,onClick={title="";saving=true},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Save stopped session","ذخیره جلسه کرنومتر"))}
+    NeoOutlinedButton(enabled=!state.running&&total>0&&!busy&&!error&&page!=null&&page!!.total<TimeToolCodec.RECORD_LIMIT,onClick={title="";saving=true},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Save stopped session","ذخیره جلسه کرنومتر"))}
     DisclosureSection(cl(fa,"Saved sessions","جلسه‌های ذخیره‌شده"),page?.let{cl(fa,"${it.total} sessions","${it.total} جلسه")}.orEmpty()){
     if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
     if(page?.total==0&&!busy&&!error)Text(cl(fa,"No saved sessions yet.","هنوز جلسه‌ای ذخیره نشده است."))
     if(page?.total==TimeToolCodec.RECORD_LIMIT)Text(cl(fa,"Archive is full; remove an unused session first.","ظرفیت آرشیو تکمیل است؛ ابتدا جلسه‌ای غیرضروری حذف کن."))
-    items.forEach{r->OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){
+    items.forEach{r->NeoPanel(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){
         Text(r.title);Text(TimerMath.format(r.duration,true)+" · "+r.laps.size+" "+cl(fa,"laps","دور"))
         Row{TextButton(onClick={detail=r}){Text(cl(fa,"Details","جزئیات"))};TextButton(onClick={share(r)}){Text(cl(fa,"Share","اشتراک"))};TextButton(enabled=!busy,onClick={delete=r}){Text(cl(fa,"Delete","حذف"))}}
     }}}

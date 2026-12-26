@@ -1,5 +1,6 @@
 package ir.clockapp.feature.tools
 
+import ir.clockapp.core.designsystem.*
 import android.os.SystemClock
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -37,15 +38,9 @@ import kotlinx.coroutines.CancellationException
 @Composable fun TimeTools(fa:Boolean,requestedTab:Int?=null,onEntryConsumed:()->Unit={},onFocus:()->Unit={}){
     var tab by rememberSaveable{mutableIntStateOf(0)}
     LaunchedEffect(requestedTab){if(requestedTab!=null){tab=requestedTab.coerceIn(0,3);onEntryConsumed()}}
-    ScrollableTabRow(selectedTabIndex=tab,edgePadding=8.dp){
-        Tab(tab==0,{tab=0},text={Text(cl(fa,"Timer","تایمر"))})
-        Tab(tab==1,{tab=1},text={Text(cl(fa,"Stopwatch","کرنومتر"))})
-        Tab(tab==2,{tab=2},text={Text(cl(fa,"Countdowns","شمارش معکوس"))})
-        Tab(tab==3,{tab=3},text={Text(cl(fa,"Bedtime","خواب"))})
-    }
+    NeoTabs(listOf(cl(fa,"Timer","تایمر"),cl(fa,"Stopwatch","کرنومتر"),cl(fa,"Countdown","شمارش"),cl(fa,"Bedtime","خواب")),tab){tab=it}
     val holder=rememberSaveableStateHolder()
     holder.SaveableStateProvider(tab){when(tab){0->TimerScreen(fa);1->StopwatchScreen(fa);2->CountdownPanel(fa);else->BedtimePanel(fa)}}
-    OutlinedButton(onClick=onFocus,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(cl(fa,"Open Focus studio","مرکز تمرکز"))}
 }
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable private fun TimerScreen(fa:Boolean){
@@ -109,14 +104,14 @@ import kotlinx.coroutines.CancellationException
     timers.sortedWith(compareBy<ir.clockapp.engine.alarm.AlarmSpec>{if(it.id in active)0 else if(it.nextAt>0)1 else if(it.timerRemainingMs>0)2 else 3}.thenBy{it.nextAt}).forEach{a->key(a.id){
         val isRunning=a.nextAt>0;val ringing=a.id in active
         val left=if(isRunning)TimerMath.remaining(a.timerEndElapsed,now).coerceAtMost(a.timerDurationMs)else a.timerRemainingMs
-        OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        NeoPanel(Modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.secondaryContainer){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Text(AlarmEngine.label(c,a.id),style=MaterialTheme.typography.titleMedium)
             TimerDial(toolDisplay(TimerMath.format(left),fa),left.toFloat().div(a.timerDurationMs.coerceAtLeast(1L)).coerceIn(0f,1f))
             Text(when{ringing->cl(fa,"Time is up","زمان تمام شد");isRunning->cl(fa,"Running","در حال شمارش");left>0->cl(fa,"Paused","متوقف موقت");else->cl(fa,"Completed","پایان یافته")})
             if(isRunning)Text(java.time.Instant.ofEpochMilli(a.nextAt).atZone(AppTime.localZone(java.time.Instant.ofEpochMilli(a.nextAt))).toLocalDateTime().toString().replace('T',' '),style=MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                if(isRunning&&!ringing)Button(onClick={act{AlarmEngine.pauseTimer(c,a.id)}}){Text(cl(fa,"Pause","مکث"))}
-                if(!isRunning&&!ringing)Button(onClick={act{AlarmEngine.startTimer(c,a.timerDurationMs,if(left>0)left else a.timerDurationMs,id=a.id)}}){Text(if(left>0)cl(fa,"Resume","ادامه")else cl(fa,"Repeat","تکرار"))}
+                if(isRunning&&!ringing)NeoButton(onClick={act{AlarmEngine.pauseTimer(c,a.id)}}){Text(cl(fa,"Pause","مکث"))}
+                if(!isRunning&&!ringing)NeoButton(onClick={act{AlarmEngine.startTimer(c,a.timerDurationMs,if(left>0)left else a.timerDurationMs,id=a.id)}}){Text(if(left>0)cl(fa,"Resume","ادامه")else cl(fa,"Repeat","تکرار"))}
             }
             Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
                 TextButton(onClick={remove=a.id}){Text(if(ringing)cl(fa,"Stop and remove","قطع و حذف")else cl(fa,"Remove","حذف"))}
@@ -124,7 +119,7 @@ import kotlinx.coroutines.CancellationException
             }
         }}
     }}
-    if(timers.isNotEmpty())Button(onClick={newOpen=!newOpen},modifier=Modifier.fillMaxWidth()){Text(if(newOpen)cl(fa,"Close new timer","بستن تایمر جدید")else cl(fa,"+ New timer","+ تایمر جدید"))}
+    if(timers.isNotEmpty())NeoButton(onClick={newOpen=!newOpen},modifier=Modifier.fillMaxWidth()){Text(if(newOpen)cl(fa,"Close new timer","بستن تایمر جدید")else cl(fa,"+ New timer","+ تایمر جدید"))}
     if(timers.isEmpty()||newOpen){
         Column(Modifier.fillMaxWidth().bringIntoViewRequester(formRequester),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text(cl(fa,"New timer","تایمر جدید"),style=MaterialTheme.typography.titleMedium)
@@ -142,13 +137,13 @@ import kotlinx.coroutines.CancellationException
             Text(cl(fa,"Volume: ","شدت صدا: ")+volume+"%");Slider(volume.toFloat(),{volume=it.toInt().coerceIn(1,100)},valueRange=1f..100f)
             Row(verticalAlignment=Alignment.CenterVertically){Text(cl(fa,"Vibrate","لرزش"),Modifier.weight(1f));Switch(vibrate,{vibrate=it})}
             }
-            Button(enabled=duration!=null&&duration>0&&timers.size<20,onClick={act{AlarmEngine.startTimer(c,duration!!,label=name,volume=volume,vibrate=vibrate)};if(error.isBlank())newOpen=false},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Start","شروع"))}
-            OutlinedButton(enabled=duration!=null&&duration>0&&!libraryBusy&&!libraryError&&presetsPage!=null&&presetsPage!!.total<TimeToolCodec.PRESET_LIMIT,onClick={editing=TimerPreset(java.util.UUID.randomUUID().toString(),name.ifBlank{cl(fa,"Timer","تایمر")+" "+TimerMath.format(duration!!)},duration!!,volume,vibrate)},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Save preset","ذخیره تایمر پرکاربرد"))}
+            NeoButton(enabled=duration!=null&&duration>0&&timers.size<20,onClick={act{AlarmEngine.startTimer(c,duration!!,label=name,volume=volume,vibrate=vibrate)};if(error.isBlank())newOpen=false},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Start","شروع"))}
+            NeoOutlinedButton(enabled=duration!=null&&duration>0&&!libraryBusy&&!libraryError&&presetsPage!=null&&presetsPage!!.total<TimeToolCodec.PRESET_LIMIT,onClick={editing=TimerPreset(java.util.UUID.randomUUID().toString(),name.ifBlank{cl(fa,"Timer","تایمر")+" "+TimerMath.format(duration!!)},duration!!,volume,vibrate)},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Save preset","ذخیره تایمر پرکاربرد"))}
         }
     }
     var presetsOpen by rememberSaveable{mutableStateOf(false)}
     var deletePreset by remember{mutableStateOf<TimerPreset?>(null)}
-    OutlinedButton(onClick={presetsOpen=true},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Saved presets","تایمرهای پرکاربرد"))}
+    NeoOutlinedButton(onClick={presetsOpen=true},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Saved presets","تایمرهای پرکاربرد"))}
     if(presetsOpen)ir.clockapp.core.designsystem.FullPage(cl(fa,"Saved presets","تایمرهای پرکاربرد"),fa,{presetsOpen=false}){
         ir.clockapp.core.designsystem.ScrollActionPage(Modifier.weight(1f),actions={}){
             if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
@@ -159,7 +154,7 @@ import kotlinx.coroutines.CancellationException
     }
     if(!libraryBusy&&!libraryError&&presetsPage?.total==0)Text(cl(fa,"Save a timer to reuse it here.","تایمر ذخیره‌شده‌ای وجود ندارد."))
     if(presetsPage?.total==TimeToolCodec.PRESET_LIMIT)Text(cl(fa,"Preset library is full; remove an unused preset first.","ظرفیت الگوها تکمیل است؛ ابتدا یک الگوی غیرضروری حذف کن."))
-    presets.forEach{p->OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){
+    presets.forEach{p->NeoPanel(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){
         Text(p.name+" · "+TimerMath.format(p.duration))
         ir.clockapp.core.designsystem.ActionPair(cl(fa,"Load","بارگذاری"),{fill(p);newOpen=true;presetsOpen=false},
             cl(fa,"Start","شروع"),{
@@ -211,7 +206,7 @@ import kotlinx.coroutines.CancellationException
         now=SystemClock.elapsedRealtime()
     }
     val total=state.elapsed(now)
-    ElevatedCard(Modifier.fillMaxWidth()){
+    NeoPanel(Modifier.fillMaxWidth()){
         Column(Modifier.padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr){Text(toolDisplay(TimerMath.format(total,true),fa),style=MaterialTheme.typography.displaySmall,textAlign=TextAlign.Center,maxLines=1)}
             Text(if(state.running)cl(fa,"Running","در حال شمارش")else cl(fa,"Paused","متوقف"),style=MaterialTheme.typography.labelLarge)
@@ -258,14 +253,18 @@ private fun toolNumber(s:String):Int = ir.clockapp.engine.calendar.ClockFormat.d
 @Composable private fun TimerDial(time:String,progress:Float){
     val track=MaterialTheme.colorScheme.outline.copy(alpha=.28f)
     val accent=MaterialTheme.colorScheme.primary
+    val ink=MaterialTheme.colorScheme.outline
     BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
         val diameter=minOf(maxWidth,240.dp)
         Box(Modifier.size(diameter),contentAlignment=Alignment.Center){
             Canvas(Modifier.fillMaxSize().padding(10.dp)){
-                val stroke=9.dp.toPx()
+                val stroke=18.dp.toPx()
+                val edge=2.5.dp.toPx()
                 drawCircle(track,radius=(size.minDimension-stroke)/2,style=Stroke(stroke))
                 drawArc(accent,-90f,360f*progress,false,topLeft=androidx.compose.ui.geometry.Offset(stroke/2,stroke/2),
-                    size=androidx.compose.ui.geometry.Size(size.width-stroke,size.height-stroke),style=Stroke(stroke,cap=StrokeCap.Round))
+                    size=androidx.compose.ui.geometry.Size(size.width-stroke,size.height-stroke),style=Stroke(stroke,cap=StrokeCap.Butt))
+                drawCircle(ink,radius=size.minDimension/2,style=Stroke(edge))
+                drawCircle(ink,radius=size.minDimension/2-stroke,style=Stroke(edge))
             }
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr){Text(time,style=MaterialTheme.typography.headlineLarge,maxLines=1,textAlign=TextAlign.Center)}
         }
