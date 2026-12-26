@@ -50,7 +50,7 @@ class CalendarWidgetConfigActivity:ComponentActivity(){
                             Row(verticalAlignment=Alignment.CenterVertically){TextButton(onClick={finish()}){Text(local(fa,"Cancel","انصراف"))};Text(local(fa,"Calendar widget","ویجت تقویم"),style=MaterialTheme.typography.titleLarge)}
                             ScrollActionPage(Modifier.weight(1f),actions={
                             if(error)Text(local(fa,"Save failed","ذخیره ناموفق"),color=MaterialTheme.colorScheme.error)
-                            Button(onClick={
+                            NeoButton(onClick={
                                 runCatching{require(id in CalendarWidgetProvider.ids(this@CalendarWidgetConfigActivity));WidgetProfiles.saveCalendar(this@CalendarWidgetConfigActivity,id,name,o);CalendarWidgetProvider.refreshAll(this@CalendarWidgetConfigActivity)}
                                     .onSuccess{setResult(RESULT_OK,Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id));finish()}.onFailure{error=true}
                             },modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Save widget","ذخیره ویجت"))}
@@ -82,7 +82,7 @@ class CalendarWidgetConfigActivity:ComponentActivity(){
                             Text(local(fa,"Corners","گردی گوشه‌ها")+" · "+o.corner);Slider(o.corner.toFloat(),{o=o.copy(corner=it.roundToInt())},valueRange=0f..32f)
                             Text(local(fa,"Text scale","اندازه متن")+" · "+o.textScale);Slider(o.textScale.toFloat(),{o=o.copy(textScale=it.roundToInt())},valueRange=70f..120f)
                             }
-                            OutlinedButton(onClick={o=CalendarWidgetOptions()},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Defaults","پیش‌فرض"))}
+                            NeoOutlinedButton(onClick={o=CalendarWidgetOptions()},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Defaults","پیش‌فرض"))}
                             }
                         }
                     }

@@ -105,13 +105,11 @@ private fun description(d:MissionDefinition,fa:Boolean)=when(d.metric){
         if(!b.enabled){
             StatusNotice(NoticeKind.INFO,local(fa,"Optional rewards are off","سیستم پیشرفت غیرفعال است"),
                 local(fa,"Enable rewards first; activity before opt-in will not earn mission progress.","ابتدا سیستم پیشرفت را فعال کن؛ فعالیت قبل از فعال‌سازی در مأموریت محاسبه نمی‌شود."))
-            Button(enabled=!busy&&!failed,onClick={write({ActivityRepository.configure(c,true,false)})},modifier=Modifier.fillMaxWidth()){
+            NeoButton(enabled=!busy&&!failed,onClick={write({ActivityRepository.configure(c,true,false)})},modifier=Modifier.fillMaxWidth()){
                 Text(local(fa,"Enable progress","فعال‌سازی پیشرفت"))
             }
         }else{
-            ScrollableTabRow(selectedTabIndex=section){
-                listOf(local(fa,"My path","مسیر من"),local(fa,"Medals","مدال‌ها"),local(fa,"Missions","مأموریت‌ها"),local(fa,"Records","رکوردها")).forEachIndexed{i,title->Tab(selected=section==i,onClick={section=i},text={Text(title)})}
-            }
+            NeoTabs(listOf(local(fa,"My path","مسیر من"),local(fa,"Medals","مدال‌ها"),local(fa,"Missions","مأموریت‌ها"),local(fa,"Records","رکوردها")),section){section=it}
             if(section!=2){AchievementsPanel(fa,section){section=it}}else{
             SectionHeading(local(fa,"Your missions","هدف‌های من"))
             val active=b.current.filter{it.state!=MissionState.DECLINED}
@@ -131,7 +129,7 @@ private fun description(d:MissionDefinition,fa:Boolean)=when(d.metric){
             if(b.capacityReached)StatusNotice(NoticeKind.ATTENTION,local(fa,"History capacity reached","ظرفیت تاریخچه پر شده"),local(fa,"Existing missions are kept; new periods cannot be created.","دوره‌های قبلی حفظ شده‌اند؛ ایجاد دوره جدید ممکن نیست."))
             SettingsGroup(local(fa,"Choose your missions","انتخاب مأموریت‌ها")){
                 b.definitions.forEach{d->
-                    OutlinedCard(Modifier.fillMaxWidth()){
+                    NeoPanel(Modifier.fillMaxWidth()){
                         Column(Modifier.padding(12.dp)){
                             Text(missionName(d.metric,fa),style=MaterialTheme.typography.titleMedium)
                             Text(cycleName(d.cycle,fa)+" · "+num(d.target.toLong(),fa)+" "+(if(d.metric==MissionMetric.HABIT_PERCENT)"%"else unit(d.metric,fa)),style=MaterialTheme.typography.bodySmall)
@@ -167,7 +165,7 @@ private fun description(d:MissionDefinition,fa:Boolean)=when(d.metric){
     }}
 }
 @Composable internal fun MissionCard(fa:Boolean,p:MissionProgress){
-    OutlinedCard(Modifier.fillMaxWidth()){
+    NeoPanel(Modifier.fillMaxWidth()){
         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Text(missionName(p.period.definition.metric,fa),style=MaterialTheme.typography.titleMedium)
             Text(stateName(p.state,fa),color=if(p.state==MissionState.REACHED)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
@@ -222,12 +220,12 @@ private fun description(d:MissionDefinition,fa:Boolean)=when(d.metric){
                 }
             }
             if(d.metric==MissionMetric.WAKE_DAYS){
-                OutlinedButton(onClick={picker=true},modifier=Modifier.fillMaxWidth()){
+                NeoOutlinedButton(onClick={picker=true},modifier=Modifier.fillMaxWidth()){
                     Text(local(fa,"Alarm: ","زنگ: ")+(sourceName?:if(source==null)local(fa,"Any eligible alarm","هر زنگ واجد شرایط")else local(fa,"Unavailable","در دسترس نیست")))
                 }
             }
             if(d.metric==MissionMetric.HABIT_PERCENT){
-                OutlinedButton(onClick={picker=true},modifier=Modifier.fillMaxWidth()){
+                NeoOutlinedButton(onClick={picker=true},modifier=Modifier.fillMaxWidth()){
                     Text(local(fa,"Habit: ","عادت: ")+(sourceName?:if(source==null)local(fa,"Any habit","هر عادت")else local(fa,"Unavailable","در دسترس نیست")))
                 }
             }
@@ -257,7 +255,7 @@ private fun description(d:MissionDefinition,fa:Boolean)=when(d.metric){
             if(failed)TextButton(onClick={retry++}){Text(local(fa,"Retry","تلاش مجدد"))}
             else if(page==null)LinearProgressIndicator(Modifier.fillMaxWidth())
             page?.let{p->
-                p.items.filter{!it.habit.paused}.forEach{h->OutlinedButton(onClick={onPick(h.habit.id)},modifier=Modifier.fillMaxWidth()){Text(h.habit.title)}}
+                p.items.filter{!it.habit.paused}.forEach{h->NeoOutlinedButton(onClick={onPick(h.habit.id)},modifier=Modifier.fillMaxWidth()){Text(h.habit.title)}}
                 ActionPair(local(fa,"Next","بعد"),{offset=p.offset+50},local(fa,"Previous","قبل"),{offset=(p.offset-50).coerceAtLeast(0)},p.hasMore,p.offset>0)
             }
         }
@@ -290,7 +288,7 @@ private fun description(d:MissionDefinition,fa:Boolean)=when(d.metric){
         SettingsGroup(local(fa,"Missions","مأموریت‌ها")){
             val active=b.current.filter{it.state!=MissionState.DECLINED}
             Text(num(active.count{it.state==MissionState.REACHED}.toLong(),fa)+" / "+num(active.size.toLong(),fa)+" "+local(fa,"reached","محقق‌شده"))
-            OutlinedButton(onClick=onOpen,modifier=Modifier.fillMaxWidth()){Text(local(fa,"My missions","مأموریت‌های من"))}
+            NeoOutlinedButton(onClick=onOpen,modifier=Modifier.fillMaxWidth()){Text(local(fa,"My missions","مأموریت‌های من"))}
         }
     }
 }
@@ -309,7 +307,7 @@ private fun description(d:MissionDefinition,fa:Boolean)=when(d.metric){
             TextButton(onClick={onPick(null)}){Text(local(fa,"Any eligible alarm","هر زنگ واجد شرایط"))}
             if(failed)TextButton(onClick={retry++}){Text(local(fa,"Retry","تلاش مجدد"))}
             else if(items==null)LinearProgressIndicator(Modifier.fillMaxWidth())
-            items.orEmpty().forEach{p->OutlinedButton(onClick={onPick(p.id)},modifier=Modifier.fillMaxWidth()){Text(p.title)}}
+            items.orEmpty().forEach{p->NeoOutlinedButton(onClick={onPick(p.id)},modifier=Modifier.fillMaxWidth()){Text(p.title)}}
         }
     },confirmButton={TextButton(onClick=onClose){Text(local(fa,"Close","بستن"))}})
 }

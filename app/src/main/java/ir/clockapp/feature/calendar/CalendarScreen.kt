@@ -162,7 +162,7 @@ import kotlinx.coroutines.withContext
                 val grid=PlannerDates.grid(d,solar).filterNotNull()
                 val holidays=grid.count{it.dayOfWeek==DayOfWeek.FRIDAY||IranHolidays.official(PersianCalendar.fromGregorian(it))!=null}
                 val eventDays=grid.count{day->events.any{it.occurs(day)}}
-                OutlinedCard(onClick={select(d);mode=0},modifier=Modifier.weight(1f)){
+                NeoCard(onClick={select(d);mode=0},modifier=Modifier.weight(1f)){
                     Column(Modifier.padding(10.dp)){Text(monthTitle(d,solar,fa),style=MaterialTheme.typography.titleSmall);Text(ClockFormat.digits(local(fa,"$holidays holidays · $eventDays event days","$holidays تعطیل · $eventDays روز برنامه"),digits),style=MaterialTheme.typography.bodySmall)}
                 }
             }
@@ -182,7 +182,7 @@ import kotlinx.coroutines.withContext
         Text(local(fa,"Next 30 days from the selected date","۳۰ روز از تاریخ انتخاب‌شده"),style=MaterialTheme.typography.bodySmall)
         val items=remember(events,date,query){PlannerPolicy.agenda(events,date).filter{it.event.title.contains(query,true)||it.event.notes.contains(query,true)}.take(150)}
         items.forEach{item->
-            OutlinedCard(onClick={select(item.date);mode=0},modifier=Modifier.fillMaxWidth()){
+            NeoCard(onClick={select(item.date);mode=0},modifier=Modifier.fillMaxWidth()){
                 Column(Modifier.padding(8.dp)){Text(item.event.title);Text(ClockFormat.date(item.date,if(solar)CalendarMode.PERSIAN else CalendarMode.GREGORIAN,DateStyle.SHORT,digits,fa)+" · "+(item.event.startMinute?.let(::eventTime)?:local(fa,"All day","تمام روز")),style=MaterialTheme.typography.bodySmall)}
             }
         }

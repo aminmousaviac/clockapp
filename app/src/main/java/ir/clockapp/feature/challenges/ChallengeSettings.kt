@@ -24,7 +24,7 @@ import kotlin.random.Random
     val c=LocalContext.current
     var open by rememberSaveable{mutableStateOf(false)}
     val source=value.sourcePlaylistId?.let{id->ChallengeStore.playlists(c).firstOrNull{it.id==id}}
-    OutlinedCard(onClick={open=true},modifier=Modifier.fillMaxWidth()){
+    NeoCard(onClick={open=true},modifier=Modifier.fillMaxWidth()){
         Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
             Text(label,style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
             if(value.sourcePlaylistId!=null){
@@ -59,12 +59,12 @@ import kotlin.random.Random
             "qr"->Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
                 QrWorkspace(fa,selection=cfg.qrIds,mode=cfg.qrMode,onMode={m->cfg=ChallengeEditing.normalized(cfg.copy(qrMode=m))},
                     onSelect={ids->cfg=cfg.copy(qrIds=ids)},onTargets={targets=it},count=cfg.qrCount,onCount={cfg=cfg.copy(qrCount=it)})
-                Button(onClick={targets=ChallengeStore.targets(c);page="select"},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Return to settings","بازگشت به تنظیمات چالش"))}
+                NeoButton(onClick={targets=ChallengeStore.targets(c);page="select"},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Return to settings","بازگشت به تنظیمات چالش"))}
                 Spacer(Modifier.height(32.dp))
             }
             "practice"->Box(Modifier.weight(1f).fillMaxWidth()){PracticeContent(fa,ChallengeEditing.normalized(cfg)){page="select"}}
             else->ScrollActionPage(Modifier.weight(1f),scroll=scroll,actions={
-                Button(enabled=valid,onClick={onSave(ChallengeEditing.normalized(cfg))},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(if(cfg.enabled)ct(fa,"Save challenge settings","ذخیره تنظیمات چالش")else ct(fa,"Save without challenge","ذخیره بدون چالش"))}
+                NeoButton(enabled=valid,onClick={onSave(ChallengeEditing.normalized(cfg))},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(if(cfg.enabled)ct(fa,"Save challenge settings","ذخیره تنظیمات چالش")else ct(fa,"Save without challenge","ذخیره بدون چالش"))}
             }){
                 Text(ct(fa,"Choose your wake-up tasks and adjust each one here.","چالش‌ها را انتخاب کن و سختی و تعداد آن‌ها را همین‌جا تنظیم کن."),style=MaterialTheme.typography.bodyMedium)
                 if(!requireEnabled)GoalChoice(ct(fa,"No challenge","بدون چالش"),ct(fa,"No task required","بدون شرط انجام چالش"),!cfg.enabled,{cfg=cfg.copy(kinds=emptyList())})
@@ -140,7 +140,7 @@ import kotlin.random.Random
                                         Text(qrModeTitle(cfg.qrMode,fa),style=MaterialTheme.typography.bodySmall)
                                         Text(qrModeHint(cfg.qrMode,fa),style=MaterialTheme.typography.bodySmall)
                                         if(cfg.qrMode==QrMode.COUNT)Text(ct(fa,"Required distinct scans: ${cfg.qrCount}","تعداد اسکن متفاوت لازم: ${cfg.qrCount}"))
-                                        OutlinedButton(onClick={page="qr"},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(ct(fa,"Choose / create / activate QR","انتخاب، ساخت و فعال‌سازی QR"))}
+                                        NeoOutlinedButton(onClick={page="qr"},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(ct(fa,"Choose / create / activate QR","انتخاب، ساخت و فعال‌سازی QR"))}
                                         if(!valid)Text(ct(fa,"Choose enough activated QR codes before saving.","پیش از ذخیره، به تعداد کافی کد فعال انتخاب کن."),color=MaterialTheme.colorScheme.error)
                                         ChallengeReadinessControls(fa,cfg.copy(kinds=listOf(k),mode=ChallengeMode.SINGLE))
                                     }
@@ -157,14 +157,14 @@ import kotlin.random.Random
                         TextButton(onClick={cfg=cfg.copy(kinds=ChallengeEditing.move(cfg.kinds,k,1))},enabled=i<cfg.kinds.lastIndex,modifier=Modifier.heightIn(min=48.dp).semantics{contentDescription=ct(fa,"Move ${kindName(k,fa)} later","انتقال ${kindName(k,fa)} به بعد")}){Text("↓")}
                     }}
                 }
-                ElevatedCard(Modifier.fillMaxWidth()){
+                NeoPanel(Modifier.fillMaxWidth()){
                     Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                         Text(ct(fa,"Before saving","خلاصه تنظیمات"),style=MaterialTheme.typography.titleMedium)
                         ChallengeSummary(fa,cfg)
                         if(ChallengeKind.QR in cfg.kinds&&cfg.qrMode==QrMode.ALL)Text(ct(fa,"Each QR stage scans all selected codes.","هر مرحله QR شامل اسکن تمام کدهای انتخابی است."),style=MaterialTheme.typography.bodySmall)
                     }
                 }
-                OutlinedButton(onClick={page="practice"},enabled=valid&&cfg.enabled,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Practice these settings","تمرین با همین تنظیمات"))}
+                NeoOutlinedButton(onClick={page="practice"},enabled=valid&&cfg.enabled,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Practice these settings","تمرین با همین تنظیمات"))}
 
             }
         }
@@ -176,8 +176,8 @@ import kotlin.random.Random
     val fa=LocalLayoutDirection.current==LayoutDirection.Rtl
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
         Text(label,Modifier.weight(1f))
-        OutlinedButton(onClick={change((value-step).coerceAtLeast(min))},enabled=value>min,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(48.dp).semantics{contentDescription=ct(fa,"Decrease $label","کاهش $label")}){Text("−")}
+        NeoOutlinedButton(onClick={change((value-step).coerceAtLeast(min))},enabled=value>min,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(48.dp).semantics{contentDescription=ct(fa,"Decrease $label","کاهش $label")}){Text("−")}
         Text(ir.clockapp.engine.calendar.ClockFormat.digits(value.toString(),if(fa)ir.clockapp.engine.calendar.ClockDigits.PERSIAN else ir.clockapp.engine.calendar.ClockDigits.LATIN),Modifier.padding(horizontal=8.dp),style=MaterialTheme.typography.titleLarge)
-        OutlinedButton(onClick={change((value+step).coerceAtMost(max))},enabled=value<max,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(48.dp).semantics{contentDescription=ct(fa,"Increase $label","افزایش $label")}){Text("+")}
+        NeoOutlinedButton(onClick={change((value+step).coerceAtMost(max))},enabled=value<max,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(48.dp).semantics{contentDescription=ct(fa,"Increase $label","افزایش $label")}){Text("+")}
     }
 }

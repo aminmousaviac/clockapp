@@ -146,7 +146,7 @@ private fun copy(step:SpotlightStep,fa:Boolean):SpotlightCopy{
     val scope=rememberCoroutineScope()
     var dismissed by remember{mutableStateOf(false)}
     if(hidden==null||id in hidden.orEmpty()||dismissed)return
-    OutlinedCard(Modifier.fillMaxWidth()){
+    NeoPanel(Modifier.fillMaxWidth()){
         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
             Text(title,style=MaterialTheme.typography.titleSmall)
             Text(message,style=MaterialTheme.typography.bodySmall)

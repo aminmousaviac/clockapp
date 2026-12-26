@@ -1,5 +1,6 @@
 package ir.clockapp.feature.widget
 
+import ir.clockapp.core.designsystem.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -16,10 +17,10 @@ import java.time.ZoneId
     var picker by rememberSaveable{mutableStateOf(0)}
     Text(cl(fa,"Widget time zone","منطقه زمانی ویجت"),style=MaterialTheme.typography.titleLarge)
     Text(cl(fa,"Each widget has its own city. Local follows the phone's time zone.","هر ویجت شهر مستقل دارد؛ ساعت محلی تابع منطقه زمانی گوشی است."),style=MaterialTheme.typography.bodySmall)
-    OutlinedButton(onClick={picker=1},modifier=Modifier.fillMaxWidth()){
+    NeoOutlinedButton(onClick={picker=1},modifier=Modifier.fillMaxWidth()){
         Text(cl(fa,"Primary: ","ساعت اصلی: ")+(o.primaryZone?.let{WidgetZones.title(it,fa)}?:cl(fa,"Device time","زمان محلی گوشی")))
     }
-    OutlinedButton(onClick={picker=2},modifier=Modifier.fillMaxWidth()){
+    NeoOutlinedButton(onClick={picker=2},modifier=Modifier.fillMaxWidth()){
         Text(cl(fa,"Second clock: ","ساعت دوم: ")+(o.secondaryZone?.let{WidgetZones.title(it,fa)}?:cl(fa,"Off","خاموش")))
     }
     Text(cl(fa,"The date follows the primary city. Next alarm remains in device time. Very small widgets may hide the second clock; resize to show it.","تاریخ تابع شهر اصلی است؛ زنگ بعدی با زمان محلی گوشی نمایش داده می‌شود. در ویجت بسیار کوچک، ساعت دوم ممکن است پنهان شود؛ اندازه را بزرگ‌تر کن."),style=MaterialTheme.typography.bodySmall)

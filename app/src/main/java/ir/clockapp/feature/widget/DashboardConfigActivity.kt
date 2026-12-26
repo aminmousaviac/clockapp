@@ -53,7 +53,7 @@ class DashboardConfigActivity:ComponentActivity(){
                             Text(local(fa,"Plans & focus widget","ویجت برنامه‌ها و تمرکز"),style=MaterialTheme.typography.titleLarge)
                             ScrollActionPage(Modifier.weight(1f),actions={
                                 if(error)Text(local(fa,"Save failed","ذخیره ناموفق"),color=MaterialTheme.colorScheme.error)
-                                Button(enabled=o.kind!=DashboardKind.COUNTDOWN||o.countdownDate!=null,onClick={
+                                NeoButton(enabled=o.kind!=DashboardKind.COUNTDOWN||o.countdownDate!=null,onClick={
                                     runCatching{
                                         require(id in DashboardWidgetProvider.ids(this@DashboardConfigActivity))
                                         WidgetProfiles.saveDashboard(this@DashboardConfigActivity,id,name,o)
@@ -113,13 +113,13 @@ class DashboardConfigActivity:ComponentActivity(){
     }
     if(o.kind==DashboardKind.COUNTDOWN){
         var picker by rememberSaveable{mutableStateOf(false)}
-        Button(onClick={picker=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Choose date","انتخاب تاریخ"))}
+        NeoButton(onClick={picker=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Choose date","انتخاب تاریخ"))}
         if(picker)ir.clockapp.feature.calendar.PlannerDatePicker(fa,o.countdownDate?:AppTime.localDate(),fa,{picker=false}){date->change(o.copy(countdownDate=date));picker=false}
         var raw by rememberSaveable(o.countdownDate){mutableStateOf(o.countdownDate?.toString().orEmpty())}
         // Keep draft text independent of applied valid date.
         val parsed=runCatching{LocalDate.parse(ClockFormat.digits(raw,ClockDigits.LATIN))}.getOrNull()?.takeIf{it in PlannerDates.min..PlannerDates.max}
         OutlinedTextField(raw,{raw=it.take(10)},label={Text(local(fa,"Gregorian target date","تاریخ مقصد میلادی"))},supportingText={Text("YYYY-MM-DD")},isError=raw.isNotBlank()&&parsed==null,modifier=Modifier.fillMaxWidth())
-        OutlinedButton(enabled=parsed!=null,onClick={change(o.copy(countdownDate=parsed))},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Apply date","اعمال تاریخ"))}
+        NeoOutlinedButton(enabled=parsed!=null,onClick={change(o.copy(countdownDate=parsed))},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Apply date","اعمال تاریخ"))}
         o.countdownDate?.let{Text(local(fa,"Selected: ","انتخاب‌شده: ")+ClockFormat.date(it,CalendarMode.PERSIAN,DateStyle.SHORT,if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN,fa))}
         OutlinedTextField(o.countdownName,{change(o.copy(countdownName=it.take(100)))},label={Text(local(fa,"Event name","عنوان رویداد"))},modifier=Modifier.fillMaxWidth())
         Text(local(fa,"Counts civil days, not 24-hour intervals; no alarm is created.","شمارش روزهای تقویمی است، نه بازه‌های ۲۴ساعته؛ زنگی ساخته نمی‌شود."),style=MaterialTheme.typography.bodySmall)

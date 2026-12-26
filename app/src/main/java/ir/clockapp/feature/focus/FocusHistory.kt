@@ -60,7 +60,7 @@ private fun finishedDay(s:FocusSession)=Instant.ofEpochMilli(requireNotNull(s.fi
         Text(local(fa,"${p.total} recorded sessions","${p.total} جلسه ثبت‌شده"),style=MaterialTheme.typography.titleMedium)
         if(p.items.isEmpty())StatusNotice(NoticeKind.INFO,local(fa,"No sessions yet","هنوز جلسه‌ای ثبت نشده"),local(fa,"Finish a focus session to see it here.","با پایان اولین جلسه، تاریخچه را اینجا می‌بینی."))
         p.items.forEach{s->key(s.id){
-            OutlinedCard(onClick={onOpen(s.id)},modifier=Modifier.fillMaxWidth()){
+            NeoCard(onClick={onOpen(s.id)},modifier=Modifier.fillMaxWidth()){
                 Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                     Text(s.title,style=MaterialTheme.typography.titleMedium)
                     Text(plannerDate(finishedDay(s),fa)+" · "+statusTitle(s.status,fa),style=MaterialTheme.typography.bodySmall)

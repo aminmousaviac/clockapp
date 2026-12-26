@@ -1,5 +1,6 @@
 package ir.clockapp.feature.music
 
+import ir.clockapp.core.designsystem.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -139,8 +140,8 @@ import kotlin.random.Random
                         Text(PlaylistEditing.timeText(lengthMs),style=MaterialTheme.typography.labelMedium)
                     }
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
-                        OutlinedButton(onClick={seek(shown.startMs+position-5000)},enabled=!alarmActive){Text("−5s")}
-                        Button(enabled=!alarmActive,onClick={
+                        NeoOutlinedButton(onClick={seek(shown.startMs+position-5000)},enabled=!alarmActive){Text("−5s")}
+                        NeoButton(enabled=!alarmActive,onClick={
                             if(playing){stop(false)}else{
                                 playError=false
                                 if(position>=lengthMs)position=0
@@ -153,7 +154,7 @@ import kotlin.random.Random
                                 }.onFailure{playError=true;stop()}
                             }
                         },modifier=Modifier.weight(1f).heightIn(min=52.dp)){Text(if(playing)mt(fa,"Pause","مکث")else mt(fa,"Play","پخش"))}
-                        OutlinedButton(onClick={seek(shown.startMs+position+5000)},enabled=!alarmActive){Text("+5s")}
+                        NeoOutlinedButton(onClick={seek(shown.startMs+position+5000)},enabled=!alarmActive){Text("+5s")}
                     }
                     if(playing&&!ready)LinearProgressIndicator(Modifier.fillMaxWidth())
                     if(playError)Text(mt(fa,"Unable to play this file.","پخش این فایل ممکن نیست."),color=MaterialTheme.colorScheme.error)
@@ -195,13 +196,13 @@ import kotlin.random.Random
             if(!validRange)Text(mt(fa,"End must be after start and within the track.","پایان باید بعد از شروع و در محدوده آهنگ باشد."),color=MaterialTheme.colorScheme.error)
         }
         val span=resolved?:if(selectedMode==SegmentMode.CUSTOM&&validRange)Clip(a!!,b!!)else null
-        if(span!=null)ElevatedCard(Modifier.fillMaxWidth()){
+        if(span!=null)NeoPanel(Modifier.fillMaxWidth()){
             Column(Modifier.padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally){
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr){Text(duration(span.startMs)+" – "+duration(span.endMs),style=MaterialTheme.typography.titleLarge)}
                 Text(mt(fa,"Selected duration: ","مدت انتخابی: ")+PlaylistEditing.timeText(span.endMs-span.startMs))
             }
         }
-         if(onReset!=null)OutlinedButton(onClick={stop();onReset()},modifier=Modifier.fillMaxWidth()){Text(mt(fa,"Use playlist default","استفاده از پیش‌فرض پلی‌لیست"))}
+         if(onReset!=null)NeoOutlinedButton(onClick={stop();onReset()},modifier=Modifier.fillMaxWidth()){Text(mt(fa,"Use playlist default","استفاده از پیش‌فرض پلی‌لیست"))}
     }
 
 }

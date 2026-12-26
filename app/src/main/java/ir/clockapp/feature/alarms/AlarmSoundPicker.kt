@@ -1,5 +1,6 @@
 package ir.clockapp.feature.alarms
 
+import ir.clockapp.core.designsystem.*
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
@@ -107,8 +108,8 @@ import java.util.UUID
                     SoundChoice(local(fa,"Sepideh tone","صدای داخلی سپیده"),local(fa,"Built-in sound, works offline","صدای داخلی و آفلاین"),playlistId==null&&builtIn){onChoose(null,true)}
                 }
                 item{Text(local(fa,"Saving a song or playlist changes the music library immediately. Canceling the alarm will not remove it.","ذخیره آهنگ یا پلی‌لیست، کتابخانه موسیقی را همان لحظه تغییر می‌دهد. انصراف از زنگ آن را حذف نمی‌کند."),style=MaterialTheme.typography.bodySmall)}
-                item{Button(onClick={begin(true)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Choose one song","انتخاب یک آهنگ از گوشی"))}}
-                item{OutlinedButton(onClick={begin(false)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Create playlist","ساخت پلی‌لیست جدید"))}}
+                item{NeoButton(onClick={begin(true)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Choose one song","انتخاب یک آهنگ از گوشی"))}}
+                item{NeoOutlinedButton(onClick={begin(false)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Create playlist","ساخت پلی‌لیست جدید"))}}
                 item{Text(local(fa,"Saved playlists","پلی‌لیست‌های ذخیره‌شده"),style=MaterialTheme.typography.titleMedium)}
                 items(lists,key={it.id}){p->SoundChoice(p.name,local(fa,"${p.entries.size} tracks","${p.entries.size} آهنگ"),p.id==playlistId){onChoose(p.id,builtIn)}}
                 if(lists.isEmpty())item{Text(local(fa,"No playlists yet.","هنوز پلی‌لیستی ساخته نشده است."))}

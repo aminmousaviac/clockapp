@@ -1,5 +1,6 @@
 package ir.clockapp.feature.widget
 
+import ir.clockapp.core.designsystem.*
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
@@ -44,7 +45,7 @@ class WidgetConfigActivity:ComponentActivity(){
                             Row(verticalAlignment=Alignment.CenterVertically){TextButton(onClick={finish()}){Text(cl(fa,"Cancel","انصراف"))};Text(cl(fa,"Clock widget","ویجت ساعت"),style=MaterialTheme.typography.titleLarge)}
                             ScrollActionPage(Modifier.weight(1f),actions={
                             if(error)Text(cl(fa,"Unable to save widget","ذخیره ویجت ناموفق"),color=MaterialTheme.colorScheme.error)
-                            Button(onClick={
+                            NeoButton(onClick={
                                 runCatching{
                                     require(id in FlipWidgetProvider.ids(this@WidgetConfigActivity))
                                     ClockOptionsStore.save(this@WidgetConfigActivity,o,FlipWidgetProvider.key(id))
@@ -65,7 +66,7 @@ class WidgetConfigActivity:ComponentActivity(){
                             ir.clockapp.core.designsystem.DetailPage(cl(fa,"Widget layout","چیدمان ویجت")){WidgetDesignControls(fa,o.widgetDesign,o.widgetShowSettings,{o=o.copy(widgetDesign=it)},{o=o.copy(widgetShowSettings=it)});WidgetAppearanceControls(o,fa){o=it}}
                             if(!WidgetZones.analogAvailable(o,android.os.Build.VERSION.SDK_INT)&&o.face==ClockFaceStyle.ANALOG)
                                 Text(cl(fa,"World analog clocks require Android 12+. This widget will use digital time on this device.","ساعت عقربه‌ای شهرهای جهانی به اندروید ۱۲ یا بالاتر نیاز دارد؛ در این گوشی ساعت دیجیتال نمایش داده می‌شود."),style=MaterialTheme.typography.bodySmall)
-                            OutlinedButton(onClick={o=ClockOptions(fa=o.fa)},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Restore defaults","بازنشانی پیش‌فرض"))}
+                            NeoOutlinedButton(onClick={o=ClockOptions(fa=o.fa)},modifier=Modifier.fillMaxWidth()){Text(cl(fa,"Restore defaults","بازنشانی پیش‌فرض"))}
                             }
                         }
                     }

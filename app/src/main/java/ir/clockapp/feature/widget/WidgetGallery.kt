@@ -101,7 +101,7 @@ private fun candidate(base:WidgetTemplate,index:Int,theme:WidgetTheme,fa:Boolean
 }
 @Composable internal fun WidgetGalleryButton(fa:Boolean,clock:ClockOptions?=null,prayer:PrayerWidgetOptions?=null,calendar:CalendarWidgetOptions?=null,onApply:(WidgetTemplate)->Unit){
     var open by rememberSaveable{mutableStateOf(false)}
-    Button(onClick={open=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Choose a design","انتخاب طرح ویجت"))}
+    NeoButton(onClick={open=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Choose a design","انتخاب طرح ویجت"))}
     if(open)WidgetGallery(fa,WidgetTemplate("draft","Draft",clock,prayer,calendar),{open=false}){t->onApply(t);open=false}
 }
 @Composable internal fun WidgetDesignControls(fa:Boolean,design:WidgetDesign,settings:Boolean,onDesign:(WidgetDesign)->Unit,onSettings:(Boolean)->Unit){

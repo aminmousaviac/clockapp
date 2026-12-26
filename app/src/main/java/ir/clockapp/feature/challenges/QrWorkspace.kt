@@ -75,9 +75,9 @@ import kotlinx.coroutines.launch
         if(mode==QrMode.COUNT){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                 Text(ct(fa,"Required scans per round","تعداد اسکن در هر دور"),Modifier.weight(1f))
-                OutlinedButton(onClick={onCount(count-1)},enabled=count>1,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(48.dp)){Text("−")}
+                NeoOutlinedButton(onClick={onCount(count-1)},enabled=count>1,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(48.dp)){Text("−")}
                 Text(count.toString(),Modifier.padding(horizontal=8.dp),style=MaterialTheme.typography.titleLarge)
-                OutlinedButton(onClick={onCount(count+1)},enabled=count<selection.size.coerceAtMost(100),contentPadding=PaddingValues(0.dp),modifier=Modifier.size(48.dp)){Text("+")}
+                NeoOutlinedButton(onClick={onCount(count+1)},enabled=count<selection.size.coerceAtMost(100),contentPadding=PaddingValues(0.dp),modifier=Modifier.size(48.dp)){Text("+")}
             }
             if(count>selection.size)Text(ct(fa,"Select more codes or reduce the required count.","کدهای بیشتری انتخاب کن یا تعداد لازم را کاهش بده."),color=MaterialTheme.colorScheme.error)
         }
@@ -89,7 +89,7 @@ import kotlinx.coroutines.launch
             TextButton(onClick={onSelect(selection-missing.toSet())}){Text(ct(fa,"Remove unavailable selections","حذف انتخاب‌های ناموجود"))}
         }
     }
-    Button(onClick={message="";creating=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(ct(fa,"+ New location code","+ ساخت کد محل جدید"))}
+    NeoButton(onClick={message="";creating=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(ct(fa,"+ New location code","+ ساخت کد محل جدید"))}
     if(creating)AlertDialog(onDismissRequest={creating=false},title={Text(ct(fa,"Create location code","ساخت کد محل"))},text={
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text(ct(fa,"Name it, print or display the code, then scan it once to activate it. The code is saved to your library.","نام محل را وارد کن؛ کد را چاپ یا نمایش بده و یک بار اسکن کن تا فعال شود. کد در کتابخانه ذخیره می‌شود."))
@@ -104,7 +104,7 @@ import kotlinx.coroutines.launch
     val sorted=if(selection==null)targets else targets.sortedBy{selection.indexOf(it.id).let{i->if(i<0)Int.MAX_VALUE else i}}
     sorted.forEach{q->key(q.id){
         var menu by remember{mutableStateOf(false)}
-        OutlinedCard(Modifier.fillMaxWidth()){
+        NeoPanel(Modifier.fillMaxWidth()){
             Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 Row(verticalAlignment=Alignment.CenterVertically){
                     if(selection!=null){
@@ -144,7 +144,7 @@ import kotlinx.coroutines.launch
     targets.firstOrNull{it.id==detailId}?.let{q->
         ChallengeFullPage(ct(fa,"Print your code","چاپ کد"),fa,{if(!exporting)detailId=null}){
             ScrollActionPage(Modifier.weight(1f),actions={
-                Button(enabled=!exporting,onClick={detailId=null;scanId=q.id},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Scan and activate","اسکن و فعال‌سازی"))}
+                NeoButton(enabled=!exporting,onClick={detailId=null;scanId=q.id},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Scan and activate","اسکن و فعال‌سازی"))}
             }){
                 Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Text(q.name,style=MaterialTheme.typography.titleLarge)
@@ -154,7 +154,7 @@ import kotlinx.coroutines.launch
                 Text(ct(fa,"Print this QR at actual size, place it in a safe location, then scan it once.","کد را در اندازه واقعی چاپ کن، در جای امن نصب کن و یک بار اسکن کن."))
                 ChoiceMenu(side,listOf(40,70,100,150),{"$it mm"}){side=it}
                 if(exporting)LinearProgressIndicator(Modifier.fillMaxWidth())
-                Button(enabled=!exporting,onClick={exportId=q.id;exportSide=side;launcher.launch("ClockApp-QR-${q.id.take(8)}.pdf")},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Save printable PDF","ذخیره PDF قابل چاپ"))}
+                NeoButton(enabled=!exporting,onClick={exportId=q.id;exportSide=side;launcher.launch("ClockApp-QR-${q.id.take(8)}.pdf")},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Save printable PDF","ذخیره PDF قابل چاپ"))}
                 if(message.isNotBlank())Text(message)
 
                 }

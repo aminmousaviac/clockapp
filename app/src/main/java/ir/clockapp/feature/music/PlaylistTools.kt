@@ -1,5 +1,6 @@
 package ir.clockapp.feature.music
 
+import ir.clockapp.core.designsystem.*
 import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -70,17 +71,17 @@ internal fun playlistUsers(c:android.content.Context,id:String):List<String>{
             val unchecked=p.entries.count{it.track.uri !in findings}
             if(!scanning&&unchecked>0)Text(ir.clockapp.core.designsystem.displayNumbers(mt(fa,"$unchecked unchecked tracks","$unchecked قطعه بررسی نشده است"),fa))
             TextButton(onClick={check++}){Text(mt(fa,"Check again","بررسی دوباره"))}
-            missing.forEach{e->OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(8.dp)){
+            missing.forEach{e->NeoPanel(Modifier.fillMaxWidth()){Column(Modifier.padding(8.dp)){
                 Text(e.track.title)
                 TextButton(enabled=!saving&&!scanning&&LocalMusic.allowed(c),onClick={scope.launch{
                     runCatching{LocalMusic.scan(c)}.onSuccess{library=it;query=e.track.title;replace=e.track.uri}.onFailure{error=mt(fa,"Unable to scan local music","خواندن موسیقی گوشی ناموفق")}
                 }}){Text(mt(fa,"Replace file","جایگزینی فایل"))}
             }}}
-            if(missing.isNotEmpty())OutlinedButton(enabled=!saving&&!scanning&&LocalMusic.allowed(c)&&missing.size<p.entries.size,onClick={confirm=true},modifier=Modifier.fillMaxWidth()){Text(mt(fa,"Remove unreadable tracks","حذف قطعات غیرقابل خواندن"))}
+            if(missing.isNotEmpty())NeoOutlinedButton(enabled=!saving&&!scanning&&LocalMusic.allowed(c)&&missing.size<p.entries.size,onClick={confirm=true},modifier=Modifier.fillMaxWidth()){Text(mt(fa,"Remove unreadable tracks","حذف قطعات غیرقابل خواندن"))}
             if(p!=initial)Text(mt(fa,"Saving updates every linked alarm's playlist. Existing clip rules are retained for replaced files.","ذخیره، پلی‌لیست تمام زنگ‌های متصل را تغییر می‌دهد. بازه قطعه جایگزین حفظ می‌شود."),style=MaterialTheme.typography.bodySmall)
             if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
         }
-        Button(enabled=!saving&&!scanning&&p!=initial&&p.entries.isNotEmpty(),onClick={
+        NeoButton(enabled=!saving&&!scanning&&p!=initial&&p.entries.isNotEmpty(),onClick={
             val snapshot=p
             saving=true
             scope.launch{

@@ -130,8 +130,8 @@ import java.util.Locale
         if(r.truncatedWake)Text(local(fa,"Wake history has reached the retained-source limit; comparisons may omit older events.","تاریخچه بیدارباش به سقف نگهداری رسیده است؛ مقایسه ممکن است رویدادهای قدیمی را پوشش ندهد."),style=MaterialTheme.typography.bodySmall)
         Text(local(fa,"Counts describe retained records, not all past activity. Edits and deletions in the source screens update reports. No data are sent anywhere.","مقادیر بر اساس سوابق موجودند، نه همه فعالیت‌های گذشته. اصلاح و حذف در بخش مربوط، گزارش را به‌روز می‌کند. اطلاعات ارسال نمی‌شوند."),style=MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            OutlinedButton(onClick={retry++},modifier=Modifier.weight(1f)){Text(local(fa,"Refresh","تازه‌سازی"))}
-            Button(onClick={pending=OverviewMath.csv(r);export.launch("Sepideh-overview.csv")},modifier=Modifier.weight(1f)){Text(local(fa,"Export CSV","خروجی CSV"))}
+            NeoOutlinedButton(onClick={retry++},modifier=Modifier.weight(1f)){Text(local(fa,"Refresh","تازه‌سازی"))}
+            NeoButton(onClick={pending=OverviewMath.csv(r);export.launch("Sepideh-overview.csv")},modifier=Modifier.weight(1f)){Text(local(fa,"Export CSV","خروجی CSV"))}
         }
     }
     if(message.isNotBlank())Text(message,style=MaterialTheme.typography.bodySmall)
@@ -170,7 +170,7 @@ private fun duration(ms:Long,fa:Boolean):String{
     page?.let{p->
         if(p.rows.isEmpty())Text(local(fa,"No matching records on this page.","سابقه مطابق فیلتر در این صفحه نیست."))
         p.rows.forEach{item->
-            OutlinedCard(Modifier.fillMaxWidth()){
+            NeoPanel(Modifier.fillMaxWidth()){
                 Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                     Text(item.title,style=MaterialTheme.typography.titleSmall)
                     Text(plannerDate(item.date,fa),style=MaterialTheme.typography.bodySmall)

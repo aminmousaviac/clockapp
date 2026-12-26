@@ -45,12 +45,8 @@ class WidgetManagerActivity:ComponentActivity(){
                     Surface(Modifier.fillMaxSize()){
                         Column(Modifier.fillMaxSize().sepidehSafeContent().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                             Row(verticalAlignment=Alignment.CenterVertically){TextButton(onClick={finish()}){Text(local(fa,"Back","بازگشت"))};Text(local(fa,"My widgets","ویجت‌های من"),style=MaterialTheme.typography.headlineSmall)}
-                            ScrollableTabRow(selectedTabIndex=kind){
-                                listOf(local(fa,"Clock","ساعت")+" (${clocks.size})",local(fa,"Prayer","اوقات شرعی")+" (${prayers.size})",local(fa,"Calendar","تقویم")+" (${calendars.size})",local(fa,"Plans & focus","برنامه‌ها و تمرکز")+" (${dashboards.size})").forEachIndexed{i,title->
-                                    Tab(kind==i,{kind=i;status="";previewId=null},text={Text(ClockFormat.digits(title,if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN))})
-                                }
-                            }
-                            if(kind!=3)OutlinedButton(onClick={gallery=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Browse designs","گالری طرح‌ها"))}
+                            NeoTabs(listOf(local(fa,"Clock","ساعت")+" (${clocks.size})",local(fa,"Prayer","اوقات شرعی")+" (${prayers.size})",local(fa,"Calendar","تقویم")+" (${calendars.size})",local(fa,"Plans & focus","برنامه‌ها و تمرکز")+" (${dashboards.size})").map{ClockFormat.digits(it,if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN)},kind){kind=it;status="";previewId=null}
+                            if(kind!=3)NeoOutlinedButton(onClick={gallery=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Browse designs","گالری طرح‌ها"))}
                             Text(local(fa,"Select an installed widget below to edit it, including hidden settings buttons.","برای ویرایش، یکی از ویجت‌های نصب‌شده را از فهرست زیر انتخاب کن؛ حتی اگر دکمه تنظیمات آن پنهان باشد."),style=MaterialTheme.typography.bodySmall)
                             if(gallery){
                                 val base=when(kind){
@@ -77,7 +73,7 @@ class WidgetManagerActivity:ComponentActivity(){
                             }
                             if(kind==pendingKind)Text(local(fa,"Installation has not been confirmed yet.","نصب هنوز تأیید نشده است."))
                             if(m.isRequestPinAppWidgetSupported){
-                                Button(onClick={
+                                NeoButton(onClick={
                                     val accepted=runCatching{m.requestPinAppWidget(ComponentName(c,provider),null,null)}.getOrDefault(false)
                                     if(accepted){pendingKind=kind;previousIds=ids.toIntArray()}
                                     status=if(accepted)local(fa,"Confirm the widget in your launcher, then refresh.","افزودن ویجت را در صفحه اصلی تأیید کن، سپس فهرست را تازه‌سازی کن.")else local(fa,"The launcher did not accept the request.","لانچر درخواست را نپذیرفت.")
@@ -103,7 +99,7 @@ class WidgetManagerActivity:ComponentActivity(){
                                 DestinationCard(name.ifBlank{fallback+" #"+ClockFormat.digits(id.toString(),if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN)},subtitle,Icons.Default.Settings){
                                     startActivity(Intent(c,config).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).putExtra("ui_fa",fa))
                                 }
-                                OutlinedButton(onClick={previewId=if(previewId==id)null else id},modifier=Modifier.fillMaxWidth()){Text(if(previewId==id)local(fa,"Close preview","بستن پیش‌نمایش")else local(fa,"Preview widget","پیش‌نمایش ویجت"))}
+                                NeoOutlinedButton(onClick={previewId=if(previewId==id)null else id},modifier=Modifier.fillMaxWidth()){Text(if(previewId==id)local(fa,"Close preview","بستن پیش‌نمایش")else local(fa,"Preview widget","پیش‌نمایش ویجت"))}
                                 if(previewId==id){
                                     when{
                                         clock!=null->WidgetPreviewSizes(fa,id){w,h,v->WidgetLivePreview(clock,w,h,v)}

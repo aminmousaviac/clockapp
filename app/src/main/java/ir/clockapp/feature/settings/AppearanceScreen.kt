@@ -66,7 +66,7 @@ import java.util.UUID
     }}
     HorizontalDivider()
     Text(local(fa,"Personal themes","پوسته‌های من"),style=MaterialTheme.typography.titleMedium)
-    Button(onClick={editId=null;edit=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Create custom theme","ساخت پوسته دلخواه"))}
+    NeoButton(onClick={editId=null;edit=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Create custom theme","ساخت پوسته دلخواه"))}
     if(message.isNotBlank())Text(message,style=MaterialTheme.typography.bodySmall)
     DisclosureSection(local(fa,"Saved themes","پوسته‌های ذخیره‌شده"),local(fa,"${saved.size} saved","${saved.size} ذخیره‌شده")){
         if(saved.isEmpty())Text(local(fa,"No saved themes.","پوسته‌ای ذخیره نشده است."),style=MaterialTheme.typography.bodySmall)
@@ -103,7 +103,7 @@ import java.util.UUID
         text={Text(local(fa,"The current appearance will not change.","ظاهر فعلی برنامه تغییر نمی‌کند."))},
         confirmButton={TextButton(onClick={deleteId=null;scope.launch{runCatching{store.deleteTheme(p.id)}.onFailure{message=local(fa,"Delete failed","حذف ناموفق بود")}}}){Text(local(fa,"Delete","حذف"))}},
         dismissButton={TextButton(onClick={deleteId=null}){Text(local(fa,"Cancel","انصراف"))}})}
-    OutlinedButton(onClick={reset=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Reset active app theme","بازگشت به تم پیش‌فرض برنامه"))}
+    NeoOutlinedButton(onClick={reset=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Reset active app theme","بازگشت به تم پیش‌فرض برنامه"))}
     if(reset)AlertDialog(onDismissRequest={reset=false},title={Text(local(fa,"Reset appearance?","ظاهر به حالت اولیه برگردد؟"))},
         text={Text(local(fa,"Follow the system theme again. Saved themes, widget styles and alarm screen appearance are kept.","تم برنامه دوباره تابع سیستم می‌شود. تم‌های ذخیره‌شده، ویجت و ظاهر صفحه بیدارباش حفظ می‌شوند."))},
         confirmButton={TextButton(onClick={reset=false;onTheme(AppTheme.SYSTEM)}){Text(local(fa,"Reset","بازنشانی"))}},dismissButton={TextButton(onClick={reset=false}){Text(local(fa,"Cancel","انصراف"))}})

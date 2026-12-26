@@ -1,5 +1,6 @@
 package ir.clockapp.feature.challenges
 
+import ir.clockapp.core.designsystem.*
 import android.Manifest
 import android.os.Build
 import android.net.Uri
@@ -48,8 +49,8 @@ internal fun issueText(fa:Boolean,issue:ChallengeIssue)=when(issue){
     issues.forEach{issue->
         Text(issueText(fa,issue),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
         when(issue){
-            ChallengeIssue.MOTION_PERMISSION->if(Build.VERSION.SDK_INT>=29)OutlinedButton(onClick={launcher.launch(Manifest.permission.ACTIVITY_RECOGNITION)}){Text(ct(fa,"Allow motion now","دادن مجوز حرکت"))}
-            ChallengeIssue.CAMERA_PERMISSION->OutlinedButton(onClick={launcher.launch(Manifest.permission.CAMERA)}){Text(ct(fa,"Allow camera now","دادن مجوز دوربین"))}
+            ChallengeIssue.MOTION_PERMISSION->if(Build.VERSION.SDK_INT>=29)NeoOutlinedButton(onClick={launcher.launch(Manifest.permission.ACTIVITY_RECOGNITION)}){Text(ct(fa,"Allow motion now","دادن مجوز حرکت"))}
+            ChallengeIssue.CAMERA_PERMISSION->NeoOutlinedButton(onClick={launcher.launch(Manifest.permission.CAMERA)}){Text(ct(fa,"Allow camera now","دادن مجوز دوربین"))}
             else->Unit
         }
     }
@@ -81,12 +82,12 @@ internal enum class SoundReadiness{BUILT_IN,CHECKING,AVAILABLE,PARTIAL,MISSING,P
             }
         }
     }
-    OutlinedCard(Modifier.fillMaxWidth()){
+    NeoPanel(Modifier.fillMaxWidth()){
         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Text(ct(fa,"Alarm readiness","آمادگی اجرای زنگ"),style=MaterialTheme.typography.titleMedium)
-            if(!health.exact)OutlinedButton(onClick={runCatching{c.startActivity(AlarmHealthCheck.exactIntent(c))}}){Text(ct(fa,"Exact alarm access required","مجوز زنگ دقیق لازم است"))}
-            if(!health.notifications)OutlinedButton(onClick={if(Build.VERSION.SDK_INT>=33)permission.launch(Manifest.permission.POST_NOTIFICATIONS)else runCatching{c.startActivity(AlarmHealthCheck.notificationIntent(c))}}){Text(ct(fa,"Enable notifications","فعال‌سازی اعلان"))}
-            if(!health.fullscreen)OutlinedButton(onClick={runCatching{c.startActivity(AlarmHealthCheck.fullScreenIntent(c))}}){Text(ct(fa,"Full-screen alarm access","مجوز نمایش تمام‌صفحه"))}
+            if(!health.exact)NeoOutlinedButton(onClick={runCatching{c.startActivity(AlarmHealthCheck.exactIntent(c))}}){Text(ct(fa,"Exact alarm access required","مجوز زنگ دقیق لازم است"))}
+            if(!health.notifications)NeoOutlinedButton(onClick={if(Build.VERSION.SDK_INT>=33)permission.launch(Manifest.permission.POST_NOTIFICATIONS)else runCatching{c.startActivity(AlarmHealthCheck.notificationIntent(c))}}){Text(ct(fa,"Enable notifications","فعال‌سازی اعلان"))}
+            if(!health.fullscreen)NeoOutlinedButton(onClick={runCatching{c.startActivity(AlarmHealthCheck.fullScreenIntent(c))}}){Text(ct(fa,"Full-screen alarm access","مجوز نمایش تمام‌صفحه"))}
             if(!health.batteryUnrestricted)Text(ct(fa,"Battery restrictions may delay alarms on some devices.","محدودیت باتری ممکن است در برخی گوشی‌ها باعث اختلال شود."),style=MaterialTheme.typography.bodySmall)
             if(health.exact&&health.notifications&&health.fullscreen)Text(ct(fa,"Core alarm permissions ready","مجوزهای اصلی زنگ آماده‌اند"))
             if(challenge.enabled){Text(ct(fa,"Dismissal challenge","چالش قطع زنگ"));ChallengeReadinessControls(fa,challenge)}
@@ -99,7 +100,7 @@ internal enum class SoundReadiness{BUILT_IN,CHECKING,AVAILABLE,PARTIAL,MISSING,P
                 SoundReadiness.MISSING->ct(fa,"Playlist missing, empty or unreadable; fallback sound will be used","پلی‌لیست ناموجود، خالی یا غیرقابل خواندن؛ صدای جایگزین استفاده می‌شود")
                 SoundReadiness.PERMISSION->ct(fa,"Music permission missing; fallback sound available","مجوز موسیقی داده نشده؛ صدای جایگزین در دسترس است")
             },style=MaterialTheme.typography.bodySmall)
-            if(audio==SoundReadiness.PERMISSION)OutlinedButton(onClick={permission.launch(LocalMusic.permission())}){Text(ct(fa,"Allow music access","مجوز دسترسی موسیقی"))}
+            if(audio==SoundReadiness.PERMISSION)NeoOutlinedButton(onClick={permission.launch(LocalMusic.permission())}){Text(ct(fa,"Allow music access","مجوز دسترسی موسیقی"))}
             TextButton(onClick={refresh++}){Text(ct(fa,"Recheck alarm readiness","بررسی دوباره آمادگی زنگ"))}
             Text(ct(fa,"Readiness checks do not prove that the phone will ring. Actual alarm and lock-screen testing are still recommended.","بررسی آمادگی تضمین اجرای زنگ نیست؛ آزمون واقعی زنگ و صفحه قفل همچنان لازم است."),style=MaterialTheme.typography.bodySmall)
         }

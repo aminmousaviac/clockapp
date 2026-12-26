@@ -1,5 +1,6 @@
 package ir.clockapp.feature.settings
 
+import ir.clockapp.core.designsystem.*
 import android.content.Intent
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -36,8 +37,8 @@ import kotlinx.coroutines.launch
     HorizontalDivider()
     DisclosureSection(local(fa,"Advanced diagnostics","عیب‌یابی پیشرفته"),report?.let{local(fa,"${it.findings.size} findings","${it.findings.size} مورد بررسی")}?:local(fa,"Schedules and widgets","زمان‌بندی و ویجت‌ها")){
     Text(local(fa,"Read-only inspection, or explicitly refresh registered schedules and widgets. This does not prove that the phone will ring.","بررسی فقط خواندنی، یا تازه‌سازی صریح زمان‌بندی و ویجت‌ها؛ این بررسی تضمین اجرای واقعی زنگ نیست."),style=MaterialTheme.typography.bodySmall)
-    OutlinedButton(enabled=!busy,onClick={run(false)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Inspect app health","بررسی سلامت برنامه"))}
-    OutlinedButton(enabled=!busy,onClick={run(true)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Refresh schedules and widgets","تازه‌سازی زمان‌بندی و ویجت‌ها"))}
+    NeoOutlinedButton(enabled=!busy,onClick={run(false)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Inspect app health","بررسی سلامت برنامه"))}
+    NeoOutlinedButton(enabled=!busy,onClick={run(true)},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Refresh schedules and widgets","تازه‌سازی زمان‌بندی و ویجت‌ها"))}
     if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
     if(error)Text(local(fa,"Diagnostics failed","عیب‌یابی ناموفق"),color=MaterialTheme.colorScheme.error)
     report?.let{r->

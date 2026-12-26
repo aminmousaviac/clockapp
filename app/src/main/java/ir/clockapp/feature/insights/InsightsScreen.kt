@@ -1,5 +1,6 @@
 package ir.clockapp.feature.insights
 
+import ir.clockapp.core.designsystem.*
 import ir.clockapp.feature.onboarding.spotlightAnchor
 import ir.clockapp.core.navigation.SpotlightStep
 
@@ -113,11 +114,9 @@ private data class WakeReportSnapshot(val history:RecordedHistory,val since:Long
     val r=report?:run{if(loading)LinearProgressIndicator(Modifier.fillMaxWidth());return}
     if(r.fired==0&&r.confirmedSessions==0&&r.missed==0)Text(cl(fa,"No recorded wake-up data yet.","هنوز داده بیدارباش ثبت نشده است."))
     val sections=listOf(cl(fa,"Overview","خلاصه"),cl(fa,"History","روند"),cl(fa,"Music","موسیقی"),cl(fa,"Challenges","چالش‌ها"),cl(fa,"Events","رویدادها"))
-    ScrollableTabRow(selectedTabIndex=section,edgePadding=0.dp){
-        sections.forEachIndexed{i,label->Tab(section==i,{section=i},text={Text(label)})}
-    }
+    NeoTabs(sections,section){section=it}
     if(section==0){
-        ElevatedCard(Modifier.fillMaxWidth()){
+        NeoPanel(Modifier.fillMaxWidth()){
             Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text(cl(fa,"Recorded wake sessions","جلسه‌های ثبت‌شده"),style=MaterialTheme.typography.titleMedium)
                 val rate=if(r.observedSessions>0)r.confirmedSessions.toFloat()/r.observedSessions else 0f
@@ -175,7 +174,7 @@ private data class WakeReportSnapshot(val history:RecordedHistory,val since:Long
     if(section==0){
     DisclosureSection(cl(fa,"Suggestions","پیشنهادها"),cl(fa,"${r.suggestions.size} suggestions","${r.suggestions.size} پیشنهاد")){
     if(r.suggestions.isEmpty())Text(cl(fa,"No rule-based suggestions for this selection.","برای این انتخاب پیشنهاد مبتنی بر قواعد وجود ندارد."))
-    r.suggestions.forEach{code->OutlinedCard(Modifier.fillMaxWidth()){Text(when(code){
+    r.suggestions.forEach{code->NeoPanel(Modifier.fillMaxWidth()){Text(when(code){
         "MORE_DATA"->cl(fa,"Collect at least five confirmations with a known target before drawing trends.","برای تحلیل روند، دست‌کم پنج تأیید با زمان هدف مشخص ثبت کن.")
         "LATE_CONFIRM"->cl(fa,"Many confirmations are late. Consider an earlier first alarm or a wake check.","بسیاری از تأییدها دیرهنگام‌اند؛ زنگ اول زودتر یا بررسی بیداری را امتحان کن.")
         "SNOOZE"->cl(fa,"Frequent snoozes: consider changing snooze length or adding a suitable challenge.","تعویق یا قطع همین زنگ پرتکرار است؛ سهمیه، مدت تعویق یا چالش را بررسی کن.")

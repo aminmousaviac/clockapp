@@ -136,7 +136,7 @@ private fun bulkTitle(s:BulkTaskAction,fa:Boolean)=when(s){
                 else{
                     val at=PlannerRepository.pageOffset(rows.size,offset)
                     Text(local(fa,"${rows.size} matching event definitions","${rows.size} رویداد منطبق"))
-                    rows.drop(at).take(50).forEach{e->OutlinedCard(onClick={eventEdit=e},modifier=Modifier.fillMaxWidth()){
+                    rows.drop(at).take(50).forEach{e->NeoCard(onClick={eventEdit=e},modifier=Modifier.fillMaxWidth()){
                         Column(Modifier.padding(12.dp)){Text(e.title,style=MaterialTheme.typography.titleMedium);Text(plannerDate(e.date,fa),style=MaterialTheme.typography.bodySmall)}
                     }}
                     if(rows.size>50)ActionPair(local(fa,"Next page","صفحه بعد"),{offset=at+50},local(fa,"Previous page","صفحه قبل"),{offset=(at-50).coerceAtLeast(0)},(at+50<rows.size),at>0)

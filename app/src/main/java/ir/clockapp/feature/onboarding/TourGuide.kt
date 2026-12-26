@@ -41,13 +41,13 @@ internal fun guideMatches(copy:GuideCopy,query:String):Boolean{
     val topics=GuideTopic.entries.map{it to guideCopy(it,fa)}.filter{(_,copy)->guideMatches(copy,query)}
     ChallengeFullPage(local(fa,"Sepideh guide","راهنمای سپیده"),fa,onClose){
         ScrollActionPage(Modifier.weight(1f),actions={
-            OutlinedButton(onClick=onClose,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"Close guide","بستن راهنما"))}
+            NeoOutlinedButton(onClick=onClose,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"Close guide","بستن راهنما"))}
         }){
             TaskPanel(local(fa,"Guided tour","راهنمای شناور"),local(fa,"Explore seven real screens without changing data.","هفت صفحه واقعی را بدون تغییر اطلاعات ببین.")){
-                Button(onClick={onTour(false)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+                NeoButton(onClick={onTour(false)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
                     Text(if(resume==null)local(fa,"Start tour","شروع راهنمای شناور")else local(fa,"Continue from step ${resume.number}","ادامه از مرحله ${resume.number}"))
                 }
-                if(resume!=null)OutlinedButton(onClick={onTour(true)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"Start again","شروع از ابتدا"))}
+                if(resume!=null)NeoOutlinedButton(onClick={onTour(true)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(local(fa,"Start again","شروع از ابتدا"))}
             }
             SectionHeading(local(fa,"Reference guide","راهنمای متنی"))
             Text(local(fa,"Explore any topic. No tasks to complete and no settings are changed by the guide.","راهنما برای آشنایی با امکانات سپیده است؛ مرحله اجباری ندارد و تنظیمات را تغییر نمی‌دهد."),style=MaterialTheme.typography.bodyMedium)

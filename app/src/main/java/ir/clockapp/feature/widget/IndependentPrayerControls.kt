@@ -20,7 +20,7 @@ import kotlin.math.roundToInt
     var picker by rememberSaveable{mutableStateOf(false)}
     var custom by rememberSaveable{mutableStateOf(false)}
     Text(local(fa,"City","شهر"))
-    OutlinedButton(onClick={picker=true},modifier=Modifier.fillMaxWidth()){Text(s.place.title(fa))}
+    NeoOutlinedButton(onClick={picker=true},modifier=Modifier.fillMaxWidth()){Text(s.place.title(fa))}
     TextButton(onClick={custom=true}){Text(local(fa,"Enter custom coordinates","مختصات دلخواه"))}
     Text(local(fa,"Calculation method","روش محاسبه"))
     ChoiceMenu(s.method,PrayerMethod.entries,{it.name}){change(s.copy(method=it,offsets=emptyMap()))}

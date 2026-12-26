@@ -49,7 +49,7 @@ import java.util.UUID
                     }
                 }
             }
-            OutlinedButton(onClick={quickKind=null;page="custom"},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+            NeoOutlinedButton(onClick={quickKind=null;page="custom"},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
                 Text(ct(fa,"Combine or customize challenges","ترکیب و تنظیم اختصاصی چالش‌ها"))
             }
             SectionHeading(ct(fa,"Choose a saved playlist","انتخاب مجموعه آماده"))
@@ -57,19 +57,19 @@ import java.util.UUID
             if(library.isEmpty())Text(ct(fa,"No playlists yet.","هنوز پلی‌لیستی نساخته‌ای."))
             library.forEach{p->
                 val valid=ChallengeEditing.valid(p.config,active)
-                OutlinedCard(Modifier.fillMaxWidth()){
+                NeoPanel(Modifier.fillMaxWidth()){
                     Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                         Text(p.name,style=MaterialTheme.typography.titleMedium)
                         ChallengeSummary(fa,p.config)
                         if(value.sourcePlaylistId==p.id)Text(if(p.differsFrom(value))ct(fa,"New version available","نسخه جدید موجود است")else ct(fa,"Currently selected","نسخه فعلی"),color=MaterialTheme.colorScheme.primary)
                         if(!valid)Text(ct(fa,"Activate required QR codes before selecting.","پیش از انتخاب، کدهای QR لازم را فعال کن."),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
-                        Button(enabled=valid,onClick={pendingId=p.id},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+                        NeoButton(enabled=valid,onClick={pendingId=p.id},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
                             Text(if(value.sourcePlaylistId==p.id&&p.differsFrom(value))ct(fa,"Review update","بررسی و اعمال نسخه جدید")else ct(fa,"Use playlist","انتخاب پلی‌لیست"))
                         }
                     }
                 }
             }
-            OutlinedButton(onClick={page="library"},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(ct(fa,"Manage challenge playlists","مدیریت پلی‌لیست‌های چالش"))}
+            NeoOutlinedButton(onClick={page="library"},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(ct(fa,"Manage challenge playlists","مدیریت پلی‌لیست‌های چالش"))}
         }
     }
     library.firstOrNull{it.id==pendingId}?.let{p->
@@ -100,13 +100,13 @@ import java.util.UUID
         onFailure={message=ct(fa,"Unable to save playlist","ذخیره پلی‌لیست ناموفق بود");false})
     Text(ct(fa,"Saved challenge sets","مجموعه‌های چالش"),style=MaterialTheme.typography.titleMedium)
     Text(ct(fa,"Changes to a set do not change alarms already using it.","ویرایش مجموعه، چالش زنگ‌های قبلی را تغییر نمی‌دهد."),style=MaterialTheme.typography.bodySmall)
-    Button(enabled=items.size<200,onClick={name="";renameId=""},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"+ New challenge playlist","+ ساخت پلی‌لیست چالش"))}
+    NeoButton(enabled=items.size<200,onClick={name="";renameId=""},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"+ New challenge playlist","+ ساخت پلی‌لیست چالش"))}
     if(message.isNotBlank())Text(message,style=MaterialTheme.typography.bodySmall)
     if(items.isEmpty())Text(ct(fa,"No saved challenge playlists yet.","هنوز پلی‌لیست چالش ذخیره نشده است."),style=MaterialTheme.typography.bodyMedium)
     val active=ChallengeStore.targets(c).filter{it.active}.map{it.id}.toSet()
     items.forEach{p->key(p.id){
         var menu by remember{mutableStateOf(false)}
-        OutlinedCard(Modifier.fillMaxWidth()){
+        NeoPanel(Modifier.fillMaxWidth()){
             Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                     Text(p.name,style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f))
@@ -125,8 +125,8 @@ import java.util.UUID
                 val valid=ChallengeEditing.valid(p.config,active)
                 if(!valid)Text(ct(fa,"Some QR settings need attention.","بعضی تنظیمات QR نیاز به بررسی دارند."),color=MaterialTheme.colorScheme.error)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    OutlinedButton(onClick={editId=p.id},modifier=Modifier.weight(1f)){Text(ct(fa,"Edit","ویرایش"))}
-                    Button(enabled=valid,onClick={practiceId=p.id},modifier=Modifier.weight(1f)){Text(ct(fa,"Practice","تمرین"))}
+                    NeoOutlinedButton(onClick={editId=p.id},modifier=Modifier.weight(1f)){Text(ct(fa,"Edit","ویرایش"))}
+                    NeoButton(enabled=valid,onClick={practiceId=p.id},modifier=Modifier.weight(1f)){Text(ct(fa,"Practice","تمرین"))}
                 }
             }
         }

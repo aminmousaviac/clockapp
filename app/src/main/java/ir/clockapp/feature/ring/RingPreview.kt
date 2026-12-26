@@ -1,5 +1,6 @@
 package ir.clockapp.feature.ring
 
+import ir.clockapp.core.designsystem.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -27,7 +28,7 @@ import kotlinx.coroutines.delay
             Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text(local(fa,"The next screen uses the full app window. Back closes it. No alarm plays and no alarm history changes.","صفحه بعد در تمام ابعاد پنجره نمایش داده می‌شود. بازگشت آن را می‌بندد؛ زنگی پخش نمی‌شود و سابقه بیدارباش تغییر نمی‌کند."))
                 listOf("alarm" to local(fa,"Alarm","زنگ عادی"),"smart" to local(fa,"Smart wake-up","بیدارباش هوشمند"),"challenge" to local(fa,"Selected challenge","چالش انتخاب‌شده"),"check" to local(fa,"Wake-up check","بررسی مجدد بیداری")).forEach{(id,title)->
-                    OutlinedButton(onClick={mode=id},enabled=id!="challenge"||challenge.enabled,modifier=Modifier.fillMaxWidth()){Text(title)}
+                    NeoOutlinedButton(onClick={mode=id},enabled=id!="challenge"||challenge.enabled,modifier=Modifier.fillMaxWidth()){Text(title)}
                 }
                 if(!challenge.enabled)Text(local(fa,"No challenge is configured for this preview.","برای این پیش‌نمایش چالشی تنظیم نشده است."),style=MaterialTheme.typography.bodySmall)
             }

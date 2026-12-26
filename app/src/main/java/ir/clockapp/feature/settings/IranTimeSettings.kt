@@ -1,5 +1,6 @@
 package ir.clockapp.feature.settings
 
+import ir.clockapp.core.designsystem.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -44,13 +45,13 @@ import java.util.Locale
         IranTimeMode.FIXED_IRAN->local(fa,"Use Iran as Sepideh's local time even while traveling.","حتی در سفر، زمان محلی سپیده بر اساس ساعت ایران است.")
     }
     val preview=AppTime.preview(active)
-    OutlinedCard(Modifier.fillMaxWidth()){
+    NeoPanel(Modifier.fillMaxWidth()){
         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Text(local(fa,"Iran time correction","اصلاح ساعت ایران"),style=MaterialTheme.typography.titleMedium)
             Text(title(active))
             if(preview.correctionAvailable&&active==IranTimeMode.FOLLOW_DEVICE)
                 Text(local(fa,"This phone appears to use old Iranian seasonal clock rules.","به نظر می‌رسد گوشی از قواعد قدیمی تغییر فصلی ساعت ایران استفاده می‌کند."),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
-            OutlinedButton(enabled=!busy,onClick={choice=active;choosing=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Time policy","تنظیم ساعت"))}
+            NeoOutlinedButton(enabled=!busy,onClick={choice=active;choosing=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Time policy","تنظیم ساعت"))}
             if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
             if(message.isNotEmpty())Text(message,color=if(warning)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
         }

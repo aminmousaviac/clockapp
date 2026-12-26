@@ -151,7 +151,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
                 }
             }
         }
-        Button(onClick={vm.open(Playlist(UUID.randomUUID().toString(),mt(fa,"New playlist","پلی‌لیست جدید"),emptyList()),true);feedback=""},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp).spotlightAnchor(SpotlightStep.MUSIC)){Text(mt(fa,"+ New playlist","+ پلی‌لیست جدید"))}
+        NeoButton(onClick={vm.open(Playlist(UUID.randomUUID().toString(),mt(fa,"New playlist","پلی‌لیست جدید"),emptyList()),true);feedback=""},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp).spotlightAnchor(SpotlightStep.MUSIC)){Text(mt(fa,"+ New playlist","+ پلی‌لیست جدید"))}
         if(listSearch)OutlinedTextField(listQuery,{listQuery=it},label={Text(mt(fa,"Search playlists","جست‌وجوی پلی‌لیست‌ها"))},singleLine=true,modifier=Modifier.fillMaxWidth())
         if(loadingLists)LinearProgressIndicator(Modifier.fillMaxWidth())
         LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)){
@@ -241,9 +241,9 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
     val state=rememberLazyListState()
     LazyActionPage(Modifier.weight(1f),state=state,actions={
     if(singleTrack&&onQuickSave!=null){
-        Button(onClick=onQuickSave,enabled=vm.entries.size==1,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Use selected song","انتخاب این آهنگ برای زنگ"))}
-        OutlinedButton(onClick={vm.entries.firstOrNull()?.let{vm.name=it.track.title.ifBlank{mt(fa,"Alarm song","آهنگ بیدارباش")}.take(100);vm.edit(it.track.uri)}},enabled=vm.entries.size==1,modifier=Modifier.fillMaxWidth()){Text(mt(fa,"Choose section & preview","انتخاب بخش آهنگ و پیش‌نمایش"))}
-    }else Button(onClick={vm.page=MusicPage.TRACKS},enabled=vm.entries.isNotEmpty(),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){
+        NeoButton(onClick=onQuickSave,enabled=vm.entries.size==1,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Use selected song","انتخاب این آهنگ برای زنگ"))}
+        NeoOutlinedButton(onClick={vm.entries.firstOrNull()?.let{vm.name=it.track.title.ifBlank{mt(fa,"Alarm song","آهنگ بیدارباش")}.take(100);vm.edit(it.track.uri)}},enabled=vm.entries.size==1,modifier=Modifier.fillMaxWidth()){Text(mt(fa,"Choose section & preview","انتخاب بخش آهنگ و پیش‌نمایش"))}
+    }else NeoButton(onClick={vm.page=MusicPage.TRACKS},enabled=vm.entries.isNotEmpty(),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){
         Text(mt(fa,"Continue with ${vm.entries.size} tracks","ادامه با ${vm.entries.size} آهنگ"))
     }
     },header={
@@ -252,7 +252,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
     })
     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
         FilterChip(vm.selectedOnly,{vm.selectedOnly=!vm.selectedOnly},label={Text(mt(fa,"Selected","انتخاب‌شده‌ها"))})
-        OutlinedButton(onClick={filters=true}){Text(mt(fa,"Filters","فیلترها"))}
+        NeoOutlinedButton(onClick={filters=true}){Text(mt(fa,"Filters","فیلترها"))}
         Spacer(Modifier.weight(1f))
         Text("${filtered.size}",style=MaterialTheme.typography.labelMedium)
     }
@@ -311,7 +311,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
 }
 @Composable private fun ColumnScope.PlaybackSettings(fa:Boolean,vm:MusicDraftModel){
     ScrollActionPage(Modifier.weight(1f),actions={
-    Button(onClick={vm.page=MusicPage.TRACKS},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Done","پایان تنظیم پخش"))}
+    NeoButton(onClick={vm.page=MusicPage.TRACKS},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Done","پایان تنظیم پخش"))}
     }){
         Text(mt(fa,"Choose how songs are picked","روش انتخاب آهنگ"),style=MaterialTheme.typography.titleMedium)
         Column(Modifier.selectableGroup(),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -330,7 +330,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
             FilterChip(vm.defaultRule.mode==SegmentMode.FULL,{vm.defaultRule=ClipRule()},label={Text(mt(fa,"Full","کامل"))})
             FilterChip(vm.defaultRule.mode==SegmentMode.FIRST&&vm.defaultRule.lengthMs==60000L,{vm.defaultRule=ClipRule(SegmentMode.FIRST,60000)},label={Text(mt(fa,"First minute","دقیقه اول"))})
         }
-        OutlinedButton(onClick={vm.page=MusicPage.DEFAULT_CLIP},modifier=Modifier.fillMaxWidth()){Text(mt(fa,"More section options","تنظیم دقیق بازه پیش‌فرض"))}
+        NeoOutlinedButton(onClick={vm.page=MusicPage.DEFAULT_CLIP},modifier=Modifier.fillMaxWidth()){Text(mt(fa,"More section options","تنظیم دقیق بازه پیش‌فرض"))}
         Text(mt(fa,"Individual overrides are preserved. Reset them in Review if needed.","بازه اختصاصی آهنگ‌ها حفظ می‌شود؛ در مرحله بررسی می‌توانی آن‌ها را بازنشانی کنی."),style=MaterialTheme.typography.bodySmall)
         Text(mt(fa,"When a section ends","پس از پایان بازه"),style=MaterialTheme.typography.titleMedium)
         ChoiceMenu(vm.end,EndBehavior.entries,{if(it==EndBehavior.REPEAT)mt(fa,"Repeat this section","تکرار همین بازه")else mt(fa,"Play next song","آهنگ بعدی")}){vm.end=it}
@@ -346,7 +346,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
     val tracks=remember(vm.entries,vm.trackQuery){PlaylistEditing.filter(vm.entries.map{it.track},vm.trackQuery,sort=MusicSort.PLAYLIST)}
     val byId=remember(vm.entries){vm.entries.associateBy{it.track.uri}}
     LazyActionPage(Modifier.weight(1f),actions={
-    Button(onClick=onSave,enabled=vm.name.isNotBlank()&&vm.entries.isNotEmpty()&&!saving,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Save playlist","ذخیره پلی‌لیست"))}
+    NeoButton(onClick=onSave,enabled=vm.name.isNotBlank()&&vm.entries.isNotEmpty()&&!saving,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(mt(fa,"Save playlist","ذخیره پلی‌لیست"))}
     },header={
     OutlinedTextField(vm.name,{vm.name=it.take(100)},label={Text(mt(fa,"Playlist name","نام پلی‌لیست"))},singleLine=true,enabled=!saving,modifier=Modifier.fillMaxWidth())
     Text(ruleLabel(vm.defaultRule,fa)+" · "+orderName(vm.order,fa),style=MaterialTheme.typography.bodySmall)
@@ -375,7 +375,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
     }){
         items(tracks,key={it.uri}){t->
             val e=byId.getValue(t.uri)
-            OutlinedCard(Modifier.fillMaxWidth()){
+            NeoPanel(Modifier.fillMaxWidth()){
                 Row(Modifier.fillMaxWidth().heightIn(min=72.dp).clickable(enabled=!saving){
                     if(multi)vm.bulkIds=if(t.uri in vm.bulkIds)vm.bulkIds-t.uri else vm.bulkIds+t.uri
                     else vm.edit(t.uri)
@@ -404,7 +404,7 @@ private fun sortName(g:MusicSort,fa:Boolean)=when(g){
 @Composable internal fun <T> ChoiceMenu(value:T,options:List<T>,label:(T)->String,onSelect:(T)->Unit){
     var open by remember{mutableStateOf(false)}
     Box{
-        OutlinedButton(onClick={open=true}){Text(label(value)+" ▾",maxLines=1,overflow=TextOverflow.Ellipsis)}
+        NeoOutlinedButton(onClick={open=true}){Text(label(value)+" ▾",maxLines=1,overflow=TextOverflow.Ellipsis)}
         DropdownMenu(expanded=open,onDismissRequest={open=false}){
             options.forEach{v->DropdownMenuItem(text={Text(label(v))},onClick={onSelect(v);open=false})}
         }

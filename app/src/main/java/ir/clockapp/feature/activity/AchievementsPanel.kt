@@ -90,11 +90,7 @@ internal enum class MedalFilter {
     var filter by rememberSaveable{mutableIntStateOf(0)}
     var selected by rememberSaveable{mutableStateOf<String?>(null)}
     val filtered=MedalFilter.entries[filter].select(medals)
-    ScrollableTabRow(selectedTabIndex=filter,edgePadding=0.dp){
-        listOf(local(fa,"All","همه"),local(fa,"Earned","کسب‌شده"),local(fa,"In progress","در مسیر")).forEachIndexed{i,label->
-            Tab(filter==i,{filter=i},text={Text(label+" · "+number(MedalFilter.entries[i].select(medals).size.toLong(),fa))})
-        }
-    }
+    NeoTabs(listOf(local(fa,"All","همه"),local(fa,"Earned","کسب‌شده"),local(fa,"In progress","در مسیر")).mapIndexed{i,label->label+" · "+number(MedalFilter.entries[i].select(medals).size.toLong(),fa)},filter){filter=it}
     if(filtered.isEmpty())Text(local(fa,"No medals in this group yet.","هنوز مدالی در این گروه نیست."))
     BoxWithConstraints(Modifier.fillMaxWidth()){
         val columns=(maxWidth.value/(150*androidx.compose.ui.platform.LocalDensity.current.fontScale)).toInt().coerceIn(1,3)
@@ -102,7 +98,7 @@ internal enum class MedalFilter {
             filtered.chunked(columns).forEach{items->
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     items.forEach{m->
-                        OutlinedCard(onClick={selected=m.id},modifier=Modifier.weight(1f)){
+                        NeoCard(onClick={selected=m.id},modifier=Modifier.weight(1f)){
                             Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                                 MedalView(m,fa)
                             }

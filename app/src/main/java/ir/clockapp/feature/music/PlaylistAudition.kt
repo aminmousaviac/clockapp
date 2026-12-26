@@ -1,5 +1,6 @@
 package ir.clockapp.feature.music
 
+import ir.clockapp.core.designsystem.*
 import android.media.AudioManager
 import android.media.RingtoneManager
 import androidx.compose.foundation.layout.*
@@ -73,7 +74,7 @@ import kotlinx.coroutines.delay
             p.volume(volume/100f*ratio);delay(250)
         }
     }
-    OutlinedButton(onClick={
+    NeoOutlinedButton(onClick={
         if(player!=null){stop()}else{
             error=false
             if(AlarmEngine.state(c).active.isNotEmpty()){error=true;return@OutlinedButton}

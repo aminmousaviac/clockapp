@@ -92,7 +92,7 @@ private data class Target(val key:String,val title:String,val group:String?=null
     if(scopeKey!=RingAppearanceStore.DEFAULT)Text(if(saved==null)local(fa,"Using inherited appearance","در حال استفاده از ظاهر مشترک")else local(fa,"Custom appearance enabled","ظاهر اختصاصی فعال است"),style=MaterialTheme.typography.labelMedium)
     TaskPanel(local(fa,"Alarm look preview","پیش‌نمایش ظاهر زنگ"),local(fa,"Save appearance applies this draft independently of the alarm editor. Preview does not ring.","ذخیره ظاهر، این پیش‌نویس را مستقل از ویرایش زنگ اعمال می‌کند؛ پیش‌نمایش زنگ واقعی نیست.")){
         RingSample(fa,o)
-        Button(enabled=!busy,onClick={preview=true},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Open full-screen preview","پیش‌نمایش تمام‌صفحه"))}
+        NeoButton(enabled=!busy,onClick={preview=true},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Open full-screen preview","پیش‌نمایش تمام‌صفحه"))}
     }
     if(preview){
         val id=scopeKey.removePrefix("alarm:")
@@ -104,9 +104,9 @@ private data class Target(val key:String,val title:String,val group:String?=null
     }
     DisclosureSection(local(fa,"Saved looks","ظاهرهای ذخیره‌شده"),local(fa,"${looks.size} saved","${looks.size} ذخیره‌شده")){
     Text(local(fa,"Apply a copy to this draft, then save. Other alarms do not change.","یک نسخه را به این پیش‌نویس اعمال و سپس ذخیره کن؛ سایر زنگ‌ها تغییر نمی‌کنند."),style=MaterialTheme.typography.bodySmall)
-    OutlinedButton(enabled=!busy&&looks.size<RingAppearanceStore.LOOK_LIMIT,onClick={lookId="";lookName=""},modifier=Modifier.fillMaxWidth()){Text(local(fa,"+ Save draft as a look","+ ذخیره پیش‌نویس به‌عنوان ظاهر"))}
+    NeoOutlinedButton(enabled=!busy&&looks.size<RingAppearanceStore.LOOK_LIMIT,onClick={lookId="";lookName=""},modifier=Modifier.fillMaxWidth()){Text(local(fa,"+ Save draft as a look","+ ذخیره پیش‌نویس به‌عنوان ظاهر"))}
     looks.forEach{v->
-        OutlinedCard(Modifier.fillMaxWidth()){
+        NeoPanel(Modifier.fillMaxWidth()){
             Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                 Text(v.name,style=MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
@@ -147,7 +147,7 @@ private data class Target(val key:String,val title:String,val group:String?=null
     Text(local(fa,"Low-contrast text colors are automatically adjusted for readability.","رنگ متن کم‌کنتراست برای خوانایی خودکار اصلاح می‌شود."),style=MaterialTheme.typography.bodySmall)
     }
     DisclosureSection(local(fa,"Background photo","تصویر پس‌زمینه"),if(o.image==null)local(fa,"No photo","بدون تصویر")else local(fa,"Custom photo","تصویر دلخواه")){
-    Row{Button(enabled=!busy,onClick={picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))}){Text(local(fa,"Choose photo","انتخاب تصویر"))}
+    Row{NeoButton(enabled=!busy,onClick={picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))}){Text(local(fa,"Choose photo","انتخاب تصویر"))}
         if(o.image!=null)TextButton(onClick={RingAppearanceStore.discardUnused(c,pendingImage);pendingImage=null;o=o.copy(image=null)}){Text(local(fa,"Remove","حذف تصویر"))}}
     if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
     if(o.image!=null){
@@ -185,13 +185,13 @@ private data class Target(val key:String,val title:String,val group:String?=null
     SwitchRow(local(fa,"Show music","نمایش موسیقی"),o.track){o=o.copy(track=it)}
     SwitchRow(local(fa,"Show remaining alarms","نمایش زنگ‌های باقی‌مانده"),o.remaining){o=o.copy(remaining=it)}
     }
-    Button(enabled=!busy,onClick={
+    NeoButton(enabled=!busy,onClick={
         runCatching{RingAppearanceStore.save(c,scopeKey,o)}.onSuccess{
             val old=saved?.image;saved=o;pendingImage=null;RingAppearanceStore.discardUnused(c,old)
             message=local(fa,"Appearance saved","ظاهر ذخیره شد")
         }.onFailure{message=local(fa,"Save failed","ذخیره ناموفق")}
     },modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(local(fa,"Save appearance","ذخیره ظاهر"))}
-    OutlinedButton(enabled=!busy,onClick={resetConfirm=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Reset / use inherited appearance","بازنشانی / استفاده از ظاهر مشترک"))}
+    NeoOutlinedButton(enabled=!busy,onClick={resetConfirm=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Reset / use inherited appearance","بازنشانی / استفاده از ظاهر مشترک"))}
     if(resetConfirm)AlertDialog(onDismissRequest={resetConfirm=false},title={Text(local(fa,"Reset this appearance?","این ظاهر بازنشانی شود؟"))},
         text={Text(local(fa,"This changes the saved look for this scope immediately. Other saved looks remain.","ظاهر ذخیره‌شده این محدوده بلافاصله بازنشانی می‌شود؛ سایر ظاهرهای ذخیره‌شده باقی می‌مانند."))},
         confirmButton={TextButton(enabled=!busy,onClick={

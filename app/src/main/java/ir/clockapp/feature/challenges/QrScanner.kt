@@ -1,5 +1,6 @@
 package ir.clockapp.feature.challenges
 
+import ir.clockapp.core.designsystem.*
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -52,7 +53,7 @@ fun QrScanner(fa:Boolean,onScan:(String)->Unit,onUnavailable:(()->Unit)?,onCamer
     LaunchedEffect(revision){granted=ContextCompat.checkSelfPermission(c,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED}
     if(!granted){
         Text(ct(fa,"Camera permission is needed for QR scanning.","برای اسکن QR مجوز دوربین لازم است."))
-        Button(onClick={launcher.launch(Manifest.permission.CAMERA)}){Text(ct(fa,"Allow camera","مجوز دوربین"))}
+        NeoButton(onClick={launcher.launch(Manifest.permission.CAMERA)}){Text(ct(fa,"Allow camera","مجوز دوربین"))}
         if(error&&fail!=null)TextButton(onClick={fail?.invoke()}){Text(ct(fa,"Use alternative / close","جایگزین / بستن"))}
         return
     }

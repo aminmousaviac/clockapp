@@ -39,7 +39,7 @@ private fun parse(s:String)=s.takeIf{it.length==6}?.toLongOrNull(16)?.or(0xff000
                     Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                         Text(local(fa,"Live preview","پیش‌نمایش زنده"),style=MaterialTheme.typography.labelLarge)
                         Text("07:20",style=MaterialTheme.typography.displayMedium)
-                        ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(local(fa,"University alarm","زنگ دانشگاه"));Text(local(fa,"Smart wake-up","بیدارباش هوشمند"),color=MaterialTheme.colorScheme.primary)}}
+                        NeoPanel(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(local(fa,"University alarm","زنگ دانشگاه"));Text(local(fa,"Smart wake-up","بیدارباش هوشمند"),color=MaterialTheme.colorScheme.primary)}}
                         Surface(color=MaterialTheme.colorScheme.primary,shape=MaterialTheme.shapes.medium,modifier=Modifier.fillMaxWidth()){
                             Text(local(fa,"Sample button","نمونه دکمه"),Modifier.padding(14.dp),color=MaterialTheme.colorScheme.onPrimary)
                         }
@@ -67,8 +67,8 @@ private fun parse(s:String)=s.takeIf{it.length==6}?.toLongOrNull(16)?.or(0xff000
                 SharedPaletteLibrary(fa,PaletteColors.from(draft?:initial),{use(it.custom())},allowSave=false)
             }
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                OutlinedButton(onClick={use(initial)},modifier=Modifier.weight(1f)){Text(local(fa,"Undo edits","لغو تغییرات"))}
-                OutlinedButton(onClick={use(CustomPalette())},modifier=Modifier.weight(1f)){Text(local(fa,"Default colors","رنگ‌های اولیه"))}
+                NeoOutlinedButton(onClick={use(initial)},modifier=Modifier.weight(1f)){Text(local(fa,"Undo edits","لغو تغییرات"))}
+                NeoOutlinedButton(onClick={use(CustomPalette())},modifier=Modifier.weight(1f)){Text(local(fa,"Default colors","رنگ‌های اولیه"))}
             }
         }
     }

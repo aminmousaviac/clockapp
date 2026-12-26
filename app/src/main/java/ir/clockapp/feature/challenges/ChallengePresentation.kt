@@ -1,5 +1,6 @@
 package ir.clockapp.feature.challenges
 
+import ir.clockapp.core.designsystem.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -84,8 +85,8 @@ internal fun difficultyTitle(level:Int,fa:Boolean)=when(level){1->ct(fa,"Easy","
         if(completed){
             Text("✓",style=MaterialTheme.typography.displayMedium,color=MaterialTheme.colorScheme.primary)
             Text(ct(fa,"Practice completed","تمرین با موفقیت انجام شد"),style=MaterialTheme.typography.headlineSmall)
-            Button(onClick={attempt++;completed=false},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Try again","تمرین دوباره"))}
+            NeoButton(onClick={attempt++;completed=false},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Try again","تمرین دوباره"))}
         }else key(attempt){ChallengeRunner(fa,config,onComplete={completed=true},practice=true)}
-        OutlinedButton(onClick=onBack,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(ct(fa,"Return","بازگشت"))}
+        NeoOutlinedButton(onClick=onBack,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(ct(fa,"Return","بازگشت"))}
     }
 }

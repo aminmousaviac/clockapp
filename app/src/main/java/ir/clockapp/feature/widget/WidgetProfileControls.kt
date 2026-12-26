@@ -1,5 +1,6 @@
 package ir.clockapp.feature.widget
 
+import ir.clockapp.core.designsystem.*
 import android.content.Context
 import android.content.Intent
 import android.util.SizeF
@@ -50,18 +51,18 @@ internal fun openWidgetManager(c:Context,fa:Boolean,kind:Int=0){c.startActivity(
     val kind=if(dashboard!=null)3 else if(calendar!=null)2 else if(prayer!=null)1 else 0
     val others=remember(id,kind){(when(kind){3->DashboardWidgetProvider.ids(c);2->CalendarWidgetProvider.ids(c);1->PrayerWidgetProvider.ids(c);else->FlipWidgetProvider.ids(c)}).filter{it!=id}}
     fun title(other:Int)=WidgetProfiles.name(c,other).ifBlank{local(fa,"Widget","ویجت")+" #"+other}
-    OutlinedButton(onClick={expanded=!expanded},modifier=Modifier.fillMaxWidth()){
+    NeoOutlinedButton(onClick={expanded=!expanded},modifier=Modifier.fillMaxWidth()){
         Text(local(fa,"Templates and copy settings","الگوها و کپی تنظیمات")+" "+if(expanded)"−"else"+")
     }
     if(expanded){
         Text(local(fa,"Applying a template or another widget copies its settings into this draft. Neither the source widget nor prayer reminders are changed.","اعمال الگو یا کپی ویجت دیگر، فقط پیش‌نویس این ویجت را تغییر می‌دهد؛ ویجت مبدأ و یادآوری‌های مذهبی تغییر نمی‌کنند."),style=MaterialTheme.typography.bodySmall)
         others.forEach{other->
-            OutlinedButton(onClick={
+            NeoOutlinedButton(onClick={
                 apply(when(kind){3->WidgetTemplate("copy",title(other),dashboard=WidgetProfiles.dashboard(c,other));2->WidgetTemplate("copy",title(other),calendar=WidgetProfiles.calendar(c,other));1->WidgetTemplate("copy",title(other),prayer=WidgetProfiles.prayer(c,other));else->WidgetTemplate("copy",title(other),clock=ClockOptionsStore.read(c,FlipWidgetProvider.key(other)))})
             },modifier=Modifier.fillMaxWidth()){Text(local(fa,"Copy from ","کپی از ")+title(other))}
         }
         items.filter{it.kind==kind}.forEach{t->
-            OutlinedCard(Modifier.fillMaxWidth()){
+            NeoPanel(Modifier.fillMaxWidth()){
                 Column(Modifier.padding(8.dp)){
                     Text(t.name,style=MaterialTheme.typography.titleMedium)
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
@@ -74,9 +75,9 @@ internal fun openWidgetManager(c:Context,fa:Boolean,kind:Int=0){c.startActivity(
             }
         }
         if(kind==0)ClockOptionsStore.widgetTemplates(c).forEachIndexed{i,o->
-            OutlinedButton(onClick={apply(WidgetTemplate("legacy","Imported ${i+1}",clock=o))},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Imported style ${i+1}","ظاهر بازیابی‌شده ${i+1}"))}
+            NeoOutlinedButton(onClick={apply(WidgetTemplate("legacy","Imported ${i+1}",clock=o))},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Imported style ${i+1}","ظاهر بازیابی‌شده ${i+1}"))}
         }
-        Button(enabled=items.size<WidgetTemplateCodec.LIMIT,onClick={name="";editId=null;error=false;saving=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Save draft as template","ذخیره پیش‌نویس به‌عنوان الگو"))}
+        NeoButton(enabled=items.size<WidgetTemplateCodec.LIMIT,onClick={name="";editId=null;error=false;saving=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Save draft as template","ذخیره پیش‌نویس به‌عنوان الگو"))}
         if(items.size>=WidgetTemplateCodec.LIMIT)Text(local(fa,"Template library is full.","کتابخانه الگوها پر است."))
         if(error&&!saving)Text(local(fa,"Unable to save template","ذخیره الگو ناموفق"),color=MaterialTheme.colorScheme.error)
     }

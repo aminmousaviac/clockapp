@@ -80,11 +80,11 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
     val loaded=remember(revision,retry){runCatching{AlarmEngine.state(c) to AlarmEngine.profiles(c)}}
     val pair=loaded.getOrNull()
     if(pair==null){
-        OutlinedCard(Modifier.fillMaxWidth()){
+        NeoPanel(Modifier.fillMaxWidth()){
             Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text(local(fa,"Alarm data needs attention","اطلاعات زنگ نیاز به بررسی دارد"),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.titleMedium)
                 Text(local(fa,"Saved data was not reset. Alarm scheduling cannot be guaranteed until recovery succeeds. Use another alarm meanwhile.","اطلاعات ذخیره‌شده بازنشانی نشده است. تا بازیابی موفق، اجرای زنگ قابل تضمین نیست؛ فعلاً از یک زنگ دیگر استفاده کن."))
-                Button(onClick={retry++}){Text(local(fa,"Retry recovery","تلاش مجدد برای بازیابی"))}
+                NeoButton(onClick={retry++}){Text(local(fa,"Retry recovery","تلاش مجدد برای بازیابی"))}
                 TextButton(onClick=onPermissions){Text(local(fa,"Alarm health and permissions","سلامت و مجوزهای زنگ"))}
             }
         }
@@ -132,7 +132,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
         }
         return
     }
-    if(!exact||!notificationReady||!fullScreenReady)OutlinedCard(onClick=onPermissions,modifier=Modifier.fillMaxWidth()){
+    if(!exact||!notificationReady||!fullScreenReady)NeoCard(onClick=onPermissions,modifier=Modifier.fillMaxWidth()){
         Column(Modifier.padding(12.dp)){Text(local(fa,"Alarm permissions need attention","مجوزهای زنگ نیاز به بررسی دارند"),color=MaterialTheme.colorScheme.error)
             Text(local(fa,"Check exact alarm and lock-screen permissions","بررسی زنگ دقیق و نمایش صفحه قفل"))}
     }
@@ -404,7 +404,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
         NeoButton(enabled=valid,onClick={save()},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){Text(local(fa,"Save alarm","ذخیره زنگ"))}
     }){
     TaskPanel(if(days!=0&&prayer!=null)local(fa,"Time relative to prayer","زمان وابسته به اوقات شرعی")else local(fa,"When do you want to wake up?","چه ساعتی می‌خواهی بیدار شوی؟")){
-        OutlinedButton(enabled=days==0||prayer==null,onClick={TimePickerDialog(c,{_,h,m->hour=h;minute=m},hour,minute,true).show()},modifier=Modifier.fillMaxWidth().heightIn(min=80.dp)){
+        NeoOutlinedButton(enabled=days==0||prayer==null,onClick={TimePickerDialog(c,{_,h,m->hour=h;minute=m},hour,minute,true).show()},modifier=Modifier.fillMaxWidth().heightIn(min=80.dp)){
             Text(if(days!=0&&prayer!=null)PrayerLabels.name(prayer.event,fa) else ClockFormat.digits(alarmTime(initial.alarm.copy(hour=hour,minute=minute)),if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN),
                 style=if(days!=0&&prayer!=null)MaterialTheme.typography.titleLarge else MaterialTheme.typography.displayLarge)
         }
@@ -417,7 +417,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
     if(days==0&&(prayer!=null||holiday.behavior!=HolidayBehavior.NORMAL))Text(local(fa,"One-time alarms do not use prayer or holiday rules. Saving will remove these repeating rules.","زنگ یک‌بار از قواعد اوقات شرعی یا تعطیلات استفاده نمی‌کند؛ با ذخیره، این قواعد تکرار حذف می‌شوند."),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
 
     DestinationCard(local(fa,"Wake-up challenge","چالش بیدارباش"),if(challenge.enabled)local(fa,"On · configure challenge","فعال · تنظیم چالش")else local(fa,"Off · choose a challenge","خاموش · انتخاب چالش"),Icons.Default.Settings){detail="challenge"}
-    if(challenge.enabled)OutlinedButton(onClick={practice=1},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Practice this alarm's challenge","تمرین چالش همین زنگ"))}
+    if(challenge.enabled)NeoOutlinedButton(onClick={practice=1},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Practice this alarm's challenge","تمرین چالش همین زنگ"))}
     if(challenge.enabled)Text(local(fa,"The last alarm requires this challenge. Emergency exit remains available.","زنگ آخر به این چالش نیاز دارد؛ خروج اضطراری در دسترس است."),style=MaterialTheme.typography.bodySmall)
 
     AlarmSoundCard(fa,initial.id,playlist,builtIn,lists){id,internal->playlist=id;builtIn=internal}
@@ -443,7 +443,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
     }else{
         key(detail){
             ScrollActionPage(Modifier.weight(1f).fillMaxWidth(),actions={
-                Button(onClick={detail=if(detail=="timing")"goal"else ""},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){
+                NeoButton(onClick={detail=if(detail=="timing")"goal"else ""},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){
                     Text(if(detail=="timing")local(fa,"Back to wake-up mode","بازگشت به حالت بیدارباش")else local(fa,"Back to alarm","بازگشت به زنگ"))
                 }
             }){
@@ -451,7 +451,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
                 when(detail){
                     "repeat"->{
                         if(selectedFixedDate!=null){
-        OutlinedButton(enabled=fixedDate==null,onClick={datePick(c,selectedFixedDate){dateChoice=it.toString();days=0}}){Text(local(fa,"One-time date: ","تاریخ یک‌بار: ")+selectedFixedDate)}
+        NeoOutlinedButton(enabled=fixedDate==null,onClick={datePick(c,selectedFixedDate){dateChoice=it.toString();days=0}}){Text(local(fa,"One-time date: ","تاریخ یک‌بار: ")+selectedFixedDate)}
         if(fixedDate==null)TextButton(onClick={dateChoice=null;days=0}){Text(local(fa,"Use next occurrence instead","استفاده از نزدیک‌ترین نوبت"))}
     }else{
     DayChips(fa,days){days=it}
@@ -493,7 +493,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
                     }
                     "challenge"->{
                         ChallengeSettings(fa,challenge,{challenge=it},local(fa,"Wake-up challenge","چالش بیدارباش"))
-    if(challenge.enabled)OutlinedButton(onClick={practice=1},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Practice this alarm's challenge","تمرین چالش همین زنگ"))}
+    if(challenge.enabled)NeoOutlinedButton(onClick={practice=1},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Practice this alarm's challenge","تمرین چالش همین زنگ"))}
     if(challenge.enabled)Text(local(fa,"The last alarm requires this challenge. Emergency exit remains available.","زنگ آخر به این چالش نیاز دارد؛ خروج اضطراری در دسترس است."),style=MaterialTheme.typography.bodySmall)
                     }
                     "sound"->{
@@ -508,7 +508,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
                     }
                     "appearance"->{
                         GreetingControls(fa,greeting,true){greetingRaw=it?.let(RingAppearanceStore::encodeGreeting)?.toString()}
-        OutlinedButton(onClick={visualPreview=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Full-screen preview","پیش‌نمایش تمام‌صفحه"))}
+        NeoOutlinedButton(onClick={visualPreview=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Full-screen preview","پیش‌نمایش تمام‌صفحه"))}
     if(AlarmEngine.profiles(c).any{it.id==initial.id}||initial.legacyAlarmId!=null){
         TextButton(onClick={ringAppearance=!ringAppearance}){Text(local(fa,"Customize alarm screen","شخصی‌سازی صفحه بیدارباش")+(if(ringAppearance)" −"else" +"))}
         if(ringAppearance){
@@ -525,8 +525,8 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
         Scale(local(fa,"Response seconds","مهلت پاسخ (ثانیه)"),response,15,300){response=it}
         Text(local(fa,"A silent prompt appears first. No reply triggers audio and the challenge below; if none is selected, the original alarm challenge applies.","ابتدا پیام بی‌صدا می‌آید؛ اگر پاسخ ندهی زنگ و چالش زیر فعال می‌شود. بدون انتخاب چالش، چالش اصلی زنگ اعمال می‌شود."),style=MaterialTheme.typography.bodySmall)
         ChallengeSettings(fa,checkChallenge,{checkChallenge=it},local(fa,"Challenge after missed check","چالش پس از بررسی بی‌پاسخ"))
-        if(checkChallenge.enabled||challenge.enabled)OutlinedButton(onClick={practice=2},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Practice wake-check challenge","تمرین چالش بررسی بیداری"))}
-        OutlinedButton(onClick={runCatching{AlarmEngine.test(c,true)}.onSuccess{ok->android.widget.Toast.makeText(c,if(ok)local(fa,"Test in 15 seconds; lock screen if desired.","آزمون ۱۵ ثانیه دیگر؛ در صورت تمایل گوشی را قفل کن.")else local(fa,"Check exact alarm permission","مجوز زنگ دقیق را بررسی کن"),android.widget.Toast.LENGTH_LONG).show()}.onFailure{android.widget.Toast.makeText(c,local(fa,"Test failed","آزمون ناموفق"),android.widget.Toast.LENGTH_LONG).show()}}){Text(local(fa,"Try wake-check prompt","آزمایش پیام بررسی بیداری"))}
+        if(checkChallenge.enabled||challenge.enabled)NeoOutlinedButton(onClick={practice=2},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Practice wake-check challenge","تمرین چالش بررسی بیداری"))}
+        NeoOutlinedButton(onClick={runCatching{AlarmEngine.test(c,true)}.onSuccess{ok->android.widget.Toast.makeText(c,if(ok)local(fa,"Test in 15 seconds; lock screen if desired.","آزمون ۱۵ ثانیه دیگر؛ در صورت تمایل گوشی را قفل کن.")else local(fa,"Check exact alarm permission","مجوز زنگ دقیق را بررسی کن"),android.widget.Toast.LENGTH_LONG).show()}.onFailure{android.widget.Toast.makeText(c,local(fa,"Test failed","آزمون ناموفق"),android.widget.Toast.LENGTH_LONG).show()}}){Text(local(fa,"Try wake-check prompt","آزمایش پیام بررسی بیداری"))}
     }
                     }
                     "schedule"->{
@@ -538,9 +538,9 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
     if(days!=0){
         ScheduleRules(fa,days,holiday,prayer,{holidayRaw=WakeScheduleCodec.holiday(it).toString()},{prayerRaw=it?.let(WakeScheduleCodec::prayer)?.toString()})
         HorizontalDivider()
-            OutlinedButton(onClick={datePick(c,pause?:AppTime.localDate()){pauseRaw=it.toString()}}){Text(local(fa,"Pause through: ","توقف تا پایان: ")+(pause?.toString()?:"—"))}
+            NeoOutlinedButton(onClick={datePick(c,pause?:AppTime.localDate()){pauseRaw=it.toString()}}){Text(local(fa,"Pause through: ","توقف تا پایان: ")+(pause?.toString()?:"—"))}
             if(pause!=null)TextButton(onClick={pauseRaw=null}){Text(local(fa,"Remove pause","لغو توقف"))}
-            Button(onClick={datePick(c,AppTime.localDate()){exceptionDate=it}}){Text(local(fa,"Add date exception","افزودن استثنای تاریخ"))}
+            NeoButton(onClick={datePick(c,AppTime.localDate()){exceptionDate=it}}){Text(local(fa,"Add date exception","افزودن استثنای تاریخ"))}
             exceptions.sortedBy{it.date}.forEach{e->Row(verticalAlignment=Alignment.CenterVertically){
                 Text(e.date.toString()+" · "+if(e.skip)local(fa,"Skip","بدون زنگ")else "${e.hour}:${e.minute}",Modifier.weight(1f))
                 TextButton(onClick={exceptionDate=e.date}){Text(local(fa,"Edit","ویرایش"))}
@@ -567,7 +567,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
         var m by remember(d){mutableIntStateOf(e?.minute?:minute)}
         AlertDialog(onDismissRequest={exceptionDate=null},title={Text(d.toString())},text={Column{
             Toggle(fa,local(fa,"Skip this day","این روز زنگ نزن"),skip){skip=it}
-            if(!skip)OutlinedButton(onClick={TimePickerDialog(c,{_,a,b->h=a;m=b},h,m,true).show()}){Text("$h:$m")}
+            if(!skip)NeoOutlinedButton(onClick={TimePickerDialog(c,{_,a,b->h=a;m=b},h,m,true).show()}){Text("$h:$m")}
         }},confirmButton={TextButton(onClick={setExceptions(exceptions.filterNot{it.date==d}+WakeOverride(d,skip,if(skip)null else h,if(skip)null else m));exceptionDate=null}){Text(local(fa,"Save","ذخیره"))}},
         dismissButton={TextButton(onClick={exceptionDate=null}){Text(local(fa,"Cancel","انصراف"))}})
     }

@@ -76,10 +76,10 @@ import ir.clockapp.feature.music.ChoiceMenu
     }
     if(groupId==null){
         SectionHeading(local(fa,"Profiles","پروفایل‌ها"),local(fa,"Group different alarm schedules for work, university or other routines.","چند برنامه زنگ متفاوت را برای کار، دانشگاه یا برنامه‌های دیگر گروه‌بندی کن."))
-        Button(onClick={groupName="";icon="work";create=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"+ New profile","+ پروفایل جدید"))}
+        NeoButton(onClick={groupName="";icon="work";create=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"+ New profile","+ پروفایل جدید"))}
         groups.forEach{(id,list)->
             val p=list.first()
-            ElevatedCard(onClick={groupId=id},modifier=Modifier.fillMaxWidth()){
+            NeoCard(onClick={groupId=id},modifier=Modifier.fillMaxWidth()){
                 Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                     Text(p.groupName,style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary)
                     Text(local(fa,"${list.size} schedules","${list.size} برنامه زمانی"))
@@ -94,9 +94,9 @@ import ir.clockapp.feature.music.ChoiceMenu
         SectionHeading(first?.groupName?:groupName,local(fa,"Every schedule has its own time and settings.","هر برنامه ساعت و تنظیمات مستقل دارد."))
         Row{TextButton(onClick={groupName=first?.groupName.orEmpty();icon=first?.icon?:"work";color=first?.color?:0xFF7861C7.toInt();rename=true}){Text(local(fa,"Edit profile","ویرایش پروفایل"))}
             TextButton(onClick={deleteGroup=true}){Text(local(fa,"Delete profile","حذف پروفایل"))}}
-        Button(onClick={newId=freshId();copyId=null},modifier=Modifier.fillMaxWidth()){Text(local(fa,"+ Add schedule","+ افزودن ساعت"))}
+        NeoButton(onClick={newId=freshId();copyId=null},modifier=Modifier.fillMaxWidth()){Text(local(fa,"+ Add schedule","+ افزودن ساعت"))}
         if(members.isNotEmpty()){
-            OutlinedButton(onClick={appearance=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Customize profile alarm screen","شخصی‌سازی صفحه بیدارباش پروفایل"))}
+            NeoOutlinedButton(onClick={appearance=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Customize profile alarm screen","شخصی‌سازی صفحه بیدارباش پروفایل"))}
             var enabling by rememberSaveable(groupId){mutableStateOf<Boolean?>(null)}
             ActionPair(local(fa,"Enable all","فعال‌سازی همه"),{enabling=true},local(fa,"Disable all","غیرفعال‌سازی همه"),{enabling=false})
             enabling?.let{enable->
@@ -107,8 +107,8 @@ import ir.clockapp.feature.music.ChoiceMenu
                         feedback=applyAlarmBatch(members){p->AlarmEngine.saveProfile(c,p.copy(alarm=p.alarm.copy(enabled=enable)),rearmOnce=enable)}.summary(fa)
                     }){Text(local(fa,"Apply","اعمال"))}},dismissButton={TextButton(onClick={enabling=null}){Text(local(fa,"Cancel","انصراف"))}})
             }
-            if(members.size>1)OutlinedButton(onClick={share=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Apply common settings from a schedule","اعمال تنظیمات مشترک از یک زنگ"))}
-            OutlinedButton(onClick={
+            if(members.size>1)NeoOutlinedButton(onClick={share=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Apply common settings from a schedule","اعمال تنظیمات مشترک از یک زنگ"))}
+            NeoOutlinedButton(onClick={
                 val id=freshId()
                 members.forEach{p->val copy=p.copy(id=freshId(),groupId=id,groupName=p.groupName+local(fa," copy"," کپی"),alarm=p.alarm.copy(enabled=false),onceDate=null,generation="",legacyAlarmId=null,dateLocked=false)
                     if(save(copy,ChallengeStore.config(c,"p_${p.id}"),ChallengeStore.config(c,"check_p_${p.id}")))

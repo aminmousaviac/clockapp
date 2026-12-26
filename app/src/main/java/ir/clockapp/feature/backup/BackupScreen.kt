@@ -121,11 +121,11 @@ private fun sectionName(fa:Boolean,s:LibrarySection)=when(s){
             if(includeCore)CheckOption(cl(fa,"Include alarm background photos","تصاویر پس‌زمینه زنگ"),photos,{photos=it},!busy)
             Text(cl(fa,"Portable file limit: 24 MB. Large libraries can be exported separately; data are never silently truncated.","سقف فایل قابل انتقال ۲۴ مگابایت است. برای داده‌های حجیم، بخش‌ها را جدا ذخیره کن؛ اطلاعات بی‌صدا حذف نمی‌شوند."),style=MaterialTheme.typography.bodySmall)
         }
-        Button(enabled=!busy&&(includeCore||includeLibrary&&exportSections.isNotEmpty()||includeHistory),onClick={if(encrypted)passwordMode="export" else chooseDestination(null)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(cl(fa,"Save backup","ذخیره پشتیبان"))}
+        NeoButton(enabled=!busy&&(includeCore||includeLibrary&&exportSections.isNotEmpty()||includeHistory),onClick={if(encrypted)passwordMode="export" else chooseDestination(null)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(cl(fa,"Save backup","ذخیره پشتیبان"))}
     }
     HorizontalDivider()
     TaskPanel(cl(fa,"Restore from a file","بازیابی از فایل"),cl(fa,"Review the contents first, then choose what to restore.","ابتدا محتوای فایل را ببین و سپس بخش‌های موردنظر را انتخاب کن.")){
-        OutlinedButton(enabled=!busy,onClick={importFile.launch(arrayOf("application/json","text/plain","application/octet-stream"))},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(cl(fa,"Choose backup file","انتخاب فایل پشتیبان"))}
+        NeoOutlinedButton(enabled=!busy,onClick={importFile.launch(arrayOf("application/json","text/plain","application/octet-stream"))},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(cl(fa,"Choose backup file","انتخاب فایل پشتیبان"))}
         Text(cl(fa,"Older Sepideh JSON backups are supported.","پشتیبان‌های JSON نسخه‌های قبلی سپیده نیز پشتیبانی می‌شوند."),style=MaterialTheme.typography.bodySmall)
     }
     if(!ir.clockapp.engine.music.LocalMusic.allowed(c))TextButton(enabled=!busy,onClick={mediaPermission.launch(ir.clockapp.engine.music.LocalMusic.permission())}){Text(cl(fa,"Allow music access for relinking","مجوز موسیقی برای بازیابی آهنگ‌ها"))}

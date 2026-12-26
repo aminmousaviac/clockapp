@@ -1,5 +1,6 @@
 package ir.clockapp.feature.insights
 
+import ir.clockapp.core.designsystem.*
 import ir.clockapp.core.time.AppTime
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -42,7 +43,7 @@ import kotlinx.coroutines.delay
     Text(cl(fa,"Current recorded confirmation streak: ","روزهای متوالی دارای تأیید: ")+InsightTimeline.streak(days,LocalDate.now(zone)))
     Text(cl(fa,"Counts calendar days, not scheduled days; missing data breaks the streak.","براساس روز تقویمی است، نه روز برنامه‌ریزی‌شده؛ داده ناموجود زنجیره را قطع می‌کند."),style=MaterialTheme.typography.bodySmall)
     days.takeLast(7).reversed().forEach{d->
-        OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){
+        NeoPanel(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){
             Text(ClockFormat.date(d.date,if(fa)CalendarMode.PERSIAN else CalendarMode.GREGORIAN,DateStyle.SHORT,if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN,fa))
             Text(cl(fa,"Rang ${d.fired} · Confirmed ${d.confirmed} · Missed ${d.missed}","زنگ ${d.fired} · تأیید ${d.confirmed} · ازدست‌رفته ${d.missed}"))
             Text(cl(fa,"Snoozed ${d.snoozed} · Mean delay ","تعویق ${d.snoozed} · میانگین فاصله ")+(d.averageDelay?.let{String.format(Locale.ROOT,"%+.1f min",it)}?:"—"),style=MaterialTheme.typography.bodySmall)
@@ -67,7 +68,7 @@ import kotlinx.coroutines.delay
     val at=page.coerceIn(0,pageCount-1)
     result.subList(at*30,minOf(result.size,(at+1)*30)).forEach{item->
         val z=Instant.ofEpochMilli(item.at).atZone(zone)
-        OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){
+        NeoPanel(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){
             Text(item.title+" · "+outcomeText(fa,item.outcome))
             Text(ClockFormat.date(z.toLocalDate(),if(fa)CalendarMode.PERSIAN else CalendarMode.GREGORIAN,DateStyle.SHORT,if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN,fa)+" · "+z.format(DateTimeFormatter.ofPattern("HH:mm:ss")),style=MaterialTheme.typography.bodySmall)
             Text((if(item.kind=="WAKE")cl(fa,"Wake session","جلسه بیداری")else cl(fa,"Alarm event","رویداد زنگ"))+(if(item.check>0)" · "+cl(fa,"Check ","بررسی ")+item.check else ""),style=MaterialTheme.typography.bodySmall)

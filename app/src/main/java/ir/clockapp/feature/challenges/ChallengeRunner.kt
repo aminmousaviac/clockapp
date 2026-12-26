@@ -1,5 +1,6 @@
 package ir.clockapp.feature.challenges
 
+import ir.clockapp.core.designsystem.*
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -53,7 +54,7 @@ fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStag
     var fallback by rememberSaveable(index){mutableStateOf(false)}
     var askFallback by remember(index,fallback){mutableStateOf(false)}
     var done by rememberSaveable(config){mutableStateOf(false)}
-    if(sequence.isEmpty()){Button(onClick=onComplete){Text(ct(fa,"Continue","ادامه"))};return}
+    if(sequence.isEmpty()){NeoButton(onClick=onComplete){Text(ct(fa,"Continue","ادامه"))};return}
     if(index>=sequence.size||done)return
     val stageIndex=index
     val original=sequence[index]
@@ -100,11 +101,11 @@ private val MathQuestionSaver=listSaver<MathQuestion,Any>(
     val c=LocalContext.current
     val q=rememberSaveable(level,practice,saver=MathQuestionSaver){ChallengePromptHistory.math(c,practice,level)}
     var answer by rememberSaveable{mutableStateOf("")};var wrong by rememberSaveable{mutableStateOf(false)}
-    ElevatedCard(Modifier.fillMaxWidth()){CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr){Text(q.prompt,Modifier.fillMaxWidth().padding(20.dp),style=MaterialTheme.typography.headlineLarge,textAlign=TextAlign.Center)}}
+    NeoPanel(Modifier.fillMaxWidth()){CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr){Text(q.prompt,Modifier.fillMaxWidth().padding(20.dp),style=MaterialTheme.typography.headlineLarge,textAlign=TextAlign.Center)}}
     OutlinedTextField(answer,{answer=it;wrong=false},label={Text(ct(fa,"Answer","پاسخ"))},singleLine=true,
         keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),isError=wrong,modifier=Modifier.fillMaxWidth())
     TextButton(onClick={answer=if(answer.startsWith("-"))answer.drop(1)else "-"+answer;wrong=false}){Text(ct(fa,"Change sign (+ / −)","تغییر علامت (+ / −)"))}
-    Button(onClick={if(Challenges.number(answer)==q.answer)done()else wrong=true},enabled=answer.isNotBlank(),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Check","بررسی"))}
+    NeoButton(onClick={if(Challenges.number(answer)==q.answer)done()else wrong=true},enabled=answer.isNotBlank(),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Check","بررسی"))}
     if(wrong)Text(ct(fa,"Try again","دوباره تلاش کن"),color=MaterialTheme.colorScheme.error)
 }
 @Composable private fun MemoryStage(fa:Boolean,level:Int,grid:Int,seconds:Int,practice:Boolean,done:()->Unit){
@@ -131,7 +132,7 @@ private val MathQuestionSaver=listSaver<MathQuestion,Any>(
                     disabledContainerColor=if(lit)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)){Text(if(lit)"●"else "·",color=if(lit)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)}
         }
     }}
-    Button(enabled=!showing,onClick={if(selected==pattern)done()else{wrong=true;attempt++}},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Check pattern","بررسی الگو"))}
+    NeoButton(enabled=!showing,onClick={if(selected==pattern)done()else{wrong=true;attempt++}},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Check pattern","بررسی الگو"))}
     if(wrong)Text(ct(fa,"Incorrect, new pattern","اشتباه؛ الگوی جدید"))
 }
 @Composable private fun PuzzleStage(fa:Boolean,level:Int,practice:Boolean,done:()->Unit){
@@ -156,7 +157,7 @@ private val MathQuestionSaver=listSaver<MathQuestion,Any>(
     var typed by rememberSaveable{mutableStateOf("")};var wrong by rememberSaveable{mutableStateOf(false)}
     Text(phrase,style=MaterialTheme.typography.titleMedium)
     OutlinedTextField(typed,{typed=it;wrong=false},label={Text(ct(fa,"Type the phrase","عبارت را تایپ کن"))},isError=wrong,modifier=Modifier.fillMaxWidth())
-    Button(onClick={if(Challenges.normalize(typed)==Challenges.normalize(phrase))done()else wrong=true},enabled=typed.isNotBlank(),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Check","بررسی"))}
+    NeoButton(onClick={if(Challenges.normalize(typed)==Challenges.normalize(phrase))done()else wrong=true},enabled=typed.isNotBlank(),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(ct(fa,"Check","بررسی"))}
     if(wrong)Text(ct(fa,"The phrase does not match. Try again.","عبارت یکسان نیست؛ دوباره تلاش کن."),color=MaterialTheme.colorScheme.error)
 }
 @Composable private fun StepsStage(fa:Boolean,target:Int,done:()->Unit,alternative:(()->Unit)?){
@@ -171,7 +172,7 @@ private val MathQuestionSaver=listSaver<MathQuestion,Any>(
     var steps by rememberSaveable(target){mutableIntStateOf(0)}
     var failed by remember{mutableStateOf(false)}
     val sensor=detector?:counter
-    if(!granted&&Build.VERSION.SDK_INT>=29)Button(onClick={launcher.launch(Manifest.permission.ACTIVITY_RECOGNITION)}){Text(ct(fa,"Allow motion permission","مجوز فعالیت حرکتی"))}
+    if(!granted&&Build.VERSION.SDK_INT>=29)NeoButton(onClick={launcher.launch(Manifest.permission.ACTIVITY_RECOGNITION)}){Text(ct(fa,"Allow motion permission","مجوز فعالیت حرکتی"))}
     if(sensor==null||!granted||failed){
         Text(ct(fa,"Step sensor or permission is unavailable.","حسگر قدم‌شمار یا مجوز حرکت در دسترس نیست."),color=MaterialTheme.colorScheme.error)
         if(alternative!=null)TextButton(onClick=alternative){Text(ct(fa,"Use math instead","چالش ریاضی جایگزین"))}
@@ -209,14 +210,14 @@ private val MathQuestionSaver=listSaver<MathQuestion,Any>(
     var wrong by remember{mutableStateOf(false)}
     if(plan==null){
         Text(ct(fa,"Not enough active QR targets are available for this mode.","کد QR فعال کافی برای این روش در دسترس نیست."))
-        if(alternative!=null)Button(onClick=alternative){Text(ct(fa,"Use math instead","چالش ریاضی جایگزین"))}
+        if(alternative!=null)NeoButton(onClick=alternative){Text(ct(fa,"Use math instead","چالش ریاضی جایگزین"))}
         return
     }
     val progress=scanned.size
     if(progress>=plan.required)return
     val remaining=plan.remaining(scanned)
     val next=if(plan.ordered||plan.ids.size==1)remaining.firstOrNull()else null
-    ElevatedCard(Modifier.fillMaxWidth()){
+    NeoPanel(Modifier.fillMaxWidth()){
         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Text(qrModeTitle(config.qrMode,fa),style=MaterialTheme.typography.labelLarge)
             Text(ct(fa,"$progress / ${plan.required} codes scanned","$progress از ${plan.required} کد اسکن شد"),style=MaterialTheme.typography.titleLarge)
@@ -251,7 +252,7 @@ private val MathQuestionSaver=listSaver<MathQuestion,Any>(
         val c=LocalContext.current
         val targets=remember(config){ChallengeStore.targets(c).filter{it.active}.associateBy{it.id}}
         val plan=remember(config,targets){QrPlan.create(config,targets.keys,Random(19))}
-        ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){
+        NeoPanel(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){
             Text(qrModeTitle(config.qrMode,fa))
             Text("0 / ${plan?.required?:0}",style=MaterialTheme.typography.titleLarge)
             plan?.ids?.forEach{id->Text("○ "+targets.getValue(id).name)}
@@ -259,5 +260,5 @@ private val MathQuestionSaver=listSaver<MathQuestion,Any>(
         Box(Modifier.fillMaxWidth().height(180.dp).then(Modifier.background(androidx.compose.ui.graphics.Color.DarkGray)),contentAlignment=Alignment.Center){Text(ct(fa,"Camera preview placeholder","نمای نمونه دوربین"),color=androidx.compose.ui.graphics.Color.White)}
     }
     Text(ct(fa,"Visual preview only. Sensors and camera are not started; practice the actual task from challenge settings.","فقط پیش‌نمایش ظاهری؛ حسگر و دوربین فعال نیستند. تمرین واقعی در تنظیمات چالش در دسترس است."),style=MaterialTheme.typography.bodySmall)
-    OutlinedButton(onClick=done,modifier=Modifier.fillMaxWidth()){Text(ct(fa,"Next preview stage","مرحله بعدی پیش‌نمایش"))}
+    NeoOutlinedButton(onClick=done,modifier=Modifier.fillMaxWidth()){Text(ct(fa,"Next preview stage","مرحله بعدی پیش‌نمایش"))}
 }

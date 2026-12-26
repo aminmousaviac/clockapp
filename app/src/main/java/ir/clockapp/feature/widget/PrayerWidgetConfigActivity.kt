@@ -52,7 +52,7 @@ class PrayerWidgetConfigActivity:ComponentActivity(){
                             Row(verticalAlignment=Alignment.CenterVertically){TextButton(onClick={finish()}){Text(local(fa,"Cancel","انصراف"))};Text(local(fa,"Prayer widget","ویجت اوقات شرعی"),style=MaterialTheme.typography.titleLarge)}
                             ScrollActionPage(Modifier.weight(1f),actions={
                             if(error)Text(local(fa,"Unable to save widget","ذخیره ویجت ناموفق"),color=MaterialTheme.colorScheme.error)
-                            Button(onClick={
+                            NeoButton(onClick={
                                 runCatching{require(id in PrayerWidgetProvider.ids(this@PrayerWidgetConfigActivity));WidgetProfiles.savePrayer(this@PrayerWidgetConfigActivity,id,name,o);PrayerWidgetProvider.refreshAll(this@PrayerWidgetConfigActivity)}
                                     .onSuccess{setResult(RESULT_OK,Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id));finish()}
                                     .onFailure{error=true}
@@ -63,7 +63,7 @@ class PrayerWidgetConfigActivity:ComponentActivity(){
                             WidgetPreviewSizes(fa,id){w,h,m->PrayerWidgetPreview(o,fa,w,h,m)}
                             WidgetProfileControls(fa,id,prayer=o){t->t.prayer?.let{o=it}}
                             PrayerWidgetControls(fa,o){o=it}
-                            OutlinedButton(onClick={o=PrayerWidgetOptions()},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Restore default settings","بازنشانی تنظیمات"))}
+                            NeoOutlinedButton(onClick={o=PrayerWidgetOptions()},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Restore default settings","بازنشانی تنظیمات"))}
                             }
                         }
                     }
@@ -101,7 +101,7 @@ class PrayerWidgetConfigActivity:ComponentActivity(){
     ir.clockapp.core.designsystem.DetailPage(local(fa,"City & calculation","شهر و محاسبه"),o.settings(base).place.title(fa)){
     CheckOption(local(fa,"Independent calculation","محاسبات کاملاً مستقل"),o.independent!=null,{on->change(if(on)o.copy(independent=o.settings(base)) else o.copy(independent=null,place=null,method=null))},detail=local(fa,"Independent settings affect only this widget. Turning off follows app calculation.","تنظیمات مستقل فقط همین ویجت را تغییر می‌دهد؛ با خاموش‌کردن، محاسبات تابع برنامه است."))
     if(o.independent!=null){IndependentPrayerControls(fa,o.independent){change(o.copy(independent=it))}}else{
-    OutlinedButton(onClick={cityPicker=true},modifier=Modifier.fillMaxWidth()){
+    NeoOutlinedButton(onClick={cityPicker=true},modifier=Modifier.fillMaxWidth()){
         Text(o.place?.title(fa)?:local(fa,"Follow prayer settings: ","تابع اوقات شرعی: ")+base.place.title(fa))
     }
     val methods=listOf<PrayerMethod?>(null)+PrayerMethod.entries

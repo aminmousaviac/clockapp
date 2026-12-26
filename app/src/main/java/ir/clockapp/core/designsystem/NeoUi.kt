@@ -44,7 +44,7 @@ fun Modifier.neoShadow(color:Color,offset:Dp=Neo.shadow,radius:Dp=Neo.radius):Mo
     else Surface(onClick=onClick,modifier=shadowed,shape=Neo.shape,color=color,contentColor=contentColor,border=border,content=content)
 }
 
-@Composable fun NeoButton(onClick:()->Unit,modifier:Modifier=Modifier,enabled:Boolean=true,primary:Boolean=true,
+@Composable fun NeoButton(onClick:()->Unit,modifier:Modifier=Modifier,enabled:Boolean=true,primary:Boolean=true,contentPadding:PaddingValues=ButtonDefaults.ContentPadding,
     content:@Composable RowScope.()->Unit){
     val c=MaterialTheme.colorScheme
     Button(onClick=onClick,enabled=enabled,shape=Neo.shape,
@@ -52,11 +52,11 @@ fun Modifier.neoShadow(color:Color,offset:Dp=Neo.shadow,radius:Dp=Neo.radius):Mo
         border=BorderStroke(Neo.border,if(enabled)c.outline else c.outline.copy(alpha=.38f)),
         colors=ButtonDefaults.buttonColors(containerColor=if(primary)c.primary else c.surface,
             contentColor=if(primary)c.onPrimary else c.onSurface),
-        content=content)
+        contentPadding=contentPadding,content=content)
 }
 
-@Composable fun NeoOutlinedButton(onClick:()->Unit,modifier:Modifier=Modifier,enabled:Boolean=true,content:@Composable RowScope.()->Unit){
-    NeoButton(onClick=onClick,modifier=modifier,enabled=enabled,primary=false,content=content)
+@Composable fun NeoOutlinedButton(onClick:()->Unit,modifier:Modifier=Modifier,enabled:Boolean=true,contentPadding:PaddingValues=ButtonDefaults.ContentPadding,content:@Composable RowScope.()->Unit){
+    NeoButton(onClick=onClick,modifier=modifier,enabled=enabled,primary=false,contentPadding=contentPadding,content=content)
 }
 
 @Composable fun NeoPanel(modifier:Modifier=Modifier,color:Color=MaterialTheme.colorScheme.surface,content:@Composable ColumnScope.()->Unit){
@@ -65,16 +65,23 @@ fun Modifier.neoShadow(color:Color,offset:Dp=Neo.shadow,radius:Dp=Neo.radius):Mo
 
 @Composable fun NeoTabs(labels:List<String>,selected:Int,modifier:Modifier=Modifier,onSelect:(Int)->Unit){
     val c=MaterialTheme.colorScheme
-    Row(modifier.fillMaxWidth().selectableGroup(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        labels.forEachIndexed{index,label->
-            val on=index==selected
-            Surface(modifier=Modifier.weight(1f).heightIn(min=48.dp).then(if(on)Modifier.neoShadow(c.outline,3.dp)else Modifier)
-                .selectable(selected=on,role=Role.Tab,onClick={onSelect(index)}),
-                shape=Neo.shape,color=if(on)c.primary else c.surface,contentColor=if(on)c.onPrimary else c.onSurface,
-                border=BorderStroke(if(on)Neo.border else 1.5.dp,c.outline)){
-                Box(Modifier.padding(horizontal=4.dp,vertical=10.dp),contentAlignment=Alignment.Center){
-                    Text(label,style=MaterialTheme.typography.labelLarge,textAlign=TextAlign.Center)
+    // More than four labels wrap onto rows of three so that none gets squeezed or hidden off screen.
+    val columns=if(labels.size>4)3 else labels.size.coerceAtLeast(1)
+    Column(modifier.fillMaxWidth().selectableGroup(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        labels.withIndex().toList().chunked(columns).forEach{group->
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                group.forEach{(index,label)->
+                    val on=index==selected
+                    Surface(modifier=Modifier.weight(1f).heightIn(min=48.dp).then(if(on)Modifier.neoShadow(c.outline,3.dp)else Modifier)
+                        .selectable(selected=on,role=Role.Tab,onClick={onSelect(index)}),
+                        shape=Neo.shape,color=if(on)c.primary else c.surface,contentColor=if(on)c.onPrimary else c.onSurface,
+                        border=BorderStroke(if(on)Neo.border else 1.5.dp,c.outline)){
+                        Box(Modifier.padding(horizontal=4.dp,vertical=10.dp),contentAlignment=Alignment.Center){
+                            Text(label,style=MaterialTheme.typography.labelLarge,textAlign=TextAlign.Center)
+                        }
+                    }
                 }
+                repeat(columns-group.size){Spacer(Modifier.weight(1f))}
             }
         }
     }
