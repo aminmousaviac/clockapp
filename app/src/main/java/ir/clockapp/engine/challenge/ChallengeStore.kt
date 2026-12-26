@@ -4,6 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import ir.clockapp.engine.alarm.AlarmSpec
+import ir.clockapp.engine.alarm.WakeGuard
 import ir.clockapp.engine.music.MusicStore
 import java.util.UUID
 
@@ -50,7 +51,9 @@ object ChallengeStore {
     fun forAlarm(c:Context,a:AlarmSpec):ChallengeConfig{
         if(a.test||a.timerDurationMs>0)return ChallengeConfig()
         val own=config(c,key(a))
-        return if(a.checkIndex>0&&!own.enabled&&a.profileId!=null)config(c,"p_${a.profileId}")else own
+        val chosen=if(a.checkIndex>0&&!own.enabled&&a.profileId!=null)config(c,"p_${a.profileId}")else own
+        // Wake lock without a challenge would be a plain button, so it falls back to three math problems.
+        return if(!chosen.enabled&&WakeGuard.locked(c,WakeGuard.key(a)))ChallengeConfig(kinds=listOf(ChallengeKind.MATH),rounds=3)else chosen
     }
     @Synchronized internal fun installProfilePrivate(c:Context,id:String,main:JSONObject,checkConfig:JSONObject){
         check(MusicStore.unlocked(c))

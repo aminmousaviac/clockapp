@@ -74,7 +74,7 @@ class RingService : Service() {
                 EMERGENCY -> AlarmEngine.parse(intent.data)?.let { o ->
                     val state=AlarmEngine.state(this)
                     val a=state.alarms.firstOrNull{it.id==o.id}
-                    if(state.active.firstOrNull()?.token==o.token && a!=null && ChallengeGate.consume(o.token,EMERGENCY)){
+                    if(state.active.firstOrNull()?.token==o.token && a!=null && !WakeGuard.locked(this,WakeGuard.key(a)) && ChallengeGate.consume(o.token,EMERGENCY)){
                         ChallengeStore.record(this,ChallengeEvent(o.token,a.profileId,null,"EMERGENCY_STOP",0,System.currentTimeMillis()))
                         AlarmEngine.finish(this,o.token,AlarmOutcome.EMERGENCY_STOPPED)
                     }
@@ -180,7 +180,10 @@ class RingService : Service() {
         }
         if(quietKind!=null&&SystemClock.elapsedRealtime()>=quietUntil)endQuiet()
         if (android.os.SystemClock.elapsedRealtime() >= expiresAt) {
-            AlarmEngine.finish(this, next.token, AlarmOutcome.TIMED_OUT)
+            // A locked alarm that nobody answers comes back instead of giving up.
+            val again=WakeGuard.locked(this,WakeGuard.key(spec))&&!spec.test&&spec.timerDurationMs==0L&&
+                AlarmEngine.finish(this, next.token, AlarmOutcome.SNOOZED)
+            if(!again)AlarmEngine.finish(this, next.token, AlarmOutcome.TIMED_OUT)
             refresh()
         } else handler.postDelayed({
             runCatching { refresh() }.onFailure { Log.e("ClockApp", "Alarm refresh failed", it); stopSelf() }

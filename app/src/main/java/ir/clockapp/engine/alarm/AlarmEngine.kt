@@ -102,6 +102,7 @@ object AlarmEngine {
         challenge:ChallengeConfig = ChallengeStore.config(c,"a_${spec.id}")): Boolean {
         val s = state(c)
         val old = s.alarms.firstOrNull { it.id == spec.id }
+        require(spec.id==0L||s.active.none{it.id==spec.id}){"Alarm is currently ringing"}
         require(spec.profileId == null && spec.timerDurationMs==0L && (spec.id == 0L || old?.profileId == null && old != null && old.timerDurationMs==0L))
         val id = old?.id ?: s.nextId
         val now = System.currentTimeMillis()
@@ -123,6 +124,7 @@ object AlarmEngine {
     @Synchronized fun delete(c: Context, id: Long) {
         val s = state(c)
         val old = s.alarms.firstOrNull { it.id == id } ?: return
+        require(s.active.none{it.id==id}){"Alarm is currently ringing"}
         require(old.profileId == null && old.timerDurationMs==0L)
         commit(c, s.copy(alarms = s.alarms.filterNot { it.id == id }, active = s.active.filterNot { it.id == id }))
         cancelSlots(c, old)
@@ -273,6 +275,7 @@ object AlarmEngine {
         if (o.kind == AlarmKind.REGULAR) occurrence(next, AlarmKind.REGULAR)?.let { schedule(c, it) }
         storage(c).event(o, if (late) AlarmOutcome.MISSED else if (coalesced) AlarmOutcome.COALESCED else AlarmOutcome.FIRED, now, a)
         if (a.profileId != null) reconcile(c)
+        if(!late&&!coalesced&&!timer&&!a.test)WakeGuard.ringStarted(c,WakeGuard.key(a))
         return !late && !coalesced
     }
     @Synchronized fun finish(c: Context, token: String, outcome: AlarmOutcome,consumeSkip:Boolean=false): Boolean {
@@ -347,6 +350,7 @@ object AlarmEngine {
     }
     @Synchronized fun saveProfile(c:Context,p:WakeProfile,challenge:ChallengeConfig?=null,
         checkChallenge:ChallengeConfig?=null,rearmOnce:Boolean=false,fixedDate:LocalDate?=null):Boolean {
+        require(!WakeGuard.locked(c,p.id)){"Alarm is locked until the wake challenge is done"}
         val state=state(c)
         require(state.active.none{o->state.alarms.any{it.id==o.id&&(it.profileId==p.id||it.id==p.legacyAlarmId)}}){"Alarm is currently ringing"}
         val old=WakeStore.profiles(c).firstOrNull{it.id==p.id}
@@ -363,6 +367,7 @@ object AlarmEngine {
         val copy=p.copy(id=java.util.UUID.randomUUID().toString(),title=title,alarm=p.alarm.copy(id=0,enabled=false,nextAt=0,snoozeAt=0),
             onceDate=p.onceDate?.takeIf{p.dateLocked},generation="",legacyAlarmId=null)
         val challenge=if(p.legacyAlarmId!=null&&profiles(c).none{it.id==p.id})ChallengeStore.config(c,"a_${p.legacyAlarmId}")else ChallengeStore.config(c,"p_${p.id}")
+        WakeGuard.set(c,copy.id,WakeGuard.enabled(c,p.id))
         val ok=saveProfile(c,copy,challenge,ChallengeStore.config(c,"check_p_${p.id}"))
         ir.clockapp.engine.ring.RingAppearanceStore.copyOverride(c,ir.clockapp.engine.ring.RingAppearanceStore.alarm(p.id),ir.clockapp.engine.ring.RingAppearanceStore.alarm(copy.id))
         return ok
@@ -381,6 +386,7 @@ object AlarmEngine {
     }
     @Synchronized fun canSkip(c:Context,a:AlarmSpec,o:Occurrence,snooze:Boolean=false):Boolean{
         if(a.test||a.timerDurationMs>0)return false
+        if(!snooze&&WakeGuard.locked(c,WakeGuard.key(a)))return false
         val s=state(c)
         val later=a.session!=null&&s.alarms.any{it.session==a.session&&it.id!=a.id&&it.checkIndex==0&&it.nextAt>0}
         val cfg=ChallengeStore.forAlarm(c,a)
@@ -394,6 +400,7 @@ object AlarmEngine {
         return finish(c,token,if(snooze)AlarmOutcome.SNOOZED else AlarmOutcome.SKIPPED,consumeSkip=true)
     }
     @Synchronized fun deleteProfile(c:Context,id:String){
+        require(!WakeGuard.locked(c,id)){"Alarm is locked until the wake challenge is done"}
         val p=WakeStore.profiles(c).firstOrNull{it.id==id}
         p?.legacyAlarmId?.let{legacy->if(state(c).alarms.any{it.id==legacy&&it.profileId==null})delete(c,legacy)}
         WakeStore.delete(c,id)
@@ -415,7 +422,7 @@ object AlarmEngine {
         val s=state(c);val o=s.active.firstOrNull()?:return false
         if(o.token!=token)return false
         val a=s.alarms.firstOrNull{it.id==o.id}?:return false
-        val session=a.session?:return finish(c,token,AlarmOutcome.AWAKE_CONFIRMED).also{ok->if(ok)RingUiState.confirmed(RingReceipt(token,null,a.checkIndex,if(a.test&&a.checkIndex>0)1 else 0))}
+        val session=a.session?:return finish(c,token,AlarmOutcome.AWAKE_CONFIRMED).also{ok->if(ok)WakeGuard.release(c,WakeGuard.key(a));if(ok)RingUiState.confirmed(RingReceipt(token,null,a.checkIndex,if(a.test&&a.checkIndex>0)1 else 0))}
         val p=WakeStore.profiles(c).firstOrNull{it.id==a.profileId}?:return false
         val now=System.currentTimeMillis()
         val removed=s.alarms.filter{it.session==session};val ids=removed.map{it.id}.toSet()
@@ -432,6 +439,7 @@ object AlarmEngine {
             commit(c,s.copy(nextId=s.nextId+(if(check!=null)1 else 0),
                 alarms=s.alarms.filterNot{it.id in ids}+listOfNotNull(check),active=s.active.filterNot{it.id in ids},closedSessions=s.closedSessions+session))
         }catch(e:Exception){check?.let{cancelSlots(c,it)};throw e}
+        if(check==null)WakeGuard.release(c,WakeGuard.key(a))
         runCatching{WakeStore.close(c,session)}
         removed.forEach{cancelSlots(c,it)}
         RingUiState.confirmed(RingReceipt(token,check?.nextAt,a.checkIndex,p.checks.count))

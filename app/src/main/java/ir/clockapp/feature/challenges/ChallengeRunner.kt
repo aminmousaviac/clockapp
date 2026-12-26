@@ -44,10 +44,10 @@ fun kindName(k:ChallengeKind,fa:Boolean)=when(k){
 }
 
 @Composable
-fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStage:(ChallengeKind,String,Long)->Unit={ _, _, _ -> },practice:Boolean=false,onQrCamera:(Boolean)->Unit={},visualPreview:Boolean=false){
+fun ChallengeRunner(fa:Boolean,config:ChallengeConfig,onComplete:()->Unit,onStage:(ChallengeKind,String,Long)->Unit={ _, _, _ -> },practice:Boolean=false,onQrCamera:(Boolean)->Unit={},visualPreview:Boolean=false,forceAlternative:Boolean=false){
     val context=LocalContext.current
     // Snapshot for this run; never accept a restored alternative when disabled.
-    val allowAlternative=remember{ir.clockapp.core.preferences.AlarmBehaviorStore.read(context).mathAlternativeEnabled}
+    val allowAlternative=remember{forceAlternative||ir.clockapp.core.preferences.AlarmBehaviorStore.read(context).mathAlternativeEnabled}
     val seed=rememberSaveable(config){Random.nextInt()}
     val sequence=remember(config,seed){config.sequence(Random(seed))}
     var index by rememberSaveable(config){mutableIntStateOf(0)}

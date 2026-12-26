@@ -139,6 +139,7 @@ class RingActivity : ComponentActivity() {
                                 var requested by rememberSaveable(current.token){mutableStateOf(false)}
                                 var solved by rememberSaveable(current.token){mutableStateOf(false)}
                                 var emergency by remember{mutableStateOf(false)}
+                                val locked=remember(current.token){WakeGuard.locked(this@RingActivity,WakeGuard.key(spec))}
                                 var confirmAt by remember{mutableLongStateOf(0L)}
                                 val p=remember(spec.profileId){WakeStore.profiles(this@RingActivity).firstOrNull{it.id==spec.profileId}}
                                 val count=state.alarms.count{it.session!=null&&it.session==spec.session&&it.checkIndex==0&&it.nextAt>0}
@@ -175,7 +176,7 @@ class RingActivity : ComponentActivity() {
                                                 if(requested&&!prompting){
                                                     if(!solved)ChallengeRunner(fa,cfg,onComplete={solved=true;complete(RingService.CONFIRM)},onStage={kind,result,duration->
                                                         ChallengeStore.record(this@RingActivity,ChallengeEvent(current.token,spec.profileId,kind,result,duration,System.currentTimeMillis()))
-                                                    },onQrCamera={active->
+                                                    },forceAlternative=locked,onQrCamera={active->
                                                         if(active){cameraToken=current.token;sendQuiet(current.token,true)}
                                                         else {if(cameraToken==current.token)cameraToken=null;sendQuiet(current.token,false)}
                                                     })
@@ -192,7 +193,8 @@ class RingActivity : ComponentActivity() {
                                                         {command(current,RingService.SNOOZE)},{command(current,RingService.DISMISS)})
                                                     if(!prompting&&((spec.test&&spec.checkIndex==0)||spec.timerDurationMs>0))RingPrimary(o,local(fa,"Stop","قطع زنگ"),{command(current,RingService.DISMISS)})
                                                 }
-                                                if(!spec.test&&spec.timerDurationMs==0L){
+                                                if(locked)Text(local(fa,"Wake lock: finish the challenge to stop","قفل بیداری فعاله؛ فقط با انجام چالش قطع می‌شه"),color=Color(o.inkOn(o.bg)),textAlign=TextAlign.Center)
+                                if(!locked&&!spec.test&&spec.timerDurationMs==0L){
                                                     TextButton(onClick={emergency=true;confirmAt=SystemClock.elapsedRealtime()},modifier=Modifier.heightIn(min=48.dp)){
                                                         Text(local(fa,"Emergency stop options","گزینه توقف اضطراری"),color=MaterialTheme.colorScheme.onSurfaceVariant)
                                                     }

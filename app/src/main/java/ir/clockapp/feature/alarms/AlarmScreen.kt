@@ -212,6 +212,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
 @Composable internal fun AlarmDefinitionCard(fa:Boolean,p:WakeProfile,enabled:Boolean,onEdit:()->Unit,onToggle:(Boolean)->Unit,onDelete:()->Unit,
     extraActions:@Composable (() -> Unit)->Unit={}){
     var menu by rememberSaveable(p.id){mutableStateOf(false)}
+    val locked=ir.clockapp.engine.alarm.WakeGuard.locked(androidx.compose.ui.platform.LocalContext.current,p.id)
     NeoCard(Modifier.fillMaxWidth(),color=if(enabled)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,onClick=onEdit){
         Column(Modifier.padding(ClockSpacing.medium),verticalArrangement=Arrangement.spacedBy(4.dp)){
             Row(verticalAlignment=Alignment.CenterVertically){
@@ -223,9 +224,10 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
                     Text(alarmDigits(repeatLabel(p.alarm.days,fa)+(if(p.dateLocked)"، "+p.onceDate else ""),fa),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(if(enabled)local(fa,"Enabled","فعال")else local(fa,"Disabled","غیرفعال"),style=MaterialTheme.typography.labelMedium,
                         color=if(enabled)MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
-                    if(p.groupId!=null)Text(p.groupName,color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
+                    if(locked)Text(local(fa,"Locked until the challenge is done","قفل تا انجام چالش"),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.labelLarge)
+                if(p.groupId!=null)Text(p.groupName,color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
                 }
-                Switch(enabled,onToggle,modifier=Modifier.semantics{contentDescription=local(fa,"Enable "+p.title,"فعال بودن "+p.title)})
+                Switch(enabled,onToggle,enabled=!locked,modifier=Modifier.semantics{contentDescription=local(fa,"Enable "+p.title,"فعال بودن "+p.title)})
                 Box{
                     IconButton(onClick={menu=true}){Icon(Icons.Default.MoreVert,tint=MaterialTheme.colorScheme.onSurfaceVariant,contentDescription=local(fa,"Alarm actions","گزینه‌های زنگ"))}
                     DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
@@ -362,7 +364,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
             }.distinct()
             if(issues.isNotEmpty()){readinessWarning=issues;return}
         }
-        onSave(draftProfile(),challenge,checkChallenge)
+        val saved=draftProfile();ir.clockapp.engine.alarm.WakeGuard.set(c,saved.id,strict);onSave(saved,challenge,checkChallenge)
     }
     fun close(){
         if(detail.isNotEmpty()){detail=if(detail=="timing")"goal"else "";return}
@@ -382,6 +384,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
         else->local(fa,if(isNew)"New alarm"else"Edit alarm",if(isNew)"زنگ جدید"else"ویرایش زنگ")
     }
     var advanced by rememberSaveable{mutableStateOf(false)}
+    var strict by rememberSaveable{mutableStateOf(ir.clockapp.engine.alarm.WakeGuard.enabled(c,initial.id))}
     ChallengeFullPage(editorTitle,fa,::close){
     if(discard)DraftExit(fa,valid,{discard=false;save()},{discard=false;onCancel()},{discard=false},
         local(fa,"Separately saved music and appearance changes remain.","تغییرات جداگانهٔ موسیقی و ظاهر حفظ می‌شوند."))
@@ -418,6 +421,17 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
 
     DestinationCard(local(fa,"Wake-up challenge","چالش بیدارباش"),if(challenge.enabled)local(fa,"On · configure challenge","فعال · تنظیم چالش")else local(fa,"Off · choose a challenge","خاموش · انتخاب چالش"),Icons.Default.Settings){detail="challenge"}
     if(challenge.enabled)NeoOutlinedButton(onClick={practice=1},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Practice this alarm's challenge","تمرین چالش همین زنگ"))}
+    NeoPanel(Modifier.fillMaxWidth(),color=if(strict)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface){
+        Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                Text(local(fa,"Wake lock","قفل بیداری"),style=MaterialTheme.typography.titleMedium)
+                Text(local(fa,"After the first ring there is no emergency stop, and this alarm cannot be turned off or edited until you finish the challenge.","از اولین زنگ، توقف اضطراری نداری و تا چالش رو انجام ندی نمی‌شه این زنگ رو خاموش یا ویرایش کرد."),style=MaterialTheme.typography.bodySmall)
+                if(strict&&!challenge.enabled)Text(local(fa,"No challenge chosen: 3 math problems will be used.","چالشی انتخاب نشده؛ سه مسئله‌ی ریاضی گذاشته می‌شه."),style=MaterialTheme.typography.bodySmall)
+                if(ir.clockapp.engine.alarm.WakeGuard.locked(c,initial.id))Text(local(fa,"Locked now: changes will not be saved.","الان قفله؛ تغییرات ذخیره نمی‌شه."),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.labelLarge)
+            }
+            Switch(strict,{strict=it},modifier=Modifier.semantics{contentDescription=local(fa,"Wake lock","قفل بیداری")})
+        }
+    }
     if(challenge.enabled)Text(local(fa,"The last alarm requires this challenge. Emergency exit remains available.","زنگ آخر به این چالش نیاز دارد؛ خروج اضطراری در دسترس است."),style=MaterialTheme.typography.bodySmall)
 
     AlarmSoundCard(fa,initial.id,playlist,builtIn,lists){id,internal->playlist=id;builtIn=internal}
