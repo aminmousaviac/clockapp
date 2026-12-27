@@ -25,7 +25,7 @@ private data class Shortcut(val title:String,val icon:ImageVector?,val open:()->
     onMusic:()->Unit,onChallenges:()->Unit,onWidgets:()->Unit,
     onClock:()->Unit,onWorld:()->Unit,onTimer:()->Unit,onStopwatch:()->Unit,onCountdown:()->Unit,onFocus:()->Unit
 ){
-    NeoCard(Modifier.fillMaxWidth(),color=Neo.blue,contentColor=Neo.ink,onClick=onChallenges){
+    NeoCard(Modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.primary,contentColor=MaterialTheme.colorScheme.onPrimary,onClick=onChallenges){
         Row(Modifier.padding(16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
             Icon(Icons.Default.Build,null,Modifier.size(32.dp))
             Column(Modifier.weight(1f)){
@@ -34,7 +34,7 @@ private data class Shortcut(val title:String,val icon:ImageVector?,val open:()->
             }
         }
     }
-    ToolGroup(local(fa,"Time","زمان"),Neo.yellow,listOf(
+    ToolGroup(local(fa,"Time","زمان"),MaterialTheme.colorScheme.primaryContainer,listOf(
         Shortcut(local(fa,"Clock","ساعت"),null,onClock),
         Shortcut(local(fa,"World clock","ساعت جهانی"),Icons.Default.Place,onWorld),
         Shortcut(local(fa,"Timer","تایمر"),Icons.Default.PlayArrow,onTimer),
@@ -42,12 +42,12 @@ private data class Shortcut(val title:String,val icon:ImageVector?,val open:()->
         Shortcut(local(fa,"Countdown","شمارش معکوس"),Icons.Default.DateRange,onCountdown),
         Shortcut(local(fa,"Focus","تمرکز"),Icons.Default.CheckCircle,onFocus)
     ))
-    ToolGroup(local(fa,"Wake & daily","خواب و روزانه"),Neo.mint,listOf(
+    ToolGroup(local(fa,"Wake & daily","خواب و روزانه"),MaterialTheme.colorScheme.surface,listOf(
         Shortcut(local(fa,"Bedtime reminder","یادآوری خواب"),Icons.Default.Notifications,onBedtime),
         Shortcut(local(fa,"Prayer times","اوقات شرعی"),Icons.Default.DateRange,onPrayer),
         Shortcut(local(fa,"Music","موسیقی"),Icons.Default.PlayArrow,onMusic)
     ))
-    ToolGroup(local(fa,"Mine","مال من"),Neo.pink,listOf(
+    ToolGroup(local(fa,"Mine","مال من"),MaterialTheme.colorScheme.primaryContainer,listOf(
         Shortcut(local(fa,"Widgets","ویجت‌ها"),Icons.Default.Home,onWidgets),
         Shortcut(local(fa,"Reports","گزارش‌ها"),Icons.AutoMirrored.Filled.List,onReports),
         Shortcut(local(fa,"My progress","پیشرفت من"),Icons.Default.Star,onProgress)
@@ -62,7 +62,7 @@ private data class Shortcut(val title:String,val icon:ImageVector?,val open:()->
                 entries.chunked(columns).forEach{group->
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(12.dp)){
                         group.forEach{item->
-                            NeoCard(Modifier.weight(1f).fillMaxHeight(),color=color,contentColor=Neo.ink,onClick=item.open){
+                            NeoCard(Modifier.weight(1f).fillMaxHeight(),color=color,contentColor=MaterialTheme.colorScheme.onSurface,onClick=item.open){
                                 Column(Modifier.heightIn(min=72.dp).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                                     if(item.icon==null)Icon(painterResource(R.drawable.ic_nav_clock),null,Modifier.size(28.dp))
                                     else Icon(item.icon,null,Modifier.size(28.dp))

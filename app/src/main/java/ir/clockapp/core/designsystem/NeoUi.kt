@@ -7,6 +7,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -31,14 +32,18 @@ object Neo {
     val blue=Color(0xFF93C9FF)
 }
 
-fun Modifier.neoShadow(color:Color,offset:Dp=Neo.shadow,radius:Dp=Neo.radius):Modifier=drawBehind{
+/** Shadow color of the current theme. */
+val LocalNeoShadow=staticCompositionLocalOf{Neo.ink}
+
+/** The shadow takes real layout space, so it is never clipped and never overlaps a neighbour. */
+fun Modifier.neoShadow(color:Color,offset:Dp=Neo.shadow,radius:Dp=Neo.radius):Modifier=absolutePadding(right=offset,bottom=offset).drawBehind{
     drawRoundRect(color,topLeft=Offset(offset.toPx(),offset.toPx()),size=size,cornerRadius=CornerRadius(radius.toPx()))
 }
 
 @Composable fun NeoCard(modifier:Modifier=Modifier,color:Color=MaterialTheme.colorScheme.surface,
     contentColor:Color=MaterialTheme.colorScheme.onSurface,onClick:(()->Unit)?=null,content:@Composable ()->Unit){
     val line=MaterialTheme.colorScheme.outline
-    val shadowed=modifier.neoShadow(line)
+    val shadowed=modifier.neoShadow(LocalNeoShadow.current)
     val border=BorderStroke(Neo.border,line)
     if(onClick==null)Surface(modifier=shadowed,shape=Neo.shape,color=color,contentColor=contentColor,border=border,content=content)
     else Surface(onClick=onClick,modifier=shadowed,shape=Neo.shape,color=color,contentColor=contentColor,border=border,content=content)
@@ -48,7 +53,7 @@ fun Modifier.neoShadow(color:Color,offset:Dp=Neo.shadow,radius:Dp=Neo.radius):Mo
     content:@Composable RowScope.()->Unit){
     val c=MaterialTheme.colorScheme
     Button(onClick=onClick,enabled=enabled,shape=Neo.shape,
-        modifier=(if(enabled)modifier.neoShadow(c.outline)else modifier).heightIn(min=48.dp),
+        modifier=modifier.neoShadow(if(enabled)LocalNeoShadow.current else Color.Transparent).heightIn(min=48.dp),
         border=BorderStroke(Neo.border,if(enabled)c.outline else c.outline.copy(alpha=.38f)),
         colors=ButtonDefaults.buttonColors(containerColor=if(primary)c.primary else c.surface,
             contentColor=if(primary)c.onPrimary else c.onSurface),
@@ -65,6 +70,7 @@ fun Modifier.neoShadow(color:Color,offset:Dp=Neo.shadow,radius:Dp=Neo.radius):Mo
 
 @Composable fun NeoTabs(labels:List<String>,selected:Int,modifier:Modifier=Modifier,onSelect:(Int)->Unit){
     val c=MaterialTheme.colorScheme
+    val shade=LocalNeoShadow.current
     // More than four labels wrap onto rows of three so that none gets squeezed or hidden off screen.
     val columns=if(labels.size>4)3 else labels.size.coerceAtLeast(1)
     Column(modifier.fillMaxWidth().selectableGroup(),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -72,7 +78,7 @@ fun Modifier.neoShadow(color:Color,offset:Dp=Neo.shadow,radius:Dp=Neo.radius):Mo
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 group.forEach{(index,label)->
                     val on=index==selected
-                    Surface(modifier=Modifier.weight(1f).heightIn(min=48.dp).then(if(on)Modifier.neoShadow(c.outline,3.dp)else Modifier)
+                    Surface(modifier=Modifier.weight(1f).heightIn(min=48.dp).neoShadow(if(on)shade else Color.Transparent,3.dp)
                         .selectable(selected=on,role=Role.Tab,onClick={onSelect(index)}),
                         shape=Neo.shape,color=if(on)c.primary else c.surface,contentColor=if(on)c.onPrimary else c.onSurface,
                         border=BorderStroke(if(on)Neo.border else 1.5.dp,c.outline)){

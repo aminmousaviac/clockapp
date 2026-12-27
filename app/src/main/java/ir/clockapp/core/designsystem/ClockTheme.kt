@@ -4,6 +4,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -36,20 +37,16 @@ private val shapes=Shapes(extraSmall=RoundedCornerShape(4.dp),small=RoundedCorne
     medium=RoundedCornerShape(8.dp),large=RoundedCornerShape(10.dp),extraLarge=RoundedCornerShape(12.dp))
 @Composable fun ClockTheme(theme:AppTheme,custom:CustomPalette?=null,content:@Composable ()->Unit){
     val saved=custom?.let(Dawn::palette)?:ClockPalettes.resolve(theme,isSystemInDarkTheme())
-    // The stock light/dark looks become neobrutalist; named and personal palettes keep their colors.
     val stock=custom==null&&(theme==AppTheme.SYSTEM||theme==AppTheme.LIGHT||theme==AppTheme.DARK)
-    val p=when{
-        !stock->saved
-        saved.dark->saved.copy(background=0xFF161616,surface=0xFF242424,primary=0xFFFFD23F,onSurface=0xFFFFF8E7,onPrimary=0xFF111111,muted=0xFFCFC8B8,outline=0xFFFFF8E7)
-        else->saved.copy(background=0xFFFFF4D6,surface=0xFFFFFFFF,primary=0xFF4530C9,onSurface=0xFF111111,onPrimary=0xFFFFFFFF,muted=0xFF45423A,outline=0xFF111111)
+    val look=NeoPalette.derive(saved,stock)
+    val fill=Color(look.fill)
+    val line=Color(look.palette.outline)
+    val colors=clockColors(look.palette,custom)
+    val scheme=colors.copy(primaryContainer=fill,secondaryContainer=fill,tertiaryContainer=fill,
+        surfaceContainerHigh=colors.surface,surfaceContainerHighest=fill,outline=line,outlineVariant=line.copy(alpha=.55f))
+    CompositionLocalProvider(LocalNeoShadow provides Color(look.shadow)){
+        MaterialTheme(colorScheme=scheme,typography=type,shapes=shapes,content=content)
     }
-    var scheme=clockColors(p,custom)
-    if(stock){
-        val fill=if(p.dark)Color(0xFF3A3420)else Color(0xFFFFE27A)
-        scheme=scheme.copy(primaryContainer=fill,secondaryContainer=fill,tertiaryContainer=fill)
-    }
-    scheme=scheme.copy(outline=scheme.onSurface,outlineVariant=scheme.onSurface.copy(alpha=.55f))
-    MaterialTheme(colorScheme=scheme,typography=type,shapes=shapes,content=content)
 }
 
 internal fun clockColors(p:ClockPalette,custom:CustomPalette?=null):ColorScheme {

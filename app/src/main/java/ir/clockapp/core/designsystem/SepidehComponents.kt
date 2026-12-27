@@ -62,7 +62,7 @@ enum class NoticeKind { INFO, SUCCESS, ATTENTION, ERROR }
 /** Full-row accessible selection. The radio indicator is not a second click target. */
 @Composable fun GoalChoice(title:String,detail:String,selected:Boolean,onSelect:()->Unit,enabled:Boolean=true){
     val line=MaterialTheme.colorScheme.outline
-    Surface(Modifier.fillMaxWidth().then(if(selected)Modifier.neoShadow(line)else Modifier),shape=Neo.shape,
+    Surface(Modifier.fillMaxWidth().neoShadow(if(selected)LocalNeoShadow.current else androidx.compose.ui.graphics.Color.Transparent),shape=Neo.shape,
         color=if(selected)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
         border=androidx.compose.foundation.BorderStroke(if(selected)Neo.border else 1.5.dp,line)){
         Row(Modifier.fillMaxWidth().selectable(selected=selected,enabled=enabled,role=Role.RadioButton,onClick=onSelect)
