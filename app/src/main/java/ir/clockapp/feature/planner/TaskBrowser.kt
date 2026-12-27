@@ -8,6 +8,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import ir.clockapp.core.designsystem.*
@@ -45,6 +52,8 @@ internal fun viewTitle(v:TaskView,fa:Boolean)=when(v){
     var cursor by rememberSaveable{mutableStateOf("")}
     var trail by rememberSaveable{mutableStateOf(arrayListOf<String>())}
     var page by remember{mutableStateOf<TaskViewPage?>(null)}
+    var late by remember{mutableStateOf<List<TaskViewRow>>(emptyList())}
+    var quick by rememberSaveable{mutableStateOf("")}
     var failed by remember{mutableStateOf(false)}
     var retry by remember{mutableIntStateOf(0)}
     var busy by remember{mutableStateOf(false)}
@@ -85,8 +94,12 @@ internal fun viewTitle(v:TaskView,fa:Boolean)=when(v){
         }catch(e:CancellationException){throw e}catch(_:Exception){listTitle=local(fa,"Selected list","فهرست انتخاب‌شده")}
     }
     LaunchedEffect(viewName,selectedDate,listId,cursor,revision,retry){
-        page=null;failed=false
-        try{page=PlannerRepository.browse(c,view,selectedDate,listId,cursor)}
+        page=null;failed=false;late=emptyList()
+        try{
+            // Today's list also carries what is still left over from earlier days.
+            if(view==TaskView.TODAY&&selectedDate==AppTime.localDate())late=PlannerRepository.browse(c,TaskView.OVERDUE,selectedDate,listId,"").rows
+            page=PlannerRepository.browse(c,view,selectedDate,listId,cursor)
+        }
         catch(e:CancellationException){throw e}
         catch(_:Exception){failed=true}
     }
@@ -132,39 +145,55 @@ internal fun viewTitle(v:TaskView,fa:Boolean)=when(v){
             }
         }){move=null;actions=null}
     }
-    ActionPair(local(fa,"New task","کار جدید"),::create,local(fa,"Lists & projects","فهرست‌ها و پروژه‌ها"),{directory=true},!busy,!busy)
-    SettingsGroup(local(fa,"Tasks","کارها")){
+    fun add(){
+        val name=quick.trim()
+        if(name.isEmpty())return
+        val now=System.currentTimeMillis()
+        val task=PlannerTask(UUID.randomUUID().toString(),name,listId=listId,dueDate=if(view==TaskView.TODAY)selectedDate else null,createdAt=now)
+        mutate({PlannerRepository.saveTask(c,TaskDetails(task))}){quick=""}
+    }
+    NeoTabs(listOf(local(fa,"Today","امروز"),local(fa,"All","همه"),local(fa,"Done","انجام‌شده")),listOf(TaskView.TODAY,TaskView.ALL,TaskView.DONE).indexOf(view)){
+        choose(listOf(TaskView.TODAY,TaskView.ALL,TaskView.DONE)[it])
+    }
+    if(view!=TaskView.DONE&&view!=TaskView.ARCHIVED){
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            OutlinedTextField(quick,{quick=it.take(150)},placeholder={Text(local(fa,"New task…","کار جدید…"))},singleLine=true,
+                keyboardOptions=KeyboardOptions(imeAction=ImeAction.Done),keyboardActions=KeyboardActions(onDone={add()}),modifier=Modifier.weight(1f))
+            NeoButton(onClick=::add,enabled=quick.isNotBlank()&&!busy){Text(local(fa,"Add","افزودن"))}
+        }
+        TextButton(enabled=!busy,onClick=::create){Text(local(fa,"Add with date and details","افزودن با تاریخ و جزئیات"))}
+    }
+    if(view==TaskView.TODAY)TextButton(onClick={pickDate=true}){Text(plannerDate(selectedDate,fa)+" · "+local(fa,"Another day","روز دیگه"))}
+    if(view !in listOf(TaskView.TODAY,TaskView.ALL,TaskView.DONE))Text(viewTitle(view,fa),style=MaterialTheme.typography.titleMedium)
+    if(listTitle!=null)TextButton(onClick={listId=null;reset()}){Text(local(fa,"List: ","فهرست: ")+listTitle+local(fa," · show all"," · نمایش همه"))}
+    if(failed)StatusNotice(NoticeKind.ERROR,local(fa,"Tasks unavailable","کارها در دسترس نیستند"),
+        local(fa,"Saved tasks were not reset.","کارهای ذخیره‌شده بازنشانی نشده‌اند."),local(fa,"Retry","تلاش مجدد"),{retry++})
+    else if(page==null)LinearProgressIndicator(Modifier.fillMaxWidth())
+    page?.let{p->
+        val shown=p.rows.map{it.task.id}.toSet()
+        val older=late.filter{it.task.id !in shown}
+        if(older.isNotEmpty()){
+            Text(local(fa,"Left over","عقب‌افتاده"),style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.error)
+            older.forEach{row->key("late",row.task.id){TaskRow(fa,row,!busy,{open(row.task.id)},{actions=row;message=""}){complete(row)}}}
+            HorizontalDivider()
+        }
+        if(p.rows.isEmpty()&&older.isEmpty())Text(local(fa,"Nothing here yet.","اینجا هنوز چیزی نیست."),style=MaterialTheme.typography.bodyMedium)
+        p.rows.forEach{row->key(row.task.id){
+            TaskRow(fa,row,!busy,{open(row.task.id)},{actions=row;message=""}){
+                if(row.task.status in setOf(TaskStatus.COMPLETED,TaskStatus.CANCELLED))reopen(row)else complete(row)
+            }
+        }}
+        if(trail.isNotEmpty()||p.nextCursor!=null){
+            ActionPair(local(fa,"Next page","صفحه بعد"),{p.nextCursor?.let{trail=ArrayList(trail+cursor);cursor=it}},
+                local(fa,"Previous page","صفحه قبل"),{trail.lastOrNull()?.let{cursor=it;trail=ArrayList(trail.dropLast(1))}},
+                p.nextCursor!=null,trail.isNotEmpty())
+        }
+    }
+    if(message.isNotBlank())Text(message,color=MaterialTheme.colorScheme.error)
+    DisclosureSection(local(fa,"More","بیشتر"),local(fa,"Lists, other views, archive","فهرست‌ها، نماهای دیگه و آرشیو")){
         ChoiceMenu(view,TaskView.entries,{viewTitle(it,fa)},::choose)
-        if(view in setOf(TaskView.TODAY,TaskView.WEEK,TaskView.UPCOMING,TaskView.OVERDUE)){
-            NeoOutlinedButton(onClick={pickDate=true},modifier=Modifier.fillMaxWidth()){
-                Text(plannerDate(selectedDate,fa)+" · "+local(fa,"Change date","تغییر تاریخ"))
-            }
-            Text(local(fa,"For repeating tasks, this view shows the first unfinished occurrence that matches the date filter.","از هر کار تکرارشونده، نخستین نوبت انجام‌نشده مطابق فیلتر تاریخ نمایش داده می‌شود."),style=MaterialTheme.typography.bodySmall)
-        }
-        if(view!=TaskView.INBOX){
-            NeoOutlinedButton(onClick={listPicker=true},modifier=Modifier.fillMaxWidth()){
-                Text(local(fa,"List: ","فهرست: ")+(listTitle?:local(fa,"All lists","همه فهرست‌ها")))
-            }
-            if(listId!=null)TextButton(onClick={listId=null;reset()}){Text(local(fa,"Clear list filter","حذف فیلتر فهرست"))}
-        }
-        if(failed)StatusNotice(NoticeKind.ERROR,local(fa,"Tasks unavailable","کارها در دسترس نیستند"),
-            local(fa,"Saved tasks were not reset.","کارهای ذخیره‌شده بازنشانی نشده‌اند."),local(fa,"Retry","تلاش مجدد"),{retry++})
-        else if(page==null)LinearProgressIndicator(Modifier.fillMaxWidth())
-        page?.let{p->
-            if(p.rows.isEmpty())StatusNotice(NoticeKind.INFO,local(fa,"No tasks in this view","کاری در این نما نیست"),local(fa,"Choose another view or add a task.","نمای دیگری انتخاب کن یا کار جدیدی بساز."))
-            p.rows.forEach{row->key(row.task.id){
-                TaskRow(fa,row,!busy,{open(row.task.id)},{actions=row;message=""}){
-                    if(row.task.status in setOf(TaskStatus.COMPLETED,TaskStatus.CANCELLED))reopen(row)else complete(row)
-                }
-            }}
-            if(trail.isNotEmpty()||p.nextCursor!=null){
-                Text(local(fa,"Page ${trail.size+1}","صفحه ${trail.size+1}"),style=MaterialTheme.typography.bodySmall)
-                ActionPair(local(fa,"Next page","صفحه بعد"),{p.nextCursor?.let{trail=ArrayList(trail+cursor);cursor=it}},
-                    local(fa,"Previous page","صفحه قبل"),{trail.lastOrNull()?.let{cursor=it;trail=ArrayList(trail.dropLast(1))}},
-                    p.nextCursor!=null,trail.isNotEmpty())
-            }
-        }
-        if(message.isNotBlank())Text(message,color=MaterialTheme.colorScheme.error)
+        NeoOutlinedButton(onClick={listPicker=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Show one list","نمایش یک فهرست"))}
+        NeoOutlinedButton(onClick={directory=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Manage lists & projects","مدیریت فهرست‌ها و پروژه‌ها"))}
     }
     if(pickDate)PlannerDatePicker(fa,selectedDate,fa,{pickDate=false}){onSelectDate(it);reset();pickDate=false}
     if(listPicker)ListPicker(fa,listId,{listPicker=false},allLists=true){listId=it;reset();listPicker=false}
@@ -184,7 +213,6 @@ internal fun viewTitle(v:TaskView,fa:Boolean)=when(v){
                 TextButton(enabled=!busy,onClick={actions=null;open(row.task.id)}){Text(if(row.recurring)local(fa,"Edit whole series","ویرایش کل سری")else local(fa,"Edit task","ویرایش کار"))}
                 if(row.task.archivedAt==null&&row.task.status in setOf(TaskStatus.OPEN,TaskStatus.IN_PROGRESS)){
                     if(!row.recurring||row.occurrence!=null){
-                        TextButton(enabled=!busy,onClick={complete(row)}){Text(if(row.recurring)local(fa,"Complete occurrence","تکمیل همین رخداد")else local(fa,"Mark done","انجام شد"))}
                         TextButton(enabled=!busy,onClick={move=row;actions=null}){Text(if(row.recurring)local(fa,"Move occurrence","جابه‌جایی همین رخداد")else local(fa,"Move task date","جابه‌جایی تاریخ کار"))}
                         if(row.recurring&&row.occurrence!=null)TextButton(enabled=!busy,onClick={
                             mutate({PlannerRepository.setOccurrence(c,row.task.id,TaskOccurrenceOverride(row.occurrence,TaskOccurrenceStatus.SKIPPED,changedAt=System.currentTimeMillis()))}){actions=null}
@@ -194,14 +222,6 @@ internal fun viewTitle(v:TaskView,fa:Boolean)=when(v){
                 if(row.recurring)TextButton(enabled=!busy,onClick={exceptionsId=row.task.id;actions=null}){Text(local(fa,"Occurrence history / undo","استثناهای رخدادها / بازگردانی"))}
                 if(!row.recurring&&row.task.status==TaskStatus.COMPLETED)TextButton(enabled=!busy,onClick={habitTask=row.task.id;actions=null}){Text(local(fa,"Count toward a habit","ثبت در عادت"))}
                 if(row.task.status in setOf(TaskStatus.COMPLETED,TaskStatus.CANCELLED))TextButton(enabled=!busy,onClick={reopen(row)}){Text(local(fa,"Reopen","بازگردانی کار"))}
-                TextButton(enabled=!busy,onClick={
-                    mutate({
-                        val d=requireNotNull(PlannerRepository.task(c,row.task.id));val now=System.currentTimeMillis()
-                        val id=UUID.randomUUID().toString()
-                        PlannerRepository.saveTask(c,d.copy(task=d.task.copy(id=id,status=TaskStatus.OPEN,createdAt=now,updatedAt=now,completedAt=null,archivedAt=null),
-                            subtasks=d.subtasks.map{it.copy(done=false)},reminders=d.reminders.map{it.copy(enabled=false)}))
-                    }){actions=null}
-                }){Text(local(fa,"Duplicate (reminders off)","کپی با یادآوری غیرفعال"))}
                 TextButton(enabled=!busy,onClick={mutate({PlannerRepository.setArchived(c,row.task.id,row.task.archivedAt==null)}){actions=null}}){
                     Text(if(row.task.archivedAt==null)local(fa,"Archive","آرشیو")else local(fa,"Restore from archive","خروج از آرشیو"))
                 }
@@ -221,23 +241,23 @@ internal fun viewTitle(v:TaskView,fa:Boolean)=when(v){
 
 @Composable private fun TaskRow(fa:Boolean,row:TaskViewRow,enabled:Boolean,onOpen:()->Unit,onActions:()->Unit,onCheck:()->Unit){
     val t=row.task
-    val canCheck=t.archivedAt==null&&(!row.recurring||row.occurrence!=null||t.status in setOf(TaskStatus.COMPLETED,TaskStatus.CANCELLED))
+    val done=t.status==TaskStatus.COMPLETED||t.status==TaskStatus.CANCELLED
+    val canCheck=t.archivedAt==null&&(!row.recurring||row.occurrence!=null||done)
+    val details=listOfNotNull(
+        (row.actualDate?:row.due)?.let{plannerDate(it,fa)},
+        t.dueMinute?.let{ir.clockapp.feature.calendar.eventTime(it)},
+        if(row.recurring)local(fa,"Repeats","تکرارشونده")else null,
+        if(t.priority!=TaskPriority.NONE)taskPriority(t.priority,fa)else null
+    ).joinToString(" · ")
     NeoPanel(Modifier.fillMaxWidth()){
-        Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
-            Row(verticalAlignment=Alignment.CenterVertically){
-                if(canCheck)Checkbox(t.status==TaskStatus.COMPLETED,onCheckedChange={onCheck()},enabled=enabled)
-                Column(Modifier.weight(1f)){
-                    Text(t.title,style=MaterialTheme.typography.titleMedium)
-                    Text(taskStatus(t.status,fa)+(if(row.recurring)local(fa," · Repeating"," · تکرارشونده")else ""),style=MaterialTheme.typography.bodySmall)
-                }
+        Row(Modifier.fillMaxWidth().clickable(enabled=enabled,onClick=onOpen).padding(horizontal=4.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
+            if(canCheck)Checkbox(t.status==TaskStatus.COMPLETED,onCheckedChange={onCheck()},enabled=enabled)
+            else Spacer(Modifier.width(48.dp))
+            Column(Modifier.weight(1f)){
+                Text(t.title,style=MaterialTheme.typography.titleMedium,textDecoration=if(done)TextDecoration.LineThrough else null)
+                if(details.isNotBlank())Text(details,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            row.actualDate?.let{Text(local(fa,"Occurrence: ","رخداد: ")+plannerDate(it,fa),style=MaterialTheme.typography.bodySmall)}
-            row.due?.let{Text((if(row.recurring&&row.occurrence==null)local(fa,"Series initial due date: ","مهلت اولیه سری: ")else local(fa,"Due: ","مهلت: "))+plannerDate(it,fa)+(t.dueMinute?.let{" · "+ir.clockapp.feature.calendar.eventTime(it)}?:""),style=MaterialTheme.typography.bodySmall)}
-            if(t.priority!=TaskPriority.NONE)Text(local(fa,"Priority: ","اولویت: ")+taskPriority(t.priority,fa),style=MaterialTheme.typography.bodySmall)
-            Row{
-                TextButton(enabled=enabled,onClick=onOpen){Text(local(fa,"Open","بازکردن"))}
-                TextButton(enabled=enabled,onClick=onActions){Text(local(fa,"More actions","گزینه‌های کار"))}
-            }
+            IconButton(onClick=onActions,enabled=enabled){Icon(Icons.Default.MoreVert,local(fa,"Task options","گزینه‌های کار"))}
         }
     }
 }

@@ -154,22 +154,54 @@ private fun decodeReminders(raw:String)=JSONArray(raw).let{a->List(a.length()){a
         }){
             OutlinedTextField(title,{title=it.take(150)},label={Text(local(fa,"What do you need to do?","چه کاری باید انجام دهی؟"))},
                 singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy)
-            Text(local(fa,"Add a title and save, or set a date and other details below.","عنوان را بنویس و ذخیره کن؛ تاریخ و جزئیات اختیاری‌اند."),style=MaterialTheme.typography.bodySmall)
-            NeoOutlinedButton(onClick={pickDate=2},modifier=Modifier.fillMaxWidth(),enabled=!busy){
-                Text(local(fa,"Due: ","مهلت: ")+(due?.let{plannerDate(it,fa)}?:local(fa,"No date","بدون تاریخ")))
+            val today=AppTime.localDate()
+            Text(local(fa,"When?","کِی؟"),style=MaterialTheme.typography.titleMedium)
+            NeoTabs(listOf(local(fa,"No date","بدون تاریخ"),local(fa,"Today","امروز"),local(fa,"Tomorrow","فردا"),local(fa,"Pick","انتخاب")),
+                when(due){null->0;today->1;today.plusDays(1)->2;else->3}){choice->
+                when(choice){
+                    0->{
+                        dueRaw=null;dueMinute=null
+                        reminderRaw=encodeReminders(reminders.filterNot{it.anchor==ReminderAnchor.DUE})
+                        if(start==null){repeat=EventRepeat.NONE.name;untilRaw=null}
+                    }
+                    1->dueRaw=today.toString()
+                    2->dueRaw=today.plusDays(1).toString()
+                    else->pickDate=2
+                }
+                Unit
             }
             if(due!=null){
-                TextButton(onClick={time(dueMinute){dueMinute=it}}){Text(local(fa,"Due time: ","ساعت مهلت: ")+(dueMinute?.let(::eventTime)?:local(fa,"Any time","بدون ساعت")))}
-                TextButton(onClick={dueRaw=null;dueMinute=null}){Text(local(fa,"Remove due date","حذف مهلت"))}
-                if(dueMinute!=null)TextButton(onClick={dueMinute=null}){Text(local(fa,"Remove due time","حذف ساعت مهلت"))}
+                Text(plannerDate(due,fa),style=MaterialTheme.typography.bodyMedium)
+                TextButton(onClick={time(dueMinute){dueMinute=it}}){Text(local(fa,"Time: ","ساعت: ")+(dueMinute?.let(::eventTime)?:local(fa,"Any time","بدون ساعت")))}
+                if(dueMinute!=null)TextButton(onClick={dueMinute=null}){Text(local(fa,"Remove time","حذف ساعت"))}
+                Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+                    Column(Modifier.weight(1f)){
+                        Text(local(fa,"Remind me","یادم بنداز"),style=MaterialTheme.typography.titleMedium)
+                        Text(local(fa,"At the task time, or ","سر ساعت کار، یا ساعت ")+eventTime(allDayMinute),style=MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(reminders.any{it.enabled},{on->
+                        reminderRaw=encodeReminders(if(on&&reminders.isEmpty())listOf(TaskReminder(UUID.randomUUID().toString(),ReminderAnchor.DUE,0,ReminderMode.NOTIFICATION,true))
+                            else reminders.map{it.copy(enabled=on&&it.mode!=ReminderMode.FULL_ALARM)})
+                        if(on&&!permission&&Build.VERSION.SDK_INT>=33)request.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    })
+                }
             }
+            Text(local(fa,"Repeat","تکرار"),style=MaterialTheme.typography.titleMedium)
+            val quickRepeats=listOf(EventRepeat.NONE,EventRepeat.DAILY,EventRepeat.WEEKLY,EventRepeat.MONTHLY)
+            NeoTabs(listOf(local(fa,"No","نه"),local(fa,"Daily","روزانه"),local(fa,"Weekly","هفتگی"),local(fa,"Monthly","ماهانه")),quickRepeats.indexOf(mode)){index->
+                val next=quickRepeats[index]
+                if(repeat!=next.name){interval="1";weekdays=0;nth=null}
+                repeat=next.name
+                if(next==EventRepeat.NONE)untilRaw=null else if(start==null&&due==null)dueRaw=today.toString()
+                Unit
+            }
+            DisclosureSection(local(fa,"More options","گزینه‌های بیشتر"),local(fa,"List, checklist, notes, exact reminders","فهرست، چک‌لیست، یادداشت و تنظیم دقیق")){
             NeoOutlinedButton(onClick={chooseList=true},modifier=Modifier.fillMaxWidth(),enabled=!busy){
                 Text(local(fa,"List: ","فهرست: ")+(listTitle?:if(listId==null)local(fa,"Inbox","صندوق ورودی")else local(fa,"Selected list","فهرست انتخاب‌شده")))
             }
             ir.clockapp.core.designsystem.DetailPage(local(fa,"Details","جزئیات"),if(notes.isNotBlank())local(fa,"Has notes","دارای یادداشت")else ""){
                 OutlinedTextField(notes,{notes=it.take(2000)},label={Text(local(fa,"Notes","توضیحات"))},minLines=2,modifier=Modifier.fillMaxWidth())
                 Text(local(fa,"Priority","اولویت"));ChoiceMenu(TaskPriority.valueOf(priority),TaskPriority.entries,{taskPriority(it,fa)}){priority=it.name}
-                Text(local(fa,"Status","وضعیت"));ChoiceMenu(TaskStatus.valueOf(state),TaskStatus.entries,{taskStatus(it,fa)}){state=it.name}
                 NeoOutlinedButton(onClick={pickDate=1},modifier=Modifier.fillMaxWidth()){
                     Text(local(fa,"Start: ","شروع: ")+(start?.let{plannerDate(it,fa)}?:local(fa,"No date","بدون تاریخ")))
                 }
@@ -179,7 +211,6 @@ private fun decodeReminders(raw:String)=JSONArray(raw).let{a->List(a.length()){a
                     if(startMinute!=null)TextButton(onClick={startMinute=null}){Text(local(fa,"Remove start time","حذف ساعت شروع"))}
                 }
                 actualFocus?.let{Text(local(fa,"Recorded focus: ","تمرکز ثبت‌شده: ")+ir.clockapp.feature.focus.focusDuration(it,fa),style=MaterialTheme.typography.bodySmall)}
-                OutlinedTextField(estimate,{estimate=numeric(it).take(6)},label={Text(local(fa,"Estimated minutes (optional)","مدت تخمینی به دقیقه (اختیاری)"))},singleLine=true,modifier=Modifier.fillMaxWidth())
                 OutlinedTextField(tags,{tags=it.take(1020)},label={Text(local(fa,"Tags separated by commas","برچسب‌ها با ویرگول"))},modifier=Modifier.fillMaxWidth())
                 Text(local(fa,"Up to 20 tags, 50 characters each.","حداکثر ۲۰ برچسب، هرکدام ۵۰ نویسه."),style=MaterialTheme.typography.bodySmall)
             }
@@ -253,6 +284,7 @@ private fun decodeReminders(raw:String)=JSONArray(raw).let{a->List(a.length()){a
                     if(!PrayerReminderScheduler.exact(c))Text(local(fa,"Android may delay reminders without exact-alarm permission.","بدون مجوز زنگ دقیق، اندروید ممکن است اعلان را با تأخیر اجرا کند."),style=MaterialTheme.typography.bodySmall)
                 }
                 Text(local(fa,"Important reminders use the Android notification channel, not a full-screen alarm.","یادآوری مهم از کانال اعلان اندروید استفاده می‌کند و زنگ تمام‌صفحه نیست."),style=MaterialTheme.typography.bodySmall)
+            }
             }
         }
     }
