@@ -25,6 +25,15 @@ private data class Shortcut(val title:String,val icon:ImageVector?,val open:()->
     onMusic:()->Unit,onChallenges:()->Unit,onWidgets:()->Unit,
     onClock:()->Unit,onWorld:()->Unit,onTimer:()->Unit,onStopwatch:()->Unit,onCountdown:()->Unit,onFocus:()->Unit
 ){
+    NeoCard(Modifier.fillMaxWidth(),color=Neo.blue,contentColor=Neo.ink,onClick=onChallenges){
+        Row(Modifier.padding(16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+            Icon(Icons.Default.Build,null,Modifier.size(32.dp))
+            Column(Modifier.weight(1f)){
+                Text(local(fa,"Challenge centre","مرکز چالش"),style=MaterialTheme.typography.titleLarge)
+                Text(local(fa,"Choose each alarm's challenge and practise","چالش هر زنگ رو انتخاب و تمرین کن"),style=MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
     ToolGroup(local(fa,"Time","زمان"),Neo.yellow,listOf(
         Shortcut(local(fa,"Clock","ساعت"),null,onClock),
         Shortcut(local(fa,"World clock","ساعت جهانی"),Icons.Default.Place,onWorld),
@@ -36,8 +45,7 @@ private data class Shortcut(val title:String,val icon:ImageVector?,val open:()->
     ToolGroup(local(fa,"Wake & daily","خواب و روزانه"),Neo.mint,listOf(
         Shortcut(local(fa,"Bedtime reminder","یادآوری خواب"),Icons.Default.Notifications,onBedtime),
         Shortcut(local(fa,"Prayer times","اوقات شرعی"),Icons.Default.DateRange,onPrayer),
-        Shortcut(local(fa,"Music","موسیقی"),Icons.Default.PlayArrow,onMusic),
-        Shortcut(local(fa,"Challenges","چالش‌ها"),Icons.Default.Build,onChallenges)
+        Shortcut(local(fa,"Music","موسیقی"),Icons.Default.PlayArrow,onMusic)
     ))
     ToolGroup(local(fa,"Mine","مال من"),Neo.pink,listOf(
         Shortcut(local(fa,"Widgets","ویجت‌ها"),Icons.Default.Home,onWidgets),

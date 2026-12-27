@@ -11,12 +11,16 @@ import ir.clockapp.engine.calendar.ClockDigits
 import ir.clockapp.core.designsystem.*
 import ir.clockapp.engine.smartwake.*
 
-@Composable internal fun WakeGoalPicker(fa:Boolean,goal:WakeGoal,onGoal:(WakeGoal)->Unit){
-    Column(Modifier.selectableGroup(),verticalArrangement=Arrangement.spacedBy(6.dp)){
-        GoalChoice(local(fa,"One alarm","یک زنگ معمولی"),local(fa,"One ring at your selected time","یک نوبت در ساعت انتخاب‌شده"),goal==WakeGoal.SINGLE,{onGoal(WakeGoal.SINGLE)})
-        GoalChoice(local(fa,"Wake by this time","تا این ساعت بیدارم کن"),local(fa,"Several opportunities before and at the target, none after it","چند فرصت پیش از هدف و در خود ساعت هدف؛ بدون زنگ بعد از آن"),goal==WakeGoal.BY_TARGET,{onGoal(WakeGoal.BY_TARGET)})
-        GoalChoice(local(fa,"Around this time","اطراف این ساعت بیدارم کن"),local(fa,"Opportunities before and after the target","چند فرصت قبل و بعد از ساعت هدف"),goal==WakeGoal.AROUND_TARGET,{onGoal(WakeGoal.AROUND_TARGET)})
-        GoalChoice(local(fa,"Custom timing","زمان‌بندی دلخواه"),local(fa,"Choose the window, count and spacing","بازه، تعداد و فاصله زنگ‌ها را تنظیم کن"),goal==WakeGoal.CUSTOM,{onGoal(WakeGoal.CUSTOM)})
+@Composable internal fun WakeGoalPicker(fa:Boolean,goal:WakeGoal,at:java.time.LocalTime,onGoal:(WakeGoal)->Unit){
+    fun digits(s:String)=ClockFormat.digits(s,if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN)
+    fun time(minutes:Int)=digits(at.plusMinutes(minutes.toLong()).let{String.format(java.util.Locale.US,"%02d:%02d",it.hour,it.minute)})
+    val early=WakeGoals.window(WakeGoal.BY_TARGET)
+    val around=WakeGoals.window(WakeGoal.AROUND_TARGET)
+    Column(Modifier.selectableGroup(),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        GoalChoice(local(fa,"Just once","فقط یک بار"),local(fa,"Rings at ${time(0)}","سر ساعت ${time(0)} زنگ می‌زنه"),goal==WakeGoal.SINGLE,{onGoal(WakeGoal.SINGLE)})
+        GoalChoice(local(fa,"Also a bit earlier","از قبلش هم بیدارم کن"),local(fa,"Several rings from ${time(-early.before)} to ${time(0)}","چند زنگ از ${time(-early.before)} تا ${time(0)}؛ بعدش نه"),goal==WakeGoal.BY_TARGET,{onGoal(WakeGoal.BY_TARGET)})
+        GoalChoice(local(fa,"Before and after","قبل و بعدش"),local(fa,"Several rings from ${time(-around.before)} to ${time(around.after)}","چند زنگ از ${time(-around.before)} تا ${time(around.after)}"),goal==WakeGoal.AROUND_TARGET,{onGoal(WakeGoal.AROUND_TARGET)})
+        GoalChoice(local(fa,"Let me choose","خودم تنظیم می‌کنم"),local(fa,"Number of rings and spacing","تعداد و فاصله‌ی زنگ‌ها"),goal==WakeGoal.CUSTOM,{onGoal(WakeGoal.CUSTOM)})
     }
 }
 @Composable internal fun WakePresetPicker(fa:Boolean,goal:WakeGoal,current:WakeWindow?,onPreset:(WakePreset)->Unit){

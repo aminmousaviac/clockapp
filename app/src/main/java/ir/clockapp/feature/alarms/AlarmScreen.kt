@@ -1,5 +1,7 @@
 package ir.clockapp.feature.alarms
 
+import ir.clockapp.feature.challenges.ChallengeLevels
+import ir.clockapp.feature.challenges.ChallengeLevelPicker
 import ir.clockapp.feature.onboarding.spotlightAnchor
 import ir.clockapp.feature.onboarding.ContextHint
 import ir.clockapp.core.navigation.SpotlightStep
@@ -373,7 +375,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
     }
     val editorTitle=when(detail){
         "repeat"->local(fa,"Repeat","تکرار")
-        "goal"->local(fa,"Wake-up mode","حالت بیدارباش")
+        "goal"->local(fa,"How many rings?","چند بار زنگ بزنه؟")
         "timing"->local(fa,"Customize timing","تنظیم دقیق زمان‌بندی")
         "challenge"->local(fa,"Wake-up challenge","چالش بیدارباش")
         "sound"->local(fa,"Sound & snooze","صدا و تعویق")
@@ -415,6 +417,31 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
         if(selectedFixedDate==null)DayChips(fa,days){days=it}
     }
 
+    val preset=window?.let(WakeGoals::matchingPreset)
+    val level=when{
+        goal==WakeGoal.SINGLE&&!checksOn&&!strict&&!challenge.enabled->0
+        goal==WakeGoal.BY_TARGET&&preset==ir.clockapp.engine.smartwake.WakePreset.LIGHT&&checksOn&&!strict&&challenge==ChallengeLevels.all[1]->1
+        goal==WakeGoal.BY_TARGET&&preset==ir.clockapp.engine.smartwake.WakePreset.BALANCED&&checksOn&&strict&&challenge==ChallengeLevels.all[2]->2
+        else->-1
+    }
+    Text(local(fa,"How hard should I wake you?","چقدر سخت بیدارت کنم؟"),style=MaterialTheme.typography.titleMedium)
+    NeoTabs(listOf(local(fa,"Simple","ساده"),local(fa,"Sure","مطمئن"),local(fa,"Strict","سخت‌گیر")),level){pick->
+        val rings=when(pick){
+            0->WakeGoals.window(WakeGoal.SINGLE)
+            1->WakeGoals.window(WakeGoal.BY_TARGET,ir.clockapp.engine.smartwake.WakePreset.LIGHT)
+            else->WakeGoals.window(WakeGoal.BY_TARGET,ir.clockapp.engine.smartwake.WakePreset.BALANCED)
+        }
+        applyWindow(rings.copy(hideSecondary=hide))
+        challenge=ChallengeLevels.all[pick]
+        checksOn=pick>0;checks=1
+        strict=pick==2
+    }
+    Text(when(level){
+        0->local(fa,"One ring, one tap to stop.","یک زنگ؛ با یک لمس قطع می‌شه.")
+        1->local(fa,"3 rings before the time, easy challenge, one wake check.","۳ زنگ تا ساعت هدف، چالش آسون و یک بررسی بیداری.")
+        2->local(fa,"5 rings, medium challenge, wake check and wake lock.","۵ زنگ، چالش متوسط، بررسی بیداری و قفل بیداری.")
+        else->local(fa,"Custom: your own mix of the settings below.","سفارشی: ترکیب خودت از تنظیمات پایین.")
+    },style=MaterialTheme.typography.bodySmall)
     DestinationCard(local(fa,"Date & repeat","تاریخ و تکرار"),selectedFixedDate?.toString()?:repeatLabel(days,fa),Icons.Default.DateRange){detail="repeat"}
     OutlinedTextField(name,{name=it.take(100)},label={Text(local(fa,"Alarm name (optional)","نام زنگ (اختیاری)"))},singleLine=true,modifier=Modifier.fillMaxWidth())
     if(days==0&&(prayer!=null||holiday.behavior!=HolidayBehavior.NORMAL))Text(local(fa,"One-time alarms do not use prayer or holiday rules. Saving will remove these repeating rules.","زنگ یک‌بار از قواعد اوقات شرعی یا تعطیلات استفاده نمی‌کند؛ با ذخیره، این قواعد تکرار حذف می‌شوند."),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
@@ -432,7 +459,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
             Switch(strict,{strict=it},modifier=Modifier.semantics{contentDescription=local(fa,"Wake lock","قفل بیداری")})
         }
     }
-    if(challenge.enabled)Text(local(fa,"The last alarm requires this challenge. Emergency exit remains available.","زنگ آخر به این چالش نیاز دارد؛ خروج اضطراری در دسترس است."),style=MaterialTheme.typography.bodySmall)
+    if(challenge.enabled)Text(if(strict)local(fa,"The last alarm requires this challenge. Wake lock: no emergency exit.","زنگ آخر به این چالش نیاز دارد؛ با قفل بیداری، خروج اضطراری نیست.")else local(fa,"The last alarm requires this challenge. Emergency exit remains available.","زنگ آخر به این چالش نیاز دارد؛ خروج اضطراری در دسترس است."),style=MaterialTheme.typography.bodySmall)
 
     AlarmSoundCard(fa,initial.id,playlist,builtIn,lists){id,internal->playlist=id;builtIn=internal}
 
@@ -447,7 +474,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
     }
     DisclosureHeader(local(fa,"Advanced","پیشرفته"),goalLabel+if(checksOn)local(fa," · wake check on"," · بررسی بیداری روشن")else "",advanced){advanced=!advanced}
     if(advanced){
-    DestinationCard(local(fa,"Wake-up mode","حالت بیدارباش"),goalLabel,Icons.Default.Notifications){detail="goal"}
+    DestinationCard(local(fa,"How many rings?","چند بار زنگ بزنه؟"),goalLabel,Icons.Default.Notifications){detail="goal"}
     DestinationCard(local(fa,"Wake-up check","بررسی بیداری"),if(checksOn)local(fa,"$checks checks","$checks بررسی")else local(fa,"Off","خاموش"),Icons.Default.Info){detail="checks"}
     DestinationCard(local(fa,"Schedule & profile","برنامه و پروفایل"),if(days!=0&&prayer!=null)PrayerLabels.name(prayer.event,fa)else if(enabled)local(fa,"Enabled","فعال")else local(fa,"Disabled","غیرفعال"),Icons.Default.DateRange){detail="schedule"}
     DestinationCard(local(fa,"Appearance & greeting","ظاهر و خوشامدگویی"),greeting?.let{local(fa,"Individual greeting","متن اختصاصی")}?:local(fa,"Inherited appearance","ظاهر پیش‌فرض"),Icons.Default.Settings){detail="appearance"}
@@ -458,7 +485,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
         key(detail){
             ScrollActionPage(Modifier.weight(1f).fillMaxWidth(),actions={
                 NeoButton(onClick={detail=if(detail=="timing")"goal"else ""},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){
-                    Text(if(detail=="timing")local(fa,"Back to wake-up mode","بازگشت به حالت بیدارباش")else local(fa,"Back to alarm","بازگشت به زنگ"))
+                    Text(if(detail=="timing")local(fa,"Back","بازگشت")else local(fa,"Back to alarm","بازگشت به زنگ"))
                 }
             }){
                 if(detail!="readiness")Text(local(fa,"Changes here update the alarm draft. Save the alarm to schedule it.","تغییرات این صفحه در پیش‌نویس زنگ اعمال می‌شوند. برای زمان‌بندی، زنگ را ذخیره کن."),style=MaterialTheme.typography.bodySmall)
@@ -477,7 +504,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
                     "goal"->{
                         if(smart)ContextHint("smart-window-v1",fa,local(fa,"Target is not always the final ring","ساعت هدف همیشه آخرین زنگ نیست"),
         local(fa,"Choose by-target if initial rings must end at that time. Snooze and wake checks can still occur later.","اگر می‌خواهی نوبت‌های اولیه تا ساعت هدف تمام شوند، حالت «تا این ساعت» را انتخاب کن. تعویق و بررسی بیداری ممکن است بعدتر باشند."))
-                        WakeGoalPicker(fa,goal){chosen->
+                        WakeGoalPicker(fa,goal,java.time.LocalTime.of(hour,minute)){chosen->
         if(chosen==WakeGoal.CUSTOM){
             if(!smart)applyWindow(WakeGoals.window(WakeGoal.BY_TARGET).copy(hideSecondary=hide))
             detail="timing"
@@ -506,21 +533,37 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
                         WakeDraftPreview(fa,preview,enabled,valid,hide,if(smart&&(vary||window?.minGap!=window?.maxGap)){{seed=Random.nextInt()}}else null)
                     }
                     "challenge"->{
-                        ChallengeSettings(fa,challenge,{challenge=it},local(fa,"Wake-up challenge","چالش بیدارباش"))
+                        ChallengeLevelPicker(fa,challenge){challenge=it}
+                DisclosureSection(local(fa,"Custom challenge","چالش سفارشی"),local(fa,"Types, rounds, order and QR","نوع، تعداد، ترتیب و QR")){
+                    ChallengeSettings(fa,challenge,{challenge=it},local(fa,"Wake-up challenge","چالش بیدارباش"))
+                }
     if(challenge.enabled)NeoOutlinedButton(onClick={practice=1},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Practice this alarm's challenge","تمرین چالش همین زنگ"))}
     if(challenge.enabled)Text(local(fa,"The last alarm requires this challenge. Emergency exit remains available.","زنگ آخر به این چالش نیاز دارد؛ خروج اضطراری در دسترس است."),style=MaterialTheme.typography.bodySmall)
                     }
                     "sound"->{
-                        Toggle(fa,local(fa,"Built-in fallback sound","صدای داخلی پشتیبان"),builtIn){builtIn=it}
-        Scale(local(fa,"Volume %","بلندی صدا ٪"),volume,1,100){volume=it}
-        Scale(local(fa,"Fade-in seconds","افزایش تدریجی صدا (ثانیه)"),ramp,0,120){ramp=it}
-        ir.clockapp.feature.music.AlarmSoundSample(fa,lists.firstOrNull{it.id==playlist},builtIn,volume,ramp)
-        Toggle(fa,local(fa,"Vibration","لرزش"),vibrate){vibrate=it}
-        Scale(local(fa,"Snooze minutes","تعویق (دقیقه)"),snooze,1,30){snooze=it}
-        Scale(local(fa,"Auto stop minutes","توقف خودکار (دقیقه)"),timeout,1,120){timeout=it}
-        Scale(local(fa,"Shared skip / snooze allowance","تعداد مشترک قطع و تعویق"),skips,0,10){skips=it}
-                    }
-                    "appearance"->{
+                Text(local(fa,"Loudness","بلندی زنگ"),style=MaterialTheme.typography.titleMedium)
+                NeoTabs(listOf(local(fa,"Soft","ملایم"),local(fa,"Normal","معمولی"),local(fa,"Loud","بلند")),listOf(40,70,100).indexOf(volume)){volume=listOf(40,70,100)[it]}
+                Text(local(fa,"Get louder gradually","کم‌کم بلند بشه"),style=MaterialTheme.typography.titleMedium)
+                NeoTabs(listOf(local(fa,"No","نه"),local(fa,"30 sec","۳۰ ثانیه"),local(fa,"1 min","۱ دقیقه")),listOf(0,30,60).indexOf(ramp)){ramp=listOf(0,30,60)[it]}
+                var boost by remember{mutableStateOf(ir.clockapp.engine.alarm.AlarmVolume.boostEnabled(c))}
+                Toggle(fa,local(fa,"Raise phone alarm volume (all alarms)","صدای هشدار گوشی رو بالا ببر (همه‌ی زنگ‌ها)"),boost){boost=it;ir.clockapp.engine.alarm.AlarmVolume.setBoost(c,it)}
+                RealSoundTest(fa,initial.alarm.copy(volume=volume,rampSeconds=ramp,builtInTone=builtIn))
+                Toggle(fa,local(fa,"Vibration","لرزش"),vibrate){vibrate=it}
+                Text(local(fa,"Snooze length (minutes)","هر تعویق چند دقیقه؟"),style=MaterialTheme.typography.titleMedium)
+                NeoTabs(listOf(local(fa,"5","۵"),local(fa,"10","۱۰"),local(fa,"15","۱۵")),listOf(5,10,15).indexOf(snooze)){snooze=listOf(5,10,15)[it]}
+                Text(local(fa,"How many snoozes or skips?","چند بار بشه تعویق یا رد کرد؟"),style=MaterialTheme.typography.titleMedium)
+                NeoTabs(listOf(local(fa,"None","هیچ"),local(fa,"1","۱"),local(fa,"3","۳"),local(fa,"5","۵")),listOf(0,1,3,5).indexOf(skips)){skips=listOf(0,1,3,5)[it]}
+                DisclosureSection(local(fa,"Exact values","تنظیم دقیق‌تر"),local(fa,"Sliders, auto stop and backup tone","لغزنده‌ها، توقف خودکار و صدای پشتیبان")){
+                    Scale(local(fa,"Volume %","بلندی صدا ٪"),volume,1,100){volume=it}
+                    Scale(local(fa,"Fade-in seconds","افزایش تدریجی صدا (ثانیه)"),ramp,0,120){ramp=it}
+                    Scale(local(fa,"Snooze minutes","تعویق (دقیقه)"),snooze,1,30){snooze=it}
+                    Scale(local(fa,"Auto stop minutes","توقف خودکار (دقیقه)"),timeout,1,120){timeout=it}
+                    Scale(local(fa,"Shared skip / snooze allowance","تعداد مشترک قطع و تعویق"),skips,0,10){skips=it}
+                    Toggle(fa,local(fa,"Built-in fallback sound","صدای داخلی پشتیبان"),builtIn){builtIn=it}
+                    ir.clockapp.feature.music.AlarmSoundSample(fa,lists.firstOrNull{it.id==playlist},builtIn,volume,ramp)
+                }
+            }
+            "appearance"->{
                         GreetingControls(fa,greeting,true){greetingRaw=it?.let(RingAppearanceStore::encodeGreeting)?.toString()}
         NeoOutlinedButton(onClick={visualPreview=true},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Full-screen preview","پیش‌نمایش تمام‌صفحه"))}
     if(AlarmEngine.profiles(c).any{it.id==initial.id}||initial.legacyAlarmId!=null){
@@ -609,6 +652,23 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
 private fun datePick(c:android.content.Context,d:LocalDate,cb:(LocalDate)->Unit){DatePickerDialog(c,{_,y,m,day->cb(LocalDate.of(y,m+1,day))},d.year,d.monthValue-1,d.dayOfMonth).show()}
 @Composable private fun Toggle(fa:Boolean,label:String,value:Boolean,onChange:(Boolean)->Unit){
     Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){Text(label,Modifier.weight(1f));Switch(value,onChange,modifier=Modifier.semantics{contentDescription=label})}
+}
+/** Plays exactly what the alarm will play, including the gradual rise. */
+@Composable private fun RealSoundTest(fa:Boolean,spec:AlarmSpec){
+    val c=LocalContext.current
+    val audio=remember{ir.clockapp.engine.alarm.AlarmAudio(c.applicationContext)}
+    var playing by remember{mutableStateOf(false)}
+    DisposableEffect(Unit){onDispose{audio.stop()}}
+    LaunchedEffect(playing,spec){
+        if(playing){
+            audio.start(spec)
+            kotlinx.coroutines.delay((spec.rampSeconds.coerceAtMost(60)+8)*1000L)
+            playing=false
+        }else audio.stop()
+    }
+    NeoButton(onClick={playing=!playing},modifier=Modifier.fillMaxWidth()){
+        Text(if(playing)local(fa,"Stop","توقف")else local(fa,"Play like a real alarm","پخش مثل زنگ واقعی"))
+    }
 }
 @Composable private fun Scale(label:String,value:Int,min:Int,max:Int,onChange:(Int)->Unit){
     Row(verticalAlignment=Alignment.CenterVertically){Text(label,Modifier.weight(1f));Text(value.toString(),style=MaterialTheme.typography.titleMedium)}

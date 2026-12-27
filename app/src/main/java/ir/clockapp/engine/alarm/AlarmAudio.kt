@@ -39,6 +39,7 @@ internal class AlarmAudio(private val context: Context) {
 
     fun start(value: AlarmSpec, token: String = "") {
         stop()
+        AlarmVolume.raise(context)
         spec = value
         occurrenceToken = token
         started = SystemClock.elapsedRealtime()
@@ -215,5 +216,6 @@ internal class AlarmAudio(private val context: Context) {
         runCatching { tone?.release() }; tone = null
         focus?.let { runCatching { manager.abandonAudioFocusRequest(it) } }; focus = null
         spec = null
+        AlarmVolume.restore(context)
     }
 }
