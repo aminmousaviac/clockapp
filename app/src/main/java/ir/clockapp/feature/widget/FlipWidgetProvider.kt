@@ -81,20 +81,27 @@ class FlipWidgetProvider:AppWidgetProvider(){
             return Bitmap.createBitmap(bw,bh,Bitmap.Config.ARGB_8888).also{b->
                 val canvas=Canvas(b)
                 val paint=Paint(Paint.ANTI_ALIAS_FLAG)
-                // Launchers clip the corners of a widget, so the outer card stays inside them.
-                val inset=if(panel)2f*scale else 0f
-                val r=(if(panel)maxOf(radius,18f)else radius)*scale
-                // See-through panels stay plain; solid ones get the neobrutalist edge.
-                if((color ushr 24)<128){paint.color=color;canvas.drawRoundRect(RectF(0f,0f,bw.toFloat(),bh.toFloat()),r,r,paint)}
+                // Launchers clip the corners of a widget, so cards and tiles stay inside them.
+                val inset=(if(panel)2f else if(minOf(w,h)>40f)3f else 0f)*scale
+                val r=(if(panel)maxOf(radius,18f)else if(minOf(w,h)>40f)maxOf(radius,16f)else radius)*scale
+                // See-through panels stay plain; solid ones get a soft edge in their own shade.
+                val box=RectF(inset,inset,bw-inset,bh-inset)
+                if((color ushr 24)<128){paint.color=color;canvas.drawRoundRect(box,r,r,paint)}
                 else{
                     val light=((color shr 16 and 255)*299+(color shr 8 and 255)*587+(color and 255)*114)/1000>110
-                    val ink=if(light)0xFF111111.toInt()else 0xFFFFF8E7.toInt()
-                    val stroke=(if(panel)2.5f else 1.5f)*scale
-                    val drop=if(panel)3f*scale else 0f
-                    val box=RectF(inset,inset,bw-inset-drop,bh-inset-drop)
-                    if(panel){paint.color=ink;canvas.drawRoundRect(RectF(inset+drop,inset+drop,bw-inset,bh-inset),r,r,paint)}
+                    val toward=if(light)0 else 255
+                    val strength=if(light)0.55f else 0.22f
+                    fun edge(shift:Int):Int{val value=color shr shift and 255;return (value+(toward-value)*strength).toInt().coerceIn(0,255)}
+                    val line=android.graphics.Color.rgb(edge(16),edge(8),edge(0))
+                    val drop=if(panel)2f*scale else 0f
+                    if(panel){
+                        box.set(inset,inset,bw-inset-drop,bh-inset-drop)
+                        paint.color=if(light)line else 0x66000000
+                        canvas.drawRoundRect(RectF(inset+drop,inset+drop,bw-inset,bh-inset),r,r,paint)
+                    }
                     paint.color=color;canvas.drawRoundRect(box,r,r,paint)
-                    paint.style=Paint.Style.STROKE;paint.strokeWidth=stroke;paint.color=ink
+                    val stroke=(if(panel)1.5f else 1f)*scale
+                    paint.style=Paint.Style.STROKE;paint.strokeWidth=stroke;paint.color=line
                     box.inset(stroke/2,stroke/2);canvas.drawRoundRect(box,r-stroke/2,r-stroke/2,paint)
                 }
             }

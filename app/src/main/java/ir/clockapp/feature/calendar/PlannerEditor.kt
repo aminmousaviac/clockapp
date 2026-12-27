@@ -13,6 +13,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.background
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import ir.clockapp.core.designsystem.*
@@ -36,24 +40,46 @@ internal fun monthTitle(date:LocalDate,solar:Boolean,fa:Boolean):String{
 }
 @Composable internal fun PlannerDatePicker(fa:Boolean,initial:LocalDate,solarInitial:Boolean,onClose:()->Unit,onChoose:(LocalDate)->Unit){
     var solar by rememberSaveable{mutableStateOf(solarInitial)}
-    var raw by rememberSaveable{mutableStateOf(ClockFormat.date(initial,if(solarInitial)CalendarMode.PERSIAN else CalendarMode.GREGORIAN,DateStyle.SHORT,ClockDigits.LATIN,false))}
-    fun parse():LocalDate?=runCatching{
-        val parts=ClockFormat.digits(raw,ClockDigits.LATIN).trim().split('/','-').map{it.toInt()}
-        require(parts.size==3)
-        (if(solar)PersianCalendar.toGregorian(PersianDate(parts[0],parts[1],parts[2]))else LocalDate.of(parts[0],parts[1],parts[2])).also{require(it in PlannerDates.min..PlannerDates.max)}
-    }.getOrNull()
-    val parsed=parse()
-    AlertDialog(onDismissRequest=onClose,title={Text(local(fa,"Go to date","انتخاب تاریخ"))},text={
-        Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-            Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                FilterChip(solar,{val date=parse()?:initial;solar=true;raw=ClockFormat.date(date,CalendarMode.PERSIAN,DateStyle.SHORT,ClockDigits.LATIN,false)},label={Text(local(fa,"Solar Hijri","شمسی"))})
-                FilterChip(!solar,{val date=parse()?:initial;solar=false;raw=ClockFormat.date(date,CalendarMode.GREGORIAN,DateStyle.SHORT,ClockDigits.LATIN,false)},label={Text(local(fa,"Gregorian","میلادی"))})
+    var picked by rememberSaveable{mutableStateOf(initial.toEpochDay())}
+    var month by rememberSaveable{mutableStateOf(initial.toEpochDay())}
+    val selected=LocalDate.ofEpochDay(picked)
+    val shown=LocalDate.ofEpochDay(month)
+    fun number(value:Int)=ClockFormat.digits(value.toString(),if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN)
+    AlertDialog(onDismissRequest=onClose,title={Text(ClockFormat.date(selected,if(solar)CalendarMode.PERSIAN else CalendarMode.GREGORIAN,DateStyle.FULL,if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN,fa),style=MaterialTheme.typography.titleMedium)},text={
+        Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                FilterChip(solar,{solar=true},label={Text(local(fa,"Solar Hijri","شمسی"))})
+                FilterChip(!solar,{solar=false},label={Text(local(fa,"Gregorian","میلادی"))})
             }
-            OutlinedTextField(raw,{raw=it.take(10)},label={Text(local(fa,"Year/month/day","سال/ماه/روز"))},placeholder={Text(if(solar)"1405/09/16"else"2026/12/07")},singleLine=true,isError=parsed==null,modifier=Modifier.fillMaxWidth())
-            Text(local(fa,"Supported civil dates: 1900–2200 Gregorian.","بازه تاریخ قابل انتخاب: ۱۹۰۰ تا ۲۲۰۰ میلادی."),style=MaterialTheme.typography.bodySmall)
-            if(parsed!=null)Text(ClockFormat.date(parsed,CalendarMode.BOTH,DateStyle.FULL,if(fa)ClockDigits.PERSIAN else ClockDigits.LATIN,fa))
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                TextButton(onClick={month=PlannerDates.moveMonth(shown,-1,solar).toEpochDay()}){Text(local(fa,"Previous","ماه قبل"))}
+                Text(monthTitle(shown,solar,fa),Modifier.weight(1f),textAlign=TextAlign.Center,style=MaterialTheme.typography.titleSmall)
+                TextButton(onClick={month=PlannerDates.moveMonth(shown,1,solar).toEpochDay()}){Text(local(fa,"Next","ماه بعد"))}
+            }
+            Row(Modifier.fillMaxWidth()){
+                (if(fa)listOf("ش","ی","د","س","چ","پ","ج")else listOf("Sa","Su","Mo","Tu","We","Th","Fr")).forEach{
+                    Text(it,Modifier.weight(1f),textAlign=TextAlign.Center,style=MaterialTheme.typography.labelMedium)
+                }
+            }
+            PlannerDates.grid(shown,solar).chunked(7).forEach{week->
+                Row(Modifier.fillMaxWidth()){
+                    week.forEachIndexed{column,day->
+                        if(day==null||day<PlannerDates.min||day>PlannerDates.max)Spacer(Modifier.weight(1f).height(40.dp))
+                        else{
+                            val chosen=day==selected
+                            Box(Modifier.weight(1f).height(40.dp).clip(Neo.shape)
+                                .background(if(chosen)MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
+                                .selectable(selected=chosen,onClick={picked=day.toEpochDay()}),contentAlignment=Alignment.Center){
+                                Text(number(if(solar)PersianCalendar.fromGregorian(day).day else day.dayOfMonth),
+                                    color=if(chosen)MaterialTheme.colorScheme.onPrimary else if(column==6)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
+                    }
+                }
+            }
+            TextButton(onClick={val today=ir.clockapp.core.time.AppTime.localDate();picked=today.toEpochDay();month=picked}){Text(local(fa,"Today","امروز"))}
         }
-    },confirmButton={TextButton(enabled=parsed!=null,onClick={parsed?.let(onChoose)}){Text(local(fa,"Choose","انتخاب"))}},dismissButton={TextButton(onClick=onClose){Text(local(fa,"Cancel","انصراف"))}})
+    },confirmButton={TextButton(onClick={onChoose(selected)}){Text(local(fa,"Choose","انتخاب"))}},dismissButton={TextButton(onClick=onClose){Text(local(fa,"Cancel","انصراف"))}})
 }
 @Composable internal fun PlannerEditor(fa:Boolean,initial:PlannerEvent,solar:Boolean,onClose:()->Unit,busy:Boolean=false,saveStatus:String="",isNew:Boolean=false,occurrenceOnly:Boolean=false,onSave:(PlannerEvent)->Unit){
     val c=LocalContext.current
