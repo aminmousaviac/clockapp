@@ -19,9 +19,10 @@ object ChallengeLevels {
     fun indexOf(config:ChallengeConfig):Int=if(!config.enabled)0 else all.indexOf(config)
 }
 
-@Composable fun ChallengeLevelPicker(fa:Boolean,config:ChallengeConfig,onPick:(ChallengeConfig)->Unit){
-    val selected=ChallengeLevels.indexOf(config)
-    NeoTabs(listOf(local(fa,"None","بدون"),local(fa,"Easy","آسون"),local(fa,"Medium","متوسط"),local(fa,"Hard","سخت")),selected){onPick(ChallengeLevels.all[it])}
+@Composable fun ChallengeLevelPicker(fa:Boolean,config:ChallengeConfig,onCustom:()->Unit,onPick:(ChallengeConfig)->Unit){
+    val level=ChallengeLevels.indexOf(config)
+    val selected=if(level<0)4 else level
+    NeoTabs(listOf(local(fa,"None","بدون"),local(fa,"Easy","آسون"),local(fa,"Medium","متوسط"),local(fa,"Hard","سخت"),local(fa,"Custom","سفارشی")),selected){if(it==4)onCustom()else onPick(ChallengeLevels.all[it])}
     Text(when(selected){
         0->local(fa,"One tap stops the alarm.","با یک لمس قطع می‌شه.")
         1->local(fa,"One easy math problem.","یک مسئله‌ی ساده‌ی ریاضی.")

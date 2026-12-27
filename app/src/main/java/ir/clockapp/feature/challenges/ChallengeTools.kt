@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
     val c=LocalContext.current
     var revision by remember{mutableIntStateOf(0)}
     var failed by remember{mutableStateOf(false)}
+    var custom by remember{mutableStateOf<String?>(null)}
     val profiles=remember(revision){ir.clockapp.engine.alarm.AlarmEngine.profiles(c)}
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)){
         if(profiles.isEmpty())Text(ct(fa,"No alarms yet.","هنوز زنگی نساختی."))
@@ -59,10 +60,13 @@ import androidx.compose.ui.platform.LocalContext
             NeoPanel(Modifier.fillMaxWidth()){
                 Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     Text(String.format(java.util.Locale.US,"%02d:%02d",p.alarm.hour,p.alarm.minute)+"  "+p.title,style=MaterialTheme.typography.titleMedium)
-                    ChallengeLevelPicker(fa,current){level->
+                    val save={level:ChallengeConfig->
                         runCatching{ir.clockapp.engine.alarm.AlarmEngine.saveProfile(c,p,level)}
                             .onSuccess{failed=false;revision++}.onFailure{failed=true}
+                        Unit
                     }
+                    ChallengeLevelPicker(fa,current,{custom=p.id}){level->save(level)}
+                    if(custom==p.id)ChallengeEditor(fa,current,onClose={custom=null},onSave={level->custom=null;save(level)})
                 }
             }
         }

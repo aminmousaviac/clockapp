@@ -1,5 +1,8 @@
 package ir.clockapp.feature.alarms
 
+import ir.clockapp.feature.challenges.ChallengeChoice
+import ir.clockapp.feature.challenges.ChallengeEditor
+import ir.clockapp.feature.challenges.ChallengeSummary
 import ir.clockapp.feature.calendar.PlannerDatePicker
 import ir.clockapp.feature.challenges.ChallengeLevels
 import ir.clockapp.feature.challenges.ChallengeLevelPicker
@@ -542,10 +545,13 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
                         WakeDraftPreview(fa,preview,enabled,valid,hide,null)
                     }
                     "challenge"->{
-                        ChallengeLevelPicker(fa,challenge){challenge=it}
-                DisclosureSection(local(fa,"Custom challenge","چالش سفارشی"),local(fa,"Types, rounds, order and QR","نوع، تعداد، ترتیب و QR")){
-                    ChallengeSettings(fa,challenge,{challenge=it},local(fa,"Wake-up challenge","چالش بیدارباش"))
-                }
+                        var custom by remember{mutableStateOf(false)}
+                        var library by remember{mutableStateOf(false)}
+                        ChallengeLevelPicker(fa,challenge,{custom=true}){challenge=it}
+                        ChallengeSummary(fa,challenge)
+                        TextButton(onClick={library=true}){Text(local(fa,"Use a saved set","از مجموعه‌های ذخیره‌شده"))}
+                        if(custom)ChallengeEditor(fa,challenge,onClose={custom=false},onSave={challenge=it;custom=false})
+                        if(library)ChallengeChoice(fa,challenge,onClose={library=false},onChoose={challenge=it;library=false})
     if(challenge.enabled)NeoOutlinedButton(onClick={practice=1},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Practice this alarm's challenge","تمرین چالش همین زنگ"))}
     if(challenge.enabled)Text(if(strict)local(fa,"Wake lock: no emergency exit.","با قفل بیداری، خروج اضطراری نیست.")else local(fa,"The last alarm requires this challenge. Emergency exit remains available.","زنگ آخر به این چالش نیاز دارد؛ خروج اضطراری در دسترس است."),style=MaterialTheme.typography.bodySmall)
                     }
