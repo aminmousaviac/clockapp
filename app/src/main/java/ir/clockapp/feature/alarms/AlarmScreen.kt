@@ -192,12 +192,10 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
             }
         }
     }}
-    DisclosureSection(local(fa,"Alarm tools","ابزارهای زنگ"),local(fa,"Profiles, forecast, bulk edit, health","پروفایل، برنامه آینده، ویرایش گروهی، سلامت")){
+    DisclosureSection(local(fa,"Alarm tools","ابزارهای زنگ"),local(fa,"Profiles, upcoming times, bulk edit","پروفایل‌ها، زنگ‌های پیش رو و ویرایش گروهی")){
     DestinationCard(local(fa,"Profiles","پروفایل‌ها"),local(fa,"Group alarm schedules","گروه‌بندی برنامه‌های زنگ"),Icons.Default.Settings,onClick=onProfiles)
-    if(onChallenges!=null)DestinationCard(local(fa,"Wake-up challenges","چالش‌های بیدارباش"),local(fa,"Practice and manage QR codes","تمرین و مدیریت کدهای QR"),Icons.Default.Settings,onClick=onChallenges)
     DestinationCard(local(fa,"Upcoming schedule & conflicts","برنامه آینده و تداخل"),local(fa,"Review the next 7, 14 or 30 days","بررسی ۷، ۱۴ یا ۳۰ روز آینده"),Icons.Default.DateRange){forecast=true}
     DestinationCard(local(fa,"Manage several alarms","مدیریت گروهی زنگ‌ها"),local(fa,"Enable, pause or shift selected alarms","فعال‌سازی، توقف یا جابه‌جایی زنگ‌های انتخابی"),Icons.Default.Settings){management=true}
-    DestinationCard(local(fa,"Alarm health","سلامت زنگ"),local(fa,"Permissions and test alarm","مجوزها و زنگ آزمایشی"),Icons.Default.Info,onClick=onPermissions)
     }
     countdownId?.let{id->WakeCountdownNotice(fa,id,onDismiss={countdownId=null},onEdit={countdownId=null;editId=id})}
     nextEdit?.let{(p,date)->AlertDialog(onDismissRequest={nextEdit=null},title={Text(local(fa,"Edit next alarm","ویرایش زنگ بعدی"))},text={Text(date.toString())},

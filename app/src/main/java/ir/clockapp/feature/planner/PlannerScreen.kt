@@ -41,7 +41,6 @@ import java.time.LocalDate
     var tools by rememberSaveable{mutableStateOf("")}
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
         NeoOutlinedButton(onClick={tools="SEARCH"},modifier=Modifier.weight(1f)){Text(local(fa,"Search","جست‌وجو"))}
-        if(onFocus!=null)NeoButton(onClick=onFocus,modifier=Modifier.weight(1f)){Text(local(fa,"Focus","تمرکز"))}
     }
     NeoTabs(listOf(local(fa,"Tasks","کارها"),local(fa,"Calendar","تقویم"),local(fa,"Habits","عادت‌ها")),tab,
         Modifier.spotlightAnchor(SpotlightStep.CALENDAR)){tab=it}
