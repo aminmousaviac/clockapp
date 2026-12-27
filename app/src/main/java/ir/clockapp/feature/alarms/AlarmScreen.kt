@@ -538,7 +538,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
                     ChallengeSettings(fa,challenge,{challenge=it},local(fa,"Wake-up challenge","چالش بیدارباش"))
                 }
     if(challenge.enabled)NeoOutlinedButton(onClick={practice=1},modifier=Modifier.fillMaxWidth()){Text(local(fa,"Practice this alarm's challenge","تمرین چالش همین زنگ"))}
-    if(challenge.enabled)Text(local(fa,"The last alarm requires this challenge. Emergency exit remains available.","زنگ آخر به این چالش نیاز دارد؛ خروج اضطراری در دسترس است."),style=MaterialTheme.typography.bodySmall)
+    if(challenge.enabled)Text(if(strict)local(fa,"Wake lock: no emergency exit.","با قفل بیداری، خروج اضطراری نیست.")else local(fa,"The last alarm requires this challenge. Emergency exit remains available.","زنگ آخر به این چالش نیاز دارد؛ خروج اضطراری در دسترس است."),style=MaterialTheme.typography.bodySmall)
                     }
                     "sound"->{
                 Text(local(fa,"Loudness","بلندی زنگ"),style=MaterialTheme.typography.titleMedium)
