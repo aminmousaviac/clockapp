@@ -37,8 +37,8 @@ android {
         applicationId = "ir.clockapp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 26
-        versionName = "3.0.0"
+        versionCode = 27
+        versionName = "3.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; buildConfig = true }

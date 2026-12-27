@@ -89,7 +89,7 @@ class PrayerWidgetProvider:AppWidgetProvider(){
             fun text(id:Int,value:String,size:Float,color:Int){v.setTextViewText(id,value);v.setTextViewTextSize(id,TypedValue.COMPLEX_UNIT_SP,size);v.setTextColor(id,color)}
             val ink=ClockColors.safe(o.foreground,o.background);val accent=ClockColors.safe(o.accent,o.background)
             val bg=(o.background and 0xffffff) or ((o.opacity*255/100) shl 24)
-            v.setImageViewBitmap(R.id.prayer_bg,FlipWidgetProvider.rounded(bg,o.corner.toFloat(),width,height))
+            v.setImageViewBitmap(R.id.prayer_bg,FlipWidgetProvider.rounded(bg,o.corner.toFloat(),width,height,panel=true))
             val pad=(g.padding*c.resources.displayMetrics.density).toInt()
             v.setViewPadding(R.id.prayer_content,pad,pad,pad,pad)
             if(studio)v.setInt(R.id.prayer_content,"setLayoutDirection",if(fa)View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR)

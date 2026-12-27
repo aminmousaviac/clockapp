@@ -203,7 +203,7 @@ class DashboardWidgetProvider:AppWidgetProvider(){
             val font=c.resources.configuration.fontScale.coerceAtLeast(1f)
             fun show(view:Int,visible:Boolean){v.setViewVisibility(view,if(visible)View.VISIBLE else View.GONE)}
             fun text(view:Int,value:String,size:Float,color:Int){v.setTextViewText(view,value);v.setTextColor(view,color);v.setTextViewTextSize(view,TypedValue.COMPLEX_UNIT_SP,size);show(view,value.isNotBlank())}
-            v.setImageViewBitmap(R.id.dashboard_bg,FlipWidgetProvider.rounded(colors.background,22f,w,h))
+            v.setImageViewBitmap(R.id.dashboard_bg,FlipWidgetProvider.rounded(colors.background,22f,w,h,panel=true))
             v.setInt(R.id.dashboard_content,"setLayoutDirection",if(fa)View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR)
             text(R.id.dashboard_title,d.title,12f,accent)
             val s=d.session
@@ -244,7 +244,7 @@ class DashboardWidgetProvider:AppWidgetProvider(){
             return v
         }
         private fun error(c:Context,id:Int,fa:Boolean)=RemoteViews(c.packageName,R.layout.dashboard_widget).apply{
-            setImageViewBitmap(R.id.dashboard_bg,FlipWidgetProvider.rounded(0xff141820.toInt(),22f,180f,120f))
+            setImageViewBitmap(R.id.dashboard_bg,FlipWidgetProvider.rounded(0xff141820.toInt(),22f,180f,120f,panel=true))
             setTextViewText(R.id.dashboard_title,if(fa)"اطلاعات در دسترس نیست" else "Data unavailable")
             setTextColor(R.id.dashboard_title,0xfff3f5fa.toInt())
             setOnClickPendingIntent(R.id.dashboard_root,settings(c,id))

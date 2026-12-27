@@ -76,7 +76,7 @@ class CalendarWidgetProvider:AppWidgetProvider(){
             val fa=o.fa(appFa);val digits=o.digitMode(appFa);val mode=if(o.solar)CalendarMode.PERSIAN else CalendarMode.GREGORIAN
             val ink=ClockColors.safe(o.foreground,o.background);val accent=ClockColors.safe(o.accent,o.background)
             val bg=(o.background and 0xffffff) or ((o.opacity*255/100) shl 24)
-            v.setImageViewBitmap(R.id.calendar_bg,FlipWidgetProvider.rounded(bg,o.corner.toFloat(),w,h))
+            v.setImageViewBitmap(R.id.calendar_bg,FlipWidgetProvider.rounded(bg,o.corner.toFloat(),w,h,panel=true))
             fun text(id:Int,value:String,size:Float,color:Int){
                 v.setTextViewText(id,value);v.setTextColor(id,color);v.setTextViewTextSize(id,TypedValue.COMPLEX_UNIT_SP,size)
                 v.setViewVisibility(id,if(value.isBlank())View.GONE else View.VISIBLE)

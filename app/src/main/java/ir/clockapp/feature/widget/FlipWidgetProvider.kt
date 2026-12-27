@@ -72,23 +72,30 @@ class FlipWidgetProvider:AppWidgetProvider(){
             val next=WidgetZones.nextMidnight(System.currentTimeMillis(),zones)
             runCatching{c.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next,dateIntent(c))}
         }
-        internal fun rounded(color:Int,radius:Float,w:Float,h:Float):Bitmap{
-            val scale=min(1f,256f/maxOf(w,h,1f))
+        /** Widget background. [panel] is the outer card; digit tiles get only a thin edge. Sizes are in dp. */
+        internal fun rounded(color:Int,radius:Float,w:Float,h:Float,panel:Boolean=false):Bitmap{
+            val density=android.content.res.Resources.getSystem().displayMetrics.density
+            // Drawn close to screen resolution so edges stay sharp, within a small memory budget.
+            val scale=minOf(density,560f/maxOf(w,h,1f),kotlin.math.sqrt(180_000f/maxOf(w*h,1f)))
             val bw=(w*scale).roundToInt().coerceAtLeast(1);val bh=(h*scale).roundToInt().coerceAtLeast(1)
             return Bitmap.createBitmap(bw,bh,Bitmap.Config.ARGB_8888).also{b->
-                val canvas=Canvas(b);val r=radius*scale
+                val canvas=Canvas(b)
                 val paint=Paint(Paint.ANTI_ALIAS_FLAG)
-                // See-through panels stay plain; solid ones get the neobrutalist edge and hard shadow.
+                // Launchers clip the corners of a widget, so the outer card stays inside them.
+                val inset=if(panel)2f*scale else 0f
+                val r=(if(panel)maxOf(radius,18f)else radius)*scale
+                // See-through panels stay plain; solid ones get the neobrutalist edge.
                 if((color ushr 24)<128){paint.color=color;canvas.drawRoundRect(RectF(0f,0f,bw.toFloat(),bh.toFloat()),r,r,paint)}
                 else{
                     val light=((color shr 16 and 255)*299+(color shr 8 and 255)*587+(color and 255)*114)/1000>110
                     val ink=if(light)0xFF111111.toInt()else 0xFFFFF8E7.toInt()
-                    val stroke=2.5f*scale;val drop=if(minOf(w,h)>48f)3f*scale else 0f
-                    val box=RectF(0f,0f,bw-drop,bh-drop)
-                    paint.color=ink;canvas.drawRoundRect(RectF(drop,drop,bw.toFloat(),bh.toFloat()),r,r,paint)
+                    val stroke=(if(panel)2.5f else 1.5f)*scale
+                    val drop=if(panel)3f*scale else 0f
+                    val box=RectF(inset,inset,bw-inset-drop,bh-inset-drop)
+                    if(panel){paint.color=ink;canvas.drawRoundRect(RectF(inset+drop,inset+drop,bw-inset,bh-inset),r,r,paint)}
                     paint.color=color;canvas.drawRoundRect(box,r,r,paint)
                     paint.style=Paint.Style.STROKE;paint.strokeWidth=stroke;paint.color=ink
-                    box.inset(stroke/2,stroke/2);canvas.drawRoundRect(box,r,r,paint)
+                    box.inset(stroke/2,stroke/2);canvas.drawRoundRect(box,r-stroke/2,r-stroke/2,paint)
                 }
             }
         }
@@ -113,7 +120,7 @@ class FlipWidgetProvider:AppWidgetProvider(){
             val g=WidgetSizing.calculate(width,height,o.copy(nextAlarm=o.nextAlarm&&next!=null),c.resources.configuration.fontScale)
             v.setViewPadding(R.id.widget_content,px(g.padding),px(g.padding),px(g.padding),px(g.padding))
             val bg=(o.background and 0xffffff) or ((o.opacity*255/100) shl 24)
-            v.setImageViewBitmap(R.id.widget_bg,rounded(bg,(o.corner+4).toFloat(),width,height))
+            v.setImageViewBitmap(R.id.widget_bg,rounded(bg,(o.corner+4).toFloat(),width,height,panel=true))
             val primary=WidgetZones.primary(o)
             val secondary=WidgetZones.secondary(o)
             val hostPrimary=if(WidgetZones.valid(o.primaryZone)==null&&primary==ZoneId.systemDefault())null else AppTime.widgetZoneId(primary)
