@@ -274,6 +274,7 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
     var hide by rememberSaveable(initial.id){mutableStateOf(initial.window.hideSecondary)}
     var seed by rememberSaveable(initial.id){mutableIntStateOf(initial.seed)}
     var skips by rememberSaveable(initial.id){mutableIntStateOf(initial.skipLimit)}
+    var strict by rememberSaveable{mutableStateOf(ir.clockapp.engine.alarm.WakeGuard.enabled(c,initial.id))}
     var detail by rememberSaveable(initial.id){mutableStateOf("")}
     var ringAppearance by rememberSaveable{mutableStateOf(false)}
     var checksOn by rememberSaveable(initial.id){mutableStateOf(initial.checks.count>0)}
@@ -386,7 +387,6 @@ internal fun displayAt(at:Long,fa:Boolean)=alarmDigits(Instant.ofEpochMilli(at).
         else->local(fa,if(isNew)"New alarm"else"Edit alarm",if(isNew)"زنگ جدید"else"ویرایش زنگ")
     }
     var advanced by rememberSaveable{mutableStateOf(false)}
-    var strict by rememberSaveable{mutableStateOf(ir.clockapp.engine.alarm.WakeGuard.enabled(c,initial.id))}
     ChallengeFullPage(editorTitle,fa,::close){
     if(discard)DraftExit(fa,valid,{discard=false;save()},{discard=false;onCancel()},{discard=false},
         local(fa,"Separately saved music and appearance changes remain.","تغییرات جداگانهٔ موسیقی و ظاهر حفظ می‌شوند."))
